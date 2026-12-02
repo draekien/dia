@@ -22,16 +22,19 @@ Write down, and confirm with the user:
 - **User journey** — for a change the user sees or operates, the steps the user takes from the moment they need the feature until their goal is met. Read `PRODUCT.md` for who the user is and how they work in dia, and start the journey where the user actually is: someone who returns to an agent only when it needs them starts from a notification or a sidebar row, not from the new screen. For each step, record where the user is in the app, the action they take, and the information they need on screen to choose that action; information the user would have to find elsewhere is a gap the UI must close. "From the OS notification, the user opens the decision queue, sees the objective the decision belongs to and its options, and accepts one without opening the agent's tab" is a journey; "the user reviews decisions" is not. Record "no user-facing surface" instead when the change has none.
 - **Runtime effect** — whether the change alters what the app does at runtime. A change to docs, skills or CI config does not; **Verify** is then skipped.
 - **Conflicts** — any ADR the task would contradict. Raise it with the user before designing; if they agree to change course, **Design** writes a new ADR or supersedes the old one.
+- **Stacking** — whether the task splits into two or more PRs that each build on the PR below (an ADR PR, then the PR that implements it), and their order from the bottom. Such a task is a stacked task.
 
 Put open decisions to the user one at a time with options and a recommendation, using the `get-aligned` skill (`/plugin install productivity-skills@draekien-skills`, or `npx skills add draekien/skills --skill "get-aligned"`).
 
-Completion criterion: the user has confirmed the scope, the success criteria, the user journey and the runtime effect, and no open decision remains.
+Completion criterion: the user has confirmed the scope, the success criteria, the user journey, the runtime effect and the stacking, and no open decision remains.
 
 ## Branch
 
 1. Run `git fetch origin`.
 2. If `git status --porcelain` prints anything, stop and ask the user what to do with those changes; `git switch -c` would carry them onto the new branch.
-3. Run `git switch -c <type>/<slug> origin/main`, where `<type>` is the conventional-commit type of the change (`feat/lazy-plugin-loading`, `fix/reattach-unregistered-worktree`). For a stacked task, branch from the parent branch instead and keep its name: **Raise the PR** passes it as the base.
+3. Name the branch `<type>/<slug>`, where `<type>` is the conventional-commit type of the change (`feat/lazy-plugin-loading`, `fix/reattach-unregistered-worktree`), and create it:
+   - Not a stacked task: run `git switch -c <type>/<slug> origin/main`.
+   - A stacked task: do not run `git switch -c`. Create only the branch for the next PR of the stack with the `gh stack` extension: `gh stack init <branch>` when no stack exists yet, otherwise `gh stack add <branch>` from the top branch of the stack. A branch's parent branch is the branch directly below it in the stack, or `main` for the bottom branch. Read `gh stack <command> --help` or the [gh-stack README](https://github.com/github/gh-stack) for each command's flags before running it.
 
 Completion criterion: `git branch --show-current` prints the new branch, before the design spec or any code is written.
 
@@ -69,12 +72,13 @@ Completion criterion: every success criterion has an observation from the runnin
 
 ## Raise the PR
 
-Run the `raise-pr` skill, passing `--base <parent-branch>` for a stacked task. It runs the `/simplify` and `/code-review medium --fix` passes, re-runs the checks, refreshes the proof if those passes changed runtime code, and opens the PR. For a change with no runtime effect, tell it that no app run was made.
+Run the `raise-pr` skill, passing `--base <parent-branch>` for a stacked task. It runs the `/simplify` and `/code-review medium --fix` passes, re-runs the checks, refreshes the proof if those passes changed runtime code, and opens the PR. For a change with no runtime effect, tell it that no app run was made. For a stacked task, `raise-pr` still creates each PR, because the PR body carries the proof and its media; `gh stack` only links the PRs. Once two or more of its PRs are open, run `gh stack sync` to link them into a stack on GitHub. Then return to **Branch** for the next PR of the stack, until every PR recorded under **Stacking** is open.
 
-Completion criterion: the PR URL is reported to the user.
+Completion criterion: the PR URL is reported to the user; for a stacked task, after the last PR of the stack is open and `gh stack sync` has run, `gh stack view` lists every branch of the stack with its PR.
 
 ## Gotchas
 
 - **Do not skip Design because the change looks small.** A small change still gets a design at method scope; that is the cheapest point to find a broken assumption.
 - **Do not edit on `main`.** The spec `module-design` writes is a file change too.
+- **Rebase and push stack branches only through `gh stack`.** After a commit to any branch of the stack other than the top branch, run `gh stack sync`, which rebases the branches above it and pushes them with a lease. A stack branch pushed with `git push` and then rebased by hand no longer descends from its remote tip: `git push` rejects it, and replacing the remote needs a force push. If that has happened, stop and ask the user before any force push.
 - **Record what took effort to establish.** A root cause or library quirk found during the task goes in `docs/reasoning/` per the root `CLAUDE.md`, in the same branch.
