@@ -530,7 +530,7 @@ describe('userProjects', () => {
     const owned: Workspace = {
       ...workspace,
       projects: workspace.projects.map((entry, index) =>
-        index === 1 ? { ...entry, project: { ...entry.project, owner: 'dia-org' } } : entry
+        index === 1 ? { ...entry, project: { ...entry.project, owner: 'dia-creator' } } : entry
       )
     }
 
@@ -542,15 +542,15 @@ describe('userProjects', () => {
 })
 
 describe('claimTab', () => {
-  const orgTab = { plugin: 'dia-org', ownsProject: false }
-  const orgProject = { plugin: 'dia-org', ownsProject: true }
+  const orgTab = { plugin: 'dia-creator', ownsProject: false }
+  const orgProject = { plugin: 'dia-creator', ownsProject: true }
   const renamed = AgentName.make('Assistant')
 
   it('gives an unowned tab the owner and the name', () => {
     const claimed = claimTab(workspaceOf([[1, [tab(1), tab(2)]]]), paneId(1), orgTab, renamed)
 
     expect(claimed.projects[0]?.tabs.map((t) => [t.owner, t.name])).toEqual([
-      ['dia-org', 'Assistant'],
+      ['dia-creator', 'Assistant'],
       [undefined, 'agent-2']
     ])
   })
@@ -564,7 +564,7 @@ describe('claimTab', () => {
   it('gives the project to the owner when the owner owns the project', () => {
     const claimed = claimTab(workspaceOf([[1, [tab(1)]]]), paneId(1), orgProject, renamed)
 
-    expect(claimed.projects[0]?.project.owner).toBe('dia-org')
+    expect(claimed.projects[0]?.project.owner).toBe('dia-creator')
   })
 
   it("keeps an owned tab's owner and name", () => {

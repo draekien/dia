@@ -1,8 +1,7 @@
 import { diaTool, type HostPluginContext, isRunScope, type PluginSetup } from '@dia/plugin'
 import { ReadGreeting } from '@dia-plugin/dia-example/messages'
-import { IssuesKey } from '@dia-plugin/dia-issues/service'
 import { type Tools, ToolsKey } from '@dia-plugin/dia-tools/tools'
-import { Effect, Option, Ref, Schema, Stream } from 'effect'
+import { Effect, Schema, Stream } from 'effect'
 
 const approvalTool = (tools: Tools) =>
   diaTool({
@@ -41,29 +40,13 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
       ),
       Effect.forkScoped
     )
-    const objectiveCount = yield* Ref.make(Option.none<number>())
-    yield* ctx.whenProvided([IssuesKey], ({ issues }) =>
-      Effect.gen(function* () {
-        const { objectives } = yield* issues.snapshot
-        yield* Ref.set(objectiveCount, Option.some(objectives.length))
-        yield* Effect.addFinalizer(() => Ref.set(objectiveCount, Option.none()))
-        yield* Effect.logInfo('Example plugin read the issues', { objectives: objectives.length })
-      })
-    )
     yield* ctx.whenProvided([ToolsKey], ({ tools }) =>
       tools
         .register(approvalTool(tools), { when: isRunScope })
         .pipe(Effect.tap(() => Effect.logInfo('Example approval tool registered')))
     )
     yield* ctx.serve(ReadGreeting, () =>
-      Ref.get(objectiveCount).pipe(
-        Effect.map(
-          Option.match({
-            onNone: () => `Hello from the ${ctx.name} plugin's host entry`,
-            onSome: (count) => `Hello from the ${ctx.name} plugin's host entry, ${count} objectives`
-          })
-        )
-      )
+      Effect.succeed(`Hello from the ${ctx.name} plugin's host entry`)
     )
     yield* Effect.logInfo('Example plugin opened', { plugin: ctx.name })
   })

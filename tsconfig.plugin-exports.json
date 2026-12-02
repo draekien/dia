@@ -17,12 +17,6 @@
   },
   "include": [
     "plugins/dia-example/messages.ts",
-    "plugins/dia-issues/domain.ts",
-    "plugins/dia-issues/service.ts",
-    "plugins/dia-issues/tool-input.ts",
-    "plugins/dia-org/service.ts",
-    "plugins/dia-org/domain.ts",
-    "plugins/dia-org/calls.ts",
     "plugins/dia-mcp/servers.ts",
     "plugins/dia-mcp/draft.ts",
     "plugins/dia-mcp/editor.ts",

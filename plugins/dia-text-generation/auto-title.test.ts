@@ -127,7 +127,7 @@ describe('AutoTitle', () => {
   it.effect('keeps the name of a tab an org plugin owns', () =>
     Effect.gen(function* () {
       const harness = yield* started({
-        workspace: workspaceWithTab(RUN, 'brave-otter', 'dia-org'),
+        workspace: workspaceWithTab(RUN, 'brave-otter', 'dia-creator'),
         answer: answering('Fix the login bug')
       })
 
