@@ -30,7 +30,7 @@ Chosen option: "Delete `plugins/dia-org` and `plugins/dia-issues`", because neit
 * Plugins that `dia-org` composed but that other plugins also use stay: `dia-agent-definitions`, `dia-run-queue`, `dia-runs`, `dia-inbox`, `dia-run-messaging`, `dia-tools`, `dia-worktrees`.
 * The tab owner marker and `SidebarSectionsSlot` (ADR-0081) stay; `dia-creator` uses the owner marker.
 * Data the two plugins wrote under the user data directory stays on disk. dia does not read or delete it.
-* `docs/prds/org.md`, `docs/plans/2026-10-28-org.md`, `docs/glossary.md` and the org-only design docs are deleted. Git history keeps them.
+* `docs/prds/org.md`, `docs/plans/2026-10-28-org.md` and the org-only design docs are deleted. Git history keeps them. `docs/glossary.md` keeps its terms that are not about the org or issues.
 * ADR-0033, ADR-0034, ADR-0035, ADR-0036, ADR-0053, ADR-0054, ADR-0064, ADR-0071, ADR-0076 and ADR-0080 are superseded by this ADR. ADR-0069, ADR-0072, ADR-0073 and ADR-0081 are amended: their parts about the org and issues no longer apply, and their other parts stay.
 
 ### Consequences
