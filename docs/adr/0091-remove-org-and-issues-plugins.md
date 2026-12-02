@@ -38,6 +38,7 @@ Chosen option: "Delete `plugins/dia-org` and `plugins/dia-issues`", because neit
 * Good, because plugin API changes no longer have to update the org or issues code and tests.
 * Good, because the sidebar shows threads and pages that threads use, without Org, Assistant or Issues pages.
 * Bad, because tabs that `dia-org` owned stay hidden: the thread list leaves out owned tabs (ADR-0081), and no plugin lists them now.
+* Bad, because `dia-runs` `recover` still resumes a stored `dia-org` run whose status is `running` and that has a session id, in a tab no plugin lists. A run stored without a session id is marked interrupted instead.
 * Bad, because bringing the org back means restoring it from git history and updating it to the plugin API of that time.
 
 ## Pros and Cons of the Options
