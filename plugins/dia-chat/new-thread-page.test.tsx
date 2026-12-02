@@ -112,7 +112,7 @@ const assistant = (send: ThreadTargetEntry['send']): ListEntry<ThreadTargetEntry
   label: 'Assistant',
   icon: SparklesIcon,
   send,
-  key: { plugin: 'dia-org', id: 'assistant' }
+  key: { plugin: 'sample-plugin', id: 'assistant' }
 })
 
 let createTab: ReturnType<typeof vi.fn>
@@ -252,7 +252,11 @@ describe('NewThreadPage for a project', () => {
 })
 
 describe('NewThreadPage for a plugin target', () => {
-  const target: ThreadTarget = { _tag: 'PluginThreadTarget', plugin: 'dia-org', id: 'assistant' }
+  const target: ThreadTarget = {
+    _tag: 'PluginThreadTarget',
+    plugin: 'sample-plugin',
+    id: 'assistant'
+  }
 
   it('hands the text to the target and completes the draft', async () => {
     const send = vi.fn((_text: string) => Effect.void)
@@ -271,15 +275,13 @@ describe('NewThreadPage for a plugin target', () => {
   })
 
   it("shows the target's refusal and keeps the draft", async () => {
-    state.entries = [assistant(() => Effect.fail('The Executive assistant job title is disabled.'))]
+    state.entries = [assistant(() => Effect.fail('The sample target is turned off.'))]
     state.drafts = [draftFor(target, 'Plan the release')]
     render(<NewThreadPage draftId={DRAFT} />)
 
     fireEvent.click(sendButton())
 
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'The Executive assistant job title is disabled.'
-    )
+    expect((await screen.findByRole('alert')).textContent).toBe('The sample target is turned off.')
     expect(state.completed).toEqual([])
   })
 })
@@ -314,7 +316,7 @@ describe('NewThreadPage command completion', () => {
   it('reads no commands for a plugin target', () => {
     state.entries = [assistant(() => Effect.void)]
     state.drafts = [
-      draftFor({ _tag: 'PluginThreadTarget', plugin: 'dia-org', id: 'assistant' }, '')
+      draftFor({ _tag: 'PluginThreadTarget', plugin: 'sample-plugin', id: 'assistant' }, '')
     ]
 
     render(<NewThreadPage draftId={DRAFT} />)

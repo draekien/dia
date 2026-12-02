@@ -9,7 +9,7 @@ import { appRegistry, newThreadFormAtom, workspaceAtom } from './workspace-atoms
 const PROJECT_A = ProjectId.make('00000000-0000-4000-8000-000000000001')
 const PROJECT_B = ProjectId.make('00000000-0000-4000-8000-000000000002')
 const PANE_B = '00000000-0000-4000-8000-00000000000b'
-const ASSISTANT = PluginThreadTarget.make({ plugin: 'dia-org', id: 'assistant' })
+const ASSISTANT = PluginThreadTarget.make({ plugin: 'sample-plugin', id: 'assistant' })
 
 const project = (projectId: ProjectId, directory: string) => ({
   projectId,

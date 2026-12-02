@@ -72,14 +72,14 @@ const filters = (patch: Partial<OverviewFilters>): OverviewFilters => ({ ...NO_F
 
 describe('buildOverview', () => {
   it('leaves out tabs a plugin owns', () => {
-    const owned: Tab = { ...tab(2, 'Fix the anchor'), owner: 'dia-org' }
+    const owned: Tab = { ...tab(2, 'Fix the anchor'), owner: 'other-plugin' }
     const workspace = { projects: [project(1, 'dia', [tab(1, 'mine'), owned])], visibleTab: null }
 
     expect(names(workspace, summaries())).toEqual([['dia', ['mine']]])
   })
 
   it('counts only the tabs no plugin owns', () => {
-    const owned: Tab = { ...tab(2, 'Fix the anchor'), owner: 'dia-org' }
+    const owned: Tab = { ...tab(2, 'Fix the anchor'), owner: 'other-plugin' }
     const workspace = { projects: [project(1, 'dia', [tab(1, 'mine'), owned])], visibleTab: null }
 
     expect(buildOverview(workspace, summaries(), NO_FILTERS)[0]?.total).toBe(1)
@@ -90,7 +90,7 @@ describe('buildOverview', () => {
     const workspace = {
       projects: [
         project(1, 'dia', [tab(1, 'mine')]),
-        { ...assistant, project: { ...assistant.project, owner: 'dia-org' } }
+        { ...assistant, project: { ...assistant.project, owner: 'other-plugin' } }
       ],
       visibleTab: null
     }
@@ -206,7 +206,7 @@ describe('buildOverview', () => {
   })
 
   it('lists no group for a project whose only threads are archived or plugin-owned', () => {
-    const owned: Tab = { ...tab(3, 'Fix the anchor'), owner: 'dia-org' }
+    const owned: Tab = { ...tab(3, 'Fix the anchor'), owner: 'other-plugin' }
     const closed: Workspace = {
       projects: [
         project(1, 'archived-only', [tab(1, 'old', true)]),
@@ -314,7 +314,7 @@ describe('buildMetaRows', () => {
       projects: [
         project(1, 'dia', [
           tab(1, 'mine'),
-          owned(2, 'Assistant', 'dia-org'),
+          owned(2, 'Assistant', 'other-plugin'),
           owned(3, 'Old', 'dia-creator', true)
         ])
       ],
