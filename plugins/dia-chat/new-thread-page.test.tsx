@@ -275,15 +275,13 @@ describe('NewThreadPage for a plugin target', () => {
   })
 
   it("shows the target's refusal and keeps the draft", async () => {
-    state.entries = [assistant(() => Effect.fail('The Executive assistant job title is disabled.'))]
+    state.entries = [assistant(() => Effect.fail('The sample target is turned off.'))]
     state.drafts = [draftFor(target, 'Plan the release')]
     render(<NewThreadPage draftId={DRAFT} />)
 
     fireEvent.click(sendButton())
 
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'The Executive assistant job title is disabled.'
-    )
+    expect((await screen.findByRole('alert')).textContent).toBe('The sample target is turned off.')
     expect(state.completed).toEqual([])
   })
 })
