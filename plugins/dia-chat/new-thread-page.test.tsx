@@ -112,7 +112,7 @@ const assistant = (send: ThreadTargetEntry['send']): ListEntry<ThreadTargetEntry
   label: 'Assistant',
   icon: SparklesIcon,
   send,
-  key: { plugin: 'dia-creator', id: 'assistant' }
+  key: { plugin: 'sample-plugin', id: 'assistant' }
 })
 
 let createTab: ReturnType<typeof vi.fn>
@@ -254,7 +254,7 @@ describe('NewThreadPage for a project', () => {
 describe('NewThreadPage for a plugin target', () => {
   const target: ThreadTarget = {
     _tag: 'PluginThreadTarget',
-    plugin: 'dia-creator',
+    plugin: 'sample-plugin',
     id: 'assistant'
   }
 
@@ -318,7 +318,7 @@ describe('NewThreadPage command completion', () => {
   it('reads no commands for a plugin target', () => {
     state.entries = [assistant(() => Effect.void)]
     state.drafts = [
-      draftFor({ _tag: 'PluginThreadTarget', plugin: 'dia-creator', id: 'assistant' }, '')
+      draftFor({ _tag: 'PluginThreadTarget', plugin: 'sample-plugin', id: 'assistant' }, '')
     ]
 
     render(<NewThreadPage draftId={DRAFT} />)

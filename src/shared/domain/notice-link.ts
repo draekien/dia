@@ -3,8 +3,7 @@ import { PluginName } from '../plugin/manifest'
 
 /**
  * A link a transcript notice carries (ADR-0071): a button labelled `label` that opens page `page`
- * of plugin `plugin` with `target`, which the page reads to choose what it shows (for the org
- * page, an objective id).
+ * of plugin `plugin` with `target`, which the page reads to choose what it shows.
  */
 export const NoticeLink = Schema.Struct({
   label: Schema.NonEmptyString,

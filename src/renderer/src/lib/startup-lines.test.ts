@@ -118,11 +118,11 @@ describe('describeStartup', () => {
   it('shows a waiting plugin with the service keys it waits for', () => {
     const log = logOf(
       [0, HostStarting.make({})],
-      [100, EagerPluginLoadStarted.make({ name: 'dia-creator' })],
+      [100, EagerPluginLoadStarted.make({ name: 'sample-plugin' })],
       [
         150,
         EagerPluginLoadSettled.make({
-          name: 'dia-creator',
+          name: 'sample-plugin',
           outcome: PluginWaiting.make({ missing: ['dia-runs/runs', 'dia-tools/registry'] })
         })
       ]
@@ -137,8 +137,11 @@ describe('describeStartup', () => {
   it('shows a skipped plugin without a duration', () => {
     const log = logOf(
       [0, HostStarting.make({})],
-      [100, EagerPluginLoadStarted.make({ name: 'dia-creator' })],
-      [101, EagerPluginLoadSettled.make({ name: 'dia-creator', outcome: StartupSkipped.make({}) })]
+      [100, EagerPluginLoadStarted.make({ name: 'sample-plugin' })],
+      [
+        101,
+        EagerPluginLoadSettled.make({ name: 'sample-plugin', outcome: StartupSkipped.make({}) })
+      ]
     )
 
     const skipped = describeStartup(log).lines[2]

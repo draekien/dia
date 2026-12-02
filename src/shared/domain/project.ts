@@ -42,7 +42,7 @@ export type Project = typeof Project.Type
  * listed in the project's archived list, has no worktree directory and never runs; showing it
  * shows its transcript read-only. It keeps `config.worktree`, so unarchiving it can restore the
  * worktree. A tab without `owner` is a thread, listed in the thread list; `owner` names the plugin
- * that lists the tab instead (the org lists its agents).
+ * that lists the tab instead (`dia-creator` lists its Creator threads).
  */
 export const Tab = Schema.Struct({
   name: AgentName,

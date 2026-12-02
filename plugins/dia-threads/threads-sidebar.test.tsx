@@ -451,7 +451,7 @@ const assistantPage = (tab: string | null) => ({
   icon: () => null,
   component: () => null,
   tab: Atom.make<string | null>(tab),
-  key: { plugin: 'dia-creator', id: 'assistant' }
+  key: { plugin: 'sample-plugin', id: 'assistant' }
 })
 
 describe('ThreadsSidebar page entries', () => {
@@ -482,7 +482,7 @@ describe('ThreadsSidebar sections', () => {
     component: ({ iconMode }: { readonly iconMode: boolean }) => (
       <p>{iconMode ? 'agents as dots' : 'agents as rows'}</p>
     ),
-    key: { plugin: 'dia-creator', id: 'agents' }
+    key: { plugin: 'sample-plugin', id: 'agents' }
   }
 
   it('draws each section between the pages and the Threads label', () => {

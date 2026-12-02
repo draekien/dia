@@ -2159,7 +2159,7 @@ describe('PaneWorkspace run tab requests', () => {
       worktree: null,
       projectDirectory: '/other',
       select: false,
-      owner: { plugin: 'dia-creator', ownsProject },
+      owner: { plugin: 'sample-plugin', ownsProject },
       name: AgentName.make('Assistant'),
       model: 'm',
       backend: 'dia-claude-code',
@@ -2181,7 +2181,7 @@ describe('PaneWorkspace run tab requests', () => {
       )
 
       const added = workspace.projects[1].tabs[1]
-      assert.deepStrictEqual([added.owner, added.name], ['dia-creator', 'Assistant'])
+      assert.deepStrictEqual([added.owner, added.name], ['sample-plugin', 'Assistant'])
       assert.isUndefined(workspace.projects[1].project.owner)
     })
   )
@@ -2203,7 +2203,7 @@ describe('PaneWorkspace run tab requests', () => {
         const existing = workspace.projects[1]
         assert.deepStrictEqual(
           [existing.project.owner, existing.tabs.map((t) => [t.owner, t.name])],
-          ['dia-creator', [['dia-creator', 'Assistant']]]
+          ['sample-plugin', [['sample-plugin', 'Assistant']]]
         )
       })
   )

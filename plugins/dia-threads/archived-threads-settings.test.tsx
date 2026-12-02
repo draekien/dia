@@ -70,7 +70,7 @@ beforeEach(() => {
       project(1, 'dia', [
         tab(1, 'live', false),
         tab(4, 'old-heron', true),
-        { ...tab(5, 'owned', true), owner: 'dia-creator' }
+        { ...tab(5, 'owned', true), owner: 'sample-plugin' }
       ]),
       project(2, 'skills', [tab(6, 'quiet', false)]),
       project(3, 'site', [tab(7, 'old-site', true)])

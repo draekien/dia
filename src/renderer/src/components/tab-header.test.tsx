@@ -73,7 +73,7 @@ describe('TabHeader', () => {
   })
 
   it('shows only the tab name when a plugin owns the tab’s project', () => {
-    const owned = { ...entry, project: { ...entry.project, owner: 'dia-creator' } }
+    const owned = { ...entry, project: { ...entry.project, owner: 'sample-plugin' } }
     show({ _tag: 'TabView', paneId: PANE }, { projects: [owned], visibleTab: PANE })
 
     const crumbs = screen.getByRole('navigation', { name: 'breadcrumb' })
