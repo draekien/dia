@@ -41,10 +41,10 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0030](0030-user-turns-appear-when-the-host-reports-them-sent.md) | Show a user turn in the transcript when the Host reports it sent, not when the composer submits it | accepted |
 | [0031](0031-renderer-plugins-fill-slots.md) | Renderer plugins draw the UI by filling slots: one root slot, and child slots declared by the plugin that fills it | accepted, amended by ADR-0038, ADR-0040, ADR-0057, ADR-0061 and ADR-0063 |
 | [0032](0032-background-activities-and-semver-plugin-api.md) | Plugins schedule background activities through the kernel, keep files in a data directory, and declare a semver plugin API version | accepted, amended by ADR-0078 |
-| [0033](0033-one-org-of-hired-role-agents.md) | Run one org of hired agents with roles, per-role and overall concurrency caps, and ad-hoc tabs outside the caps | accepted, amended by ADR-0053 and ADR-0064 |
-| [0034](0034-decision-path-and-decision-queue.md) | Review objective plans as a live decision path, and route everything that waits on the user through one decision queue | accepted, amended by ADR-0053, ADR-0064 and ADR-0076 |
-| [0035](0035-task-memory-and-retros.md) | Give each task a scratchpad and a transcript record, require a retro before a task completes, and let the retro write scoped long-term memory | accepted, amended by ADR-0064 and ADR-0069 |
-| [0036](0036-tiered-self-improvement.md) | Let agents change the harness through `propose_change`, applied by a risk tier the user sets per change type | accepted, amended by ADR-0064 |
+| [0033](0033-one-org-of-hired-role-agents.md) | Run one org of hired agents with roles, per-role and overall concurrency caps, and ad-hoc tabs outside the caps | superseded by ADR-0091 |
+| [0034](0034-decision-path-and-decision-queue.md) | Review objective plans as a live decision path, and route everything that waits on the user through one decision queue | superseded by ADR-0091 |
+| [0035](0035-task-memory-and-retros.md) | Give each task a scratchpad and a transcript record, require a retro before a task completes, and let the retro write scoped long-term memory | superseded by ADR-0091 |
+| [0036](0036-tiered-self-improvement.md) | Let agents change the harness through `propose_change`, applied by a risk tier the user sets per change type | superseded by ADR-0091 |
 | [0037](0037-run-the-users-claude-code-install.md) | Run the user's own Claude Code install, found by an override or on `PATH`, instead of the binary bundled with the Agent SDK | accepted |
 | [0038](0038-transparent-overlay-and-inset-sidebar-frame.md) | Draw the window controls over a transparent overlay and use the shadcn inset sidebar as the window frame | accepted; frame superseded by ADR-0039 |
 | [0039](0039-flush-window-frame.md) | Drop the inset card and make the window frame flush with 32px top rows | accepted |
@@ -61,8 +61,8 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0050](0050-host-keeps-tab-chat-state.md) | The Host keeps each tab's chat state and serves snapshots | superseded by ADR-0074 |
 | [0051](0051-session-event-store-in-host-db.md) | Store each agent's conversation as events in `host.db`, and use the Agent SDK transcript only to resume | accepted, amended by ADR-0052 and ADR-0074 |
 | [0052](0052-every-pane-event-in-the-agent-event-store.md) | Store every pane event in `agent_events` and send the renderer item updates instead of deltas | accepted, amended by ADR-0074 |
-| [0053](0053-router-role-as-the-users-assistant.md) | Take the user's requests in chat through a built-in `router` role that hands work to hired agents and never plans or does the work itself | accepted, amended by ADR-0064, ADR-0069 and ADR-0071 |
-| [0054](0054-permission-modes-for-hired-agents.md) | Run hired agents in `auto` where the model and settings allow it, otherwise in `default`, and in `bypassPermissions` only when the user opts a role or hire in | accepted |
+| [0053](0053-router-role-as-the-users-assistant.md) | Take the user's requests in chat through a built-in `router` role that hands work to hired agents and never plans or does the work itself | superseded by ADR-0091 |
+| [0054](0054-permission-modes-for-hired-agents.md) | Run hired agents in `auto` where the model and settings allow it, otherwise in `default`, and in `bypassPermissions` only when the user opts a role or hire in | superseded by ADR-0091 |
 | [0055](0055-lease-a-feature-plugin-service-for-one-operation.md) | Lease a feature plugin's service for one operation, and close a plugin only after its leases end or 30 seconds pass | accepted, amended by ADR-0060, ADR-0065 and ADR-0074 |
 | [0056](0056-run-part-of-a-plugin-while-optional-services-are-provided.md) | Run part of a plugin while optional services are provided, with `ctx.whenProvided` | accepted, amended by ADR-0060 and ADR-0065 |
 | [0057](0057-plugin-pages-and-plugin-messages.md) | Let a renderer plugin add pages, and let a plugin's renderer entry call its own host entry over one `CallPlugin` RPC | accepted, amended by ADR-0061, ADR-0068 and ADR-0074 |
@@ -71,24 +71,24 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0061](0061-list-slots.md) | List slots: a plugin declares a list it draws, and other plugins add entries to it | accepted |
 | [0062](0062-host-service-keys.md) | Type the services the Host reads by keys defined in `src/` | accepted, amended by ADR-0065, ADR-0073, ADR-0074 and ADR-0086 |
 | [0063](0063-settings-and-palette-plugins.md) | Plugins own the Settings dialog, the command palette and their entries | accepted, amended by ADR-0065 |
-| [0064](0064-job-titles-and-task-kinds.md) | Name what an agent is hired as a job title, ship seven built-in job titles, and make planning and retro kinds of task | accepted, amended by ADR-0069, ADR-0071 and ADR-0072 |
+| [0064](0064-job-titles-and-task-kinds.md) | Name what an agent is hired as a job title, ship seven built-in job titles, and make planning and retro kinds of task | superseded by ADR-0091 |
 | [0065](0065-adapter-plugins-are-ordinary-plugins.md) | Adapter plugins load, reload, unload and import under the same rules as feature plugins | accepted, amended by ADR-0074 and ADR-0086 |
 | [0066](0066-plugin-owned-fields-in-kernel-contracts.md) | A kernel contract field whose shape a plugin owns is `unknown` in the kernel | accepted |
 | [0067](0067-hired-agent-sessions-run-headless-in-the-org-plugin.md) | Hired agents' sessions run headless inside the org plugin | superseded by ADR-0074 |
 | [0068](0068-plugin-host-entries-serve-streaming-calls.md) | Plugin host entries serve streaming calls, and a subscription holds no lease | accepted |
-| [0069](0069-org-work-is-issues-with-implement-task-statuses.md) | Make org work issues with implement-task statuses, and make dia tools follow the session's permission rules | accepted, amended by ADR-0071, ADR-0072 and ADR-0075 |
+| [0069](0069-org-work-is-issues-with-implement-task-statuses.md) | Make org work issues with implement-task statuses, and make dia tools follow the session's permission rules | accepted, amended by ADR-0071, ADR-0072, ADR-0075 and ADR-0091 |
 | [0070](0070-plugins-attach-sessions-to-the-host.md) | Plugins attach the sessions they open to the Host, which shows each as a row in its project | superseded by ADR-0074 |
-| [0071](0071-executive-assistant-session.md) | Run one Executive assistant session in the org plugin, and route a direct request to one work issue | accepted, amended by ADR-0072 |
-| [0072](0072-org-composes-capability-plugins.md) | Split the org plugin into capability plugins that own registries, and make the org compose them | accepted, amended by ADR-0073 and ADR-0076 |
-| [0073](0073-worktree-ledger-and-issue-worktrees.md) | The worktrees plugin keeps a ledger of every worktree, and org issues run in their own worktree when a project opts in | accepted |
+| [0071](0071-executive-assistant-session.md) | Run one Executive assistant session in the org plugin, and route a direct request to one work issue | superseded by ADR-0091 |
+| [0072](0072-org-composes-capability-plugins.md) | Split the org plugin into capability plugins that own registries, and make the org compose them | accepted, amended by ADR-0073, ADR-0076 and ADR-0091 |
+| [0073](0073-worktree-ledger-and-issue-worktrees.md) | The worktrees plugin keeps a ledger of every worktree, and org issues run in their own worktree when a project opts in | accepted, amended by ADR-0091 |
 | [0074](0074-dia-runs-plugin-owns-every-agent-session.md) | A `dia-runs` plugin owns every agent session and a `dia-run-events` plugin owns their event log, and tabs, org and the inbox are views or drivers of runs | accepted, amended by ADR-0086 |
 | [0075](0075-dia-tools-plugin-serves-dia-tools-over-mcp.md) | A `dia-tools` plugin holds the registry of dia tools and serves it over stdio, HTTP, SSE and the in-process SDK transport | accepted, amended by ADR-0085 |
-| [0076](0076-build-the-foundation-before-org.md) | Build ten foundation capabilities as plugins before more org work, freeze the org plugin, then rewrite it on them | accepted |
+| [0076](0076-build-the-foundation-before-org.md) | Build ten foundation capabilities as plugins before more org work, freeze the org plugin, then rewrite it on them | superseded by ADR-0091 |
 | [0077](0077-first-party-plugins-are-named-dia.md) | Name every first-party plugin `dia-<name>`, and move each renamed plugin's data with a plugin data migration | accepted |
 | [0078](0078-plugin-data-migrations-and-paths-moved.md) | A plugin declares data migrations that move its data, and the Host records each move so every owner of a path reference rewrites it | accepted |
 | [0079](0079-terminals-use-lydell-node-pty.md) | Run terminals through `@lydell/node-pty`, a native module with N-API prebuilds and no install script | accepted |
-| [0080](0080-org-runs-hires-and-the-assistant-as-runs.md) | Org runs hires and the Executive assistant as runs of `dia-runs`; job titles apply only through start options and the first message | accepted, amended by ADR-0082 |
-| [0081](0081-threads-and-agents.md) | Threads are runs the user starts; org issue runs are agents in their own sidebar section, marked by a tab owner; the Assistant is a page entry for its tab and receives org notices when idle | accepted |
+| [0080](0080-org-runs-hires-and-the-assistant-as-runs.md) | Org runs hires and the Executive assistant as runs of `dia-runs`; job titles apply only through start options and the first message | superseded by ADR-0091 |
+| [0081](0081-threads-and-agents.md) | Threads are runs the user starts; org issue runs are agents in their own sidebar section, marked by a tab owner; the Assistant is a page entry for its tab and receives org notices when idle | accepted, amended by ADR-0091 |
 | [0082](0082-job-description-in-the-system-prompt.md) | A job title's job description is appended to its run's system prompt; a run can start without a first message | accepted |
 | [0083](0083-new-thread-page-and-drafts.md) | One new-thread page for every target, with drafts kept in renderer `localStorage` and plugin targets in `ThreadTargetsSlot` | accepted |
 | [0084](0084-manual-plugins-and-renderer-follows-host.md) | Plugins that stay unloaded until the user loads them, and renderer entries that follow the Host | accepted |
@@ -98,6 +98,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0088](0088-creator-mode-threads-on-a-meta-repo-worktree.md) | Creator mode threads change dia on a worktree branch of the meta repo, and the user merges them | accepted |
 | [0089](0089-startup-progress-through-main.md) | Report startup progress to the renderer through main before `HostReady`, and show it as an event stream | accepted |
 | [0090](0090-status-bar-list-slot.md) | Draw a full-width status bar from `layout.statusBar`, a list slot `dia-layout` owns; dia's own entries come from `dia-status-bar` | accepted |
+| [0091](0091-remove-org-and-issues-plugins.md) | Remove the org and issues plugins, and build threads next | accepted |
 
 ## Adding a new ADR
 

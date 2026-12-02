@@ -1,5 +1,5 @@
 ---
-status: "accepted, amended by ADR-0069, ADR-0071 and ADR-0072"
+status: "superseded by ADR-0091"
 date: 2026-11-07
 decision-makers: William Pei
 ---
