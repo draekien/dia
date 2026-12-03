@@ -690,7 +690,7 @@ function PaneChat({
     contextNeedsAttention(contextUsage, compactFailed)
       ? contextUsage
       : null
-  const activitySignature = turnProgressSignature(chat)
+  const activitySignature = useMemo(() => turnProgressSignature(chat), [chat])
 
   const { elapsedMs, idleMs, nowMs } = useElapsedClock(isLoading, activitySignature)
   const parkedForUser = summary !== undefined && awaitsUser(summary)
