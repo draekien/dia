@@ -40,7 +40,9 @@ The app run found that the model often starts subagents with `run_in_background:
 - A non-error tool result for a top-level `Agent` call whose input has `run_in_background: true` does not complete the call. The reducer keeps it pending.
 - The turn-end flush (`result`) skips that call and every pending call whose `parentToolCallId` is that call.
 - A `task_notification` whose `tool_use_id` names that call completes its subagent's pending steps with blank output, then completes the call with `output: summary` and `isError: status !== 'completed'`. A `stopped` subagent therefore reads as `Failed`; telling `Stopped` apart needs a stored field and is left out.
-- `SessionEventReducer.end()` completes every call still pending. The session calls it when the event stream ends, because the Claude Code process's background tasks end with it.
+- `SessionEventReducer.end()` completes every call still pending as an error (`Claude Code ended before this call finished.`). The session calls it when the event stream ends, because the Claude Code process's background tasks end with it.
+- A `conversation_reset` completes every pending call before its `ConversationReset`, so a later `task_notification` for a call from the cleared conversation adds no card to the new one.
+- `reducePaneChat` applies a `PaneToolCallUpdated` while the call it names (or a subagent step it names) is `running`, instead of while the pane `isLoading`. A background subagent's step input, elapsed time and progress detail then keep arriving after its turn ended; an update for a completed call is still ignored.
 
 ### `src/shared/domain/pane-chat.ts`
 
