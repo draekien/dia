@@ -448,6 +448,64 @@ describe('MessageView: failed steps', () => {
   })
 })
 
+describe('MessageView: subagent cards', () => {
+  const agentCall = {
+    type: 'tool-call',
+    toolCallId: 'agent-1',
+    name: 'Agent',
+    state: 'running',
+    input: { description: 'Explore auth flow', subagent_type: 'Explore' },
+    startedAt: 2_000
+  } as const
+  const read = {
+    type: 'tool-call',
+    toolCallId: 't1',
+    name: 'Read',
+    state: 'done',
+    input: { file_path: '/repo/a.ts' },
+    output: '',
+    startedAt: 1_000,
+    endedAt: 4_000
+  } as const
+  const liveTurn: PaneMessage = { id: 'a20', role: 'assistant', parts: [read, agentCall] }
+  const restoredTurn: PaneMessage = {
+    id: 'a21',
+    role: 'assistant',
+    parts: [
+      { ...agentCall, state: 'done', output: 'Sessions resume in store.ts.', startedAt: undefined }
+    ]
+  }
+
+  it('shows an Agent call in a live turn as a card outside the steps section', () => {
+    const { container } = render(<MessageView message={liveTurn} nowMs={44_000} />)
+
+    expect(screen.getByText('Explore auth flow').closest('details')).toBeNull()
+    expect(container.querySelector('summary')?.textContent).toBe('1 step, 3s')
+  })
+
+  it('shows an Agent call in a restored turn as a card with its result line', () => {
+    render(<MessageView message={restoredTurn} />)
+
+    expect(screen.getByText('Explore auth flow')).toBeTruthy()
+    expect(screen.getByText('Sessions resume in store.ts.')).toBeTruthy()
+  })
+
+  it('opens the subagent when its card is clicked', () => {
+    const onOpen = vi.fn()
+    render(<MessageView message={liveTurn} nowMs={44_000} subagents={{ onOpen }} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /Explore auth flow/ }))
+
+    expect(onOpen).toHaveBeenCalledWith('agent-1')
+  })
+
+  it('times a running card from subagents.nowMs', () => {
+    render(<MessageView message={liveTurn} subagents={{ nowMs: 10_000 }} />)
+
+    expect(screen.getByText('Running, 8s')).toBeTruthy()
+  })
+})
+
 describe('MessageView: notice with a link', () => {
   afterEach(() => vi.restoreAllMocks())
 
