@@ -1452,4 +1452,23 @@ describe('makeSessionEventReducer — background subagents', () => {
       'toolu_bash'
     ])
   })
+
+  it('settles a call the ended stream left open as an error', () => {
+    const reducer = launchInBackground()
+
+    const [completion] = toolCompletions(reducer.end())
+
+    expect(completion?.isError).toBe(true)
+  })
+
+  it('settles the background subagent before a conversation reset, not after it', () => {
+    const reducer = launchInBackground()
+
+    const tags = reducer
+      .step(conversationReset('00000000-0000-4000-8000-000000000002' as UUID))
+      .map((message) => message._tag)
+    const afterReset = toolCompletions(reducer.step(notification('completed', 'Done')))
+
+    expect([tags, afterReset]).toEqual([['ToolCallCompleted', 'ConversationReset'], []])
+  })
 })

@@ -587,6 +587,19 @@ const updateToolCall = (
       : part
   )
 
+const isRunningCall = (part: MessagePart | SubagentStep, toolCallId: string): boolean =>
+  part.type === 'tool-call' && part.toolCallId === toolCallId && part.state === 'running'
+
+const holdsRunningCall = (state: PaneChatState, toolCallId: string): boolean =>
+  state.messages.some((message) =>
+    message.parts.some(
+      (part) =>
+        isRunningCall(part, toolCallId) ||
+        (part.type === 'tool-call' &&
+          (part.subagentSteps ?? []).some((step) => isRunningCall(step, toolCallId)))
+    )
+  )
+
 const updateStepToolCall = (state: PaneChatState, event: PaneToolCallUpdated): PaneChatState => {
   const owner = stepOwner(state, event.toolCallId)
   if (owner === undefined) return state
@@ -836,7 +849,8 @@ const foldAttention = (
  * `PaneCompactionFailed` sets
  * `compactionFailure`, which `PaneUserMessagesSent`, `PaneConversationCompacted` and a reset clear.
  * `PaneToolCallUpdated` sets a running row's input, elapsed time or detail line (a subagent step's
- * tool call included), `PaneSessionNotice`
+ * tool call included, and a background subagent's after its turn ended) and is ignored for a call
+ * that is not running, `PaneSessionNotice`
  * appends a `notice` divider, `PaneSetupProgress` replaces `setup`, and `PaneTurnStatusChanged` sets `turnStatus`, which the next
  * `PaneUserMessagesSent` also clears. `PaneBackgroundTasksChanged` replaces `backgroundTasks`; a
  * crash and a rewind empty it, because both end the session's process and its tasks with it.
@@ -855,7 +869,7 @@ export const reducePaneChat = (
     case 'PaneAgentEvent':
       return foldAgentEvent(state, event.agentEvent, now)
     case 'PaneToolCallUpdated':
-      if (!state.isLoading) return state
+      if (!holdsRunningCall(state, event.toolCallId)) return state
       return (
         withItemMessage(state, event.toolCallId, (parts) => updateToolCall(parts, event)) ??
         updateStepToolCall(state, event)

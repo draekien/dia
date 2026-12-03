@@ -244,11 +244,13 @@ export interface SessionEventReducer {
   readonly step: (message: SDKMessage) => ReadonlyArray<OutboundMessage>
   /**
    * The protocol messages that settle every tool call still awaiting its result, a background
-   * subagent's included. Call it once, after the stream's last message, when the Claude Code
-   * process has ended.
+   * subagent's included, each as an error saying Claude Code ended first. Call it once, after the
+   * stream's last message, when the Claude Code process has ended.
    */
   readonly end: () => ReadonlyArray<OutboundMessage>
 }
+
+const ENDED_BEFORE_RESULT = 'Claude Code ended before this call finished.'
 
 interface PendingToolCall {
   readonly name: string
@@ -538,7 +540,10 @@ export const makeSessionEventReducer = (
     }
 
     if (message.type === 'conversation_reset') {
-      return [ConversationReset.make({ newSessionId: SessionId.make(message.new_conversation_id) })]
+      return [
+        ...completeWhere(() => true),
+        ConversationReset.make({ newSessionId: SessionId.make(message.new_conversation_id) })
+      ]
     }
 
     if (message.type === 'assistant') {
@@ -676,9 +681,15 @@ export const makeSessionEventReducer = (
   const step = (message: SDKMessage): ReadonlyArray<OutboundMessage> =>
     stepMessage(message).flatMap(trackTurnStatus)
 
-  const end = (): ReadonlyArray<OutboundMessage> => {
-    return completeWhere(() => true)
-  }
+  const end = (): ReadonlyArray<OutboundMessage> =>
+    [...pendingToolCalls.keys()].flatMap((toolCallId) => {
+      const message = completeToolCall(toolCallId, {
+        output: ENDED_BEFORE_RESULT,
+        isError: true,
+        sourceId: undefined
+      })
+      return message ? [message] : []
+    })
 
   return { step, end }
 }
