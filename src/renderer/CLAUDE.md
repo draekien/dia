@@ -2,7 +2,7 @@
 
 ## Design Context
 
-`PRODUCT.md` (product context) and `DESIGN.md` (design system) at the repo root apply to all UI/UX work. Read both before starting it.
+`PRODUCT.md` (product context) and `DESIGN.md` (design system) at the repo root apply to all UI/UX work. Read both before starting it. `DESIGN.md` holds only the tokens and rules; each component's section (Composer, Right panel, Subagent cards and the rest) is in `.impeccable/design-full.md`. A change to a component's visual rules edits its section there.
 
 ### Mandatory skill invocation
 
