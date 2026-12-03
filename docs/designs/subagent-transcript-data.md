@@ -219,7 +219,7 @@ The segment lists every tool-call part that is running or has `subagentSteps`, a
 | `turn-progress.test.ts` | a new text step under a running `Agent` part changes the signature | 9 |
 | `turn-progress.test.ts` | with `isLoading` true, a new step under a done `Agent` part changes the signature | 9 |
 | `reducer.test.ts` | `result` with a pending subagent call whose `Agent` call already completed (an interrupt) completes it with its parent | 2 |
-| `store.test.ts` | a parented event sequence (`Agent` start, step text, step tool start and completion, main text) appended, read back with `readHistory` and passed to `paneChatStateFromItems`, equals `reducePaneChat` over the same events, times stripped | 7 |
+| `store.test.ts` | a parented event sequence (`Agent` start, step text, step tool start and completion, `Agent` completion, main text) appended, read back with `readHistory` and passed to `paneChatStateFromItems`, equals `reducePaneChat` over the same events, times stripped | 7 |
 
 Criterion 1 and 2 are also checked in the app (Verify): a prompt that spawns a subagent; `window.dia` snapshot of the pane's chat state shows the `Agent` part with steps, and after a restart the reopened pane shows the same steps.
 

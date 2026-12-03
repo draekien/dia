@@ -27,12 +27,12 @@ The decisions apply three rules, in this order:
 | SDK message | Decision | Element | Reason |
 | --- | --- | --- | --- |
 | `system` / `init` | show: `SessionStarted` | none (binds the session id) | The command list comes from `supportedCommands()`; see `reducer.ts` |
-| `assistant` | show: `AssistantMessageReceived`, text blocks | assistant message | Thinking and tool use arrive through `stream_event` deltas; the `error` field feeds parking (#70). Enough |
+| `assistant` | main thread: `AssistantMessageReceived`, text blocks; subagent (`parent_tool_use_id` set): `SubagentContentReceived` per text or thinking block, `ToolCallStarted` and `ToolCallUpdated` (input) per `tool_use` block, each with `parentToolCallId` | assistant message; subagent step under the `Agent` tool row | Main-thread thinking and tool use arrive through `stream_event` deltas; a subagent sends no `stream_event`, so its blocks come from this message. The `error` field feeds parking (#70) for both |
 | `result` / `success` | show: `TurnCompleted` | turn end | Enough |
 | `result` / error subtypes | show: `TurnErrored` naming the subtype | `error` row | Done in #65 |
-| `user`, string or image content | show: `CheckpointAvailable` | rewind control | Enough. Replays arrive on the same branch because dia passes `replay-user-messages` |
-| `user`, content blocks | show: `ToolCallCompleted` per `tool_result` | tool row | Enough |
-| `stream_event` | show: `ToolCallStarted`, `AssistantTextDelta`, `AssistantThinkingDelta`, `ToolCallUpdated` (input) | streaming text, thinking, tool row | Enough |
+| `user`, string or image content | main thread: `CheckpointAvailable`; subagent: nothing | rewind control | Replays arrive on the same branch because dia passes `replay-user-messages`. A subagent's prompt is already the `Agent` call's `input.prompt` |
+| `user`, content blocks | show: `ToolCallCompleted` per `tool_result`, with `parentToolCallId` for a subagent's call | tool row; subagent step | Enough |
+| `stream_event` | main thread: `ToolCallStarted`, `AssistantTextDelta`, `AssistantThinkingDelta`, `ToolCallUpdated` (input); subagent: nothing | streaming text, thinking, tool row | Enough |
 | `system` / `commands_changed` | show: `SlashCommandsAvailable` | `/` menu | Enough |
 | `system` / `compact_boundary` | show: `ConversationCompacted` | compaction divider | Enough |
 | `conversation_reset` | show: `ConversationReset` | cleared transcript | Enough |
@@ -50,7 +50,7 @@ The decisions apply three rules, in this order:
 | `system` / `thinking_tokens` | show: `TurnStatusChanged` (`Thinking · ~1.2k tokens`) | activity line |
 | `system` / `permission_denied` | show: `ToolCallUpdated` detail (`Denied: …`) | tool row |
 | `system` / `informational` | show when not `info` and not tied to a tool: `SessionNotice` | divider |
-| `tool_progress` | show for the main thread: `ToolCallUpdated` elapsed time | tool row |
+| `tool_progress` | show: `ToolCallUpdated` elapsed time, for a subagent's call too | tool row; subagent step |
 | `rate_limit_event` | show on entering `allowed_warning`: `SessionNotice`; rejected → parks the turn (#70) | divider, parked state |
 
 ### Decided here (19 rows)
