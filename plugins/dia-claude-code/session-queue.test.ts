@@ -875,3 +875,54 @@ describe('attachments', () => {
     })
   )
 })
+
+describe('background subagent', () => {
+  const AGENT_CALL = 'toolu_agent'
+
+  const streamEvent = (event: Record<string, unknown>) =>
+    ({ type: 'stream_event', parent_tool_use_id: null, event }) as unknown as SDKMessage
+
+  const launchInBackground: ReadonlyArray<SDKMessage> = [
+    streamEvent({
+      type: 'content_block_start',
+      index: 0,
+      content_block: { type: 'tool_use', id: AGENT_CALL, name: 'Agent', input: {} }
+    }),
+    streamEvent({
+      type: 'content_block_delta',
+      index: 0,
+      delta: {
+        type: 'input_json_delta',
+        partial_json: '{"description":"Wait and echo","run_in_background":true}'
+      }
+    }),
+    streamEvent({ type: 'content_block_stop', index: 0 }),
+    {
+      type: 'user',
+      parent_tool_use_id: null,
+      message: {
+        role: 'user',
+        content: [{ type: 'tool_result', tool_use_id: AGENT_CALL, content: 'Launched.' }]
+      }
+    } as unknown as SDKMessage
+  ]
+
+  const agentCompletions = (emitted: ReadonlyArray<OutboundMessage>) =>
+    emitted.filter(
+      (message) => message._tag === 'ToolCallCompleted' && message.toolCallId === AGENT_CALL
+    )
+
+  it.effect('settles a background subagent’s call when the Claude Code process ends', () =>
+    Effect.gen(function* () {
+      const { session, emitted, query, endTurn } = yield* open
+      for (const message of launchInBackground) query.emit(message)
+      yield* endTurn()
+      const afterTurn = agentCompletions(emitted).length
+
+      query.fail(new Error('socket closed'))
+      yield* session.ended
+
+      assert.deepStrictEqual([afterTurn, agentCompletions(emitted).length], [0, 1])
+    })
+  )
+})

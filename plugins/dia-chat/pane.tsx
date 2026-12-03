@@ -115,6 +115,7 @@ import { PlanReviewCard } from './plan-review-card'
 import { QueuedMessages } from './queued-messages'
 import { RewindAction, type RewindActionProps } from './rewind-action'
 import { type LiveSteps, StepsSection } from './steps-section'
+import { anySubagentRunning } from './subagents'
 import { approximateTokens, exactTokens } from './token-count'
 import { ToolCallLabel } from './tool-call-label'
 import { PartView, type SubagentCardsProps } from './transcript-parts'
@@ -603,8 +604,9 @@ function PaneChat({
     liveSection(turnBlocks(runningTurn.parts)) !== undefined
   const { shown: shownSubagent, show: showSubagent } = useShownSubagent(paneId)
   const subagentPanelShows = useRightPanelShows(paneId, SUBAGENTS_PANEL)
+  const subagentClock = useElapsedClock(anySubagentRunning(chat), '')
   const subagents: SubagentCardsProps = {
-    nowMs,
+    nowMs: subagentClock.nowMs,
     shown: subagentPanelShows ? shownSubagent : undefined,
     onOpen: showSubagent
   }

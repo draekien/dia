@@ -1329,3 +1329,127 @@ describe('makeSessionEventReducer — subagent messages', () => {
     ])
   })
 })
+
+describe('makeSessionEventReducer — background subagents', () => {
+  const AGENT_CALL = 'toolu_agent'
+  const LAUNCHED = 'Async agent launched successfully.'
+  const turnEnd = sdkMessage({ type: 'result', subtype: 'success', is_error: false })
+
+  const startAgent = (input: Record<string, unknown>) => {
+    const reducer = makeSessionEventReducer(Option.none())
+    reducer.step(toolUseStart(0, AGENT_CALL, 'Agent'))
+    reducer.step(inputJsonDelta(0, JSON.stringify(input)))
+    reducer.step(blockStop(0))
+    return reducer
+  }
+
+  const launchInBackground = () => {
+    const reducer = startAgent({ description: 'Wait and echo', run_in_background: true })
+    reducer.step(userMessage(toolResult(AGENT_CALL, { content: LAUNCHED })))
+    return reducer
+  }
+
+  const subagentToolUse = (id: string) =>
+    ({
+      ...assistantMessage([{ type: 'tool_use', id, name: 'Bash', input: { command: 'sleep 7' } }]),
+      parent_tool_use_id: AGENT_CALL
+    }) as SDKMessage
+
+  const notification = (status: string, summary: string) =>
+    system('task_notification', {
+      task_id: 'task_1',
+      tool_use_id: AGENT_CALL,
+      status,
+      output_file: 'out.txt',
+      summary
+    })
+
+  it('keeps the Agent call running past its launch result and the turn’s end', () => {
+    const reducer = launchInBackground()
+
+    expect(toolCompletions(reducer.step(turnEnd))).toEqual([])
+  })
+
+  it('keeps a step of the background subagent running past the turn’s end', () => {
+    const reducer = launchInBackground()
+    reducer.step(subagentToolUse('toolu_bash'))
+
+    expect(toolCompletions(reducer.step(turnEnd))).toEqual([])
+  })
+
+  it('settles the Agent call with the summary of the notification naming it', () => {
+    const reducer = launchInBackground()
+    reducer.step(turnEnd)
+
+    expect(
+      toolCompletions(reducer.step(notification('completed', 'It printed finished.')))
+    ).toEqual([
+      {
+        _tag: 'ToolCallCompleted',
+        toolCallId: AGENT_CALL,
+        toolName: 'Agent',
+        input: { description: 'Wait and echo', run_in_background: true },
+        output: 'It printed finished.',
+        isError: false
+      }
+    ])
+  })
+
+  it.each(['failed', 'stopped'])(
+    'settles it as an error when the notification says %s',
+    (status) => {
+      const reducer = launchInBackground()
+
+      const [completion] = toolCompletions(reducer.step(notification(status, 'Agent crashed')))
+
+      expect([completion?.output, completion?.isError]).toEqual(['Agent crashed', true])
+    }
+  )
+
+  it('settles the subagent’s open steps before the Agent call', () => {
+    const reducer = launchInBackground()
+    reducer.step(subagentToolUse('toolu_bash'))
+
+    const settled = toolCompletions(reducer.step(notification('completed', 'Done')))
+
+    expect(settled.map((completion) => completion.toolCallId)).toEqual(['toolu_bash', AGENT_CALL])
+  })
+
+  it('settles it only once when a second notification names it', () => {
+    const reducer = launchInBackground()
+    reducer.step(notification('completed', 'Done'))
+
+    expect(toolCompletions(reducer.step(notification('completed', 'Done again')))).toEqual([])
+  })
+
+  it('completes an Agent call without run_in_background on its tool result', () => {
+    const reducer = startAgent({ description: 'Inspect the repo' })
+
+    const emitted = reducer.step(userMessage(toolResult(AGENT_CALL, { content: 'Two commits.' })))
+
+    expect(toolCompletions(emitted).map((completion) => completion.output)).toEqual([
+      'Two commits.'
+    ])
+  })
+
+  it('completes a background Agent call whose launch failed on its tool result', () => {
+    const reducer = startAgent({ description: 'Wait and echo', run_in_background: true })
+
+    const emitted = reducer.step(
+      userMessage(toolResult(AGENT_CALL, { content: 'Too many agents', isError: true }))
+    )
+
+    expect(toolCompletions(emitted).map((completion) => completion.isError)).toEqual([true])
+  })
+
+  it('settles every open call, the background subagent’s included, when the stream ends', () => {
+    const reducer = launchInBackground()
+    reducer.step(subagentToolUse('toolu_bash'))
+    reducer.step(turnEnd)
+
+    expect(toolCompletions(reducer.end()).map((completion) => completion.toolCallId)).toEqual([
+      AGENT_CALL,
+      'toolu_bash'
+    ])
+  })
+})
