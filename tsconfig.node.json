@@ -42,7 +42,6 @@
     "plugins/dia-chat/composer-settings.ts",
     "plugins/dia-chat/use-composer-attachments.ts",
     "plugins/dia-chat/use-pane-chat.ts",
-    "plugins/dia-chat/shown-subagent.ts",
     "plugins/dia-chat/subagents.ts"
   ]
 }

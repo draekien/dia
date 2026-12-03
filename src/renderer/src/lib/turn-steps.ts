@@ -63,19 +63,16 @@ const withFollowedAt = (blocks: ReadonlyArray<TurnBlock>): ReadonlyArray<TurnBlo
 export const turnBlocks = (parts: ReadonlyArray<MessagePart>): ReadonlyArray<TurnBlock> =>
   withFollowedAt(groupSteps(parts.filter(isShown)))
 
-/** Whether `parts` hold any step, so that {@link turnBlocks} lays out at least one section. */
-export const hasSteps = (parts: ReadonlyArray<MessagePart>): boolean =>
-  parts.some((part) => isStep(part) && isShown(part))
-
 /**
  * The section that shows a running turn's activity among `blocks`: the last section, unless a
  * subagent call follows it, in which case the activity shows under the turn instead. `undefined`
  * when there is no such section.
  */
 export const liveSection = (blocks: ReadonlyArray<TurnBlock>): StepsSection | undefined => {
-  for (const block of [...blocks].reverse()) {
-    if (block.type === 'tool-call') return undefined
-    if (block.type === 'steps') return block
+  for (let index = blocks.length - 1; index >= 0; index--) {
+    const block = blocks[index]
+    if (block === undefined || block.type === 'text') continue
+    return block.type === 'steps' ? block : undefined
   }
   return undefined
 }

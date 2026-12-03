@@ -57,13 +57,13 @@ export const liveSection = (blocks: ReadonlyArray<TurnBlock>): StepsSection | un
 
 - `isStep` becomes `(part): part is StepPart => part.type !== 'text' && !isSubagentCall(part)`.
 - `groupSteps` tests `isSubagentCall(part)` first: it ends the current run and pushes the call as its own block.
-- `hasSteps` counts a subagent call as not a step. It stays exported; `pane.tsx` no longer calls it.
+- `hasSteps` is deleted: `liveSection` replaces its one caller in `pane.tsx`.
 - `StepPart`, `StepsSection` and `sectionDurationMs` do not change.
 - `liveSection` is re-exported from `plugin-api.ts` next to `turnBlocks`.
 
 ### `plugins/dia-chat/tool-call-label.tsx` (new, moved from `pane.tsx`)
 
-`dirName`, `toolInputSummary`, `formatToolOutput` and `ToolCallLabel` move here unchanged, each exported with a JSDoc. `pane.tsx` re-exports `dirName`, `toolInputSummary` and `formatToolOutput`, which it exports today. `subagent-card.tsx` imports `ToolCallLabel` from this module.
+`dirName`, `toolInputSummary`, `formatToolOutput` and `ToolCallLabel` move here unchanged, each exported with a JSDoc. `pane.test.tsx` imports `dirName` from this module. `subagent-card.tsx` imports `ToolCallLabel` from this module.
 
 ### `plugins/dia-chat/transcript-parts.tsx` (new, moved from `pane.tsx`)
 
@@ -144,7 +144,7 @@ Rules:
 - `line`: while running, from the last step: a tool call gives `action`, thinking gives `thinking`, text gives `text` with its first non-blank line (`undefined` when blank); `undefined` when there is no step; when failed, `failure` with `Failed: <first non-blank line of output>`, or `Failed` when `output` is blank; when done, `result` with the first non-blank line of `output`, `undefined` when blank.
 - `subagentFacts`: the status word (`Running`, `Failed`, none for `done`), then `<n> tool` or `<n> tools` when `n > 0`, then `formatElapsed(elapsedMs)` when known, joined by `, `.
 
-### `plugins/dia-chat/shown-subagent.ts` (new)
+### `plugins/dia-chat/hooks/use-shown-subagent.ts` (new)
 
 ```ts
 /** The Subagents panel's id in the chat plugin's `PanelsSlot` list. */

@@ -15,28 +15,27 @@ import {
 import type { PaneId } from '@shared/domain/pane'
 import { ChevronLeft } from 'lucide-react'
 import { useId } from 'react'
+import { useShownSubagent } from './hooks/use-shown-subagent'
 import { Markdown } from './markdown'
-import { useShownSubagent } from './shown-subagent'
-import { anySubagentRunning, type Subagent, type SubagentStatus, subagentsIn } from './subagents'
+import {
+  anySubagentRunning,
+  SUBAGENT_STATUS_NAME,
+  type Subagent,
+  type SubagentStatus,
+  subagentsIn,
+  toolNoun
+} from './subagents'
 import { PartView } from './transcript-parts'
 import { useElapsedClock } from './use-elapsed-clock'
 import { usePaneChat } from './use-pane-chat'
 
 const STATUS_FILL = { running: 'half', failed: 'full', done: 'full' } as const
 
-const STATUS_NAME: Record<SubagentStatus, string> = {
-  running: 'Running',
-  failed: 'Failed',
-  done: 'Done'
-}
-
-const toolsLabel = (count: number): string => (count === 1 ? 'tool' : 'tools')
-
 function SubagentStatusView({ status }: { readonly status: SubagentStatus }): React.JSX.Element {
   return (
     <Status>
       <StatusMedia fill={STATUS_FILL[status]} />
-      <StatusName className="text-foreground">{STATUS_NAME[status]}</StatusName>
+      <StatusName className="text-foreground">{SUBAGENT_STATUS_NAME[status]}</StatusName>
     </Status>
   )
 }
@@ -88,7 +87,7 @@ function SubagentList({
               </ListRowFact>
               <ListRowFact className="text-xs text-muted-foreground">
                 <Figure value={subagent.toolCount} />
-                <span className="ps-1">{toolsLabel(subagent.toolCount)}</span>
+                <span className="ps-1">{toolNoun(subagent.toolCount)}</span>
               </ListRowFact>
               <ListRowFact className="text-xs text-muted-foreground tabular-nums">
                 {subagent.elapsedMs === undefined ? '' : formatElapsed(subagent.elapsedMs)}
@@ -123,7 +122,7 @@ function SubagentDetail({
             <span className="font-mono">{subagent.subagentType}</span>
           )}
           <span className="ms-auto tabular-nums">
-            {subagent.toolCount} {toolsLabel(subagent.toolCount)}
+            {subagent.toolCount} {toolNoun(subagent.toolCount)}
             {subagent.elapsedMs === undefined ? '' : `, ${formatElapsed(subagent.elapsedMs)}`}
           </span>
         </p>

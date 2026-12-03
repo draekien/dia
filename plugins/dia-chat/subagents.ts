@@ -123,11 +123,15 @@ export const anySubagentRunning = (state: PaneChatState): boolean =>
     message.parts.some((part) => isSubagentCall(part) && part.state === 'running')
   )
 
-const statusWord: Record<SubagentStatus, string | undefined> = {
+/** The name of each {@link SubagentStatus} as dia shows it. */
+export const SUBAGENT_STATUS_NAME: Record<SubagentStatus, string> = {
   running: 'Running',
   failed: 'Failed',
-  done: undefined
+  done: 'Done'
 }
+
+/** `tool` for a count of one, else `tools`. */
+export const toolNoun = (count: number): string => (count === 1 ? 'tool' : 'tools')
 
 /**
  * The subagent's facts as one line: its status (none when done), its tool count when it made any
@@ -135,10 +139,8 @@ const statusWord: Record<SubagentStatus, string | undefined> = {
  */
 export const subagentFacts = (subagent: Subagent): string =>
   [
-    statusWord[subagent.status],
-    subagent.toolCount === 0
-      ? undefined
-      : `${subagent.toolCount} ${subagent.toolCount === 1 ? 'tool' : 'tools'}`,
+    subagent.status === 'done' ? undefined : SUBAGENT_STATUS_NAME[subagent.status],
+    subagent.toolCount === 0 ? undefined : `${subagent.toolCount} ${toolNoun(subagent.toolCount)}`,
     subagent.elapsedMs === undefined ? undefined : formatElapsed(subagent.elapsedMs)
   ]
     .filter((fact) => fact !== undefined)

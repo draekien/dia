@@ -1,6 +1,6 @@
 import type { TextPart, ThinkingPart, ToolCallPart } from '@shared/domain/pane-chat'
 import { describe, expect, it } from 'vitest'
-import { hasSteps, liveSection, sectionDurationMs, turnBlocks } from './turn-steps'
+import { liveSection, sectionDurationMs, turnBlocks } from './turn-steps'
 
 const text = (content: string, startedAt?: number): TextPart => ({
   type: 'text',
@@ -59,7 +59,6 @@ describe('turnBlocks', () => {
     const blank: ThinkingPart = { type: 'thinking', content: '' }
     const answer = text('Done.')
     expect(turnBlocks([blank, answer])).toEqual([answer])
-    expect(hasSteps([blank, answer])).toBe(false)
   })
 })
 
@@ -86,10 +85,6 @@ describe('turnBlocks with subagent calls', () => {
     const explore = agent('a1')
     const audit = agent('a2')
     expect(turnBlocks([explore, audit])).toEqual([explore, audit])
-  })
-
-  it('does not count an Agent call as a step', () => {
-    expect(hasSteps([agent('a1'), text('Started it.')])).toBe(false)
   })
 })
 

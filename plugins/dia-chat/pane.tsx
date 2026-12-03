@@ -107,13 +107,13 @@ import { useComposerCompletion } from './composer-completion'
 import { PermissionModeSelect, ThinkingLevelSelect } from './composer-setting-selects'
 import { CONTEXT_CARD_ID } from './context-card'
 import { contextColor, contextNeedsAttention, contextPercent } from './context-meter'
+import { SUBAGENTS_PANEL, useShownSubagent } from './hooks/use-shown-subagent'
 import { Markdown } from './markdown'
 import { ModelPicker } from './model-picker'
 import { PermissionRequestCard } from './permission-request-card'
 import { PlanReviewCard } from './plan-review-card'
 import { QueuedMessages } from './queued-messages'
 import { RewindAction, type RewindActionProps } from './rewind-action'
-import { SUBAGENTS_PANEL, useShownSubagent } from './shown-subagent'
 import { type LiveSteps, StepsSection } from './steps-section'
 import { approximateTokens, exactTokens } from './token-count'
 import { ToolCallLabel } from './tool-call-label'
@@ -154,8 +154,6 @@ export const transcriptColumn = cva('mx-auto w-full', {
 })
 
 const COLUMN_MAX_PX = { narrow: 672, default: 768, wide: 1024 } as const
-
-export { dirName, formatToolOutput, toolInputSummary } from './tool-call-label'
 
 function UserPartView({ part }: { part: MessagePart }): React.ReactNode {
   if (part.type !== 'text' || part.content.trim() === '') return null

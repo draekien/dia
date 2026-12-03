@@ -3,7 +3,8 @@
 import { actions, type PaneMessage, TooltipProvider } from '@dia/renderer-plugin'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dirName, MessageView } from './pane'
+import { MessageView } from './pane'
+import { dirName } from './tool-call-label'
 
 afterEach(cleanup)
 
