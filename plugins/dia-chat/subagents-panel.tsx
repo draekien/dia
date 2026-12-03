@@ -31,11 +31,19 @@ import { usePaneChat } from './use-pane-chat'
 
 const STATUS_FILL = { running: 'half', failed: 'full', done: 'full' } as const
 
-function SubagentStatusView({ status }: { readonly status: SubagentStatus }): React.JSX.Element {
+function SubagentStatusView({
+  status,
+  muted = false
+}: {
+  readonly status: SubagentStatus
+  readonly muted?: boolean
+}): React.JSX.Element {
   return (
     <Status>
       <StatusMedia fill={STATUS_FILL[status]} />
-      <StatusName className="text-foreground">{SUBAGENT_STATUS_NAME[status]}</StatusName>
+      <StatusName className={muted ? undefined : 'text-foreground'}>
+        {SUBAGENT_STATUS_NAME[status]}
+      </StatusName>
     </Status>
   )
 }
@@ -117,7 +125,7 @@ function SubagentDetail({
         </Button>
         <h2 className="text-balance font-medium text-sm">{subagent.description}</h2>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs">
-          <SubagentStatusView status={subagent.status} />
+          <SubagentStatusView status={subagent.status} muted />
           {subagent.subagentType !== undefined && (
             <span className="font-mono">{subagent.subagentType}</span>
           )}
