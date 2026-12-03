@@ -604,7 +604,8 @@ function PaneChat({
     liveSection(turnBlocks(runningTurn.parts)) !== undefined
   const { shown: shownSubagent, show: showSubagent } = useShownSubagent(paneId)
   const subagentPanelShows = useRightPanelShows(paneId, SUBAGENTS_PANEL)
-  const subagentClock = useElapsedClock(anySubagentRunning(chat), '')
+  const subagentRunning = useMemo(() => anySubagentRunning(chat), [chat])
+  const subagentClock = useElapsedClock(subagentRunning, '')
   const subagents: SubagentCardsProps = {
     nowMs: subagentClock.nowMs,
     shown: subagentPanelShows ? shownSubagent : undefined,

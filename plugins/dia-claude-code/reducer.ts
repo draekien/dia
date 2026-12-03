@@ -250,6 +250,13 @@ export interface SessionEventReducer {
   readonly end: () => ReadonlyArray<OutboundMessage>
 }
 
+interface PendingToolCall {
+  readonly name: string
+  readonly input: Record<string, unknown>
+  readonly parentToolCallId?: string
+  background?: true
+}
+
 /**
  * Builds a fresh {@link SessionEventReducer}. Each instance is single-use and
  * stateful: it accumulates streaming tool input and remembers which tool calls
@@ -279,11 +286,7 @@ export const makeSessionEventReducer = (
 ): SessionEventReducer => {
   const toolCallsByBlockIndex = new Map<number, { id: string; name: string }>()
   const partialJsonByBlockIndex = new Map<number, string>()
-  const pendingToolCalls = new Map<
-    string,
-    { name: string; input: Record<string, unknown>; parentToolCallId?: string }
-  >()
-  const backgroundAgentCalls = new Set<string>()
+  const pendingToolCalls = new Map<string, PendingToolCall>()
   let lastAssistantUuid = Option.getOrUndefined(continuesFrom)
   let lastRateLimitStatus: string | undefined
   let lastRejectedResetsAt: number | null = null
@@ -335,10 +338,12 @@ export const makeSessionEventReducer = (
   }
 
   const runsInBackground = (toolCallId: string): boolean => {
-    const parentToolCallId = pendingToolCalls.get(toolCallId)?.parentToolCallId
+    const pending = pendingToolCalls.get(toolCallId)
+    const parentToolCallId = pending?.parentToolCallId
     return (
-      backgroundAgentCalls.has(toolCallId) ||
-      (parentToolCallId !== undefined && backgroundAgentCalls.has(parentToolCallId))
+      pending?.background === true ||
+      (parentToolCallId !== undefined &&
+        pendingToolCalls.get(parentToolCallId)?.background === true)
     )
   }
 
@@ -351,15 +356,10 @@ export const makeSessionEventReducer = (
   const flushPendingToolCalls = (): OutboundMessage[] =>
     completeWhere((toolCallId) => !runsInBackground(toolCallId))
 
-  const launchesBackgroundAgent = (toolCallId: string, isError: boolean): boolean => {
-    const pending = pendingToolCalls.get(toolCallId)
-    return (
-      !isError &&
-      pending?.name === 'Agent' &&
-      pending.parentToolCallId === undefined &&
-      pending.input.run_in_background === true
-    )
-  }
+  const launchesBackgroundAgent = (pending: PendingToolCall): boolean =>
+    pending?.name === 'Agent' &&
+    pending.parentToolCallId === undefined &&
+    pending.input.run_in_background === true
 
   const settleBackgroundAgent = (
     toolCallId: string,
@@ -368,7 +368,6 @@ export const makeSessionEventReducer = (
     const steps = completeWhere(
       (pendingId) => pendingToolCalls.get(pendingId)?.parentToolCallId === toolCallId
     )
-    backgroundAgentCalls.delete(toolCallId)
     const agent = completeToolCall(toolCallId, {
       output: notification.summary,
       isError: notification.status !== 'completed',
@@ -488,7 +487,10 @@ export const makeSessionEventReducer = (
               })
             ]
       case 'task_notification':
-        if (message.tool_use_id !== undefined && backgroundAgentCalls.has(message.tool_use_id)) {
+        if (
+          message.tool_use_id !== undefined &&
+          pendingToolCalls.get(message.tool_use_id)?.background === true
+        ) {
           return settleBackgroundAgent(message.tool_use_id, message)
         }
         return message.tool_use_id === undefined || message.status !== 'failed'
@@ -605,8 +607,9 @@ export const makeSessionEventReducer = (
       for (const block of content) {
         if (block.type !== 'tool_result') continue
         const isError = block.is_error ?? false
-        if (launchesBackgroundAgent(block.tool_use_id, isError)) {
-          backgroundAgentCalls.add(block.tool_use_id)
+        const pending = pendingToolCalls.get(block.tool_use_id)
+        if (!isError && pending !== undefined && launchesBackgroundAgent(pending)) {
+          pending.background = true
           continue
         }
         const completion = completeToolCall(block.tool_use_id, {
@@ -674,7 +677,6 @@ export const makeSessionEventReducer = (
     stepMessage(message).flatMap(trackTurnStatus)
 
   const end = (): ReadonlyArray<OutboundMessage> => {
-    backgroundAgentCalls.clear()
     return completeWhere(() => true)
   }
 
