@@ -48,7 +48,7 @@ Run these steps at the start of every run, and after `raise-pr` has uploaded the
 
 ```sh
 ROOT=$(cygpath -m ~/dia-verify)
-rm -rf "$ROOT"
+rm -rf "${ROOT:?}"
 KEY=$(printf %s "$ROOT" | sed 's/[^A-Za-z0-9]/-/g')   # C--Users-<user>-dia-verify
 rm -rf ~/.claude/projects/"$KEY" ~/.claude/projects/"$KEY"-*
 ```
@@ -107,7 +107,7 @@ If `--build` is given, use it. Otherwise pick from the table; when both rows or 
    ```sh
    W=$(cygpath -m "$APPDATA/dia-dev/plugins/dia-worktrees/trees")
    for name in $(command ls "$W" 2>/dev/null | grep -vxFf "$ROOT/worktrees-before.txt"); do
-     rm -rf "$W/$name" ~/.claude/projects/"$(printf %s "$W/$name" | sed 's/[^A-Za-z0-9]/-/g')"
+     rm -rf "${W:?}/${name:?}" ~/.claude/projects/"$(printf %s "$W/$name" | sed 's/[^A-Za-z0-9]/-/g')"
    done
    ```
 
@@ -130,13 +130,14 @@ The `$ROOT/profile` profile needs no backup; its worktrees are under `$ROOT/prof
 Call `window.dia` through the script. Register listeners on `window` first, act, then read what they collected:
 
 ```sh
-node scripts/cdp-eval.mjs --port 9333 "window.__events = []; window.dia.onMessageAppended((...args) => window.__events.push(args)); true"
-node scripts/cdp-eval.mjs --port 9333 "window.dia.createPane('00000000-0000-0000-0000-000000000001', '$ROOT/fixture', 'claude-sonnet-5', 'off', 'default', false)"
-node scripts/cdp-eval.mjs --port 9333 "{ const box = document.querySelector('textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'Reply with the word ready'); box.dispatchEvent(new Event('input', { bubbles: true })); setTimeout(() => document.querySelector('button[aria-label=\"Send\"]').click(), 100); true }"
-node scripts/cdp-eval.mjs --port 9333 "window.__events.length"
+node scripts/cdp-eval.mjs --port 9333 "window.__frames = []; window.dia.onPaneEvent((frame) => window.__frames.push(frame)); true"
+node scripts/cdp-eval.mjs --port 9333 "window.dia.registerProject('20000000-0000-4000-8000-000000000001', '$ROOT/fixture')"
+node scripts/cdp-eval.mjs --port 9333 "window.dia.createTab({ projectId: '20000000-0000-4000-8000-000000000001', paneId: '30000000-0000-4000-8000-000000000001', name: null, model: 'claude-sonnet-5', backend: 'dia-claude-code', thinkingLevel: 'off', permissionMode: 'auto', worktree: null, firstMessage: null }); true"
+node scripts/cdp-eval.mjs --port 9333 "{ const box = document.querySelector('textarea[aria-label=\"Message dia\"]'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'Reply with the word ready'); box.dispatchEvent(new Event('input', { bubbles: true })); setTimeout(() => document.querySelector('button[aria-label=\"Send\"]').click(), 100); true }"
+node scripts/cdp-eval.mjs --port 9333 "window.dia.getPaneChat('30000000-0000-4000-8000-000000000001').then((snapshot) => JSON.stringify(snapshot.state.messages))"
 ```
 
-The pane id `00000000-0000-0000-0000-000000000001` is the initial pane only with `host.db` and `workspace.json` moved away (dev) or on a fresh scratch profile (packaged). The third command sends the prompt through the composer: it fills the `textarea` and clicks the action button, whose accessible name is `Send` while no turn runs (`Queue` or `Steer now` during a turn, `Stop` when the composer is empty). The click returns before the turn ends: re-read the collected value until it reaches the expected state, up to a stated limit such as 60 s, and record a timeout as a failed observation. `--timeout-ms` does not bound the expression itself.
+`createTab` opens the tab and makes it visible; it returns nothing, so do not chain `.then` on it. `permissionMode: 'auto'` lets the session's classifier approve safe `Bash` commands without a permission prompt. Each `__frames` entry is `{ _tag: 'PaneEvent', paneId, seq, event }`, where `event` is a `PaneStreamEvent` such as `PaneAgentEvent` or `PaneToolCallUpdated`. `getPaneChat(paneId)` returns `{ state, seq }`, the Host's `PaneChatState` for the pane; read it before and after a restart to compare what a reopened pane shows with what the live pane showed. The fourth command sends the prompt through the composer: it fills the `textarea` and clicks the action button, whose accessible name is `Send` while no turn runs (`Queue` or `Steer now` during a turn, `Stop` when the composer is empty). The click returns before the turn ends: re-read the collected value until it reaches the expected state, up to a stated limit such as 60 s, and record a timeout as a failed observation. `--timeout-ms` does not bound the expression itself.
 
 Read `src/preload` for the current `window.dia` surface rather than guessing a method's arguments. Open every pane and project at `$ROOT/fixture`, never at this repo or another directory: a `claude` session in any other directory adds a folder to `~/.claude/projects` that "Clean up" does not delete.
 
@@ -166,4 +167,6 @@ Return this to the caller (or to the user when run on its own):
 - **`kill $!` does not stop the app.** Electron's main, renderer, GPU and Host processes outlive the shell job. Find the main process by its command line (this run's `--remote-debugging-port` or scratch path) and stop its whole tree: `taskkill //PID <pid> //T //F`. Never stop all `dia.exe` or `electron.exe` processes, which ends the user's own dia window.
 - **`electron .` runs the last build.** Rebuild after every source change, or the run proves the old code.
 - **A criterion that needs the model to call one specific tool may not be reachable.** The model can ask its own question before calling the tool, and a prompt that tells it to skip confirmation can be blocked by the session's permission classifier. A dia tool call goes through the session's `canUseTool` like any other tool (`plugins/dia-claude-code/session.ts`); cite `plugins/dia-claude-code/session.test.ts` and `plugins/dia-claude-code/tool-server.test.ts` for that behaviour in the proof record instead of driving the model.
+- **Claude Code blocks a foreground `sleep 45 && echo done`.** The tool result is `<tool_use_error>Blocked: sleep 45 followed by: echo done. To wait for a condition, use Monitor…`, and the model then reruns the command with `run_in_background: true`, so the tool call ends at once. `sleep 7` and `sleep 8` ran. For a tool call that must run for tens of seconds, ask for a loop of short sleeps in one foreground command: `for i in 1 2 3 4 5 6; do sleep 7; done; echo looped`.
+- **Guard every variable in an `rm` target with `${VAR:?}`.** Claude Code refuses an `rm` whose target is a bare expansion such as `"$P/$f"`, because an empty variable would make it a top-level path, and it refuses the whole command line with it, including a `taskkill` earlier in the same line. Write `rm -f "${P:?}/${f:?}"`.
 - **A sub-agent the model starts with `run_in_background` ends the turn at once.** A criterion about a turn that stays busy while sub-agents run (stall detection, activity line) is not reached. Say in the prompt that each `Agent` call uses `run_in_background: false`, so the turn waits for them.
