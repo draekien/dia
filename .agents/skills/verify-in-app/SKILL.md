@@ -26,20 +26,20 @@ ROOT=$(cygpath -m ~/dia-verify)   # C:/Users/<user>/dia-verify
 | `$ROOT/fixture/` | the throwaway git repo that every pane opens |
 | `$ROOT/media/` | screenshots, recordings and `app.log` |
 | `$ROOT/profile-backup/` | the dev profile backup; it exists only while a dev run has not restored the profile |
-| `$ROOT/worktrees-before.txt` | the names in `%APPDATA%/dia-dev/worktrees` when the run started |
+| `$ROOT/worktrees-before.txt` | the names in `%APPDATA%/dia-dev/plugins/dia-worktrees/trees` when the run started |
 | `$ROOT/build/` | `electron-builder` output (packaged build) |
 | `$ROOT/profile/` | the `--user-data-dir` profile (packaged build) |
 
 Start every run with these steps:
 
-1. If `$ROOT/profile-backup/` exists, an earlier dev run did not restore the profile. Restore it as in "Run a dev build", step 4, before anything else.
+1. If `$ROOT/profile-backup/` exists, an earlier dev run did not restore the profile. Restore it as in "Run a dev build", step 5, before anything else.
 2. Run the steps in the "Clean up" section of this skill.
 3. Create the fixture and record the existing dev worktrees:
 
    ```sh
    mkdir -p "$ROOT/media" "$ROOT/fixture"
    git -C "$ROOT/fixture" init -q && git -C "$ROOT/fixture" commit -q --allow-empty -m init
-   command ls "$APPDATA/dia-dev/worktrees" > "$ROOT/worktrees-before.txt" 2>/dev/null || true
+   command ls "$APPDATA/dia-dev/plugins/dia-worktrees/trees" > "$ROOT/worktrees-before.txt" 2>/dev/null || true
    ```
 
 ## Clean up
@@ -77,18 +77,35 @@ If `--build` is given, use it. Otherwise pick from the table; when both rows or 
 ## Run a dev build
 
 1. **Back up the profile.** A dev build reads and writes the real `%APPDATA%\dia-dev` and ignores `--user-data-dir`. Copy `host.db`, `host.db-wal`, `host.db-shm`, `workspace.json`, `workspace.imported.json` and `settings.json` to `$ROOT/profile-backup/`, and note which of them did not exist. Then delete `host.db`, `host.db-wal`, `host.db-shm` and `workspace.json` from the profile: `host.db` holds the workspace (ADR-0043), a restored workspace can hold a session id the SDK no longer has, which crashes the pane, and a `workspace.json` next to an empty `host.db` is imported on start. Without it, the initial pane `00000000-0000-0000-0000-000000000001` has status `pending`.
-2. **Build and launch.**
+
+   Also copy `window-state.json` and every plugin database (`plugins/<name>/data.db`, `data.db-wal`, `data.db-shm`), keeping their paths relative to the profile. Plugins keep runs, run events, worktrees and links in their own databases, so a run that backs up only `host.db` leaves its threads in the user's dev profile:
+
+   ```sh
+   P=$(cygpath -m "$APPDATA/dia-dev")
+   mkdir -p "$ROOT/profile-backup"
+   (cd "$P" && for f in host.db host.db-wal host.db-shm workspace.json workspace.imported.json settings.json window-state.json plugins/*/data.db plugins/*/data.db-wal plugins/*/data.db-shm; do
+     [ -e "$f" ] && cp --parents "$f" "$ROOT/profile-backup/" || echo "$f" >> "$ROOT/profile-backup/absent.txt"
+   done)
+   ```
+
+2. **Place the window.** When the user asks for the window on a given display, write `window-state.json` in the profile before launch; `src/main/window-state.ts` reads it and keeps it only if its title bar lies on a connected display. List the displays with PowerShell `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::AllScreens`. For a second display whose `Bounds` start at `X=2560`:
+
+   ```sh
+   printf '%s' '{"x":2760,"y":120,"width":1800,"height":1100,"maximized":false}' > "$P/window-state.json"
+   ```
+
+3. **Build and launch.**
 
    ```sh
    pnpm exec electron-vite build
    env -u ELECTRON_RUN_AS_NODE pnpm exec electron . --remote-debugging-port=9333 > "$ROOT/media/app.log" 2>&1 &
    ```
 
-3. **Drive and observe** — see Drive the window.
-4. **Restore the profile — also when the run fails or is abandoned.** Stop the app (see Gotchas), copy each file in `$ROOT/profile-backup/` back over the profile, and delete any profile file that had no backup. Delete each worktree the run created in `%APPDATA%/dia-dev/worktrees`, with its Claude Code project folder:
+4. **Drive and observe** — see Drive the window.
+5. **Restore the profile — also when the run fails or is abandoned.** Stop the app (see Gotchas), copy each file in `$ROOT/profile-backup/` back over the profile (`(cd "$ROOT/profile-backup" && cp --parents -f $(find . -type f ! -name absent.txt) "$P/")`), and delete each profile file listed in `absent.txt`, including a `data.db-wal` or `data.db-shm` the run created. Delete each worktree the run created in `%APPDATA%/dia-dev/plugins/dia-worktrees/trees`, with its Claude Code project folder:
 
    ```sh
-   W=$(cygpath -m "$APPDATA/dia-dev/worktrees")
+   W=$(cygpath -m "$APPDATA/dia-dev/plugins/dia-worktrees/trees")
    for name in $(command ls "$W" 2>/dev/null | grep -vxFf "$ROOT/worktrees-before.txt"); do
      rm -rf "$W/$name" ~/.claude/projects/"$(printf %s "$W/$name" | sed 's/[^A-Za-z0-9]/-/g')"
    done
@@ -96,7 +113,7 @@ If `--build` is given, use it. Otherwise pick from the table; when both rows or 
 
    When every profile file matches its backup byte for byte (`cmp`), delete `$ROOT/profile-backup/`.
 
-Completion criterion: the profile files match their backups byte for byte, `$ROOT/profile-backup/` does not exist, and `%APPDATA%/dia-dev/worktrees` holds only the names in `$ROOT/worktrees-before.txt`.
+Completion criterion: the profile files match their backups byte for byte, `$ROOT/profile-backup/` does not exist, and `%APPDATA%/dia-dev/plugins/dia-worktrees/trees` holds only the names in `$ROOT/worktrees-before.txt`.
 
 ## Run a packaged build
 
@@ -149,3 +166,4 @@ Return this to the caller (or to the user when run on its own):
 - **`kill $!` does not stop the app.** Electron's main, renderer, GPU and Host processes outlive the shell job. Find the main process by its command line (this run's `--remote-debugging-port` or scratch path) and stop its whole tree: `taskkill //PID <pid> //T //F`. Never stop all `dia.exe` or `electron.exe` processes, which ends the user's own dia window.
 - **`electron .` runs the last build.** Rebuild after every source change, or the run proves the old code.
 - **A criterion that needs the model to call one specific tool may not be reachable.** The model can ask its own question before calling the tool, and a prompt that tells it to skip confirmation can be blocked by the session's permission classifier. A dia tool call goes through the session's `canUseTool` like any other tool (`plugins/dia-claude-code/session.ts`); cite `plugins/dia-claude-code/session.test.ts` and `plugins/dia-claude-code/tool-server.test.ts` for that behaviour in the proof record instead of driving the model.
+- **A sub-agent the model starts with `run_in_background` ends the turn at once.** A criterion about a turn that stays busy while sub-agents run (stall detection, activity line) is not reached. Say in the prompt that each `Agent` call uses `run_in_background: false`, so the turn waits for them.
