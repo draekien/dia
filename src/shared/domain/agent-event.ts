@@ -2,36 +2,40 @@ import { Schema } from 'effect'
 import { JsonRecord } from './json-record'
 import { ConversationMessage, SessionId } from './pane'
 
-/** A message in an agent's conversation was created, grew while streaming, or was finalised. `itemId` names the item across its updates. */
+/** A message in an agent's conversation was created, grew while streaming, or was finalised. `itemId` names the item across its updates. `parentToolCallId` is the `Agent` tool call whose subagent produced this item; absent for the agent's own items. */
 export const MessageUpdated = Schema.TaggedStruct('MessageUpdated', {
   itemId: Schema.String,
   message: ConversationMessage,
-  streaming: Schema.Boolean
+  streaming: Schema.Boolean,
+  parentToolCallId: Schema.optional(Schema.String)
 })
 export type MessageUpdated = typeof MessageUpdated.Type
 
-/** One span of the agent's extended-thinking text was created, grew, or was finalised. `itemId` names the span across its updates. */
+/** One span of the agent's extended-thinking text was created, grew, or was finalised. `itemId` names the span across its updates. `parentToolCallId` is the `Agent` tool call whose subagent produced this item; absent for the agent's own items. */
 export const ReasoningUpdated = Schema.TaggedStruct('ReasoningUpdated', {
   itemId: Schema.String,
   text: Schema.String,
-  streaming: Schema.Boolean
+  streaming: Schema.Boolean,
+  parentToolCallId: Schema.optional(Schema.String)
 })
 export type ReasoningUpdated = typeof ReasoningUpdated.Type
 
-/** The agent began a tool call. The call's item id is `toolCallId`. */
+/** The agent began a tool call. The call's item id is `toolCallId`. `parentToolCallId` is the `Agent` tool call whose subagent produced this item; absent for the agent's own items. */
 export const ToolCallStarted = Schema.TaggedStruct('ToolCallStarted', {
   toolCallId: Schema.String,
-  toolName: Schema.String
+  toolName: Schema.String,
+  parentToolCallId: Schema.optional(Schema.String)
 })
 export type ToolCallStarted = typeof ToolCallStarted.Type
 
-/** A tool call finished, with the input it ran with, its output flattened to text, and whether it failed. */
+/** A tool call finished, with the input it ran with, its output flattened to text, and whether it failed. `parentToolCallId` is the `Agent` tool call whose subagent produced this item; absent for the agent's own items. */
 export const ToolCallCompleted = Schema.TaggedStruct('ToolCallCompleted', {
   toolCallId: Schema.String,
   toolName: Schema.String,
   input: JsonRecord,
   output: Schema.String,
-  isError: Schema.Boolean
+  isError: Schema.Boolean,
+  parentToolCallId: Schema.optional(Schema.String)
 })
 export type ToolCallCompleted = typeof ToolCallCompleted.Type
 
@@ -96,25 +100,27 @@ export const AgentEvent = Schema.Union([
 /** An event of an agent's stream; see {@link AgentEvent}. */
 export type AgentEvent = typeof AgentEvent.Type
 
-/** A message of an agent's conversation at `position`; `streaming` until its final update. */
+/** A message of an agent's conversation at `position`; `streaming` until its final update. `parentToolCallId` is the `Agent` tool call whose subagent produced this item; absent for the agent's own items. */
 export const MessageItem = Schema.TaggedStruct('MessageItem', {
   itemId: Schema.String,
   position: Schema.Int,
   streaming: Schema.Boolean,
-  message: ConversationMessage
+  message: ConversationMessage,
+  parentToolCallId: Schema.optional(Schema.String)
 })
 export type MessageItem = typeof MessageItem.Type
 
-/** A span of extended-thinking text at `position`; `streaming` until its final update. */
+/** A span of extended-thinking text at `position`; `streaming` until its final update. `parentToolCallId` is the `Agent` tool call whose subagent produced this item; absent for the agent's own items. */
 export const ReasoningItem = Schema.TaggedStruct('ReasoningItem', {
   itemId: Schema.String,
   position: Schema.Int,
   streaming: Schema.Boolean,
-  text: Schema.String
+  text: Schema.String,
+  parentToolCallId: Schema.optional(Schema.String)
 })
 export type ReasoningItem = typeof ReasoningItem.Type
 
-/** A tool call at `position`: `running` until its `ToolCallCompleted`, after which `input`, `output` and `isError` are present. */
+/** A tool call at `position`: `running` until its `ToolCallCompleted`, after which `input`, `output` and `isError` are present. `parentToolCallId` is the `Agent` tool call whose subagent produced this item; absent for the agent's own items. */
 export const ToolCallItem = Schema.TaggedStruct('ToolCallItem', {
   itemId: Schema.String,
   position: Schema.Int,
@@ -122,7 +128,8 @@ export const ToolCallItem = Schema.TaggedStruct('ToolCallItem', {
   toolName: Schema.String,
   input: Schema.optional(JsonRecord),
   output: Schema.optional(Schema.String),
-  isError: Schema.optional(Schema.Boolean)
+  isError: Schema.optional(Schema.Boolean),
+  parentToolCallId: Schema.optional(Schema.String)
 })
 export type ToolCallItem = typeof ToolCallItem.Type
 

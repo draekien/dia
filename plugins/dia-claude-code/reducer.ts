@@ -15,6 +15,7 @@ import {
   SessionStarted,
   SignedOut,
   SlashCommandsAvailable,
+  SubagentContentReceived,
   ToolCallCompleted,
   ToolCallStarted,
   ToolCallUpdated,
@@ -27,7 +28,7 @@ import {
 } from '@dia/plugin'
 import type { ConversationMessage } from '@shared/domain/pane'
 import type { SlashCommandInfo } from '@shared/domain/slash-command'
-import { Option } from 'effect'
+import { Option, Predicate } from 'effect'
 
 /**
  * Converts an Agent SDK `SlashCommand` (from `supportedCommands()` or a
@@ -50,6 +51,14 @@ const parseToolInput = (partialJson: string): Record<string, unknown> => {
     return {}
   }
 }
+
+type AssistantContentBlock = Extract<
+  SDKMessage,
+  { type: 'assistant' }
+>['message']['content'][number]
+
+const parented = (parentToolCallId: string | undefined) =>
+  parentToolCallId === undefined ? {} : { parentToolCallId }
 
 type UserContentBlock = Exclude<
   Extract<SDKMessage, { type: 'user' }>['message']['content'],
@@ -222,6 +231,10 @@ const ENDS_TURN_STATUS: ReadonlySet<OutboundMessage['_tag']> = new Set([
   'TurnParked'
 ])
 
+const endsTurnStatus = (outbound: OutboundMessage): boolean =>
+  ENDS_TURN_STATUS.has(outbound._tag) &&
+  !(outbound._tag === 'ToolCallStarted' && outbound.parentToolCallId !== undefined)
+
 /**
  * Folds the Agent SDK's raw message stream into {@link OutboundMessage}s for one agent session.
  * `step` takes one SDK message, in arrival order, and returns the protocol messages it produces
@@ -247,7 +260,9 @@ export interface SessionEventReducer {
  * the plan's overage does not cover, or a signed-out account) and the turn's `result` fails, the
  * reducer ends the turn with `TurnParked` instead of `TurnErrored`. When the model refuses the
  * turn and no fallback model retries it, the reducer ends the turn with `TurnErrored` naming the
- * refusal instead of `TurnCompleted`. Which Agent SDK messages are shown is recorded in
+ * refusal instead of `TurnCompleted`. A subagent's messages (non-null `parent_tool_use_id`) become
+ * `SubagentContentReceived` and tool-call messages carrying `parentToolCallId`; they never change
+ * the main conversation's resume anchor. Which Agent SDK messages are shown is recorded in
  * `docs/designs/agent-sdk-message-display.md`.
  */
 export const makeSessionEventReducer = (
@@ -255,7 +270,10 @@ export const makeSessionEventReducer = (
 ): SessionEventReducer => {
   const toolCallsByBlockIndex = new Map<number, { id: string; name: string }>()
   const partialJsonByBlockIndex = new Map<number, string>()
-  const pendingToolCalls = new Map<string, { name: string; input: Record<string, unknown> }>()
+  const pendingToolCalls = new Map<
+    string,
+    { name: string; input: Record<string, unknown>; parentToolCallId?: string }
+  >()
   let lastAssistantUuid = Option.getOrUndefined(continuesFrom)
   let lastRateLimitStatus: string | undefined
   let lastRejectedResetsAt: number | null = null
@@ -276,8 +294,41 @@ export const makeSessionEventReducer = (
       input: pending.input,
       output: result?.output ?? '',
       isError: result?.isError ?? false,
-      ...(result?.sourceId !== undefined ? { sourceId: result.sourceId } : {})
+      ...(result?.sourceId !== undefined ? { sourceId: result.sourceId } : {}),
+      ...parented(pending.parentToolCallId)
     })
+  }
+
+  const subagentBlock = (
+    parentToolCallId: string,
+    block: AssistantContentBlock
+  ): ReadonlyArray<OutboundMessage> => {
+    switch (block.type) {
+      case 'thinking':
+        return block.thinking === ''
+          ? []
+          : [
+              SubagentContentReceived.make({
+                parentToolCallId,
+                kind: 'thinking',
+                text: block.thinking
+              })
+            ]
+      case 'text':
+        return block.text === ''
+          ? []
+          : [SubagentContentReceived.make({ parentToolCallId, kind: 'text', text: block.text })]
+      case 'tool_use': {
+        const input: Record<string, unknown> = Predicate.isObject(block.input) ? block.input : {}
+        pendingToolCalls.set(block.id, { name: block.name, input, parentToolCallId })
+        return [
+          ToolCallStarted.make({ toolCallId: block.id, toolName: block.name, parentToolCallId }),
+          ToolCallUpdated.make({ toolCallId: block.id, input })
+        ]
+      }
+      default:
+        return []
+    }
   }
 
   const flushPendingToolCalls = (): OutboundMessage[] => {
@@ -291,7 +342,6 @@ export const makeSessionEventReducer = (
 
   const stepNotice = (message: SDKMessage): ReadonlyArray<OutboundMessage> | undefined => {
     if (message.type === 'tool_progress') {
-      if (message.parent_tool_use_id !== null) return []
       return [
         ToolCallUpdated.make({
           toolCallId: message.tool_use_id,
@@ -450,16 +500,20 @@ export const makeSessionEventReducer = (
     }
 
     if (message.type === 'assistant') {
-      lastAssistantUuid = message.uuid
       if (message.error === 'rate_limit' && parkCause?._tag !== 'UsageLimit') {
         parkCause = UsageLimit.make({ resetsAt: lastRejectedResetsAt })
       }
       if (message.error === 'authentication_failed') parkCause = SignedOut.make({})
+      const parentToolCallId = message.parent_tool_use_id
+      if (parentToolCallId !== null) {
+        return message.message.content.flatMap((block) => subagentBlock(parentToolCallId, block))
+      }
+      lastAssistantUuid = message.uuid
       const text = message.message.content
         .flatMap((block) => (block.type === 'text' ? [block.text] : []))
         .join('')
       if (!text) return []
-      if (message.parent_tool_use_id === null && message.message.stop_reason !== 'refusal') {
+      if (message.message.stop_reason !== 'refusal') {
         refusal = null
       }
       const conversationMessage: ConversationMessage = { role: 'assistant', content: text }
@@ -498,7 +552,7 @@ export const makeSessionEventReducer = (
     if (message.type === 'user') {
       const content = message.message.content
       if (typeof content === 'string' || isImagePrompt(content)) {
-        return message.uuid !== undefined
+        return message.uuid !== undefined && message.parent_tool_use_id === null
           ? [
               CheckpointAvailable.make({
                 messageUuid: message.uuid,
@@ -520,7 +574,7 @@ export const makeSessionEventReducer = (
       return completed
     }
 
-    if (message.type !== 'stream_event') return []
+    if (message.type !== 'stream_event' || message.parent_tool_use_id !== null) return []
     const streamEvent = message.event
 
     if (
@@ -566,7 +620,7 @@ export const makeSessionEventReducer = (
       turnStatus = outbound.label
       return [outbound]
     }
-    if (turnStatus === null || !ENDS_TURN_STATUS.has(outbound._tag)) return [outbound]
+    if (turnStatus === null || !endsTurnStatus(outbound)) return [outbound]
     turnStatus = null
     return [TurnStatusChanged.make({ label: null }), outbound]
   }

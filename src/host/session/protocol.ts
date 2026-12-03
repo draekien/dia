@@ -24,19 +24,27 @@ export const AssistantTextDelta = Schema.TaggedStruct('AssistantTextDelta', {
 export const AssistantThinkingDelta = Schema.TaggedStruct('AssistantThinkingDelta', {
   text: Schema.String
 })
-/** Emitted by a pane's agent session when the agent begins invoking a tool. */
+/** Emitted by a pane's agent session when the agent begins invoking a tool. `parentToolCallId`, when present, is the `Agent` tool call whose subagent made this call. */
 export const ToolCallStarted = Schema.TaggedStruct('ToolCallStarted', {
   toolCallId: Schema.String,
-  toolName: Schema.String
+  toolName: Schema.String,
+  parentToolCallId: Schema.optional(Schema.String)
 })
-/** Emitted by a pane's agent session once a tool invocation has finished, including the input it was called with, the `output` it produced (flattened to text; empty when the turn ended before a result arrived), and `isError` flagging a failed/denied result. `sourceId` is the id of the provider transcript message that carried the result; absent for a call completed without a result. */
+/** Emitted by a pane's agent session once a tool invocation has finished, including the input it was called with, the `output` it produced (flattened to text; empty when the turn ended before a result arrived), and `isError` flagging a failed/denied result. `sourceId` is the id of the provider transcript message that carried the result; absent for a call completed without a result. `parentToolCallId` as on {@link ToolCallStarted}. */
 export const ToolCallCompleted = Schema.TaggedStruct('ToolCallCompleted', {
   toolCallId: Schema.String,
   toolName: Schema.String,
   input: JsonRecord,
   output: Schema.String,
   isError: Schema.Boolean,
-  sourceId: Schema.optional(Schema.String)
+  sourceId: Schema.optional(Schema.String),
+  parentToolCallId: Schema.optional(Schema.String)
+})
+/** Emitted by a pane's agent session for one complete block of text (`kind: 'text'`) or extended thinking (`kind: 'thinking'`) a subagent produced. `parentToolCallId` is the `Agent` tool call that started the subagent. A subagent's text never streams, so each block arrives once, whole. */
+export const SubagentContentReceived = Schema.TaggedStruct('SubagentContentReceived', {
+  parentToolCallId: Schema.String,
+  kind: Schema.Literals(['text', 'thinking']),
+  text: Schema.String
 })
 /** Emitted by a pane's agent session with news about a tool call it already reported via `ToolCallStarted`: `input` once the call's input has streamed in (before it runs), `elapsedSeconds` while it runs, and `detail` for a line to show on its row (a subagent's progress, or why it was denied or failed). An absent field leaves the row's value unchanged. */
 export const ToolCallUpdated = Schema.TaggedStruct('ToolCallUpdated', {
@@ -157,6 +165,7 @@ export const OutboundMessage = Schema.Union([
   ToolCallStarted,
   ToolCallCompleted,
   ToolCallUpdated,
+  SubagentContentReceived,
   TurnStatusChanged,
   SessionNotice,
   BackgroundTasksChanged,

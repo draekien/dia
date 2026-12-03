@@ -25,6 +25,7 @@ import {
   type OutboundMessage,
   RewoundToCheckpoint,
   SessionStarted,
+  SubagentContentReceived,
   ToolCallCompleted,
   ToolCallStarted,
   ToolCallUpdated,
@@ -450,6 +451,104 @@ describe('RunEventRecorder messages', () => {
 
           assert.deepStrictEqual(bound, [SESSION, OTHER_SESSION])
         })
+    )
+  )
+})
+
+describe('RunEventRecorder subagent steps', () => {
+  const AGENT_CALL = 'toolu_agent'
+  const subagentText = (text: string) =>
+    SubagentContentReceived.make({ parentToolCallId: AGENT_CALL, kind: 'text', text })
+  const subagentToolStart = (toolCallId: string) =>
+    ToolCallStarted.make({ toolCallId, toolName: 'Bash', parentToolCallId: AGENT_CALL })
+
+  it.effect('stores subagent text as its own item and keeps the main text item open', () =>
+    run(
+      {},
+      [
+        textDelta('Hel'),
+        subagentText('Running the requested command now.'),
+        textDelta('lo'),
+        assistantReceived('Hello', 'a1')
+      ],
+      (store) =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(withoutIds(yield* itemsOf(store)), [
+            {
+              _tag: 'MessageItem',
+              position: 0,
+              streaming: false,
+              message: { role: 'assistant', content: 'Hello' }
+            },
+            {
+              _tag: 'MessageItem',
+              position: 1,
+              streaming: false,
+              message: { role: 'assistant', content: 'Running the requested command now.' },
+              parentToolCallId: AGENT_CALL
+            }
+          ])
+        })
+    )
+  )
+
+  it.effect('keeps the main reasoning item open while a subagent starts a tool call', () =>
+    run(
+      {},
+      [thinkingDelta('Let me '), subagentToolStart('toolu_bash'), thinkingDelta('look.')],
+      (store) =>
+        Effect.gen(function* () {
+          const reasoning = (yield* itemsOf(store)).filter((item) => item._tag === 'ReasoningItem')
+
+          assert.deepStrictEqual(withoutIds(reasoning), [
+            { _tag: 'ReasoningItem', position: 0, streaming: false, text: 'Let me look.' }
+          ])
+        })
+    )
+  )
+
+  it.effect('stores subagent text and thinking with no source uuid', () =>
+    run(
+      {},
+      [
+        subagentText('Running the requested command now.'),
+        SubagentContentReceived.make({
+          parentToolCallId: AGENT_CALL,
+          kind: 'thinking',
+          text: 'I should run it'
+        })
+      ],
+      (_store, sql) =>
+        Effect.gen(function* () {
+          const rows = yield* eventRows(sql)
+
+          assert.deepStrictEqual(
+            rows.map((row) => [row.event_type, row.source_uuid]),
+            [
+              ['MessageUpdated', null],
+              ['ReasoningUpdated', null]
+            ]
+          )
+        })
+    )
+  )
+
+  it.effect('completes a subagent tool call still open at close with its parent', () =>
+    run({}, [subagentToolStart('toolu_bash')], (store) =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual(withoutIds(yield* itemsOf(store)), [
+          {
+            _tag: 'ToolCallItem',
+            position: 0,
+            running: false,
+            toolName: 'Bash',
+            input: {},
+            output: '',
+            isError: false,
+            parentToolCallId: AGENT_CALL
+          }
+        ])
+      })
     )
   )
 })

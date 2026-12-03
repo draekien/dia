@@ -219,6 +219,7 @@ function toIpcEvent(paneId: string, message: OutboundMessage): Option.Option<Ipc
         'AssistantThinkingDelta',
         'ToolCallStarted',
         'ToolCallCompleted',
+        'SubagentContentReceived',
         'CheckpointAvailable',
         () => Option.none<IpcEvent>()
       ),

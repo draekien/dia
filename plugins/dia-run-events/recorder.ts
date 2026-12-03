@@ -118,8 +118,30 @@ interface PendingUser {
 
 interface OpenTool {
   readonly toolName: string
+  readonly parentToolCallId?: string
   input: ToolInput
 }
+
+const parented = (parentToolCallId: string | undefined) =>
+  parentToolCallId === undefined ? {} : { parentToolCallId }
+
+const subagentEvent = (
+  itemId: string,
+  message: Extract<OutboundMessage, { _tag: 'SubagentContentReceived' }>
+): AgentEvent =>
+  message.kind === 'text'
+    ? MessageUpdated.make({
+        itemId,
+        message: { role: 'assistant', content: message.text },
+        streaming: false,
+        parentToolCallId: message.parentToolCallId
+      })
+    : ReasoningUpdated.make({
+        itemId,
+        text: message.text,
+        streaming: false,
+        parentToolCallId: message.parentToolCallId
+      })
 
 interface RecordingState {
   reasoning: StreamingItem | undefined
@@ -389,6 +411,9 @@ const makeRecorder = Effect.gen(function* () {
       return entries
     })
 
+    const logSubagentStep = (parentToolCallId: string, tag: OutboundMessage['_tag']) =>
+      Effect.logDebug('Recorded a subagent step', { runId, parentToolCallId, tag })
+
     const entriesFor = Effect.fnUntraced(function* (message: OutboundMessage) {
       switch (message._tag) {
         case 'AssistantThinkingDelta': {
@@ -420,14 +445,27 @@ const makeRecorder = Effect.gen(function* () {
             }
           ]
         }
+        case 'SubagentContentReceived': {
+          yield* logSubagentStep(message.parentToolCallId, message._tag)
+          return [{ event: subagentEvent(yield* newItemId, message) }]
+        }
         case 'ToolCallStarted': {
-          state.openTools.set(message.toolCallId, { toolName: message.toolName, input: {} })
+          const { parentToolCallId } = message
+          state.openTools.set(message.toolCallId, {
+            toolName: message.toolName,
+            input: {},
+            ...parented(parentToolCallId)
+          })
+          if (parentToolCallId !== undefined) {
+            yield* logSubagentStep(parentToolCallId, message._tag)
+          }
           return [
-            ...closeReasoning(),
+            ...(parentToolCallId === undefined ? closeReasoning() : []),
             {
               event: ToolCallStarted.make({
                 toolCallId: message.toolCallId,
-                toolName: message.toolName
+                toolName: message.toolName,
+                ...parented(parentToolCallId)
               })
             }
           ]
@@ -438,16 +476,21 @@ const makeRecorder = Effect.gen(function* () {
           return []
         }
         case 'ToolCallCompleted': {
+          const { parentToolCallId } = message
           state.openTools.delete(message.toolCallId)
+          if (parentToolCallId !== undefined) {
+            yield* logSubagentStep(parentToolCallId, message._tag)
+          }
           return [
-            ...closeReasoning(),
+            ...(parentToolCallId === undefined ? closeReasoning() : []),
             {
               event: ToolCallCompleted.make({
                 toolCallId: message.toolCallId,
                 toolName: message.toolName,
                 input: message.input,
                 output: capToolOutput(message.output),
-                isError: message.isError
+                isError: message.isError,
+                ...parented(parentToolCallId)
               }),
               sourceUuid: message.sourceId
             }
@@ -520,13 +563,14 @@ const makeRecorder = Effect.gen(function* () {
         append([
           ...closeReasoning(),
           ...closeText(),
-          ...Array.from(state.openTools, ([toolCallId, { toolName, input }]) => ({
+          ...Array.from(state.openTools, ([toolCallId, { toolName, input, parentToolCallId }]) => ({
             event: ToolCallCompleted.make({
               toolCallId,
               toolName,
               input,
               output: '',
-              isError: false
+              isError: false,
+              ...parented(parentToolCallId)
             })
           }))
         ])

@@ -704,7 +704,7 @@ describe('makeSessionEventReducer — activity line states', () => {
     expect(reducer.step(system('status', { status: 'requesting' }))).toEqual([])
   })
 
-  it('ignores progress for a tool running inside a subagent', () => {
+  it('reports progress for a tool running inside a subagent against that tool’s own call', () => {
     const emitted = stepOnce(
       sdkMessage({
         type: 'tool_progress',
@@ -714,7 +714,9 @@ describe('makeSessionEventReducer — activity line states', () => {
         elapsed_time_seconds: 3
       })
     )
-    expect(emitted).toEqual([])
+    expect(emitted).toEqual([
+      { _tag: 'ToolCallUpdated', toolCallId: 'toolu_inner', elapsedSeconds: 3 }
+    ])
   })
 
   it('does not add a notice for an informational line tied to a tool call', () => {
@@ -1169,5 +1171,161 @@ describe('makeSessionEventReducer — turn usage', () => {
       _tag: 'TurnUsageReported',
       usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 1, cacheWriteTokens: 0 }
     })
+  })
+})
+
+describe('makeSessionEventReducer — subagent messages', () => {
+  const AGENT_CALL = 'toolu_agent'
+
+  const fromSubagent = (message: SDKMessage, uuid?: string): SDKMessage =>
+    ({
+      ...message,
+      parent_tool_use_id: AGENT_CALL,
+      ...(uuid !== undefined ? { uuid } : {})
+    }) as SDKMessage
+
+  const subagentText = (text: string, uuid?: string) =>
+    fromSubagent(assistantMessage([{ type: 'text', text, citations: null }]), uuid)
+
+  const subagentThinking = (thinking: string) =>
+    fromSubagent(assistantMessage([{ type: 'thinking', thinking, signature: 'sig' }]))
+
+  const subagentToolUse = (id: string, name: string, input: Record<string, unknown>) =>
+    fromSubagent(assistantMessage([{ type: 'tool_use', id, name, input }]))
+
+  const subagentToolResult = (id: string, content: string) =>
+    fromSubagent(userMessage(toolResult(id, { content })))
+
+  const compacting = system('status', { status: 'compacting' })
+
+  it('turns the probe’s subagent sequence into parented steps in arrival order', () => {
+    const reducer = makeSessionEventReducer(Option.none())
+    reducer.step(toolUseStart(0, AGENT_CALL, 'Agent'))
+    reducer.step(blockStop(0))
+
+    const emitted = [
+      fromSubagent(userMessage([{ type: 'text', text: 'Run echo hi' }])),
+      subagentThinking('I should run the command'),
+      subagentText('Running the requested command now.'),
+      subagentToolUse('toolu_bash', 'Bash', { command: 'echo hi' }),
+      subagentToolResult('toolu_bash', 'hi'),
+      subagentText('The command ran and printed "hi".')
+    ].flatMap((message) => reducer.step(message))
+
+    expect(emitted).toEqual([
+      {
+        _tag: 'SubagentContentReceived',
+        parentToolCallId: AGENT_CALL,
+        kind: 'thinking',
+        text: 'I should run the command'
+      },
+      {
+        _tag: 'SubagentContentReceived',
+        parentToolCallId: AGENT_CALL,
+        kind: 'text',
+        text: 'Running the requested command now.'
+      },
+      {
+        _tag: 'ToolCallStarted',
+        toolCallId: 'toolu_bash',
+        toolName: 'Bash',
+        parentToolCallId: AGENT_CALL
+      },
+      { _tag: 'ToolCallUpdated', toolCallId: 'toolu_bash', input: { command: 'echo hi' } },
+      {
+        _tag: 'ToolCallCompleted',
+        toolCallId: 'toolu_bash',
+        toolName: 'Bash',
+        input: { command: 'echo hi' },
+        output: 'hi',
+        isError: false,
+        parentToolCallId: AGENT_CALL
+      },
+      {
+        _tag: 'SubagentContentReceived',
+        parentToolCallId: AGENT_CALL,
+        kind: 'text',
+        text: 'The command ran and printed "hi".'
+      }
+    ])
+  })
+
+  it('does not report subagent text as a main-thread assistant message', () => {
+    const emitted = stepOnce(subagentText('Running the requested command now.'))
+
+    expect(emitted.map((message) => message._tag)).not.toContain('AssistantMessageReceived')
+  })
+
+  it('emits nothing for the prompt sent to a subagent, even when it carries a uuid', () => {
+    const prompt = fromSubagent(
+      replayedUserPrompt('Run echo hi', 'ckpt-1111-4111-8111-111111111111')
+    )
+
+    expect(stepOnce(prompt)).toEqual([])
+  })
+
+  it('anchors a later user turn to the main thread’s last assistant message, not a subagent’s', () => {
+    const mainAssistantUuid = '00000000-0000-0000-0000-000000000000'
+    const uuid = 'ckpt-2222-4222-8222-222222222222'
+
+    const emitted = run([
+      assistantMessage([{ type: 'text', text: 'a reply', citations: null }]),
+      subagentText('subagent reply', 'side-3333-4333-8333-333333333333'),
+      replayedUserPrompt('second prompt', uuid)
+    ])
+
+    expect(emitted).toContainEqual({
+      _tag: 'CheckpointAvailable',
+      messageUuid: uuid,
+      resumeAnchorUuid: mainAssistantUuid
+    })
+  })
+
+  it('emits nothing for a streamed text delta from a subagent', () => {
+    expect(stepOnce(fromSubagent(textDelta(0, 'Hi')))).toEqual([])
+  })
+
+  it('keeps a named turn state when a subagent starts a tool call', () => {
+    const reducer = makeSessionEventReducer(Option.none())
+    reducer.step(compacting)
+
+    const emitted = reducer.step(subagentToolUse('toolu_bash', 'Bash', {}))
+
+    expect(emitted).not.toContainEqual({ _tag: 'TurnStatusChanged', label: null })
+  })
+
+  it('completes a subagent call still pending at the turn end with its parent', () => {
+    const reducer = makeSessionEventReducer(Option.none())
+    reducer.step(subagentToolUse('toolu_bash', 'Bash', { command: 'sleep 60' }))
+
+    const emitted = reducer.step(
+      sdkMessage({ type: 'result', subtype: 'success', is_error: false })
+    )
+
+    expect(emitted).toContainEqual({
+      _tag: 'ToolCallCompleted',
+      toolCallId: 'toolu_bash',
+      toolName: 'Bash',
+      input: { command: 'sleep 60' },
+      output: '',
+      isError: false,
+      parentToolCallId: AGENT_CALL
+    })
+  })
+
+  it('completes a pending subagent call with its parent after the Agent call itself completed', () => {
+    const reducer = makeSessionEventReducer(Option.none())
+    reducer.step(toolUseStart(0, AGENT_CALL, 'Agent'))
+    reducer.step(blockStop(0))
+    reducer.step(subagentToolUse('toolu_bash', 'Bash', { command: 'sleep 60' }))
+    reducer.step(userMessage(toolResult(AGENT_CALL, { content: 'interrupted' })))
+
+    const emitted = reducer.step(
+      sdkMessage({ type: 'result', subtype: 'success', is_error: false })
+    )
+
+    expect(toolCompletions(emitted)).toEqual([
+      expect.objectContaining({ toolCallId: 'toolu_bash', parentToolCallId: AGENT_CALL })
+    ])
   })
 })
