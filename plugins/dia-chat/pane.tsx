@@ -25,7 +25,6 @@ import {
   Message,
   MessageContent,
   type MessagePart,
-  type PaneChatState,
   type PaneMessage,
   PluginBoundary,
   paneChatAtom,
@@ -121,6 +120,7 @@ import { approximateTokens, exactTokens } from './token-count'
 import { TranscriptItem, TranscriptScroller } from './transcript-scroller'
 import { StallActions, TurnActivityLine } from './turn-activity-line'
 import { turnEnds } from './turn-ends'
+import { turnProgressSignature } from './turn-progress'
 import { filesOf, useComposerAttachments } from './use-composer-attachments'
 import { useElapsedClock } from './use-elapsed-clock'
 import { usePaneChat } from './use-pane-chat'
@@ -560,18 +560,6 @@ const unansweredRequest = (
   return request?.requestId === answeredRequestId ? undefined : request
 }
 
-const messageActivitySignature = (state: PaneChatState): string => {
-  const last = state.messages.at(-1)
-  const lastPart = last?.parts.at(-1)
-  const detail =
-    lastPart === undefined
-      ? ''
-      : lastPart.type === 'tool-call'
-        ? lastPart.state
-        : String(lastPart.content.length)
-  return `${state.messages.length}:${last?.parts.length ?? 0}:${detail}:${state.turnStatus ?? ''}`
-}
-
 function TurnFooters({
   footers,
   paneId,
@@ -702,7 +690,7 @@ function PaneChat({
     contextNeedsAttention(contextUsage, compactFailed)
       ? contextUsage
       : null
-  const activitySignature = messageActivitySignature(chat)
+  const activitySignature = turnProgressSignature(chat)
 
   const { elapsedMs, idleMs, nowMs } = useElapsedClock(isLoading, activitySignature)
   const parkedForUser = summary !== undefined && awaitsUser(summary)

@@ -94,6 +94,7 @@
     "plugins/dia-chat/slash-command-filter.ts",
     "plugins/dia-chat/token-count.ts",
     "plugins/dia-chat/turn-ends.ts",
+    "plugins/dia-chat/turn-progress.ts",
     "plugins/dia-chat/use-composer-attachments.ts",
     "plugins/dia-chat/use-pane-chat.ts",
     "plugins/dia-chat/use-elapsed-clock.ts"
