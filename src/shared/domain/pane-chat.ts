@@ -119,6 +119,10 @@ export type CompactionCounts = typeof CompactionCounts.Type
 export const MessagePart = Schema.Union([TextPart, ThinkingPart, ToolCallPart])
 export type MessagePart = typeof MessagePart.Type
 
+/** Whether `part` is a call that started a subagent: Claude Code's `Agent` tool. */
+export const isSubagentCall = (part: MessagePart): part is ToolCallPart =>
+  part.type === 'tool-call' && part.name === 'Agent'
+
 /**
  * A single rendered conversation turn: a stable pane-scoped `id`, a `role`, and
  * the ordered `parts` that compose it. User turns carry a single text part;
