@@ -45,7 +45,7 @@ The decisions apply three rules, in this order:
 | `system` / `api_retry` | show: `TurnStatusChanged` (`Retrying (attempt 2 of 10) in 4s · 529`) | activity line |
 | `system` / `model_refusal_fallback` | show: `SessionNotice` | divider |
 | `system` / `local_command_output` | show: `AssistantMessageReceived` | assistant message |
-| `system` / `task_notification` | show when failed: `ToolCallUpdated` detail | tool row |
+| `system` / `task_notification` | for a background `Agent` call (`run_in_background: true`): `ToolCallCompleted` with the summary as output, an error unless `completed` (`docs/designs/subagent-row.md`); otherwise show when failed: `ToolCallUpdated` detail | subagent card; tool row |
 | `system` / `task_progress` | show: `ToolCallUpdated` detail | tool row |
 | `system` / `thinking_tokens` | show: `TurnStatusChanged` (`Thinking · ~1.2k tokens`) | activity line |
 | `system` / `permission_denied` | show: `ToolCallUpdated` detail (`Denied: …`) | tool row |

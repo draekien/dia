@@ -52,7 +52,7 @@ export {
 } from './lib/drafts'
 export { addEntry, declareList, useList } from './lib/list-slots'
 export { callHost, followHost, type PluginTarget } from './lib/plugin-messages'
-export { openRightPanel } from './lib/right-panel'
+export { openRightPanel, useRightPanelShows } from './lib/right-panel'
 export {
   revealRailCard,
   useRailCardShown,
@@ -126,10 +126,13 @@ export const actions = {
 export {
   emptyPaneChatState,
   isParkNotice,
+  isSubagentCall,
   lastUserText,
   type MessagePart,
   type PaneChatState,
   type PaneMessage,
+  type SubagentStep,
+  type SubagentToolCallPart,
   type ToolCallPart
 } from '@shared/domain/pane-chat'
 export { statusRank } from '@shared/domain/run-summary'
@@ -245,7 +248,7 @@ export { sendModeAtom, sendModeForEnter } from './lib/send-mode-atom'
 export { fitThinkingLevel, thinkingLevelLabel, thinkingLevelsFor } from './lib/thinking-levels'
 export { formatElapsed, type TurnActivity, turnActivity } from './lib/turn-activity'
 export {
-  hasSteps,
+  liveSection,
   type StepPart,
   type StepsSection,
   sectionDurationMs,

@@ -62,6 +62,19 @@ export function useRightPanel(paneId: PaneId): RightPanelState {
   return useAtomValue(rightPanelStateAtom(paneId))
 }
 
+/**
+ * Whether the right panel of the tab showing `paneId` is open on the panel with `id` that plugin
+ * `plugin` added. `false` while the user has chosen no panel, even when the region shows that
+ * panel first.
+ */
+export function useRightPanelShows(
+  paneId: PaneId,
+  panel: { readonly plugin: string; readonly id: string }
+): boolean {
+  const { open, selected } = useRightPanel(paneId)
+  return open && selected === panelKey(panel.plugin, panel.id)
+}
+
 /** Whether the visible tab has any panel to show, as last recorded by {@link recordPanelsAvailable}. */
 export function usePanelsAvailable(): boolean {
   return useAtomValue(panelsAvailableAtom)

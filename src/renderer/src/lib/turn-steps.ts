@@ -1,4 +1,10 @@
-import type { MessagePart, TextPart, ThinkingPart, ToolCallPart } from '@shared/domain/pane-chat'
+import {
+  isSubagentCall,
+  type MessagePart,
+  type TextPart,
+  type ThinkingPart,
+  type ToolCallPart
+} from '@shared/domain/pane-chat'
 
 /** A thinking or tool-call part of an assistant turn: one step the agent took. */
 export type StepPart = ThinkingPart | ToolCallPart
@@ -14,10 +20,14 @@ export interface StepsSection {
   readonly followedAt?: number
 }
 
-/** One block of an assistant turn as the transcript lays it out: visible text, or a section. */
-export type TurnBlock = TextPart | StepsSection
+/**
+ * One block of an assistant turn as the transcript lays it out: visible text, a section, or a call
+ * that started a subagent.
+ */
+export type TurnBlock = TextPart | StepsSection | ToolCallPart
 
-const isStep = (part: MessagePart): part is StepPart => part.type !== 'text'
+const isStep = (part: MessagePart): part is StepPart =>
+  part.type !== 'text' && !isSubagentCall(part)
 
 const isShown = (part: MessagePart): boolean =>
   part.type === 'tool-call' || part.content.trim() !== ''
@@ -46,16 +56,26 @@ const withFollowedAt = (blocks: ReadonlyArray<TurnBlock>): ReadonlyArray<TurnBlo
   })
 
 /**
- * Lays out an assistant turn's `parts`: every text part stays visible, and each run of
- * consecutive steps collapses into one {@link StepsSection}. A turn with no steps is all text.
- * Blank text and thinking parts are left out.
+ * Lays out an assistant turn's `parts`: every text part and every subagent call stays visible, and
+ * each run of consecutive other steps collapses into one {@link StepsSection}. A turn with no steps
+ * is all text. Blank text and thinking parts are left out.
  */
 export const turnBlocks = (parts: ReadonlyArray<MessagePart>): ReadonlyArray<TurnBlock> =>
   withFollowedAt(groupSteps(parts.filter(isShown)))
 
-/** Whether `parts` hold any step, so that {@link turnBlocks} lays out at least one section. */
-export const hasSteps = (parts: ReadonlyArray<MessagePart>): boolean =>
-  parts.some((part) => isStep(part) && isShown(part))
+/**
+ * The section that shows a running turn's activity among `blocks`: the last section, unless a
+ * subagent call follows it, in which case the activity shows under the turn instead. `undefined`
+ * when there is no such section.
+ */
+export const liveSection = (blocks: ReadonlyArray<TurnBlock>): StepsSection | undefined => {
+  for (let index = blocks.length - 1; index >= 0; index--) {
+    const block = blocks[index]
+    if (block === undefined || block.type === 'text') continue
+    return block.type === 'steps' ? block : undefined
+  }
+  return undefined
+}
 
 /**
  * How long `section` took in milliseconds: from the first part's arrival to the arrival of the

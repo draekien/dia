@@ -1018,10 +1018,20 @@ describe('reducePaneChat — turn status, tool row updates and notices', () => {
     ])
   })
 
-  it('ignores a tool row update for a turn that has ended', () => {
+  it('ignores a tool row update for a call that has completed', () => {
     const running = reducePaneChat(loading, toolStarted('toolu_1', 'Task'))
+    const completed = reducePaneChat(running, toolCompleted('toolu_1', 'Task', {}, 'ok', false))
+    expect(reducePaneChat(completed, toolUpdated({ detail: 'late' }))).toBe(completed)
+  })
+
+  it('updates a call still running after its turn ended, as a background subagent is', () => {
+    const running = reducePaneChat(loading, toolStarted('toolu_1', 'Agent'))
     const ended = reducePaneChat(running, attentionChanged(Completed.make({})))
-    expect(reducePaneChat(ended, toolUpdated({ detail: 'late' }))).toBe(ended)
+    const updated = reducePaneChat(ended, toolUpdated({ detail: 'Reading store.ts' }))
+    expect(updated.messages[0]?.parts[0]).toMatchObject({
+      state: 'running',
+      detail: 'Reading store.ts'
+    })
   })
 
   it('keeps resolving a running tool row after a notice lands mid-turn', () => {

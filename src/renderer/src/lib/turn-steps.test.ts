@@ -1,6 +1,6 @@
 import type { TextPart, ThinkingPart, ToolCallPart } from '@shared/domain/pane-chat'
 import { describe, expect, it } from 'vitest'
-import { hasSteps, sectionDurationMs, turnBlocks } from './turn-steps'
+import { liveSection, sectionDurationMs, turnBlocks } from './turn-steps'
 
 const text = (content: string, startedAt?: number): TextPart => ({
   type: 'text',
@@ -59,7 +59,54 @@ describe('turnBlocks', () => {
     const blank: ThinkingPart = { type: 'thinking', content: '' }
     const answer = text('Done.')
     expect(turnBlocks([blank, answer])).toEqual([answer])
-    expect(hasSteps([blank, answer])).toBe(false)
+  })
+})
+
+const agent = (toolCallId: string): ToolCallPart => ({
+  type: 'tool-call',
+  toolCallId,
+  name: 'Agent',
+  state: 'running'
+})
+
+describe('turnBlocks with subagent calls', () => {
+  it('lays out an Agent call as its own block between the sections around it', () => {
+    const read = tool('t1')
+    const explore = agent('a1')
+    const edit = tool('t2')
+    expect(turnBlocks([read, explore, edit])).toEqual([
+      { type: 'steps', parts: [read] },
+      explore,
+      { type: 'steps', parts: [edit] }
+    ])
+  })
+
+  it('lays out two Agent calls in a row as two blocks', () => {
+    const explore = agent('a1')
+    const audit = agent('a2')
+    expect(turnBlocks([explore, audit])).toEqual([explore, audit])
+  })
+})
+
+describe('liveSection', () => {
+  it('is the last section when nothing but text follows it', () => {
+    const blocks = turnBlocks([tool('t1'), text('Next.'), tool('t2'), text('Almost.')])
+    expect(liveSection(blocks)).toEqual({ type: 'steps', parts: [tool('t2')] })
+  })
+
+  it('is undefined when a subagent call follows the last section', () => {
+    expect(liveSection(turnBlocks([tool('t1'), agent('a1')]))).toBeUndefined()
+  })
+
+  it('is the section after a subagent call when one follows it', () => {
+    expect(liveSection(turnBlocks([agent('a1'), tool('t2')]))).toEqual({
+      type: 'steps',
+      parts: [tool('t2')]
+    })
+  })
+
+  it('is undefined for a turn with no section', () => {
+    expect(liveSection(turnBlocks([text('Done.')]))).toBeUndefined()
   })
 })
 

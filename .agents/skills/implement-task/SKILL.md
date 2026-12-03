@@ -72,9 +72,9 @@ Completion criterion: every success criterion has an observation from the runnin
 
 ## Raise the PR
 
-Run the `raise-pr` skill, passing `--base <parent-branch>` for a stacked task. It runs the `/simplify` and `/code-review medium --fix` passes, re-runs the checks, refreshes the proof if those passes changed runtime code, and opens the PR. For a change with no runtime effect, tell it that no app run was made. For a stacked task, `raise-pr` still creates each PR, because the PR body carries the proof and its media; `gh stack` only links the PRs. Once two or more of its PRs are open, run `gh stack sync` to link them into a stack on GitHub. Then return to **Branch** for the next PR of the stack, until every PR recorded under **Stacking** is open.
+Run the `raise-pr` skill, passing `--base <parent-branch>` for a stacked task. It runs the `/simplify` and `/code-review medium --fix` passes, re-runs the checks, refreshes the proof if those passes changed runtime code, and opens the PR. For a change with no runtime effect, tell it that no app run was made. For a stacked task, `raise-pr` still creates each PR, because the PR body carries the proof and its media; `gh stack` only links the PRs. Once two or more of its PRs are open, run `gh stack submit --auto` to link them into a stack on GitHub: `gh stack sync` does not add a PR that `gh pr create` opened to a stack that already exists on GitHub, and reports `Stack on GitHub is up to date with <n> PRs` with the old count. Then return to **Branch** for the next PR of the stack, until every PR recorded under **Stacking** is open.
 
-Completion criterion: the PR URL is reported to the user; for a stacked task, after the last PR of the stack is open and `gh stack sync` has run, `gh stack view` lists every branch of the stack with its PR.
+Completion criterion: the PR URL is reported to the user; for a stacked task, after the last PR of the stack is open and `gh stack submit --auto` has run, `gh stack view` lists every branch of the stack with its PR.
 
 ## Gotchas
 

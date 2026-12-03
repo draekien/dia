@@ -242,6 +242,21 @@ const endsTurnStatus = (outbound: OutboundMessage): boolean =>
  */
 export interface SessionEventReducer {
   readonly step: (message: SDKMessage) => ReadonlyArray<OutboundMessage>
+  /**
+   * The protocol messages that settle every tool call still awaiting its result, a background
+   * subagent's included, each as an error saying Claude Code ended first. Call it once, after the
+   * stream's last message, when the Claude Code process has ended.
+   */
+  readonly end: () => ReadonlyArray<OutboundMessage>
+}
+
+const ENDED_BEFORE_RESULT = 'Claude Code ended before this call finished.'
+
+interface PendingToolCall {
+  readonly name: string
+  readonly input: Record<string, unknown>
+  readonly parentToolCallId?: string
+  background?: true
 }
 
 /**
@@ -262,7 +277,10 @@ export interface SessionEventReducer {
  * turn and no fallback model retries it, the reducer ends the turn with `TurnErrored` naming the
  * refusal instead of `TurnCompleted`. A subagent's messages (non-null `parent_tool_use_id`) become
  * `SubagentContentReceived` and tool-call messages carrying `parentToolCallId`; they never change
- * the main conversation's resume anchor. Which Agent SDK messages are shown is recorded in
+ * the main conversation's resume anchor. An `Agent` call with `run_in_background: true` whose
+ * tool result is not an error stays awaiting its result past the turn's end, with the steps of its
+ * subagent, until the `task_notification` naming it settles it with that notification's summary
+ * (an error unless its status is `completed`). Which Agent SDK messages are shown is recorded in
  * `docs/designs/agent-sdk-message-display.md`.
  */
 export const makeSessionEventReducer = (
@@ -270,10 +288,7 @@ export const makeSessionEventReducer = (
 ): SessionEventReducer => {
   const toolCallsByBlockIndex = new Map<number, { id: string; name: string }>()
   const partialJsonByBlockIndex = new Map<number, string>()
-  const pendingToolCalls = new Map<
-    string,
-    { name: string; input: Record<string, unknown>; parentToolCallId?: string }
-  >()
+  const pendingToolCalls = new Map<string, PendingToolCall>()
   let lastAssistantUuid = Option.getOrUndefined(continuesFrom)
   let lastRateLimitStatus: string | undefined
   let lastRejectedResetsAt: number | null = null
@@ -324,13 +339,43 @@ export const makeSessionEventReducer = (
     }
   }
 
-  const flushPendingToolCalls = (): OutboundMessage[] => {
-    const completed: OutboundMessage[] = []
-    for (const toolCallId of [...pendingToolCalls.keys()]) {
+  const runsInBackground = (toolCallId: string): boolean => {
+    const pending = pendingToolCalls.get(toolCallId)
+    const parentToolCallId = pending?.parentToolCallId
+    return (
+      pending?.background === true ||
+      (parentToolCallId !== undefined &&
+        pendingToolCalls.get(parentToolCallId)?.background === true)
+    )
+  }
+
+  const completeWhere = (settles: (toolCallId: string) => boolean): OutboundMessage[] =>
+    [...pendingToolCalls.keys()].filter(settles).flatMap((toolCallId) => {
       const message = completeToolCall(toolCallId)
-      if (message) completed.push(message)
-    }
-    return completed
+      return message ? [message] : []
+    })
+
+  const flushPendingToolCalls = (): OutboundMessage[] =>
+    completeWhere((toolCallId) => !runsInBackground(toolCallId))
+
+  const launchesBackgroundAgent = (pending: PendingToolCall): boolean =>
+    pending?.name === 'Agent' &&
+    pending.parentToolCallId === undefined &&
+    pending.input.run_in_background === true
+
+  const settleBackgroundAgent = (
+    toolCallId: string,
+    notification: { readonly status: string; readonly summary: string }
+  ): OutboundMessage[] => {
+    const steps = completeWhere(
+      (pendingId) => pendingToolCalls.get(pendingId)?.parentToolCallId === toolCallId
+    )
+    const agent = completeToolCall(toolCallId, {
+      output: notification.summary,
+      isError: notification.status !== 'completed',
+      sourceId: undefined
+    })
+    return agent ? [...steps, agent] : steps
   }
 
   const stepNotice = (message: SDKMessage): ReadonlyArray<OutboundMessage> | undefined => {
@@ -444,6 +489,12 @@ export const makeSessionEventReducer = (
               })
             ]
       case 'task_notification':
+        if (
+          message.tool_use_id !== undefined &&
+          pendingToolCalls.get(message.tool_use_id)?.background === true
+        ) {
+          return settleBackgroundAgent(message.tool_use_id, message)
+        }
         return message.tool_use_id === undefined || message.status !== 'failed'
           ? []
           : [
@@ -489,7 +540,10 @@ export const makeSessionEventReducer = (
     }
 
     if (message.type === 'conversation_reset') {
-      return [ConversationReset.make({ newSessionId: SessionId.make(message.new_conversation_id) })]
+      return [
+        ...completeWhere(() => true),
+        ConversationReset.make({ newSessionId: SessionId.make(message.new_conversation_id) })
+      ]
     }
 
     if (message.type === 'assistant') {
@@ -557,9 +611,15 @@ export const makeSessionEventReducer = (
       const completed: OutboundMessage[] = []
       for (const block of content) {
         if (block.type !== 'tool_result') continue
+        const isError = block.is_error ?? false
+        const pending = pendingToolCalls.get(block.tool_use_id)
+        if (!isError && pending !== undefined && launchesBackgroundAgent(pending)) {
+          pending.background = true
+          continue
+        }
         const completion = completeToolCall(block.tool_use_id, {
           output: flattenToolResultContent(block.content),
-          isError: block.is_error ?? false,
+          isError,
           sourceId: message.uuid
         })
         if (completion) completed.push(completion)
@@ -621,5 +681,15 @@ export const makeSessionEventReducer = (
   const step = (message: SDKMessage): ReadonlyArray<OutboundMessage> =>
     stepMessage(message).flatMap(trackTurnStatus)
 
-  return { step }
+  const end = (): ReadonlyArray<OutboundMessage> =>
+    [...pendingToolCalls.keys()].flatMap((toolCallId) => {
+      const message = completeToolCall(toolCallId, {
+        output: ENDED_BEFORE_RESULT,
+        isError: true,
+        sourceId: undefined
+      })
+      return message ? [message] : []
+    })
+
+  return { step, end }
 }

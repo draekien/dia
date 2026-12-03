@@ -11,7 +11,6 @@ import {
   fitThinkingLevel,
   formatElapsed,
   formatResetTime,
-  hasSteps,
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
@@ -19,6 +18,7 @@ import {
   InstallNotice,
   isParkNotice,
   lastUserText,
+  liveSection,
   Marker,
   MarkerContent,
   MarkerIcon,
@@ -39,13 +39,11 @@ import {
   rewindRowState,
   rewindTargets,
   SessionRail,
-  StepStatusIcon,
   type StepsSection as StepsSectionBlock,
   sendModeAtom,
   sendModeForEnter,
   showsSetup,
   TabSetupSteps,
-  type ToolCallPart,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -59,6 +57,7 @@ import {
   useModelCatalog,
   useRailCardShown,
   useRailLayout,
+  useRightPanelShows,
   useRunSummaries,
   useTranscriptWidth
 } from '@dia/renderer-plugin'
@@ -89,7 +88,6 @@ import { AsyncResult } from 'effect/reactivity'
 import {
   AlertTriangle,
   ArrowUp,
-  Brain,
   ListPlus,
   Loader2Icon,
   Plus,
@@ -109,14 +107,18 @@ import { useComposerCompletion } from './composer-completion'
 import { PermissionModeSelect, ThinkingLevelSelect } from './composer-setting-selects'
 import { CONTEXT_CARD_ID } from './context-card'
 import { contextColor, contextNeedsAttention, contextPercent } from './context-meter'
+import { SUBAGENTS_PANEL, useShownSubagent } from './hooks/use-shown-subagent'
 import { Markdown } from './markdown'
 import { ModelPicker } from './model-picker'
 import { PermissionRequestCard } from './permission-request-card'
 import { PlanReviewCard } from './plan-review-card'
 import { QueuedMessages } from './queued-messages'
 import { RewindAction, type RewindActionProps } from './rewind-action'
-import { type LiveSteps, StepsSection, summaryFocus } from './steps-section'
+import { type LiveSteps, StepsSection } from './steps-section'
+import { anySubagentRunning } from './subagents'
 import { approximateTokens, exactTokens } from './token-count'
+import { ToolCallLabel } from './tool-call-label'
+import { PartView, type SubagentCardsProps } from './transcript-parts'
 import { TranscriptItem, TranscriptScroller } from './transcript-scroller'
 import { StallActions, TurnActivityLine } from './turn-activity-line'
 import { turnEnds } from './turn-ends'
@@ -154,133 +156,6 @@ export const transcriptColumn = cva('mx-auto w-full', {
 
 const COLUMN_MAX_PX = { narrow: 672, default: 768, wide: 1024 } as const
 
-/**
- * Returns the final path segment of a filesystem path, tolerating either
- * separator and a trailing one. Use to render a compact directory/file label.
- */
-export function dirName(path: string): string {
-  const normalized = path.replace(/[/\\]+$/, '')
-  const lastSeparator = Math.max(normalized.lastIndexOf('/'), normalized.lastIndexOf('\\'))
-  return lastSeparator === -1 ? normalized : normalized.slice(lastSeparator + 1)
-}
-
-const summaryKeys = ['command', 'file_path', 'path', 'pattern', 'url', 'query', 'prompt'] as const
-
-/**
- * Picks the most representative single-line summary of a tool call's input for
- * a compact status row (the first recognised key: command, path, pattern, …),
- * shortening paths to their final segment. Pass a parsed tool-input record;
- * returns `undefined` when nothing summarisable is present.
- */
-export function toolInputSummary(input: Record<string, unknown> | undefined): string | undefined {
-  if (input === undefined) return undefined
-  for (const key of summaryKeys) {
-    const value = input[key]
-    if (typeof value === 'string' && value.trim() !== '') {
-      return key === 'file_path' || key === 'path' ? dirName(value) : value
-    }
-  }
-  return undefined
-}
-
-/**
- * Renders a tool call's `output` as displayable text — strings verbatim,
- * anything else pretty-printed JSON — returning `undefined` when there is no
- * output to show. Use to decide whether to render an output disclosure.
- */
-export function formatToolOutput(output: unknown): string | undefined {
-  if (output === undefined || output === null) return undefined
-  if (typeof output === 'string') return output === '' ? undefined : output
-  try {
-    return JSON.stringify(output, null, 2)
-  } catch {
-    return undefined
-  }
-}
-
-function ToolCallLabel({ part }: { part: ToolCallPart }): React.JSX.Element {
-  const summary = toolInputSummary(part.input)
-  return (
-    <>
-      <span className="shrink-0 text-foreground/90">{part.name}</span>
-      {summary !== undefined && (
-        <span className="truncate text-muted-foreground" title={summary}>
-          {summary}
-        </span>
-      )}
-    </>
-  )
-}
-
-type ToolCallStatus = 'running' | 'failed' | 'completed'
-
-const toolCallStatus = (part: ToolCallPart): ToolCallStatus => {
-  if (part.state === 'running') return 'running'
-  return part.isError === true ? 'failed' : 'completed'
-}
-
-function ToolCallRow({ part }: { part: ToolCallPart }): React.JSX.Element {
-  const status = toolCallStatus(part)
-  const output = formatToolOutput(part.output)
-  const row = (
-    <Marker className="pl-0.5 font-mono text-xs">
-      <MarkerIcon className="flex items-center justify-center">
-        <StepStatusIcon status={status === 'completed' ? 'done' : status} />
-      </MarkerIcon>
-      <MarkerContent className="flex min-w-0 items-center gap-2">
-        <ToolCallLabel part={part} />
-        {part.detail !== undefined && (
-          <span className="truncate font-sans text-muted-foreground">{part.detail}</span>
-        )}
-        {status === 'running' && part.elapsedSeconds !== undefined && (
-          <span className="shrink-0 tabular-nums text-muted-foreground">
-            {formatElapsed(part.elapsedSeconds * 1000)}
-          </span>
-        )}
-      </MarkerContent>
-      <span className="sr-only">{status}</span>
-    </Marker>
-  )
-  if (output === undefined) return row
-  return (
-    <details className="min-w-0">
-      <summary className={cn('cursor-pointer list-none hover:bg-muted/60', summaryFocus)}>
-        {row}
-      </summary>
-      <pre className="mt-1 max-h-64 scrollbar-app overflow-auto rounded [scrollbar-gutter:auto] bg-muted px-3 py-2 font-mono text-xs text-foreground/90">
-        {output}
-      </pre>
-    </details>
-  )
-}
-
-function ThinkingDisclosure({ content }: { content: string }): React.JSX.Element {
-  return (
-    <details className="min-w-0">
-      <summary
-        className={cn('w-fit cursor-pointer list-none hover:*:text-foreground', summaryFocus)}
-      >
-        <Marker className="w-fit pl-0.5 text-xs">
-          <MarkerIcon className="flex items-center justify-center">
-            <Brain className="size-3" />
-          </MarkerIcon>
-          <MarkerContent>Thinking</MarkerContent>
-        </Marker>
-      </summary>
-      <div className="mt-1 pl-3">
-        <Markdown content={content} className="text-muted-foreground" />
-      </div>
-    </details>
-  )
-}
-
-function PartView({ part }: { part: MessagePart }): React.ReactNode {
-  if (part.type === 'tool-call') return <ToolCallRow part={part} />
-  if (part.content.trim() === '') return null
-  if (part.type === 'thinking') return <ThinkingDisclosure content={part.content} />
-  return <Markdown content={part.content} />
-}
-
 function UserPartView({ part }: { part: MessagePart }): React.ReactNode {
   if (part.type !== 'text' || part.content.trim() === '') return null
   return (
@@ -317,25 +192,27 @@ const isLiveTurn = (message: PaneMessage): boolean =>
 function TurnBlocksView({
   message,
   live,
-  nowMs
+  nowMs,
+  subagents
 }: {
   message: PaneMessage
   live: LiveSteps | undefined
   nowMs: number | undefined
+  subagents: SubagentCardsProps | undefined
 }): React.JSX.Element {
   const blocks = turnBlocks(message.parts)
-  const lastSection = blocks.filter((block) => block.type === 'steps').at(-1)
+  const shownLive = liveSection(blocks)
   return (
     <>
       {blocks.map((block, blockIndex) => {
         const key = `${message.id}:${blockIndex}`
-        if (block.type === 'text') return <PartView key={key} part={block} />
+        if (block.type !== 'steps') return <PartView key={key} part={block} subagents={subagents} />
         return (
           <StepsSection
             key={key}
             section={block}
             live={
-              block === lastSection && live !== undefined
+              block === shownLive && live !== undefined
                 ? sectionLive(block, live, nowMs)
                 : undefined
             }
@@ -393,18 +270,22 @@ function TokenCount({ count }: { count: number }): React.JSX.Element {
  * that section from its first part.
  * Pass a message from a pane's chat state ({@link paneChatAtom}). A user turn's attachments show
  * as read-only chips under its text, with paths relative to `cwd`.
+ * A call that started a subagent shows as a card outside any section; pass `subagents` to time
+ * running cards and to make them open the Subagents panel.
  */
 export function MessageView({
   message,
   rewind,
   live,
   nowMs,
+  subagents,
   cwd = ''
 }: {
   message: PaneMessage
   rewind?: RewindActionProps
   live?: LiveSteps
   nowMs?: number
+  subagents?: SubagentCardsProps
   cwd?: string
 }): React.JSX.Element {
   if (message.role === 'user' && message.resumedAt !== undefined) {
@@ -466,14 +347,14 @@ export function MessageView({
       <Message align={isUser ? 'end' : 'start'}>
         <MessageContent>
           {isLiveTurn(message) ? (
-            <TurnBlocksView message={message} live={live} nowMs={nowMs} />
+            <TurnBlocksView message={message} live={live} nowMs={nowMs} subagents={subagents} />
           ) : (
             message.parts.map((part, index) => {
               const key = `${message.id}:${index}`
               return isUser ? (
                 <UserPartView key={key} part={part} />
               ) : (
-                <PartView key={key} part={part} />
+                <PartView key={key} part={part} subagents={subagents} />
               )
             })
           )}
@@ -718,7 +599,18 @@ function PaneChat({
       }
     : undefined
   const activityInSteps =
-    runningTurn !== undefined && isLiveTurn(runningTurn) && hasSteps(runningTurn.parts)
+    runningTurn !== undefined &&
+    isLiveTurn(runningTurn) &&
+    liveSection(turnBlocks(runningTurn.parts)) !== undefined
+  const { shown: shownSubagent, show: showSubagent } = useShownSubagent(paneId)
+  const subagentPanelShows = useRightPanelShows(paneId, SUBAGENTS_PANEL)
+  const subagentRunning = useMemo(() => anySubagentRunning(chat), [chat])
+  const subagentClock = useElapsedClock(subagentRunning, '')
+  const subagents: SubagentCardsProps = {
+    nowMs: subagentClock.nowMs,
+    shown: subagentPanelShows ? shownSubagent : undefined,
+    onOpen: showSubagent
+  }
 
   const clearPendingInteractions = (): void => {
     if (pendingRequest !== undefined) setAnsweredRequestId(pendingRequest.requestId)
@@ -1036,6 +928,7 @@ function PaneChat({
             rewind={rewindRowFor(message)}
             live={message === runningTurn ? liveSteps : undefined}
             nowMs={nowMs}
+            subagents={subagents}
           />
           {endedTurns.has(message.id) && (
             <TurnFooters

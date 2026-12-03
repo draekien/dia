@@ -640,6 +640,16 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
         )
       )
 
+    const settleOpenToolCalls = Effect.gen(function* () {
+      const settled = reducer.end()
+      if (settled.length === 0) return
+      yield* Effect.logInfo('Settled the tool calls the ended Claude Code process left open', {
+        paneId: config.paneId,
+        count: settled.length
+      })
+      yield* Effect.forEach(settled, forward, { discard: true })
+    })
+
     yield* Stream.runForEach(events, (event) =>
       reportStartupFailure(event, launch).pipe(
         Effect.andThen(
@@ -648,7 +658,7 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
             : forwardStep(event)
         )
       )
-    )
+    ).pipe(Effect.ensuring(settleOpenToolCalls))
   },
   (effect, config) =>
     effect.pipe(

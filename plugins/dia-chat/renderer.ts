@@ -12,7 +12,9 @@ import { Effect } from 'effect'
 import { BackgroundTasksCard } from './background-tasks'
 import { Chat } from './chat'
 import { CONTEXT_CARD_ID, ContextCard } from './context-card'
+import { SUBAGENTS_PANEL } from './hooks/use-shown-subagent'
 import { RequestCard } from './request-card'
+import { SubagentsPanel } from './subagents-panel'
 import { TaskListCard } from './task-list-card'
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
@@ -42,6 +44,12 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       order: 30,
       title: 'Task list',
       component: TaskListCard
+    })
+    yield* addEntry(ctx, PanelsSlot, {
+      id: SUBAGENTS_PANEL.id,
+      order: 60,
+      title: 'Subagents',
+      component: SubagentsPanel
     })
   })
 
