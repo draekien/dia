@@ -1,11 +1,27 @@
-import type { PaneChatState } from '@shared/domain/pane-chat'
+import type { PaneChatState, SubagentStep, ToolCallPart } from '@shared/domain/pane-chat'
 
-const runningToolCallProgress = (state: PaneChatState): string =>
+const runningStepProgress = (steps: ReadonlyArray<SubagentStep>) =>
+  steps.flatMap((step) =>
+    step.type === 'tool-call' && step.state === 'running'
+      ? [[step.toolCallId, step.elapsedSeconds ?? null, step.detail ?? null]]
+      : []
+  )
+
+const toolCallProgress = (part: ToolCallPart) => [
+  part.toolCallId,
+  part.state,
+  part.elapsedSeconds ?? null,
+  part.detail ?? null,
+  part.subagentSteps?.length ?? 0,
+  runningStepProgress(part.subagentSteps ?? [])
+]
+
+const activeToolCallProgress = (state: PaneChatState): string =>
   JSON.stringify(
     state.messages.flatMap((message) =>
       message.parts.flatMap((part) =>
-        part.type === 'tool-call' && part.state === 'running'
-          ? [[part.toolCallId, part.elapsedSeconds ?? null, part.detail ?? null]]
+        part.type === 'tool-call' && (part.state === 'running' || part.subagentSteps !== undefined)
+          ? [toolCallProgress(part)]
           : []
       )
     )
@@ -14,8 +30,10 @@ const runningToolCallProgress = (state: PaneChatState): string =>
 /**
  * A string that changes whenever `state`'s in-flight turn reports progress: a new message or part,
  * more text or thinking in the last part, a tool call finishing, a new `elapsedSeconds` or `detail`
- * on any running tool call in the pane, or a new turn status. Pass it to `useElapsedClock` as
- * `activitySignature`. Equal strings mean no progress; the string's format is not part of the contract.
+ * on any running tool call in the pane, a subagent step added or finishing, a new `elapsedSeconds`
+ * or `detail` on a subagent's running tool call, or a new turn status. Pass it to
+ * `useElapsedClock` as `activitySignature`. Equal strings mean no progress; the string's format is
+ * not part of the contract.
  */
 export const turnProgressSignature = (state: PaneChatState): string => {
   const last = state.messages.at(-1)
@@ -26,5 +44,5 @@ export const turnProgressSignature = (state: PaneChatState): string => {
       : lastPart.type === 'tool-call'
         ? lastPart.state
         : String(lastPart.content.length)
-  return `${state.messages.length}:${last?.parts.length ?? 0}:${detail}:${state.turnStatus ?? ''}:${state.isLoading ? runningToolCallProgress(state) : ''}`
+  return `${state.messages.length}:${last?.parts.length ?? 0}:${detail}:${state.turnStatus ?? ''}:${state.isLoading ? activeToolCallProgress(state) : ''}`
 }
