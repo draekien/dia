@@ -6,10 +6,6 @@
 
 web
 
-## Register
-
-product
-
 ## Users
 
 William, dia's developer and its first user, on his own Windows desktop machine. He drives local Claude Code installations through dia, including using dia to develop dia. He starts several agents across several projects, leaves them to work, and returns to an agent only when it needs his input or has failed. He watches the work in progress less and less often.

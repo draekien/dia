@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-10T13:01:53+00:00",
+  "generatedAt": "2026-12-03T13:51:58+00:00",
   "title": "Design System: dia",
   "extensions": {
     "colorMeta": {
@@ -270,12 +270,12 @@
       {
         "name": "pulse-slow",
         "value": "3.2s ease-in-out infinite",
-        "purpose": "A working agent's status dot."
+        "purpose": "A working agent's status dot. Off under prefers-reduced-motion."
       },
       {
         "name": "stream-enter",
         "value": "240ms cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "Streamed transcript text entering."
+        "purpose": "Streamed transcript text entering. Off under prefers-reduced-motion."
       },
       {
         "name": "composer-move",
