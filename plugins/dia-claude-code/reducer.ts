@@ -305,19 +305,12 @@ export const makeSessionEventReducer = (
   ): ReadonlyArray<OutboundMessage> => {
     switch (block.type) {
       case 'thinking':
-        return block.thinking === ''
+      case 'text': {
+        const text = block.type === 'thinking' ? block.thinking : block.text
+        return text === ''
           ? []
-          : [
-              SubagentContentReceived.make({
-                parentToolCallId,
-                kind: 'thinking',
-                text: block.thinking
-              })
-            ]
-      case 'text':
-        return block.text === ''
-          ? []
-          : [SubagentContentReceived.make({ parentToolCallId, kind: 'text', text: block.text })]
+          : [SubagentContentReceived.make({ parentToolCallId, kind: block.type, text })]
+      }
       case 'tool_use': {
         const input: Record<string, unknown> = Predicate.isObject(block.input) ? block.input : {}
         pendingToolCalls.set(block.id, { name: block.name, input, parentToolCallId })

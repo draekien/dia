@@ -319,26 +319,33 @@ const partOfItem = (item: AgentItem): SubagentStep => {
  * {@link reducePaneChat}.
  */
 export const paneChatStateFromItems = (items: ReadonlyArray<AgentItem>): PaneChatState => {
-  let messages: ReadonlyArray<PaneMessage> = []
+  const messages: Array<PaneMessage> = []
   for (const item of items) {
-    if (item.parentToolCallId !== undefined) {
-      const step = partOfItem(item)
-      messages = withSubagentSteps(
-        { ...emptyPaneChatState, messages },
-        item.parentToolCallId,
-        (steps) => upsertStep(steps, item.itemId, () => step)
-      ).messages
+    const { parentToolCallId } = item
+    if (parentToolCallId !== undefined) {
+      const at = messages.findIndex((message) => holdsItem(message, parentToolCallId))
+      const owner = messages[at]
+      if (owner !== undefined) {
+        const step = partOfItem(item)
+        messages[at] = {
+          ...owner,
+          parts: nestSteps(owner.parts, parentToolCallId, (steps) =>
+            upsertStep(steps, item.itemId, () => step)
+          )
+        }
+      }
       continue
     }
     if (item._tag === 'MessageItem' && item.message.role === 'user') {
-      messages = [...messages, userMessage(item.itemId, item.message)]
+      messages.push(userMessage(item.itemId, item.message))
       continue
     }
     const last = messages.at(-1)
-    messages =
-      last?.role === 'assistant'
-        ? [...messages.slice(0, -1), { ...last, parts: [...last.parts, partOfItem(item)] }]
-        : [...messages, { id: item.itemId, role: 'assistant', parts: [partOfItem(item)] }]
+    if (last?.role === 'assistant') {
+      messages[messages.length - 1] = { ...last, parts: [...last.parts, partOfItem(item)] }
+    } else {
+      messages.push({ id: item.itemId, role: 'assistant', parts: [partOfItem(item)] })
+    }
   }
   return { ...emptyPaneChatState, messages }
 }
@@ -439,28 +446,31 @@ const withItemMessage = (
   }
 }
 
-const stepItemId = (step: SubagentStep): string | undefined =>
-  step.type === 'tool-call' ? step.toolCallId : step.itemId
+const nestSteps = (
+  parts: ReadonlyArray<MessagePart>,
+  parentToolCallId: string,
+  update: (steps: ReadonlyArray<SubagentStep>) => ReadonlyArray<SubagentStep>
+): ReadonlyArray<MessagePart> =>
+  parts.map((part) =>
+    part.type === 'tool-call' && part.toolCallId === parentToolCallId
+      ? { ...part, subagentSteps: update(part.subagentSteps ?? []) }
+      : part
+  )
 
 const withSubagentSteps = (
   state: PaneChatState,
   parentToolCallId: string,
   update: (steps: ReadonlyArray<SubagentStep>) => ReadonlyArray<SubagentStep>
 ): PaneChatState =>
-  withItemMessage(state, parentToolCallId, (parts) =>
-    parts.map((part) =>
-      part.type === 'tool-call' && part.toolCallId === parentToolCallId
-        ? { ...part, subagentSteps: update(part.subagentSteps ?? []) }
-        : part
-    )
-  ) ?? state
+  withItemMessage(state, parentToolCallId, (parts) => nestSteps(parts, parentToolCallId, update)) ??
+  state
 
 const upsertStep = (
   steps: ReadonlyArray<SubagentStep>,
   itemId: string,
   next: (existing: SubagentStep | undefined) => SubagentStep
 ): ReadonlyArray<SubagentStep> => {
-  const at = steps.findIndex((step) => stepItemId(step) === itemId)
+  const at = steps.findIndex((step) => partItemId(step) === itemId)
   return at === -1
     ? [...steps, next(undefined)]
     : steps.map((step, index) => (index === at ? next(step) : step))
@@ -471,7 +481,7 @@ const stepOwner = (state: PaneChatState, stepId: string): string | undefined => 
     for (const part of message.parts) {
       if (
         part.type === 'tool-call' &&
-        part.subagentSteps?.some((step) => stepItemId(step) === stepId)
+        part.subagentSteps?.some((step) => partItemId(step) === stepId)
       ) {
         return part.toolCallId
       }
@@ -592,6 +602,13 @@ type SubagentEvent = (MessageUpdated | ReasoningUpdated | ToolCallStarted | Tool
 const isSubagentEvent = (event: AgentEvent): event is SubagentEvent =>
   'parentToolCallId' in event && event.parentToolCallId !== undefined
 
+const runningCall = (event: ToolCallStarted | ToolCallCompleted): SubagentToolCallPart => ({
+  type: 'tool-call',
+  toolCallId: event.toolCallId,
+  name: event.toolName,
+  state: 'running'
+})
+
 const nextStep = (
   event: SubagentEvent,
   existing: SubagentStep | undefined,
@@ -607,25 +624,10 @@ const nextStep = (
         ? { ...existing, content: event.text }
         : { type: 'thinking', content: event.text, itemId: event.itemId, ...startedAt(now) }
     case 'ToolCallStarted':
-      return (
-        existing ?? {
-          type: 'tool-call',
-          toolCallId: event.toolCallId,
-          name: event.toolName,
-          state: 'running',
-          ...startedAt(now)
-        }
-      )
+      return existing ?? { ...runningCall(event), ...startedAt(now) }
     case 'ToolCallCompleted':
       return completedCall(
-        existing?.type === 'tool-call'
-          ? existing
-          : {
-              type: 'tool-call',
-              toolCallId: event.toolCallId,
-              name: event.toolName,
-              state: 'running'
-            },
+        existing?.type === 'tool-call' ? existing : runningCall(event),
         event,
         now
       )

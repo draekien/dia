@@ -414,6 +414,14 @@ const makeRecorder = Effect.gen(function* () {
     const logSubagentStep = (parentToolCallId: string, tag: OutboundMessage['_tag']) =>
       Effect.logDebug('Recorded a subagent step', { runId, parentToolCallId, tag })
 
+    const closeReasoningUnlessSubagent = Effect.fnUntraced(function* (
+      message: Extract<OutboundMessage, { _tag: 'ToolCallStarted' | 'ToolCallCompleted' }>
+    ) {
+      if (message.parentToolCallId === undefined) return closeReasoning()
+      yield* logSubagentStep(message.parentToolCallId, message._tag)
+      return []
+    })
+
     const entriesFor = Effect.fnUntraced(function* (message: OutboundMessage) {
       switch (message._tag) {
         case 'AssistantThinkingDelta': {
@@ -456,11 +464,8 @@ const makeRecorder = Effect.gen(function* () {
             input: {},
             ...parented(parentToolCallId)
           })
-          if (parentToolCallId !== undefined) {
-            yield* logSubagentStep(parentToolCallId, message._tag)
-          }
           return [
-            ...(parentToolCallId === undefined ? closeReasoning() : []),
+            ...(yield* closeReasoningUnlessSubagent(message)),
             {
               event: ToolCallStarted.make({
                 toolCallId: message.toolCallId,
@@ -478,11 +483,8 @@ const makeRecorder = Effect.gen(function* () {
         case 'ToolCallCompleted': {
           const { parentToolCallId } = message
           state.openTools.delete(message.toolCallId)
-          if (parentToolCallId !== undefined) {
-            yield* logSubagentStep(parentToolCallId, message._tag)
-          }
           return [
-            ...(parentToolCallId === undefined ? closeReasoning() : []),
+            ...(yield* closeReasoningUnlessSubagent(message)),
             {
               event: ToolCallCompleted.make({
                 toolCallId: message.toolCallId,
