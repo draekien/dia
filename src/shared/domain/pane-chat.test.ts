@@ -1283,3 +1283,166 @@ describe('reducePaneChat: dia notices', () => {
     expect(typed.messages[0]?.role).toBe('user')
   })
 })
+
+describe('reducePaneChat: subagent steps', () => {
+  const AGENT_CALL = 'toolu_agent'
+
+  const subagentReply = (itemId: string, content: string, parentToolCallId = AGENT_CALL) =>
+    agentEvent(
+      MessageUpdated.make({
+        itemId,
+        message: { role: 'assistant', content },
+        streaming: false,
+        parentToolCallId
+      })
+    )
+  const subagentToolStarted = (toolCallId: string, parentToolCallId = AGENT_CALL) =>
+    agentEvent(ToolCallStarted.make({ toolCallId, toolName: 'Bash', parentToolCallId }))
+  const subagentToolCompleted = (
+    toolCallId: string,
+    output: string,
+    parentToolCallId = AGENT_CALL
+  ) =>
+    agentEvent(
+      ToolCallCompleted.make({
+        toolCallId,
+        toolName: 'Bash',
+        input: { command: 'echo hi' },
+        output,
+        isError: false,
+        parentToolCallId
+      })
+    )
+
+  it('nests a subagent’s steps under its Agent call and continues the main text after it', () => {
+    const afterSend = sendUser(emptyPaneChatState, 'u-1', 'delegate this')
+
+    const result = foldAll(afterSend, [
+      toolStarted(AGENT_CALL, 'Agent'),
+      subagentReply('s-1', 'Running the requested command now.'),
+      subagentToolStarted('toolu_bash'),
+      reply('a-1', 'Done')
+    ])
+
+    expect(result.messages).toHaveLength(2)
+    expect(result.messages.at(-1)?.parts).toEqual([
+      {
+        type: 'tool-call',
+        toolCallId: AGENT_CALL,
+        name: 'Agent',
+        state: 'running',
+        subagentSteps: [
+          { type: 'text', content: 'Running the requested command now.', itemId: 's-1' },
+          { type: 'tool-call', toolCallId: 'toolu_bash', name: 'Bash', state: 'running' }
+        ]
+      },
+      { type: 'text', content: 'Done', itemId: 'a-1' }
+    ])
+  })
+
+  it('keeps each parallel subagent’s steps under its own Agent call, in arrival order', () => {
+    const result = foldAll(loadingWith(emptyPaneChatState), [
+      toolStarted('toolu_agent_a', 'Agent'),
+      toolStarted('toolu_agent_b', 'Agent'),
+      subagentReply('a-step-1', 'A first', 'toolu_agent_a'),
+      subagentReply('b-step-1', 'B first', 'toolu_agent_b'),
+      subagentToolStarted('toolu_a_bash', 'toolu_agent_a'),
+      subagentToolCompleted('toolu_b_bash', 'hi', 'toolu_agent_b')
+    ])
+
+    const stepIds = result.messages
+      .at(-1)
+      ?.parts.map((part) =>
+        part.type === 'tool-call'
+          ? [
+              part.toolCallId,
+              (part.subagentSteps ?? []).map((step) =>
+                step.type === 'tool-call' ? step.toolCallId : step.itemId
+              )
+            ]
+          : []
+      )
+    expect(stepIds).toEqual([
+      ['toolu_agent_a', ['a-step-1', 'toolu_a_bash']],
+      ['toolu_agent_b', ['b-step-1', 'toolu_b_bash']]
+    ])
+  })
+
+  it('sets a running subagent tool call’s elapsed seconds from a tool-call update', () => {
+    const running = foldAll(loadingWith(emptyPaneChatState), [
+      toolStarted(AGENT_CALL, 'Agent'),
+      subagentToolStarted('toolu_bash')
+    ])
+
+    const result = reducePaneChat(
+      running,
+      PaneToolCallUpdated.make({ paneId: PANE, toolCallId: 'toolu_bash', elapsedSeconds: 7 })
+    )
+
+    const agentPart = result.messages.at(-1)?.parts[0]
+    expect(agentPart?.type === 'tool-call' ? agentPart.subagentSteps : undefined).toEqual([
+      {
+        type: 'tool-call',
+        toolCallId: 'toolu_bash',
+        name: 'Bash',
+        state: 'running',
+        elapsedSeconds: 7
+      }
+    ])
+  })
+
+  it('shows the same messages for stored items as for the same events folded live', () => {
+    const live = foldAll(emptyPaneChatState, [
+      toolStarted(AGENT_CALL, 'Agent'),
+      subagentReply('s-1', 'Running the requested command now.'),
+      subagentToolStarted('toolu_bash'),
+      subagentToolCompleted('toolu_bash', 'hi'),
+      toolCompleted(AGENT_CALL, 'Agent', { prompt: 'Run echo hi' }, 'It printed hi', false),
+      reply('a-1', 'Done', false)
+    ])
+    const stored: ReadonlyArray<AgentItem> = [
+      ToolCallItem.make({
+        itemId: AGENT_CALL,
+        position: 0,
+        running: false,
+        toolName: 'Agent',
+        input: { prompt: 'Run echo hi' },
+        output: 'It printed hi',
+        isError: false
+      }),
+      MessageItem.make({
+        itemId: 's-1',
+        position: 1,
+        streaming: false,
+        message: { role: 'assistant', content: 'Running the requested command now.' },
+        parentToolCallId: AGENT_CALL
+      }),
+      ToolCallItem.make({
+        itemId: 'toolu_bash',
+        position: 2,
+        running: false,
+        toolName: 'Bash',
+        input: { command: 'echo hi' },
+        output: 'hi',
+        isError: false,
+        parentToolCallId: AGENT_CALL
+      }),
+      MessageItem.make({
+        itemId: 'a-1',
+        position: 3,
+        streaming: false,
+        message: { role: 'assistant', content: 'Done' }
+      })
+    ]
+
+    expect(paneChatStateFromItems(stored).messages).toEqual(live.messages)
+  })
+
+  it('leaves the state unchanged for a step whose Agent call is not shown', () => {
+    const running = foldAll(loadingWith(emptyPaneChatState), [toolStarted(AGENT_CALL, 'Agent')])
+
+    const result = reducePaneChat(running, subagentReply('s-1', 'orphan', 'toolu_missing'))
+
+    expect(result).toEqual(running)
+  })
+})

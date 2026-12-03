@@ -1,4 +1,9 @@
-import { ToolCallStarted } from '@shared/domain/agent-event'
+import {
+  type AgentEvent,
+  MessageUpdated,
+  ToolCallCompleted,
+  ToolCallStarted
+} from '@shared/domain/agent-event'
 import { emptyPaneChatState, type PaneChatState, reducePaneChat } from '@shared/domain/pane-chat'
 import {
   PaneAgentEvent,
@@ -28,6 +33,23 @@ const update = (
   fields: { readonly detail?: string; readonly elapsedSeconds?: number }
 ): PaneChatState =>
   reducePaneChat(state, PaneToolCallUpdated.make({ paneId: PANE, toolCallId, ...fields }))
+
+const fold = (state: PaneChatState, agentEvent: AgentEvent): PaneChatState =>
+  reducePaneChat(state, PaneAgentEvent.make({ paneId: PANE, agentEvent }))
+
+const startSubagentTool = (state: PaneChatState, toolCallId: string): PaneChatState =>
+  fold(state, ToolCallStarted.make({ toolCallId, toolName: 'Bash', parentToolCallId: 'toolu_a' }))
+
+const addSubagentText = (state: PaneChatState, itemId: string): PaneChatState =>
+  fold(
+    state,
+    MessageUpdated.make({
+      itemId,
+      message: { role: 'assistant', content: 'Reading the reducer' },
+      streaming: false,
+      parentToolCallId: 'toolu_a'
+    })
+  )
 
 const UPDATES_ONE_PER_TEN_SECONDS_FOR_A_MINUTE = [1, 2, 3, 4, 5, 6]
 
@@ -62,6 +84,12 @@ describe('turnProgressSignature', () => {
       initial: startAgent(loading, 'toolu_a'),
       updateAt: (state: PaneChatState, step: number) =>
         update(state, 'toolu_a', { elapsedSeconds: step * 10 })
+    },
+    {
+      name: 'an elapsed-seconds update to a sub-agent’s running tool call',
+      initial: startSubagentTool(startAgent(loading, 'toolu_a'), 'toolu_bash'),
+      updateAt: (state: PaneChatState, step: number) =>
+        update(state, 'toolu_bash', { elapsedSeconds: step * 10 })
     }
   ])('changes on every $name', ({ initial, updateAt }) => {
     expectEveryUpdateToChangeTheSignature(initial, updateAt)
@@ -94,5 +122,31 @@ describe('turnProgressSignature', () => {
     const afterSetup = reducePaneChat(running, PaneSetupProgress.make({ paneId: PANE, steps: [] }))
 
     expect(turnProgressSignature(afterSetup)).toBe(turnProgressSignature(running))
+  })
+
+  it('changes when a sub-agent adds a text step under its running Agent call', () => {
+    const running = startAgent(loading, 'toolu_a')
+
+    const withStep = addSubagentText(running, 's-1')
+
+    expect(turnProgressSignature(withStep)).not.toBe(turnProgressSignature(running))
+  })
+
+  it('changes when a step arrives under a finished Agent call while the turn loads', () => {
+    const agentDone = fold(
+      startAgent(loading, 'toolu_a'),
+      ToolCallCompleted.make({
+        toolCallId: 'toolu_a',
+        toolName: 'Agent',
+        input: {},
+        output: 'started in the background',
+        isError: false
+      })
+    )
+    const withFirstStep = addSubagentText(agentDone, 's-1')
+
+    const withSecondStep = addSubagentText(withFirstStep, 's-2')
+
+    expect(turnProgressSignature(withSecondStep)).not.toBe(turnProgressSignature(withFirstStep))
   })
 })

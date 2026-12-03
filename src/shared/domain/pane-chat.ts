@@ -19,7 +19,14 @@ import type {
   PaneTurnStatusChanged,
   PaneUserMessagesSent
 } from '../ipc/contract'
-import type { AgentEvent, AgentItem, ToolCallCompleted } from './agent-event'
+import type {
+  AgentEvent,
+  AgentItem,
+  MessageUpdated,
+  ReasoningUpdated,
+  ToolCallCompleted,
+  ToolCallStarted
+} from './agent-event'
 import { Attachment } from './attachment'
 import { AttentionState, Idle, isParkedState, type PaneError, type ParkedState } from './attention'
 import { BackgroundTask } from './background-task'
@@ -56,15 +63,7 @@ export const ThinkingPart = Schema.Struct({
 })
 export type ThinkingPart = typeof ThinkingPart.Type
 
-/**
- * One tool invocation in an assistant turn. `running` while in flight; `done`
- * once resolved, at which point `output`/`isError` are populated. `input` is set once it has
- * streamed in, which is before the call runs.
- * `elapsedSeconds` is how long it has run, when the session reported it, and
- * `detail` is a line about it (a subagent's progress, or why it was denied or failed).
- * `endedAt` is when it resolved, in epoch milliseconds, for a live turn.
- */
-export const ToolCallPart = Schema.Struct({
+const toolCallFields = {
   type: Schema.Literal('tool-call'),
   toolCallId: Schema.String,
   name: Schema.String,
@@ -76,6 +75,29 @@ export const ToolCallPart = Schema.Struct({
   detail: Schema.optional(Schema.String),
   startedAt: Schema.optional(Schema.Number),
   endedAt: Schema.optional(Schema.Number)
+}
+
+/** A tool call a subagent made. The fields mean what they mean on {@link ToolCallPart}. */
+export const SubagentToolCallPart = Schema.Struct(toolCallFields)
+export type SubagentToolCallPart = typeof SubagentToolCallPart.Type
+
+/** One step of a subagent's work: its text, its thinking, or a tool call it made. Branch on `type`. */
+export const SubagentStep = Schema.Union([TextPart, ThinkingPart, SubagentToolCallPart])
+export type SubagentStep = typeof SubagentStep.Type
+
+/**
+ * One tool invocation in an assistant turn. `running` while in flight; `done`
+ * once resolved, at which point `output`/`isError` are populated. `input` is set once it has
+ * streamed in, which is before the call runs.
+ * `elapsedSeconds` is how long it has run, when the session reported it, and
+ * `detail` is a line about it (a subagent's progress, or why it was denied or failed).
+ * `endedAt` is when it resolved, in epoch milliseconds, for a live turn.
+ * `subagentSteps`, on a call that started a subagent, holds that subagent's steps in arrival
+ * order; absent until the first step arrives, and on every other call.
+ */
+export const ToolCallPart = Schema.Struct({
+  ...toolCallFields,
+  subagentSteps: Schema.optional(Schema.Array(SubagentStep))
 })
 export type ToolCallPart = typeof ToolCallPart.Type
 
@@ -267,7 +289,7 @@ const typedMessage = (itemId: string, message: ConversationMessage): PaneMessage
   ...(message.resumeAnchorUuid !== undefined ? { resumeAnchorUuid: message.resumeAnchorUuid } : {})
 })
 
-const partOfItem = (item: AgentItem): MessagePart => {
+const partOfItem = (item: AgentItem): SubagentStep => {
   switch (item._tag) {
     case 'MessageItem':
       return { type: 'text', content: item.message.content, itemId: item.itemId }
@@ -290,13 +312,30 @@ const partOfItem = (item: AgentItem): MessagePart => {
  * The chat state of a pane with no live session, built from its stored conversation `items` in
  * position order: each user message is one user turn whose `id` is its item id, and each run of
  * assistant text, thinking and tool-call items between them is one assistant turn whose `id` is
- * its first item's id. Items still streaming or running when they were stored (a Host that
- * stopped mid-turn) are shown finished. `isLoading` is false and attention is `Idle`. Use it to
- * seed a pane's chat state; fold the pane's later events onto it with {@link reducePaneChat}.
+ * its first item's id. An item with a `parentToolCallId` becomes a step of the tool-call part
+ * with that id instead of a part of its own. Items still streaming or running when they were
+ * stored (a Host that stopped mid-turn) are shown finished. `isLoading` is false and attention is
+ * `Idle`. Use it to seed a pane's chat state; fold the pane's later events onto it with
+ * {@link reducePaneChat}.
  */
 export const paneChatStateFromItems = (items: ReadonlyArray<AgentItem>): PaneChatState => {
   const messages: Array<PaneMessage> = []
   for (const item of items) {
+    const { parentToolCallId } = item
+    if (parentToolCallId !== undefined) {
+      const at = messages.findIndex((message) => holdsItem(message, parentToolCallId))
+      const owner = messages[at]
+      if (owner !== undefined) {
+        const step = partOfItem(item)
+        messages[at] = {
+          ...owner,
+          parts: nestSteps(owner.parts, parentToolCallId, (steps) =>
+            upsertStep(steps, item.itemId, () => step)
+          )
+        }
+      }
+      continue
+    }
     if (item._tag === 'MessageItem' && item.message.role === 'user') {
       messages.push(userMessage(item.itemId, item.message))
       continue
@@ -407,6 +446,50 @@ const withItemMessage = (
   }
 }
 
+const nestSteps = (
+  parts: ReadonlyArray<MessagePart>,
+  parentToolCallId: string,
+  update: (steps: ReadonlyArray<SubagentStep>) => ReadonlyArray<SubagentStep>
+): ReadonlyArray<MessagePart> =>
+  parts.map((part) =>
+    part.type === 'tool-call' && part.toolCallId === parentToolCallId
+      ? { ...part, subagentSteps: update(part.subagentSteps ?? []) }
+      : part
+  )
+
+const withSubagentSteps = (
+  state: PaneChatState,
+  parentToolCallId: string,
+  update: (steps: ReadonlyArray<SubagentStep>) => ReadonlyArray<SubagentStep>
+): PaneChatState =>
+  withItemMessage(state, parentToolCallId, (parts) => nestSteps(parts, parentToolCallId, update)) ??
+  state
+
+const upsertStep = (
+  steps: ReadonlyArray<SubagentStep>,
+  itemId: string,
+  next: (existing: SubagentStep | undefined) => SubagentStep
+): ReadonlyArray<SubagentStep> => {
+  const at = steps.findIndex((step) => partItemId(step) === itemId)
+  return at === -1
+    ? [...steps, next(undefined)]
+    : steps.map((step, index) => (index === at ? next(step) : step))
+}
+
+const stepOwner = (state: PaneChatState, stepId: string): string | undefined => {
+  for (const message of state.messages) {
+    for (const part of message.parts) {
+      if (
+        part.type === 'tool-call' &&
+        part.subagentSteps?.some((step) => partItemId(step) === stepId)
+      ) {
+        return part.toolCallId
+      }
+    }
+  }
+  return undefined
+}
+
 const appendAssistantPart = (
   state: PaneChatState,
   itemId: string,
@@ -456,6 +539,29 @@ const foldUserMessage = (
   }
 }
 
+const completedCall = <Call extends SubagentToolCallPart>(
+  call: Call,
+  event: ToolCallCompleted,
+  now: number | undefined
+): Call => ({
+  ...call,
+  state: 'done',
+  input: event.input,
+  output: event.output,
+  isError: event.isError,
+  ...(now === undefined ? {} : { endedAt: now })
+})
+
+const updatedCall = <Call extends SubagentToolCallPart>(
+  call: Call,
+  event: PaneToolCallUpdated
+): Call => ({
+  ...call,
+  ...(event.input !== undefined ? { input: event.input } : {}),
+  ...(event.elapsedSeconds !== undefined ? { elapsedSeconds: event.elapsedSeconds } : {}),
+  ...(event.detail !== undefined ? { detail: event.detail } : {})
+})
+
 const completeToolCall = (
   parts: ReadonlyArray<MessagePart>,
   event: ToolCallCompleted,
@@ -463,14 +569,7 @@ const completeToolCall = (
 ): ReadonlyArray<MessagePart> =>
   parts.map((part) =>
     part.type === 'tool-call' && part.toolCallId === event.toolCallId
-      ? {
-          ...part,
-          state: 'done',
-          input: event.input,
-          output: event.output,
-          isError: event.isError,
-          ...(now === undefined ? {} : { endedAt: now })
-        }
+      ? completedCall(part, event, now)
       : part
   )
 
@@ -480,13 +579,73 @@ const updateToolCall = (
 ): ReadonlyArray<MessagePart> =>
   parts.map((part) =>
     part.type === 'tool-call' && part.toolCallId === event.toolCallId
-      ? {
-          ...part,
-          ...(event.input !== undefined ? { input: event.input } : {}),
-          ...(event.elapsedSeconds !== undefined ? { elapsedSeconds: event.elapsedSeconds } : {}),
-          ...(event.detail !== undefined ? { detail: event.detail } : {})
-        }
+      ? updatedCall(part, event)
       : part
+  )
+
+const updateStepToolCall = (state: PaneChatState, event: PaneToolCallUpdated): PaneChatState => {
+  const owner = stepOwner(state, event.toolCallId)
+  if (owner === undefined) return state
+  return withSubagentSteps(state, owner, (steps) =>
+    steps.map((step) =>
+      step.type === 'tool-call' && step.toolCallId === event.toolCallId
+        ? updatedCall(step, event)
+        : step
+    )
+  )
+}
+
+type SubagentEvent = (MessageUpdated | ReasoningUpdated | ToolCallStarted | ToolCallCompleted) & {
+  readonly parentToolCallId: string
+}
+
+const isSubagentEvent = (event: AgentEvent): event is SubagentEvent =>
+  'parentToolCallId' in event && event.parentToolCallId !== undefined
+
+const runningCall = (event: ToolCallStarted | ToolCallCompleted): SubagentToolCallPart => ({
+  type: 'tool-call',
+  toolCallId: event.toolCallId,
+  name: event.toolName,
+  state: 'running'
+})
+
+const nextStep = (
+  event: SubagentEvent,
+  existing: SubagentStep | undefined,
+  now: number | undefined
+): SubagentStep => {
+  switch (event._tag) {
+    case 'MessageUpdated':
+      return existing?.type === 'text'
+        ? { ...existing, content: event.message.content }
+        : { type: 'text', content: event.message.content, itemId: event.itemId, ...startedAt(now) }
+    case 'ReasoningUpdated':
+      return existing?.type === 'thinking'
+        ? { ...existing, content: event.text }
+        : { type: 'thinking', content: event.text, itemId: event.itemId, ...startedAt(now) }
+    case 'ToolCallStarted':
+      return existing ?? { ...runningCall(event), ...startedAt(now) }
+    case 'ToolCallCompleted':
+      return completedCall(
+        existing?.type === 'tool-call' ? existing : runningCall(event),
+        event,
+        now
+      )
+  }
+}
+
+const subagentEventItemId = (event: SubagentEvent): string =>
+  event._tag === 'MessageUpdated' || event._tag === 'ReasoningUpdated'
+    ? event.itemId
+    : event.toolCallId
+
+const foldSubagentEvent = (
+  state: PaneChatState,
+  event: SubagentEvent,
+  now: number | undefined
+): PaneChatState =>
+  withSubagentSteps(state, event.parentToolCallId, (steps) =>
+    upsertStep(steps, subagentEventItemId(event), (existing) => nextStep(event, existing, now))
   )
 
 const foldAgentEvent = (
@@ -494,6 +653,7 @@ const foldAgentEvent = (
   event: AgentEvent,
   now: number | undefined
 ): PaneChatState => {
+  if (isSubagentEvent(event)) return foldSubagentEvent(state, event, now)
   switch (event._tag) {
     case 'MessageUpdated':
       return event.message.role === 'user'
@@ -655,7 +815,9 @@ const foldAttention = (
  * that opens a new assistant turn marks the pane loading); a tool-call start adds a running row
  * and its completion resolves it in place; a user message update adds the user turn, or merges
  * its checkpoint uuids and attachments into the turn already shown; an item not yet shown joins
- * the trailing assistant turn or opens one. A terminal attention change ends the
+ * the trailing assistant turn or opens one. An event with a `parentToolCallId` becomes a step of
+ * the tool-call part with that id instead of a part of its own, and is dropped when no top-level
+ * tool-call part has that id. A terminal attention change ends the
  * turn — `Completed` silently, `Errored`/`Crashed` by appending an `error` turn
  * carrying the failure message so the transcript records it; every attention change replaces
  * `attention`, which a conversation reset keeps. `PaneUserMessagesSent` adds user turns, one per
@@ -669,7 +831,8 @@ const foldAttention = (
  * clears the transcript while keeping the available commands and the queue.
  * `PaneCompactionFailed` sets
  * `compactionFailure`, which `PaneUserMessagesSent`, `PaneConversationCompacted` and a reset clear.
- * `PaneToolCallUpdated` sets a running row's input, elapsed time or detail line, `PaneSessionNotice`
+ * `PaneToolCallUpdated` sets a running row's input, elapsed time or detail line (a subagent step's
+ * tool call included), `PaneSessionNotice`
  * appends a `notice` divider, `PaneSetupProgress` replaces `setup`, and `PaneTurnStatusChanged` sets `turnStatus`, which the next
  * `PaneUserMessagesSent` also clears. `PaneBackgroundTasksChanged` replaces `backgroundTasks`; a
  * crash and a rewind empty it, because both end the session's process and its tasks with it.
@@ -690,7 +853,8 @@ export const reducePaneChat = (
     case 'PaneToolCallUpdated':
       if (!state.isLoading) return state
       return (
-        withItemMessage(state, event.toolCallId, (parts) => updateToolCall(parts, event)) ?? state
+        withItemMessage(state, event.toolCallId, (parts) => updateToolCall(parts, event)) ??
+        updateStepToolCall(state, event)
       )
     case 'PaneTurnStatusChanged':
       return { ...state, turnStatus: event.label }

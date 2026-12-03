@@ -49,14 +49,17 @@ export const STREAMING_WRITE_INTERVAL = Duration.millis(50)
 | `AssistantTextDelta{text}` | Closes an open reasoning item; same as thinking for a text item: `MessageUpdated{role:'assistant', streaming:true}`. |
 | `AssistantMessageReceived{message, sourceId?}` | Closes an open reasoning item; writes `MessageUpdated{message, streaming:false}` under the open text item's id (a new id when none is open, e.g. `local_command_output`), `sourceUuid = sourceId`; the text item is then closed. |
 | `ToolCallStarted{toolCallId, toolName}` | Closes an open reasoning item; `ToolCallStarted` (item id = `toolCallId`); the call joins the set of open tool calls. |
+| `ToolCallStarted{…, parentToolCallId}` | `ToolCallStarted` with `parentToolCallId`; the call joins the open set with its parent. Open reasoning and text items stay open. |
 | `ToolCallCompleted{…, sourceId?}` | `ToolCallCompleted` with `output = capToolOutput(output)`, `sourceUuid = sourceId`; the call leaves the open set. |
+| `ToolCallCompleted{…, parentToolCallId}` | As above, with `parentToolCallId`. Open reasoning and text items stay open. |
+| `SubagentContentReceived{parentToolCallId, kind, text}` | A new item id; `MessageUpdated{message:{role:'assistant', content: text}, streaming:false, parentToolCallId}` for `kind: 'text'`, `ReasoningUpdated{text, streaming:false, parentToolCallId}` for `kind: 'thinking'`; no `sourceUuid`. Open reasoning and text items stay open. |
 | `UserMessagesSent{messages}` | Per message, in order: `MessageUpdated{itemId: message.id, message:{role:'user', content: text, attachments?}, streaming:false}`; `{ itemId, message }` joins the queue of user items awaiting a checkpoint.  |
 | `CheckpointAvailable{messageUuid, resumeAnchorUuid?}` | Takes the first queued user item (the renderer's rule, `anchorCheckpoint`, `src/shared/domain/pane-chat.ts:489`) and writes `MessageUpdated` for it again with its message plus `checkpointUuid: messageUuid`, `resumeAnchorUuid`, `sourceUuid = messageUuid`. Empty queue: logged and ignored. |
 | `SessionStarted{sessionId}`, `ConversationReset{newSessionId}` | `SessionBound{sessionId}` when it differs from the last id this recorder bound. |
 | `TurnCompleted`, `TurnErrored`, `TurnParked` | Closes open reasoning and text items (`streaming:false` with the text so far); then queues a cursor update (below). |
 | anything else | nothing |
 
-A "close" writes the item's final event with `streaming:false` and the full text. Events of one message are appended in one `append` call. Subagent text reaches the stream as `AssistantMessageReceived` (`plugins/claude-code/reducer.ts:437-452` does not filter it) and is recorded as the live pane shows it; the transcript path omits subagent messages. Assumption (unverified): `AssistantMessageReceived` for a text block arrives before the next block's first delta.
+A "close" writes the item's final event with `streaming:false` and the full text. Events of one message are appended in one `append` call. Subagent text and tool calls reach the recorder as `SubagentContentReceived` and parented tool-call messages, never as `AssistantTextDelta` or `AssistantMessageReceived`; the transcript path omits subagent messages. The finalizer's `ToolCallCompleted` for an open subagent call carries its parent. Assumption (unverified): `AssistantMessageReceived` for a text block arrives before the next block's first delta.
 
 ### Cursor ownership
 

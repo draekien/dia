@@ -15,7 +15,12 @@ import {
   ToolCallStarted
 } from '@shared/domain/agent-event'
 import { SessionId } from '@shared/domain/pane'
-import { PaneTurnStatusChanged, PaneTurnUsageReported } from '@shared/ipc/contract'
+import {
+  emptyPaneChatState,
+  paneChatStateFromItems,
+  reducePaneChat
+} from '@shared/domain/pane-chat'
+import { PaneAgentEvent, PaneTurnStatusChanged, PaneTurnUsageReported } from '@shared/ipc/contract'
 import { Context, Effect, Fiber, FileSystem, Layer, Option, type Scope, Stream } from 'effect'
 import { SqlClient } from 'effect/sql'
 import { TestClock } from 'effect/testing'
@@ -269,6 +274,83 @@ describe('RunEventStore.append', () => {
         const items = (yield* store.readHistory(AGENT_A)).items
 
         assert.isTrue(items[0]._tag === 'ToolCallItem' && !items[0].running)
+      })
+    )
+  )
+})
+
+describe('RunEventStore subagent items', () => {
+  const AGENT_CALL = 'toolu_agent'
+  const subagentEvents = [
+    ToolCallStarted.make({ toolCallId: AGENT_CALL, toolName: 'Agent' }),
+    MessageUpdated.make({
+      itemId: 's-1',
+      message: { role: 'assistant', content: 'Running the requested command now.' },
+      streaming: false,
+      parentToolCallId: AGENT_CALL
+    }),
+    ToolCallStarted.make({
+      toolCallId: 'toolu_bash',
+      toolName: 'Bash',
+      parentToolCallId: AGENT_CALL
+    }),
+    ToolCallCompleted.make({
+      toolCallId: 'toolu_bash',
+      toolName: 'Bash',
+      input: { command: 'echo hi' },
+      output: 'hi',
+      isError: false,
+      parentToolCallId: AGENT_CALL
+    }),
+    ToolCallCompleted.make({
+      toolCallId: AGENT_CALL,
+      toolName: 'Agent',
+      input: { prompt: 'Run echo hi' },
+      output: 'It printed hi',
+      isError: false
+    }),
+    messageUpdated('a-1', 'Done', false)
+  ]
+
+  it.effect('reads each item back with the parent its events carried, and none without one', () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        yield* store.append(
+          AGENT_A,
+          subagentEvents.map((event) => ({ event }))
+        )
+
+        const items = (yield* store.readHistory(AGENT_A)).items
+
+        assert.deepStrictEqual(
+          items.map((item) => [item.itemId, item.parentToolCallId]),
+          [
+            [AGENT_CALL, undefined],
+            ['s-1', AGENT_CALL],
+            ['toolu_bash', AGENT_CALL],
+            ['a-1', undefined]
+          ]
+        )
+      })
+    )
+  )
+
+  it.effect('reopens a pane with the same subagent steps it showed live', () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        yield* store.append(
+          AGENT_A,
+          subagentEvents.map((event) => ({ event }))
+        )
+
+        const reopened = paneChatStateFromItems((yield* store.readHistory(AGENT_A)).items)
+        const live = subagentEvents.reduce(
+          (state, agentEvent) =>
+            reducePaneChat(state, PaneAgentEvent.make({ paneId: AGENT_A, agentEvent })),
+          emptyPaneChatState
+        )
+
+        assert.deepStrictEqual(reopened.messages, live.messages)
       })
     )
   )

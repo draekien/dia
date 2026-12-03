@@ -459,3 +459,13 @@ describe('rewindToCheckpoint', () => {
     })
   )
 })
+
+describe('subagent messages', () => {
+  it.effect('asks the SDK to forward subagent text and thinking', () =>
+    Effect.gen(function* () {
+      yield* openResumed(twoTurns)
+
+      assert.strictEqual(queryAt(0).options.forwardSubagentText, true)
+    })
+  )
+})

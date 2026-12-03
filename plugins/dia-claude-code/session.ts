@@ -496,6 +496,7 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
               ? { additionalDirectories: [...additionalDirectories] }
               : {}),
             includePartialMessages: true,
+            forwardSubagentText: true,
             canUseTool,
             ...toolOptions,
             permissionMode: config.permissionMode,
@@ -584,7 +585,8 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
           `Tool call ${outbound._tag === 'ToolCallStarted' ? 'started' : 'completed'}`,
           {
             toolCallId: outbound.toolCallId,
-            toolName: outbound.toolName
+            toolName: outbound.toolName,
+            parentToolCallId: outbound.parentToolCallId
           }
         )
       }

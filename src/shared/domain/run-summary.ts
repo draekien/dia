@@ -200,8 +200,10 @@ export const idleSummary = (paneId: string, activity: Activity): RunSummary =>
 const foldToolActivity = (summary: RunSummary, event: AgentEvent): RunSummary => {
   switch (event._tag) {
     case 'ToolCallStarted':
+      if (event.parentToolCallId !== undefined) return summary
       return withActivity(summary, ToolUse.make({ tool: event.toolName, target: null }))
     case 'ToolCallCompleted':
+      if (event.parentToolCallId !== undefined) return summary
       return event.toolName === 'TodoWrite'
         ? { ...summary, activity: todoActivity(event.input) }
         : withActivity(

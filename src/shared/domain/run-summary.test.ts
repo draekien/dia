@@ -125,6 +125,41 @@ describe('foldSummary activity', () => {
   it('ignores events for another pane', () => {
     expect(foldSummary(idle, { ...started('Read'), paneId: otherPaneId } as IpcEvent)).toBe(idle)
   })
+
+  it('keeps the activity when a subagent starts a tool call', () => {
+    const reading = foldSummary(idle, started('Read'))
+    const nested: IpcEvent = {
+      _tag: 'PaneAgentEvent',
+      paneId,
+      agentEvent: {
+        _tag: 'ToolCallStarted',
+        toolCallId: 'call-2',
+        toolName: 'Bash',
+        parentToolCallId: 'call-1'
+      }
+    }
+
+    expect(foldSummary(reading, nested)).toEqual(reading)
+  })
+
+  it('keeps the activity when a subagent completes a TodoWrite call', () => {
+    const reading = foldSummary(idle, started('Read'))
+    const nested: IpcEvent = {
+      _tag: 'PaneAgentEvent',
+      paneId,
+      agentEvent: {
+        _tag: 'ToolCallCompleted',
+        toolCallId: 'call-2',
+        toolName: 'TodoWrite',
+        input: { todos: [{ content: 'Fix the bug', status: 'in_progress' }] },
+        output: '',
+        isError: false,
+        parentToolCallId: 'call-1'
+      }
+    }
+
+    expect(foldSummary(reading, nested)).toEqual(reading)
+  })
 })
 
 describe('foldSummary status', () => {

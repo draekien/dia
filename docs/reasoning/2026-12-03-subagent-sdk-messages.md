@@ -1,0 +1,37 @@
+# What the Agent SDK sends for a subagent
+
+**Date:** 2026-12-03
+
+## Context
+
+Issue #63 needs a subagent's text, thinking and tool calls in the pane, nested under the `Agent` tool call that started it. The reducer in `plugins/dia-claude-code/reducer.ts` built every main-thread step from `stream_event` deltas, and dropped messages whose `parent_tool_use_id` was set. Which messages a subagent produces was not documented, so it was probed with Agent SDK 0.3.311 driving the local Claude Code install: one prompt that spawns one subagent, which says a line, runs `echo hi`, and answers.
+
+## Reasoning / Learning
+
+The probe received, in order:
+
+| SDK message | `parent_tool_use_id` | Content |
+| --- | --- | --- |
+| `assistant` (main) | `null` | `tool_use` `Agent` `toolu_01Xf…` |
+| `system` `task_started` | `null` | `tool_use_id: toolu_01Xf…` |
+| `user` | `toolu_01Xf…` | `text` block: the prompt sent to the subagent |
+| `assistant` | `toolu_01Xf…` | `thinking` (only with `forwardSubagentText`) |
+| `assistant` | `toolu_01Xf…` | `text` "Running the requested command now." (only with `forwardSubagentText`) |
+| `system` `task_progress` | `null` | `tool_use_id: toolu_01Xf…`, `last_tool_name: Bash` |
+| `assistant` | `toolu_01Xf…` | `tool_use` `Bash` `toolu_019R…` |
+| `user` | `toolu_01Xf…` | `tool_result` for `toolu_019R…` |
+| `assistant` | `toolu_01Xf…` | `text` "The command ran and printed "hi"." |
+| `system` `task_notification` | `null` | `status: completed` |
+| `user` (main) | `null` | `tool_result` for `toolu_01Xf…` |
+
+- A subagent sends no `stream_event` frames. Each content block arrives as one whole `assistant` message, so the reducer must build subagent steps from `assistant` messages, not from deltas.
+- Without `forwardSubagentText: true` in the `query` options, a subagent's `text` and `thinking` blocks are not sent at all; its `tool_use` blocks are.
+- A subagent `assistant` message carries its own `uuid`. Using it as the resume anchor would point `resumeSessionAt` into the sidechain, so `lastAssistantUuid` must only follow main-thread messages.
+- The `task_*` system messages have a null `parent_tool_use_id`; they name the `Agent` call in `tool_use_id`.
+- Subagents can nest: `sdk.d.ts` declares `spawn_depth` (line 6383) and `parent_agent_id` (line 6792). A nested subagent's messages carry the inner `Agent` call as `parent_tool_use_id`.
+- Whether a background subagent (`run_in_background: true`) keeps sending messages after the main turn's `result` was not verified.
+- In a run of dia on this branch, a subagent's foreground `Bash` call ran for 42 s (`for i in 1 2 3 4 5 6; do sleep 7; done`) and no `tool_progress` named it. One `tool_progress` arrived with `tool_use_id` `toolu_01TPQiAbzkJKzb1CSbRUzM1u-heartbeat-0` and `elapsed_time_seconds: 30`: the `Agent` call's id with a `-heartbeat-0` suffix. That id matches no tool call, so dia's `ToolCallUpdated` for it changes nothing. Whether that message's `parent_tool_use_id` was set was not recorded.
+
+## Implication
+
+Route on `parent_tool_use_id` before any main-thread state is touched: a parented message must not update the resume anchor, close the main thread's streaming text or reasoning, or clear the main turn's status. The reducer emits `SubagentContentReceived` and tool-call messages carrying `parentToolCallId`, and the pane nests them under the `Agent` part; see `docs/designs/subagent-transcript-data.md`. Do not expect `elapsedSeconds` on a subagent's nested tool call from the SDK version above; to show how long an `Agent` call has run, the `-heartbeat-<n>` id would have to be mapped back to the call it names.

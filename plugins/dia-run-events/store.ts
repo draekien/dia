@@ -161,6 +161,9 @@ interface ItemWrite {
   readonly keepExisting: boolean
 }
 
+const parentOf = (event: { readonly parentToolCallId?: string }) =>
+  event.parentToolCallId === undefined ? {} : { parentToolCallId: event.parentToolCallId }
+
 const itemWriteOf = (event: StoredEvent): ItemWrite | null => {
   switch (event._tag) {
     case 'MessageUpdated':
@@ -168,7 +171,7 @@ const itemWriteOf = (event: StoredEvent): ItemWrite | null => {
         itemId: event.itemId,
         kind: 'message',
         streaming: event.streaming,
-        payload: { message: event.message },
+        payload: { message: event.message, ...parentOf(event) },
         keepExisting: false
       }
     case 'ReasoningUpdated':
@@ -176,7 +179,7 @@ const itemWriteOf = (event: StoredEvent): ItemWrite | null => {
         itemId: event.itemId,
         kind: 'reasoning',
         streaming: event.streaming,
-        payload: { text: event.text },
+        payload: { text: event.text, ...parentOf(event) },
         keepExisting: false
       }
     case 'ToolCallStarted':
@@ -184,7 +187,7 @@ const itemWriteOf = (event: StoredEvent): ItemWrite | null => {
         itemId: event.toolCallId,
         kind: 'tool_call',
         streaming: true,
-        payload: { toolName: event.toolName },
+        payload: { toolName: event.toolName, ...parentOf(event) },
         keepExisting: true
       }
     case 'ToolCallCompleted':
@@ -196,7 +199,8 @@ const itemWriteOf = (event: StoredEvent): ItemWrite | null => {
           toolName: event.toolName,
           input: event.input,
           output: event.output,
-          isError: event.isError
+          isError: event.isError,
+          ...parentOf(event)
         },
         keepExisting: false
       }
