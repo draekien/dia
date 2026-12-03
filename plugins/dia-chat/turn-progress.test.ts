@@ -29,67 +29,42 @@ const update = (
 ): PaneChatState =>
   reducePaneChat(state, PaneToolCallUpdated.make({ paneId: PANE, toolCallId, ...fields }))
 
-const signaturesAfterEach = (
+const UPDATES_ONE_PER_TEN_SECONDS_FOR_A_MINUTE = [1, 2, 3, 4, 5, 6]
+
+const expectEveryUpdateToChangeTheSignature = (
   initial: PaneChatState,
-  steps: ReadonlyArray<(state: PaneChatState) => PaneChatState>
-): ReadonlyArray<string> => {
-  const signatures = [turnProgressSignature(initial)]
-  steps.reduce((state, step) => {
-    const next = step(state)
-    signatures.push(turnProgressSignature(next))
-    return next
-  }, initial)
-  return signatures
+  updateAt: (state: PaneChatState, step: number) => PaneChatState
+): void => {
+  let state = initial
+  for (const step of UPDATES_ONE_PER_TEN_SECONDS_FOR_A_MINUTE) {
+    const next = updateAt(state, step)
+    expect(turnProgressSignature(next)).not.toBe(turnProgressSignature(state))
+    state = next
+  }
 }
-
-const expectEveryStepToChange = (signatures: ReadonlyArray<string>): void => {
-  signatures.slice(1).forEach((signature, index) => {
-    expect(signature).not.toBe(signatures[index])
-  })
-}
-
-const SIXTY_SECONDS_OF_UPDATES_EVERY_TEN = [10, 20, 30, 40, 50, 60]
 
 describe('turnProgressSignature', () => {
-  it('changes on every detail update to a running sub-agent call', () => {
-    const running = startAgent(loading, 'toolu_a')
-
-    const signatures = signaturesAfterEach(
-      running,
-      SIXTY_SECONDS_OF_UPDATES_EVERY_TEN.map(
-        (seconds) => (state) =>
-          update(state, 'toolu_a', { detail: `Explore, ${seconds / 10} tools` })
-      )
-    )
-
-    expectEveryStepToChange(signatures)
-  })
-
-  it('changes when a sub-agent that is not the last part reports progress', () => {
-    const twoRunning = startAgent(startAgent(loading, 'toolu_a'), 'toolu_b')
-
-    const signatures = signaturesAfterEach(
-      twoRunning,
-      SIXTY_SECONDS_OF_UPDATES_EVERY_TEN.map(
-        (seconds) => (state) =>
-          update(state, 'toolu_a', { detail: `Explore, ${seconds / 10} tools` })
-      )
-    )
-
-    expectEveryStepToChange(signatures)
-  })
-
-  it('changes on every elapsed-seconds update to a running call', () => {
-    const running = startAgent(loading, 'toolu_a')
-
-    const signatures = signaturesAfterEach(
-      running,
-      SIXTY_SECONDS_OF_UPDATES_EVERY_TEN.map(
-        (elapsedSeconds) => (state) => update(state, 'toolu_a', { elapsedSeconds })
-      )
-    )
-
-    expectEveryStepToChange(signatures)
+  it.each([
+    {
+      name: 'a detail update to a running sub-agent call',
+      initial: startAgent(loading, 'toolu_a'),
+      updateAt: (state: PaneChatState, step: number) =>
+        update(state, 'toolu_a', { detail: `Explore, ${step} tools` })
+    },
+    {
+      name: 'a detail update to a sub-agent call that is not the last part',
+      initial: startAgent(startAgent(loading, 'toolu_a'), 'toolu_b'),
+      updateAt: (state: PaneChatState, step: number) =>
+        update(state, 'toolu_a', { detail: `Explore, ${step} tools` })
+    },
+    {
+      name: 'an elapsed-seconds update to a running call',
+      initial: startAgent(loading, 'toolu_a'),
+      updateAt: (state: PaneChatState, step: number) =>
+        update(state, 'toolu_a', { elapsedSeconds: step * 10 })
+    }
+  ])('changes on every $name', ({ initial, updateAt }) => {
+    expectEveryUpdateToChangeTheSignature(initial, updateAt)
   })
 
   it('changes when a running call reports progress after a notice followed it', () => {

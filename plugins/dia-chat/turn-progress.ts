@@ -26,5 +26,5 @@ export const turnProgressSignature = (state: PaneChatState): string => {
       : lastPart.type === 'tool-call'
         ? lastPart.state
         : String(lastPart.content.length)
-  return `${state.messages.length}:${last?.parts.length ?? 0}:${detail}:${state.turnStatus ?? ''}:${runningToolCallProgress(state)}`
+  return `${state.messages.length}:${last?.parts.length ?? 0}:${detail}:${state.turnStatus ?? ''}:${state.isLoading ? runningToolCallProgress(state) : ''}`
 }
