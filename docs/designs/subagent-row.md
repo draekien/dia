@@ -14,6 +14,7 @@ In scope:
 - A `Subagents` panel in the right panel region, with a list view and a detail view.
 - The per-pane state that records which subagent the panel shows.
 - Moving the transcript part renderers out of `pane.tsx` so the card and the panel can share them.
+- Keeping a background subagent (`run_in_background: true`) running until the SDK reports it finished, so its card does not read `Done` while it works.
 
 Out of scope:
 
@@ -31,6 +32,15 @@ Out of scope:
 5. The user restarts dia and reopens the thread. The cards and the panel show the same subagents, steps and results; times are left out where the stored items carry none.
 
 ## Interface
+
+### `plugins/dia-claude-code/reducer.ts` and `session.ts`
+
+The app run found that the model often starts subagents with `run_in_background: true`. The `Agent` tool result for such a call arrives at once and holds only launch metadata (`Async agent launched successfully. …`); the subagent's result arrives later in a `system` / `task_notification` message whose `tool_use_id` names the `Agent` call. The SDK documents this on `SDKTaskNotificationMessage.resource_links`: "A backgrounded task's tool_result is the placeholder text and its real result arrives as this notification".
+
+- A non-error tool result for a top-level `Agent` call whose input has `run_in_background: true` does not complete the call. The reducer keeps it pending.
+- The turn-end flush (`result`) skips that call and every pending call whose `parentToolCallId` is that call.
+- A `task_notification` whose `tool_use_id` names that call completes its subagent's pending steps with blank output, then completes the call with `output: summary` and `isError: status !== 'completed'`. A `stopped` subagent therefore reads as `Failed`; telling `Stopped` apart needs a stored field and is left out.
+- `SessionEventReducer.end()` completes every call still pending. The session calls it when the event stream ends, because the Claude Code process's background tasks end with it.
 
 ### `src/shared/domain/pane-chat.ts`
 
@@ -226,14 +236,14 @@ export function SubagentsPanel({ paneId }: { readonly paneId: PaneId }): React.J
 
 - **List view** (`shown` is `undefined`, or names a call no longer in the state, as after a rewind): `<n> subagents in this thread` in caption size, then a `List` with one `ListRow` per subagent: a `ListRowLink` rendered as a `<button>` that calls `show`, holding `ListRowSubject` (`ListRowName` the description) and one `ListRowFact` per compared value: the status as `Status` with `StatusMedia` (`fill` `half` while running, `full` otherwise) and `StatusName` (`Running`, `Failed`, `Done`); the tool count as a `Figure`; the time as `formatElapsed(elapsedMs)`, left empty when unknown. `ListRowDescription` is not used: it is hidden below 640px (`list.tsx:653-660`) and the right panel is at most 400px wide. `subagentFacts` stays the card's text only. Enter shows the subagent. The `List` is given `peekValue={null}`, which makes peek controlled and fixed to closed (`list.tsx:45-58`), so Space leaves the row unchanged. With none: `No subagents in this thread`.
 - **Detail view:** a ghost `Button` `All subagents` with a `ChevronLeft` icon, calling `showList`; the description in medium weight; a meta row (status word, type in mono, the tool count and time right-aligned in tabular figures); a `Prompt` caption and the prompt in muted sans with line breaks kept; a hairline; a `Steps` caption and each step through `PartView`, or `No steps yet` while running and `No steps recorded` otherwise when there are none; a hairline; a caption `Failed` when `status` is `failed`, else `Result`, and `result` as Markdown once not running.
-- It reads the pane through `usePaneChat(paneId)` and runs its own `useElapsedClock(anySubagentRunning(state), '')` for `nowMs`, because the panel cannot read the pane's turn clock. Running times tick only while the turn runs, as on the cards.
+- It reads the pane through `usePaneChat(paneId)` and runs its own `useElapsedClock(anySubagentRunning(state), '')` for `nowMs`, the same clock the pane runs for its cards.
 
 ### `plugins/dia-chat/pane.tsx`
 
 - `MessageView` and `TurnBlocksView` gain `subagents?: SubagentCardsProps` and pass it to `PartView`. The archived transcript passes none, so its cards are not buttons (an archived tab has no right panel region).
 - `TurnBlocksView` renders a `tool-call` block through `PartView` before the section case, and passes `live` to `liveSection(blocks)` instead of the last section.
 - `activityInSteps` becomes `liveSection(turnBlocks(runningTurn.parts)) !== undefined` (with the existing live-turn check), so the standalone activity line shows when a subagent card ends the turn.
-- The pane passes `subagents = { nowMs: clock.nowMs, shown: panelShows ? shown : undefined, onOpen: show }`, where `clock` is the turn clock it already runs (`pane.tsx:695`) and `panelShows = useRightPanelShows(paneId, SUBAGENTS_PANEL)`. It runs no second clock: the turn's end settles every open call, so no card is `running` after the turn ends.
+- The pane passes `subagents = { nowMs: subagentClock.nowMs, shown: panelShows ? shown : undefined, onOpen: show }`, where `subagentClock = useElapsedClock(anySubagentRunning(chat), '')` and `panelShows = useRightPanelShows(paneId, SUBAGENTS_PANEL)`. The turn clock does not serve: it stops when the turn ends, and a background subagent keeps running after that.
 
 ### `plugins/dia-chat/renderer.ts`
 
@@ -248,7 +258,7 @@ Order 60 puts it after `Pull request` (50), so `Changes` (40) stays the panel th
 | # | Criterion | Observed in |
 | --- | --- | --- |
 | 1 | An `Agent` call renders as a card, never inside a steps section, in a live and in a restored turn | `turn-steps.test.ts`; `pane.test.tsx`; app screenshot |
-| 2 | The card shows description, type, `Running, <n> tools, <elapsed>` and the latest action while running, and the time ticks while the turn runs | `subagents.test.ts`; `subagent-card.test.tsx`; app screenshot |
+| 2 | The card shows description, type, `Running, <n> tools, <elapsed>` and the latest action while running, and the time ticks while the subagent runs | `subagents.test.ts`; `subagent-card.test.tsx`; app screenshot |
 | 3 | A failed subagent's card shows `Failed, ...` and `Failed: <first line of output>` without any click | `subagents.test.ts`; `subagent-card.test.tsx` |
 | 4 | A finished card shows `<n> tools, <elapsed>` and the first line of the result | `subagents.test.ts`; app screenshot |
 | 5 | Two subagents in one turn render as two cards with their own facts | `turn-steps.test.ts`; app screenshot |
@@ -257,6 +267,7 @@ Order 60 puts it after `Pull request` (50), so `Changes` (40) stays the panel th
 | 8 | A shown id missing from the state (after a rewind) shows the list | `subagents-panel.test.tsx` |
 | 9 | When a subagent card ends a running turn, the activity line shows under the turn, not on an earlier section | `turn-steps.test.ts` (`liveSection`) |
 | 10 | A reopened thread shows the same cards and panel content, without times | app run after restart |
+| 11 | A background subagent's card reads `Running` after its turn ends, and shows the notification's summary once it finishes; the process ending settles it | `reducer.test.ts`; `session-queue.test.ts`; app screenshot |
 
 ## Docs
 
@@ -329,3 +340,6 @@ Order 60 puts it after `Pull request` (50), so `Changes` (40) stays the panel th
 - *Correctness* — "move unchanged" left out `toolCallStatus` and `summaryFocus`: stated where each comes from.
 
 Round 3 left no blocker or major finding standing; the budget of 3 rounds is spent.
+
+**After the gate — the app run**
+- *Correctness* — the app run started both subagents with `run_in_background: true`; each card read `Done` with the launch metadata as its result while the subagent kept working. The user chose to track a background subagent to completion through `task_notification` (§ `reducer.ts` and `session.ts`). This reverts round 2's removal of the pane's subagent clock, whose premise ("no card is `running` after the turn ends") no longer holds.
