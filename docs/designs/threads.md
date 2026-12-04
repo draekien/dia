@@ -116,17 +116,18 @@ export const statusRank: (status: RunSummaryStatus) => number
 
 | Event | Effect |
 |---|---|
-| `PaneUserMessagesSent` | status `StatusWorking` |
+| `PaneUserMessagesSent` | status `StatusWorking`; the subagent set's turn has not ended |
+| `PaneToolCallStarted` / `PaneToolCallCompleted`, a top-level `Agent` call | adds the call to, or removes it from, the subagent set; the last removal after the turn ended, while `StatusWorking`, sets `StatusFinished` (`docs/designs/subagent-sidebar-status.md`) |
 | `PaneToolCallStarted` | activity `ToolUse { tool, target: null }`, unless the current activity is a `Todo` |
 | `PaneToolCallCompleted`, tool `TodoWrite` | activity `Todo { text }` from the `in_progress` item's `activeForm`, else its `content` (`TodoWrite` input `todos[].{content, status, activeForm}`, `sdk-tools.d.ts:771`); when no item is `in_progress`, `ToolUse { tool: 'TodoWrite', target: null }` |
 | `PaneToolCallCompleted`, other tool | activity `ToolUse { tool, target }`, `target` from `toolTarget(tool, input)` (`file_path`, `command`, `pattern`, `url`, `path`, in that order), unless the current activity is a `Todo` |
 | `PaneAttentionChanged` `AwaitingPermission` | status `StatusNeedsInput { reason }`: `Allow <tool> <target>?`, the first question's text, or `Review the plan` (`pane-supervisor.ts:285-306` raises it for all three) |
 | `PaneAttentionChanged` `Idle` while `StatusNeedsInput` | status `StatusWorking` (a resolved request or an interrupt, `pane-supervisor.ts:423-479`) |
-| `PaneAttentionChanged` `Completed` | status `StatusFinished` |
-| `PaneAttentionChanged` `Errored` / `Crashed` | status `StatusFailed { reason: attention.error.message }` |
+| `PaneAttentionChanged` `Completed` | status `StatusFinished`, or `StatusWorking` while a top-level `Agent` call runs (`docs/designs/subagent-sidebar-status.md`) |
+| `PaneAttentionChanged` `Errored` / `Crashed` | status `StatusFailed { reason: attention.error.message }`; drops the subagent set |
 | any other | unchanged |
 
-An interrupted turn ends with `Completed`: the adapter rewrites the expected abort to `TurnCompleted` (`plugins/claude-code/session.ts:531-538`), so the row reads finished. A steer shows finished until its `PaneUserMessagesSent` sets working again. `Completed` settling to `Idle` after 3 s in the supervisor (`pane-supervisor.ts:363-369`) does not end `StatusFinished`; only `markShown` or a new user message does.
+An interrupted turn ends with `Completed`: the adapter rewrites the expected abort to `TurnCompleted` (`plugins/claude-code/session.ts:531-538`), so the row reads finished, or working while a background subagent it started still runs. A steer shows finished until its `PaneUserMessagesSent` sets working again. `Completed` settling to `Idle` after 3 s in the supervisor (`pane-supervisor.ts:363-369`) does not end `StatusFinished`; only `markShown` or a new user message does.
 
 ### Shared domain — names and settings
 

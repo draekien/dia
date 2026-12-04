@@ -166,6 +166,8 @@ const taskProgressDetail = (task: Extract<SDKMessage, { subtype: 'task_progress'
 
 const SIGNING_IN_LABEL = 'Signing in'
 
+const HEARTBEAT_SUFFIX = /-heartbeat-\d+$/
+
 const NOTICE_LINE_LIMIT = 200
 
 const MEMORY_NAMES_SHOWN = 3
@@ -280,8 +282,9 @@ interface PendingToolCall {
  * the main conversation's resume anchor. An `Agent` call with `run_in_background: true` whose
  * tool result is not an error stays awaiting its result past the turn's end, with the steps of its
  * subagent, until the `task_notification` naming it settles it with that notification's summary
- * (an error unless its status is `completed`). Which Agent SDK messages are shown is recorded in
- * `docs/designs/agent-sdk-message-display.md`.
+ * (an error unless its status is `completed`). A heartbeat `tool_progress` (`<id>-heartbeat-<n>`)
+ * updates the `Agent` call `<id>` while that call awaits its result. Which Agent SDK messages are
+ * shown is recorded in `docs/designs/agent-sdk-message-display.md`.
  */
 export const makeSessionEventReducer = (
   continuesFrom: Option.Option<string>
@@ -349,6 +352,11 @@ export const makeSessionEventReducer = (
     )
   }
 
+  const progressTarget = (toolUseId: string): string => {
+    const agentCallId = toolUseId.replace(HEARTBEAT_SUFFIX, '')
+    return pendingToolCalls.get(agentCallId)?.name === 'Agent' ? agentCallId : toolUseId
+  }
+
   const completeWhere = (settles: (toolCallId: string) => boolean): OutboundMessage[] =>
     [...pendingToolCalls.keys()].filter(settles).flatMap((toolCallId) => {
       const message = completeToolCall(toolCallId)
@@ -382,7 +390,7 @@ export const makeSessionEventReducer = (
     if (message.type === 'tool_progress') {
       return [
         ToolCallUpdated.make({
-          toolCallId: message.tool_use_id,
+          toolCallId: progressTarget(message.tool_use_id),
           elapsedSeconds: message.elapsed_time_seconds
         })
       ]
@@ -637,6 +645,7 @@ export const makeSessionEventReducer = (
       const { id, name } = streamEvent.content_block
       toolCallsByBlockIndex.set(streamEvent.index, { id, name })
       partialJsonByBlockIndex.set(streamEvent.index, '')
+      pendingToolCalls.set(id, { name, input: {} })
       return [ToolCallStarted.make({ toolCallId: id, toolName: name })]
     }
 

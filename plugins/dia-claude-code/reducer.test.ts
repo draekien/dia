@@ -475,6 +475,17 @@ describe('makeSessionEventReducer — tool output capture', () => {
     expect(completion?.sourceId).toBeUndefined()
   })
 
+  it('completes a call whose input never finished streaming when the turn ends', () => {
+    const completions = toolCompletions(
+      run([
+        toolUseStart(0, 'tool-agent', 'Agent'),
+        sdkMessage({ type: 'result', subtype: 'success', is_error: false })
+      ])
+    )
+
+    expect(completions.map((completion) => completion.toolCallId)).toEqual(['tool-agent'])
+  })
+
   it('captures string tool_result content as the completion output', () => {
     const completion = completeCall(toolResult('tool-1', { content: 'hello world' }))
 
@@ -1348,6 +1359,50 @@ describe('makeSessionEventReducer — background subagents', () => {
     reducer.step(userMessage(toolResult(AGENT_CALL, { content: LAUNCHED })))
     return reducer
   }
+
+  const heartbeat = (toolUseId: string) =>
+    sdkMessage({
+      type: 'tool_progress',
+      tool_use_id: toolUseId,
+      tool_name: 'Agent',
+      parent_tool_use_id: null,
+      elapsed_time_seconds: 30
+    })
+
+  it('reports a heartbeat against the background Agent call it names after the turn ended', () => {
+    const reducer = launchInBackground()
+    reducer.step(turnEnd)
+
+    expect(reducer.step(heartbeat(`${AGENT_CALL}-heartbeat-0`))).toEqual([
+      { _tag: 'ToolCallUpdated', toolCallId: AGENT_CALL, elapsedSeconds: 30 }
+    ])
+  })
+
+  it('reports a heartbeat against a foreground Agent call while its turn runs', () => {
+    const reducer = startAgent({ description: 'Wait and echo' })
+
+    expect(reducer.step(heartbeat(`${AGENT_CALL}-heartbeat-0`))).toEqual([
+      { _tag: 'ToolCallUpdated', toolCallId: AGENT_CALL, elapsedSeconds: 30 }
+    ])
+  })
+
+  it('keeps a heartbeat id whose prefix names no pending Agent call', () => {
+    const reducer = makeSessionEventReducer(Option.none())
+
+    expect(reducer.step(heartbeat('toolu_gone-heartbeat-3'))).toEqual([
+      { _tag: 'ToolCallUpdated', toolCallId: 'toolu_gone-heartbeat-3', elapsedSeconds: 30 }
+    ])
+  })
+
+  it('keeps a heartbeat id whose prefix names a pending call to another tool', () => {
+    const reducer = makeSessionEventReducer(Option.none())
+    reducer.step(toolUseStart(0, 'toolu_bash', 'Bash'))
+    reducer.step(blockStop(0))
+
+    expect(reducer.step(heartbeat('toolu_bash-heartbeat-0'))).toEqual([
+      { _tag: 'ToolCallUpdated', toolCallId: 'toolu_bash-heartbeat-0', elapsedSeconds: 30 }
+    ])
+  })
 
   const subagentToolUse = (id: string) =>
     ({

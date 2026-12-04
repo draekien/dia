@@ -19,7 +19,7 @@ import {
 } from '@dia/renderer-plugin'
 import type { PermissionMode } from '@shared/domain/pane'
 import { AgentName } from '@shared/domain/project'
-import type { RunSummary } from '@shared/domain/run-summary'
+import { type RunSummary, subagentsRunningAfterTurn } from '@shared/domain/run-summary'
 import { Option, Schema } from 'effect'
 import { useState } from 'react'
 import { RETIREMENT_COPY, type Retirement, useRetirement } from './background-retirement'
@@ -31,7 +31,8 @@ const decodeName = Schema.decodeUnknownOption(AgentName)
 /**
  * The second line of a row: the reason for a row that needs input or failed, the resume or reset time
  * of a parked row (`nowMs` defaults to now), else the turn's
- * named state (such as a retry), else the activity line. `mono` is true for a tool call, which is literal output.
+ * named state (such as a retry), else the count of subagents still running after the turn ended,
+ * else the activity line. `mono` is true for a tool call, which is literal output.
  */
 export const secondLine = (
   summary: RunSummary,
@@ -49,6 +50,10 @@ export const secondLine = (
       }
   }
   if (summary.turnStatus !== undefined) return { text: summary.turnStatus, mono: false }
+  const running = subagentsRunningAfterTurn(summary)
+  if (running !== undefined) {
+    return { text: `${running} ${running === 1 ? 'subagent' : 'subagents'} running`, mono: false }
+  }
   switch (summary.activity._tag) {
     case 'Todo':
       return { text: summary.activity.text, mono: false }

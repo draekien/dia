@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Array as Arr, Schema } from 'effect'
 import type { IpcEvent } from '../ipc/contract'
 import type { AgentEvent } from './agent-event'
 import { type AttentionState, UserInputRequest } from './attention'
@@ -73,11 +73,23 @@ export const RunSummaryStatus = Schema.Union([
 export type RunSummaryStatus = typeof RunSummaryStatus.Type
 
 /**
+ * The top-level subagents a tab's agent has running: the ids of the `Agent` calls that started
+ * them, and `turnEnded`, true once the turn that started them has ended while they still run.
+ */
+export const RunningSubagents = Schema.Struct({
+  toolCallIds: Schema.NonEmptyArray(Schema.String),
+  turnEnded: Schema.Boolean
+})
+export type RunningSubagents = typeof RunningSubagents.Type
+
+/**
  * What the overview shows for one tab: its status and its activity line. `turnStatus`, present
  * while the running turn is in a named state (retrying, compacting, thinking), replaces the
  * activity line until that state ends. `parked`, present while the tab's agent is parked, says
  * why the account refused its turn. `contextUsage`, present once the tab's session has reported
- * one, is the latest reading of how full its context window is.
+ * one, is the latest reading of how full its context window is. `subagents`, present while a
+ * subagent the agent started runs, keeps the row `Working` after the turn ends; read it through
+ * {@link subagentsRunningAfterTurn}.
  */
 export const RunSummary = Schema.Struct({
   paneId: Uuid,
@@ -85,7 +97,8 @@ export const RunSummary = Schema.Struct({
   activity: Activity,
   turnStatus: Schema.optional(Schema.String),
   parked: Schema.optional(ParkCause),
-  contextUsage: Schema.optional(ContextUsage)
+  contextUsage: Schema.optional(ContextUsage),
+  subagents: Schema.optional(RunningSubagents)
 })
 export type RunSummary = typeof RunSummary.Type
 
@@ -137,6 +150,12 @@ const withoutParked = (summary: RunSummary): RunSummary => {
   return rest
 }
 
+const withoutSubagents = (summary: RunSummary): RunSummary => {
+  if (summary.subagents === undefined) return summary
+  const { subagents: _settled, ...rest } = summary
+  return rest
+}
+
 const isParked = (summary: RunSummary): boolean =>
   summary.status._tag === 'StatusParked' ||
   (summary.status._tag === 'StatusNeedsInput' && summary.parked !== undefined)
@@ -183,10 +202,19 @@ const foldAttention = (summary: RunSummary, attention: AttentionState): RunSumma
         ? { ...resumed, status: StatusWorking.make({}) }
         : resumed
     case 'Completed':
-      return { ...resumed, status: StatusFinished.make({}) }
+      return resumed.subagents === undefined
+        ? { ...resumed, status: StatusFinished.make({}) }
+        : {
+            ...resumed,
+            status: StatusWorking.make({}),
+            subagents: { ...resumed.subagents, turnEnded: true }
+          }
     case 'Errored':
     case 'Crashed':
-      return { ...resumed, status: StatusFailed.make({ reason: attention.error.message }) }
+      return {
+        ...withoutSubagents(resumed),
+        status: StatusFailed.make({ reason: attention.error.message })
+      }
   }
 }
 
@@ -196,6 +224,45 @@ const withActivity = (summary: RunSummary, activity: Activity): RunSummary =>
 /** A summary for a tab dia has no live events for: idle, with the last activity it saved. */
 export const idleSummary = (paneId: string, activity: Activity): RunSummary =>
   RunSummary.make({ paneId, status: StatusIdle.make({}), activity })
+
+const isTopLevelAgentCall = (
+  event: AgentEvent
+): event is Extract<AgentEvent, { _tag: 'ToolCallStarted' | 'ToolCallCompleted' }> =>
+  (event._tag === 'ToolCallStarted' || event._tag === 'ToolCallCompleted') &&
+  event.toolName === 'Agent' &&
+  event.parentToolCallId === undefined
+
+const subagentStarted = (summary: RunSummary, toolCallId: string): RunSummary => {
+  const running = summary.subagents
+  if (running === undefined) {
+    return { ...summary, subagents: { toolCallIds: [toolCallId], turnEnded: false } }
+  }
+  if (running.toolCallIds.includes(toolCallId)) return summary
+  return {
+    ...summary,
+    subagents: { ...running, toolCallIds: [...running.toolCallIds, toolCallId] }
+  }
+}
+
+const subagentCompleted = (summary: RunSummary, toolCallId: string): RunSummary => {
+  const running = summary.subagents
+  if (running === undefined || !running.toolCallIds.includes(toolCallId)) return summary
+  const remaining = running.toolCallIds.filter((id) => id !== toolCallId)
+  if (Arr.isReadonlyArrayNonEmpty(remaining)) {
+    return { ...summary, subagents: { ...running, toolCallIds: remaining } }
+  }
+  const settled = withoutSubagents(summary)
+  return running.turnEnded && summary.status._tag === 'StatusWorking'
+    ? { ...settled, status: StatusFinished.make({}) }
+    : settled
+}
+
+const foldSubagents = (summary: RunSummary, event: AgentEvent): RunSummary => {
+  if (!isTopLevelAgentCall(event)) return summary
+  return event._tag === 'ToolCallStarted'
+    ? subagentStarted(summary, event.toolCallId)
+    : subagentCompleted(summary, event.toolCallId)
+}
 
 const foldToolActivity = (summary: RunSummary, event: AgentEvent): RunSummary => {
   switch (event._tag) {
@@ -227,9 +294,15 @@ export const foldSummary = (summary: RunSummary, event: IpcEvent): RunSummary =>
         ? withoutTurnStatus(summary)
         : { ...summary, turnStatus: event.label }
     case 'PaneUserMessagesSent':
-      return { ...withoutParked(withoutTurnStatus(summary)), status: StatusWorking.make({}) }
+      return {
+        ...withoutParked(withoutTurnStatus(summary)),
+        status: StatusWorking.make({}),
+        ...(summary.subagents === undefined
+          ? {}
+          : { subagents: { ...summary.subagents, turnEnded: false } })
+      }
     case 'PaneAgentEvent':
-      return foldToolActivity(summary, event.agentEvent)
+      return foldSubagents(foldToolActivity(summary, event.agentEvent), event.agentEvent)
     case 'PaneAttentionChanged':
       return foldAttention(summary, event.attention)
     case 'PaneContextUsageChanged':
@@ -238,6 +311,16 @@ export const foldSummary = (summary: RunSummary, event: IpcEvent): RunSummary =>
       return summary
   }
 }
+
+/**
+ * How many subagents the agent has running after its turn ended, for a row that is `Working` only
+ * because of them; `undefined` while the turn runs, when no subagent runs, or when the status is
+ * not `Working`.
+ */
+export const subagentsRunningAfterTurn = (summary: RunSummary): number | undefined =>
+  summary.status._tag === 'StatusWorking' && summary.subagents?.turnEnded === true
+    ? summary.subagents.toolCallIds.length
+    : undefined
 
 /** The summary once the user has shown the tab: finished becomes idle; other statuses stay. */
 export const markShown = (summary: RunSummary): RunSummary =>
