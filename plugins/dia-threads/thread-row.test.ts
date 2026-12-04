@@ -111,3 +111,33 @@ describe('secondLine — turn status', () => {
     )
   })
 })
+
+describe('secondLine — subagents after the turn', () => {
+  const afterTurn = (toolCallIds: readonly [string, ...string[]]) => ({
+    ...summary(WORKING, EDITING),
+    subagents: { toolCallIds, turnEnded: true }
+  })
+
+  it('counts one subagent still running after the turn ended', () => {
+    expect(secondLine(afterTurn(['agent-1']))).toEqual({
+      text: '1 subagent running',
+      mono: false
+    })
+  })
+
+  it('counts several subagents still running after the turn ended', () => {
+    expect(secondLine(afterTurn(['agent-1', 'agent-2']))).toEqual({
+      text: '2 subagents running',
+      mono: false
+    })
+  })
+
+  it('shows the activity line while the turn that started the subagent runs', () => {
+    const duringTurn = {
+      ...summary(WORKING, EDITING),
+      subagents: { toolCallIds: ['agent-1'] as const, turnEnded: false }
+    }
+
+    expect(secondLine(duringTurn)).toEqual({ text: 'Edit src/main/index.ts', mono: true })
+  })
+})

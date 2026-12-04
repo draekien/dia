@@ -5,7 +5,8 @@ import {
   idleSummary,
   markShown,
   NoActivity,
-  type RunSummary
+  type RunSummary,
+  subagentsRunningAfterTurn
 } from '@shared/domain/run-summary'
 import { type IpcEvent, RunSummaryChanged } from '@shared/ipc/contract'
 import type { EventFrame } from '@shared/ipc/rpc'
@@ -100,6 +101,10 @@ export const RunSummariesLive = Layer.effect(
       for (const [paneId, summary] of after) {
         const previous = before.get(paneId)
         if (previous !== undefined && Equal.equals(previous, summary)) continue
+        const count = subagentsRunningAfterTurn(summary)
+        if (previous === undefined || subagentsRunningAfterTurn(previous) !== count) {
+          yield* Effect.logDebug('Running subagents changed', { paneId, count })
+        }
         if (previous === undefined || !Equal.equals(previous.activity, summary.activity)) {
           activityChanged = true
         }

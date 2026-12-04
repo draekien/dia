@@ -16,6 +16,7 @@ import {
   StatusParked,
   StatusWorking,
   statusRank,
+  subagentsRunningAfterTurn,
   Todo,
   ToolUse
 } from './run-summary'
@@ -409,5 +410,127 @@ describe('foldSummary — parked agents', () => {
       attention({ _tag: 'Crashed', error: { message: 'gone' } })
     )
     expect(folded.parked).toBeUndefined()
+  })
+})
+
+describe('foldSummary — subagents running after the turn', () => {
+  const agentStarted = (toolCallId: string, parentToolCallId?: string): IpcEvent => ({
+    _tag: 'PaneAgentEvent',
+    paneId,
+    agentEvent: {
+      _tag: 'ToolCallStarted',
+      toolCallId,
+      toolName: 'Agent',
+      ...(parentToolCallId === undefined ? {} : { parentToolCallId })
+    }
+  })
+  const agentCompleted = (toolCallId: string): IpcEvent => ({
+    _tag: 'PaneAgentEvent',
+    paneId,
+    agentEvent: {
+      _tag: 'ToolCallCompleted',
+      toolCallId,
+      toolName: 'Agent',
+      input: {},
+      output: 'done',
+      isError: false
+    }
+  })
+  const turnCompleted = attention({ _tag: 'Completed' })
+  const messagesSent: IpcEvent = { _tag: 'PaneUserMessagesSent', paneId, messages: [] }
+  const fold = (events: ReadonlyArray<IpcEvent>, from: RunSummary = idle): RunSummary =>
+    events.reduce(foldSummary, from)
+
+  it('stays working with one subagent counted when the turn ends while it runs', () => {
+    const summary = fold([messagesSent, agentStarted('agent-1'), turnCompleted])
+
+    expect(summary.status).toEqual(StatusWorking.make({}))
+    expect(subagentsRunningAfterTurn(summary)).toBe(1)
+  })
+
+  it('becomes finished when the last subagent completes after the turn ended', () => {
+    const summary = fold([
+      messagesSent,
+      agentStarted('agent-1'),
+      turnCompleted,
+      agentCompleted('agent-1')
+    ])
+
+    expect(summary.status).toEqual(StatusFinished.make({}))
+    expect(subagentsRunningAfterTurn(summary)).toBeUndefined()
+  })
+
+  it('becomes finished at the turn end when every subagent completed during the turn', () => {
+    const summary = fold([
+      messagesSent,
+      agentStarted('agent-1'),
+      agentCompleted('agent-1'),
+      turnCompleted
+    ])
+
+    expect(summary.status).toEqual(StatusFinished.make({}))
+  })
+
+  it('counts no subagent while the turn still runs', () => {
+    const summary = fold([messagesSent, agentStarted('agent-1')])
+
+    expect(summary.status).toEqual(StatusWorking.make({}))
+    expect(subagentsRunningAfterTurn(summary)).toBeUndefined()
+  })
+
+  it('ignores an Agent call a subagent started', () => {
+    const summary = fold([messagesSent, agentStarted('agent-2', 'agent-1'), turnCompleted])
+
+    expect(summary.status).toEqual(StatusFinished.make({}))
+  })
+
+  it('counts down and stays working while another subagent still runs', () => {
+    const twoRunning = fold([
+      messagesSent,
+      agentStarted('agent-1'),
+      agentStarted('agent-2'),
+      turnCompleted
+    ])
+    const oneRunning = foldSummary(twoRunning, agentCompleted('agent-1'))
+
+    expect(subagentsRunningAfterTurn(twoRunning)).toBe(2)
+    expect(subagentsRunningAfterTurn(oneRunning)).toBe(1)
+    expect(oneRunning.status).toEqual(StatusWorking.make({}))
+  })
+
+  it('counts a repeated start of the same call once', () => {
+    const summary = fold([
+      messagesSent,
+      agentStarted('agent-1'),
+      agentStarted('agent-1'),
+      turnCompleted
+    ])
+
+    expect(subagentsRunningAfterTurn(summary)).toBe(1)
+  })
+
+  it('counts no subagent once the user sends the next messages', () => {
+    const summary = fold([messagesSent, agentStarted('agent-1'), turnCompleted, messagesSent])
+
+    expect(summary.status).toEqual(StatusWorking.make({}))
+    expect(subagentsRunningAfterTurn(summary)).toBeUndefined()
+  })
+
+  it('fails and forgets the subagents when the session errors', () => {
+    const summary = fold([
+      messagesSent,
+      agentStarted('agent-1'),
+      turnCompleted,
+      attention({ _tag: 'Errored', error: { message: 'rate limited' } })
+    ])
+
+    expect(summary.status).toEqual(StatusFailed.make({ reason: 'rate limited' }))
+    expect(summary.subagents).toBeUndefined()
+  })
+
+  it('leaves the status alone when a call it does not track completes', () => {
+    const working = fold([messagesSent, agentStarted('agent-1'), turnCompleted])
+
+    expect(foldSummary(working, agentCompleted('agent-9'))).toEqual(working)
   })
 })
