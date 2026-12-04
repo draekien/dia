@@ -81,30 +81,33 @@ export const makeAppWindowLive = (post: (message: HostToMainMessage) => Effect.E
         )
       })
 
-      const captureHtml = Effect.fn('AppWindow.captureHtml')(function* (
-        request: HtmlCaptureRequest
-      ) {
-        const decoded = yield* Schema.decodeUnknownEffect(HtmlCaptureRequest)(request).pipe(
-          Effect.mapError(
-            (error) => new HtmlCaptureError({ reason: 'invalid-request', message: error.message })
+      const captureHtml = Effect.fn('AppWindow.captureHtml')(
+        function* (request: HtmlCaptureRequest) {
+          const decoded = yield* Schema.decodeUnknownEffect(HtmlCaptureRequest)(request).pipe(
+            Effect.mapError(
+              (error) => new HtmlCaptureError({ reason: 'invalid-request', message: error.message })
+            )
           )
+          const outcome = yield* inFlight
+            .withPermits(1)(askMain(decoded))
+            .pipe(
+              Effect.timeoutOrElse({
+                duration: CAPTURE_TIMEOUT,
+                orElse: () =>
+                  Effect.fail(
+                    new HtmlCaptureError({
+                      reason: 'timeout',
+                      message: `No capture within ${Duration.format(CAPTURE_TIMEOUT)}`
+                    })
+                  )
+              })
+            )
+          return yield* toCapture(outcome)
+        },
+        Effect.tapError((error) =>
+          Effect.logWarning('HTML capture failed', { reason: error.reason, message: error.message })
         )
-        const outcome = yield* inFlight
-          .withPermits(1)(askMain(decoded))
-          .pipe(
-            Effect.timeoutOrElse({
-              duration: CAPTURE_TIMEOUT,
-              orElse: () =>
-                Effect.fail(
-                  new HtmlCaptureError({
-                    reason: 'timeout',
-                    message: `No capture within ${Duration.format(CAPTURE_TIMEOUT)}`
-                  })
-                )
-            })
-          )
-        return yield* toCapture(outcome)
-      })
+      )
 
       return {
         attended: SubscriptionRef.changes(attendedRef),
@@ -114,15 +117,7 @@ export const makeAppWindowLive = (post: (message: HostToMainMessage) => Effect.E
           ),
         notify: (notification) => post(Notify.make({ notification })),
         reportStartup: (event) => post(StartupProgress.make({ event })),
-        captureHtml: (request) =>
-          captureHtml(request).pipe(
-            Effect.tapError((error) =>
-              Effect.logWarning('HTML capture failed', {
-                reason: error.reason,
-                message: error.message
-              })
-            )
-          ),
+        captureHtml,
         settleCapture: (requestId, outcome) =>
           Effect.suspend(() => {
             const answer = pending.get(requestId)

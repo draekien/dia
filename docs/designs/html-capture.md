@@ -158,18 +158,18 @@ Host's request (see below), so ids need to be unique only within one Host proces
 
 `startHostProcess` takes `onCaptureHtml: (request: HtmlCaptureRequest) => Effect<HtmlCaptureOutcome>`.
 In `runOnce`, `child.on('message')` branches on `CaptureHtml` before the generic
-`Queue.offerUnsafe(messages, ...)`, as it does for `Notify`, and offers it to a capture queue of
-that run, so `awaitMessage` never discards it. After the `Ready` handshake, next to the
-`completion` fork, a fiber forked with `Effect.forkScoped` in `runOnce`'s scope takes each request, forks
-`onCaptureHtml` for it in the same scope, and answers with
-`child.postMessage(encodeToHost(HtmlCaptured.make(...)))` on that run's `child`. When the Host
-exits, `runOnce`'s scope closes, which interrupts its captures, destroys their windows and
-discards their answers, so an answer never reaches a later Host. Each capture runs inside its
-own `Effect.scoped`, so its window is destroyed when it ends. `runOnce` captures its services
-with `Effect.context()`; `decodeFromHost` becomes `Schema.decodeUnknownResult`, and on a failure
-the callback runs `Effect.logWarning('Undecodable Host message', { issue })` with
-`Effect.runForkWith(services)`, so the warning goes through main's logger. The capture never runs from
-inside a Node event callback, so it logs through main's logger.
+`Queue.offerUnsafe(messages, ...)`, as it does for `Notify`, so `awaitMessage` never discards
+it. The branch runs `onCaptureHtml` with `Effect.runForkWith(services)` (`services` is
+`runOnce`'s context, so the capture logs through main's logger) and forks it with
+`Effect.forkIn` into `runOnce`'s scope; the fork answers with
+`child.postMessage(encodeToHost(HtmlCaptured.make(...)))` on that run's `child`. A capture is
+answered whenever it arrives, including before `Ready`, because plugins start before the Host
+posts `Ready`. When the Host exits, `runOnce`'s scope closes, which interrupts its captures,
+destroys their windows and discards their answers, so an answer never reaches a later Host.
+Each capture runs inside its own `Effect.scoped`, so its window is destroyed when it ends.
+`decodeFromHost` becomes `Schema.decodeUnknownResult`, and on a failure the callback logs
+`Effect.logWarning('Dropped malformed message from the Host', { issue })`, with `issue` cut to
+500 characters, through the same `services`.
 
 ### `src/main/html-capture.ts`
 

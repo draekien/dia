@@ -117,14 +117,23 @@ export const startHostProcess = Effect.fn('HostProcess.start')(function* (option
       child.on('exit', (code) => void Effect.runFork(Deferred.succeed(exited, code)))
 
       const services = yield* Effect.context<never>()
+      const runScope = yield* Effect.scope
       const messages = yield* Queue.unbounded<HostToMainMessage>()
-      const captureRequests = yield* Queue.unbounded<CaptureHtml>()
+      const answerCapture = ({ requestId, request }: CaptureHtml) =>
+        options.onCaptureHtml(request).pipe(
+          Effect.flatMap((outcome) =>
+            Effect.sync(() =>
+              child.postMessage(encodeToHost(HtmlCaptured.make({ requestId, outcome })))
+            )
+          ),
+          Effect.forkIn(runScope)
+        )
       child.on('message', (raw) => {
         const decoded = decodeFromHost(raw)
         if (Result.isFailure(decoded)) {
           Effect.runForkWith(services)(
             Effect.logWarning('Dropped malformed message from the Host', {
-              issue: String(decoded.failure)
+              issue: String(decoded.failure).slice(0, 500)
             })
           )
           return
@@ -139,7 +148,7 @@ export const startHostProcess = Effect.fn('HostProcess.start')(function* (option
           return
         }
         if (message._tag === 'CaptureHtml') {
-          Queue.offerUnsafe(captureRequests, message)
+          Effect.runForkWith(services)(answerCapture(message))
           return
         }
         Queue.offerUnsafe(messages, message)
@@ -176,22 +185,6 @@ export const startHostProcess = Effect.fn('HostProcess.start')(function* (option
       )
       yield* Effect.logInfo('Host ready', { pid: child.pid, port: ready.value.port })
       for (const message of yield* options.readyMessages) child.postMessage(encodeToHost(message))
-
-      yield* Effect.forkScoped(
-        Effect.forever(
-          Effect.gen(function* () {
-            const { requestId, request } = yield* Queue.take(captureRequests)
-            yield* options.onCaptureHtml(request).pipe(
-              Effect.flatMap((outcome) =>
-                Effect.sync(() =>
-                  child.postMessage(encodeToHost(HtmlCaptured.make({ requestId, outcome })))
-                )
-              ),
-              Effect.forkScoped
-            )
-          })
-        )
-      )
 
       const completion = yield* awaitMessage('ShutdownComplete').pipe(
         Effect.andThen(Deferred.succeed(shutdownComplete, undefined)),
