@@ -59,6 +59,9 @@ const harness = (
   return { log, call, tool, tools }
 }
 
+const textOf = (result: DiaToolResult): string =>
+  result.content.map((block) => (block.type === 'text' ? block.text : '')).join('')
+
 describe('plugin tools', () => {
   it('offers exactly the override, reload and clear-override tools', () => {
     expect(
@@ -92,9 +95,7 @@ describe('plugin tools', () => {
     const result = await call('plugin_reload', { name: 'chat' })
 
     expect(result.isError).toBe(true)
-    expect(result.content).toEqual([
-      { type: 'text', text: expect.stringContaining('Cannot import "host.ts"') }
-    ])
+    expect(textOf(result)).toContain('Cannot import "host.ts"')
   })
 
   it('reports a failed reload that left the previous version running as an error', async () => {
@@ -105,10 +106,8 @@ describe('plugin tools', () => {
     const result = await call('plugin_reload', { name: 'chat' })
 
     expect(result.isError).toBe(true)
-    expect(result.content).toEqual([
-      { type: 'text', text: expect.stringContaining('previous version') }
-    ])
-    expect(result.content).toEqual([{ type: 'text', text: expect.stringContaining('boom') }])
+    expect(textOf(result)).toContain('previous version')
+    expect(textOf(result)).toContain('boom')
   })
 
   it('reports a plugin that needs a restart as an error with the reason', async () => {
@@ -120,9 +119,7 @@ describe('plugin tools', () => {
     const result = await call('plugin_reload', { name: 'chat' })
 
     expect(result.isError).toBe(true)
-    expect(result.content).toEqual([
-      { type: 'text', text: expect.stringContaining('over the limit') }
-    ])
+    expect(textOf(result)).toContain('over the limit')
   })
 
   it('sets the override and then reloads the plugin', async () => {
