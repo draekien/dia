@@ -1,5 +1,6 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- composes the unpacked esbuild binary path from Electron's resourcesPath outside any Effect.
 import { join } from 'node:path'
+import type { HtmlCaptureOutcome, HtmlCaptureRequest } from '@shared/domain/html-capture'
 import type { AgentNotification } from '@shared/domain/notification'
 import {
   HostReadyReached,
@@ -10,9 +11,11 @@ import {
 } from '@shared/domain/startup'
 import type { HostConnection } from '@shared/ipc/contract'
 import {
+  type CaptureHtml,
   type HostInit,
   HostShutdown,
   HostToMainMessage,
+  HtmlCaptured,
   MainToHostMessage
 } from '@shared/ipc/host-process'
 import {
@@ -23,6 +26,7 @@ import {
   Option,
   Queue,
   Ref,
+  Result,
   Schema,
   type Scope,
   Stream,
@@ -31,7 +35,7 @@ import {
 import { type UtilityProcess, utilityProcess } from 'electron'
 
 const encodeToHost = Schema.encodeSync(MainToHostMessage)
-const decodeFromHost = Schema.decodeUnknownOption(HostToMainMessage)
+const decodeFromHost = Schema.decodeUnknownResult(HostToMainMessage)
 
 const RESTART_DELAY = Duration.seconds(1)
 const READY_TIMEOUT = Duration.seconds(30)
@@ -71,8 +75,9 @@ export const resolveEsbuildBinaryPath = (isPackaged: boolean): string | undefine
  * ready, and the messages it returns are sent to that Host. `onNotify` runs for each notification
  * the Host asks main to show. `onStartup` runs, in order, for each startup step of every Host run:
  * the fork, the Host's first message, the hand-over of {@link HostInit}, each step the Host's plugin
- * kernel reports, and `Ready` (before `connection` completes). The returned {@link HostProcess}
- * lives in the surrounding scope.
+ * kernel reports, and `Ready` (before `connection` completes). `onCaptureHtml` runs for each
+ * HTML capture a ready Host asks for, and its outcome is sent back to that Host; a Host that exits
+ * first never receives it. The returned {@link HostProcess} lives in the surrounding scope.
  */
 export const startHostProcess = Effect.fn('HostProcess.start')(function* (options: {
   readonly hostEntry: string
@@ -82,6 +87,7 @@ export const startHostProcess = Effect.fn('HostProcess.start')(function* (option
   readonly readyMessages: Effect.Effect<ReadonlyArray<MainToHostMessage>>
   readonly onNotify: (notification: AgentNotification) => void
   readonly onStartup: (event: StartupEvent) => void
+  readonly onCaptureHtml: (request: HtmlCaptureRequest) => Effect.Effect<HtmlCaptureOutcome>
 }): Effect.fn.Return<HostProcess, never, Scope.Scope> {
   const connectionRef = yield* SubscriptionRef.make<Option.Option<HostConnection>>(Option.none())
   const childRef = yield* Ref.make<Option.Option<UtilityProcess>>(Option.none())
@@ -110,19 +116,33 @@ export const startHostProcess = Effect.fn('HostProcess.start')(function* (option
       const exited = yield* Deferred.make<number>()
       child.on('exit', (code) => void Effect.runFork(Deferred.succeed(exited, code)))
 
+      const services = yield* Effect.context<never>()
       const messages = yield* Queue.unbounded<HostToMainMessage>()
+      const captureRequests = yield* Queue.unbounded<CaptureHtml>()
       child.on('message', (raw) => {
         const decoded = decodeFromHost(raw)
-        if (Option.isNone(decoded)) return
-        if (decoded.value._tag === 'Notify') {
-          options.onNotify(decoded.value.notification)
+        if (Result.isFailure(decoded)) {
+          Effect.runForkWith(services)(
+            Effect.logWarning('Dropped malformed message from the Host', {
+              issue: String(decoded.failure)
+            })
+          )
           return
         }
-        if (decoded.value._tag === 'StartupProgress') {
-          options.onStartup(decoded.value.event)
+        const message = decoded.success
+        if (message._tag === 'Notify') {
+          options.onNotify(message.notification)
           return
         }
-        Queue.offerUnsafe(messages, decoded.value)
+        if (message._tag === 'StartupProgress') {
+          options.onStartup(message.event)
+          return
+        }
+        if (message._tag === 'CaptureHtml') {
+          Queue.offerUnsafe(captureRequests, message)
+          return
+        }
+        Queue.offerUnsafe(messages, message)
       })
 
       const awaitMessage = <Tag extends HostToMainMessage['_tag']>(tag: Tag) =>
@@ -156,6 +176,22 @@ export const startHostProcess = Effect.fn('HostProcess.start')(function* (option
       )
       yield* Effect.logInfo('Host ready', { pid: child.pid, port: ready.value.port })
       for (const message of yield* options.readyMessages) child.postMessage(encodeToHost(message))
+
+      yield* Effect.forkScoped(
+        Effect.forever(
+          Effect.gen(function* () {
+            const { requestId, request } = yield* Queue.take(captureRequests)
+            yield* options.onCaptureHtml(request).pipe(
+              Effect.flatMap((outcome) =>
+                Effect.sync(() =>
+                  child.postMessage(encodeToHost(HtmlCaptured.make({ requestId, outcome })))
+                )
+              ),
+              Effect.forkScoped
+            )
+          })
+        )
+      )
 
       const completion = yield* awaitMessage('ShutdownComplete').pipe(
         Effect.andThen(Deferred.succeed(shutdownComplete, undefined)),

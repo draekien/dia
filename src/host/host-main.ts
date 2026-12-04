@@ -89,6 +89,8 @@ const handleMainMessage = Effect.fn('Host.handleMainMessage')(function* (
   switch (message._tag) {
     case 'WindowAttention':
       return yield* (yield* AppWindow).setAttended(message.attended)
+    case 'HtmlCaptured':
+      return yield* (yield* AppWindow).settleCapture(message.requestId, message.outcome)
     case 'ShowAgent': {
       const hub = yield* EventHub
       yield* Effect.logInfo('Showing an agent from its notification', { paneId: message.paneId })

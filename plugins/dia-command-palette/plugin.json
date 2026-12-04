@@ -1,6 +1,6 @@
 {
   "name": "dia-command-palette",
-  "api": "0.0.48",
+  "api": "0.0.49",
   "category": "feature",
   "renderer": "renderer.ts",
   "load": "eager",

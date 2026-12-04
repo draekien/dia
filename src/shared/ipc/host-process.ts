@@ -1,4 +1,5 @@
 import { Schema } from 'effect'
+import { HtmlCaptureOutcome, HtmlCaptureRequest } from '../domain/html-capture'
 import { AgentNotification } from '../domain/notification'
 import { PluginStartupEvent } from '../domain/startup'
 
@@ -46,8 +47,21 @@ export type WindowAttention = typeof WindowAttention.Type
 export const ShowAgent = Schema.TaggedStruct('ShowAgent', { paneId: Schema.String })
 export type ShowAgent = typeof ShowAgent.Type
 
+/** Message main sends to the Host with the `outcome` of the {@link CaptureHtml} with `requestId`. */
+export const HtmlCaptured = Schema.TaggedStruct('HtmlCaptured', {
+  requestId: Schema.String,
+  outcome: HtmlCaptureOutcome
+})
+export type HtmlCaptured = typeof HtmlCaptured.Type
+
 /** Every message main may send to the Host over `parentPort`. */
-export const MainToHostMessage = Schema.Union([HostInit, HostShutdown, WindowAttention, ShowAgent])
+export const MainToHostMessage = Schema.Union([
+  HostInit,
+  HostShutdown,
+  WindowAttention,
+  ShowAgent,
+  HtmlCaptured
+])
 export type MainToHostMessage = typeof MainToHostMessage.Type
 
 /**
@@ -72,12 +86,23 @@ export type Notify = typeof Notify.Type
 export const StartupProgress = Schema.TaggedStruct('StartupProgress', { event: PluginStartupEvent })
 export type StartupProgress = typeof StartupProgress.Type
 
+/**
+ * Message the Host sends to have main render and screenshot `request`. Main answers that Host
+ * with {@link HtmlCaptured} carrying the same `requestId`, unless the Host exits first.
+ */
+export const CaptureHtml = Schema.TaggedStruct('CaptureHtml', {
+  requestId: Schema.String,
+  request: HtmlCaptureRequest
+})
+export type CaptureHtml = typeof CaptureHtml.Type
+
 /** Every message the Host may send to main over `parentPort`. */
 export const HostToMainMessage = Schema.Union([
   HostBooted,
   HostReady,
   HostShutdownComplete,
   Notify,
-  StartupProgress
+  StartupProgress,
+  CaptureHtml
 ])
 export type HostToMainMessage = typeof HostToMainMessage.Type

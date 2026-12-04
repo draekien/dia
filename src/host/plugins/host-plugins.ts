@@ -112,7 +112,11 @@ export const makeHostPluginsLive = (pluginApiPath: string, userDataPath: string)
                   }
                   yield* rename.value(paneId, name)
                 }),
-              window: { attended: appWindow.attended, notify: appWindow.notify },
+              window: {
+                attended: appWindow.attended,
+                notify: appWindow.notify,
+                captureHtml: appWindow.captureHtml
+              },
               pluginTools: (
                 turnEnded: (runId: string) => Effect.Effect<void>
               ): ReadonlyArray<DiaTool> =>

@@ -1,6 +1,6 @@
 {
   "name": "dia-terminals",
-  "api": "0.0.48",
+  "api": "0.0.49",
   "category": "feature",
   "host": "host.ts",
   "renderer": "renderer.ts",
