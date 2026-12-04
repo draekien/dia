@@ -1349,6 +1349,42 @@ describe('makeSessionEventReducer — background subagents', () => {
     return reducer
   }
 
+  const heartbeat = (toolUseId: string) =>
+    sdkMessage({
+      type: 'tool_progress',
+      tool_use_id: toolUseId,
+      tool_name: 'Agent',
+      parent_tool_use_id: null,
+      elapsed_time_seconds: 30
+    })
+
+  it('reports a heartbeat against the background Agent call it names after the turn ended', () => {
+    const reducer = launchInBackground()
+    reducer.step(turnEnd)
+
+    expect(reducer.step(heartbeat(`${AGENT_CALL}-heartbeat-0`))).toEqual([
+      { _tag: 'ToolCallUpdated', toolCallId: AGENT_CALL, elapsedSeconds: 30 }
+    ])
+  })
+
+  it('keeps a heartbeat id whose prefix names no pending Agent call', () => {
+    const reducer = makeSessionEventReducer(Option.none())
+
+    expect(reducer.step(heartbeat('toolu_gone-heartbeat-3'))).toEqual([
+      { _tag: 'ToolCallUpdated', toolCallId: 'toolu_gone-heartbeat-3', elapsedSeconds: 30 }
+    ])
+  })
+
+  it('keeps a heartbeat id whose prefix names a pending call to another tool', () => {
+    const reducer = makeSessionEventReducer(Option.none())
+    reducer.step(toolUseStart(0, 'toolu_bash', 'Bash'))
+    reducer.step(blockStop(0))
+
+    expect(reducer.step(heartbeat('toolu_bash-heartbeat-0'))).toEqual([
+      { _tag: 'ToolCallUpdated', toolCallId: 'toolu_bash-heartbeat-0', elapsedSeconds: 30 }
+    ])
+  })
+
   const subagentToolUse = (id: string) =>
     ({
       ...assistantMessage([{ type: 'tool_use', id, name: 'Bash', input: { command: 'sleep 7' } }]),

@@ -89,6 +89,22 @@ describe('subagentOf', () => {
       expect(subagent(agentCall({ startedAt: STARTED_AT })).elapsedMs).toBeUndefined()
     })
 
+    it('shows the time Claude Code reported when it exceeds the time since dia saw it start', () => {
+      const reported = agentCall({ startedAt: STARTED_AT, elapsedSeconds: 30 })
+
+      expect(subagent(reported, STARTED_AT + 5_000).elapsedMs).toBe(30_000)
+    })
+
+    it('shows the time since it started when that exceeds the time Claude Code reported', () => {
+      const reported = agentCall({ startedAt: STARTED_AT, elapsedSeconds: 30 })
+
+      expect(subagent(reported, STARTED_AT + 40_000).elapsedMs).toBe(40_000)
+    })
+
+    it('shows the time Claude Code reported when its start is unknown', () => {
+      expect(subagent(agentCall({ elapsedSeconds: 30 }), STARTED_AT).elapsedMs).toBe(30_000)
+    })
+
     it('shows its last tool call as the action line', () => {
       const grep = stepCall('Grep', { pattern: 'resumeSessionAt' })
       expect(subagent(agentCall({ subagentSteps: [thinkingStep, grep] })).line).toEqual({

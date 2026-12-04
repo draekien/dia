@@ -3,7 +3,8 @@ import type {
   MessagePart,
   PaneChatState,
   SubagentStep,
-  SubagentToolCallPart
+  SubagentToolCallPart,
+  ToolCallPart
 } from '@shared/domain/pane-chat'
 
 /** How a subagent stands: still working, failed, or finished. */
@@ -31,7 +32,10 @@ export interface Subagent {
   readonly status: SubagentStatus
   /** The tool calls among its steps. */
   readonly toolCount: number
-  /** How long it ran, or has run so far; `undefined` when the times are not known. */
+  /**
+   * How long it ran, or has run so far; while running, never less than the time Claude Code last
+   * reported. `undefined` when the times are not known.
+   */
   readonly elapsedMs: number | undefined
   /** The line under its title: its latest step while running, else its failure or result. */
   readonly line: SubagentLine | undefined
@@ -77,6 +81,24 @@ const settledLine = (
   return text === undefined ? undefined : { kind: 'result', text }
 }
 
+const elapsedOf = (
+  part: ToolCallPart,
+  status: SubagentStatus,
+  nowMs: number | undefined
+): number | undefined => {
+  const endMs = part.endedAt ?? (status === 'running' ? nowMs : undefined)
+  const observedMs =
+    part.startedAt === undefined || endMs === undefined
+      ? undefined
+      : Math.max(0, endMs - part.startedAt)
+  const reportedMs =
+    status === 'running' && part.elapsedSeconds !== undefined
+      ? part.elapsedSeconds * 1000
+      : undefined
+  if (reportedMs === undefined) return observedMs
+  return observedMs === undefined ? reportedMs : Math.max(observedMs, reportedMs)
+}
+
 /**
  * The subagent that `part` started, with a running one timed against `nowMs` (epoch
  * milliseconds); `undefined` when `part` is not a call that started a subagent.
@@ -87,7 +109,6 @@ export const subagentOf = (part: MessagePart, nowMs: number | undefined): Subage
   const status: SubagentStatus =
     part.state === 'running' ? 'running' : part.isError === true ? 'failed' : 'done'
   const result = status === 'running' ? undefined : outputText(part.output)
-  const endMs = part.endedAt ?? (status === 'running' ? nowMs : undefined)
   return {
     toolCallId: part.toolCallId,
     description: stringInput(part.input, 'description') ?? 'Subagent',
@@ -95,10 +116,7 @@ export const subagentOf = (part: MessagePart, nowMs: number | undefined): Subage
     prompt: stringInput(part.input, 'prompt'),
     status,
     toolCount: steps.filter((step) => step.type === 'tool-call').length,
-    elapsedMs:
-      part.startedAt === undefined || endMs === undefined
-        ? undefined
-        : Math.max(0, endMs - part.startedAt),
+    elapsedMs: elapsedOf(part, status, nowMs),
     line: status === 'running' ? stepLine(steps.at(-1)) : settledLine(status, result),
     steps,
     result
