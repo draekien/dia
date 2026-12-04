@@ -256,6 +256,12 @@ const ENDED_BEFORE_RESULT = 'Claude Code ended before this call finished.'
 const INPUT_NOT_FINISHED = "The turn ended before this call's input finished streaming."
 const INPUT_PROGRESS_STEP_BYTES = 256
 
+interface ToolCallResult {
+  readonly output: string
+  readonly isError: boolean
+  readonly sourceId: string | undefined
+}
+
 interface PendingToolCall {
   readonly name: string
   readonly input: Record<string, unknown>
@@ -305,7 +311,7 @@ export const makeSessionEventReducer = (
 
   const completeToolCall = (
     toolCallId: string,
-    result?: { output: string; isError: boolean; sourceId: string | undefined }
+    result?: ToolCallResult
   ): OutboundMessage | undefined => {
     const pending = pendingToolCalls.get(toolCallId)
     if (!pending) return undefined
@@ -371,25 +377,24 @@ export const makeSessionEventReducer = (
     return pendingToolCalls.get(agentCallId)?.name === 'Agent' ? agentCallId : toolUseId
   }
 
-  const completeWhere = (settles: (toolCallId: string) => boolean): OutboundMessage[] =>
+  const completeWhere = (
+    settles: (toolCallId: string) => boolean,
+    resultOf: (toolCallId: string) => ToolCallResult | undefined = () => undefined
+  ): OutboundMessage[] =>
     [...pendingToolCalls.keys()].filter(settles).flatMap((toolCallId) => {
-      const message = completeToolCall(toolCallId)
+      const message = completeToolCall(toolCallId, resultOf(toolCallId))
       return message ? [message] : []
     })
 
   const flushPendingToolCalls = (): OutboundMessage[] => {
     const streaming = new Set([...toolCallsByBlockIndex.values()].map(({ id }) => id))
-    return [...pendingToolCalls.keys()]
-      .filter((toolCallId) => !runsInBackground(toolCallId))
-      .flatMap((toolCallId) => {
-        const message = completeToolCall(
-          toolCallId,
-          streaming.has(toolCallId)
-            ? { output: INPUT_NOT_FINISHED, isError: true, sourceId: undefined }
-            : undefined
-        )
-        return message ? [message] : []
-      })
+    return completeWhere(
+      (toolCallId) => !runsInBackground(toolCallId),
+      (toolCallId) =>
+        streaming.has(toolCallId)
+          ? { output: INPUT_NOT_FINISHED, isError: true, sourceId: undefined }
+          : undefined
+    )
   }
 
   const launchesBackgroundAgent = (pending: PendingToolCall): boolean =>

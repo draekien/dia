@@ -1,5 +1,6 @@
 import { cn } from '@dia/renderer-plugin'
 import type { ToolCallPart } from '@shared/domain/pane-chat'
+import { formatMegabytes } from '@shared/plugin/manifest'
 
 /**
  * Returns the final path segment of a filesystem path, tolerating either
@@ -52,7 +53,7 @@ export function formatToolOutput(output: unknown): string | undefined {
 export function formatInputSize(bytes: number): string {
   if (bytes < 1_000) return `${bytes} B`
   if (bytes < 999_950) return `${(bytes / 1_000).toFixed(1)} KB`
-  return `${(bytes / 1_000_000).toFixed(1)} MB`
+  return formatMegabytes(bytes)
 }
 
 const receivingInput = (part: ToolCallPart): string | undefined =>

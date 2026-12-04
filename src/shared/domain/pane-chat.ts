@@ -881,12 +881,18 @@ const withTurnStart = (
   next: PaneChatState,
   now: number | undefined
 ): PaneChatState => {
-  const turnStartedAt = !next.isLoading
-    ? null
-    : !previous.isLoading
-      ? (now ?? null)
-      : next.turnStartedAt
+  const turnStartedAt = turnStartOf(previous, next, now)
   return turnStartedAt === next.turnStartedAt ? next : { ...next, turnStartedAt }
+}
+
+const turnStartOf = (
+  previous: PaneChatState,
+  next: PaneChatState,
+  now: number | undefined
+): number | null => {
+  if (!next.isLoading) return null
+  if (!previous.isLoading) return now ?? null
+  return next.turnStartedAt
 }
 
 const foldPaneChat = (
