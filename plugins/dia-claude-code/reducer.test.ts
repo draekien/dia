@@ -1608,6 +1608,21 @@ describe('makeSessionEventReducer — tool input progress', () => {
     })
   })
 
+  it('does not complete a cut-off call again when a later turn stops a block at its index', () => {
+    const result = sdkMessage({ type: 'result', subtype: 'error_during_execution', errors: [] })
+    const laterTurn = toolCompletions(
+      run([
+        toolUseStart(0, 'tool-1', 'Write'),
+        inputJsonDelta(0, '{"file'),
+        result,
+        blockStop(0),
+        result
+      ])
+    ).slice(1)
+
+    expect(laterTurn).toEqual([])
+  })
+
   it('completes a call whose input finished but got no result without an error', () => {
     const [completion] = toolCompletions(
       run([

@@ -388,6 +388,8 @@ export const makeSessionEventReducer = (
 
   const flushPendingToolCalls = (): OutboundMessage[] => {
     const streaming = new Set([...toolCallsByBlockIndex.values()].map(({ id }) => id))
+    toolCallsByBlockIndex.clear()
+    partialJsonByBlockIndex.clear()
     return completeWhere(
       (toolCallId) => !runsInBackground(toolCallId),
       (toolCallId) =>
