@@ -157,7 +157,7 @@ The `tool_progress` branch of `stepNotice` emits `ToolCallUpdated.make({ toolCal
 
 - Whether an interrupt stops background subagents. If it does not, an interrupted thread reads `Working`, `N subagents running` until each reports `task_notification`.
 
-- Whether Claude Code sends heartbeats for a background subagent after the turn's `result`.
+- Observed on 2026-12-04 with SDK 0.3.311: Claude Code sent no heartbeat for a background subagent that ran for 77 s; a foreground subagent received `-heartbeat-0` at 30 s. The mapping therefore serves foreground subagents (`docs/reasoning/2026-12-03-subagent-sdk-messages.md`).
 - Whether `heartbeat` is `true` on the observed message.
 - A turn Claude Code starts after a background subagent finishes emits no `PaneUserMessagesSent`, so the row reads `Finished` while that turn runs (`live-run.ts:189-193`). Its `Completed` is dropped when it arrives less than 3 s after the previous one (`live-run.ts:400-407`, `attention.ts:241-256`). Whether the SDK starts such a turn was not observed.
 
