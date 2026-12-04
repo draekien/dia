@@ -1,4 +1,4 @@
-import { diaTool, type ToolScope } from '@dia/plugin'
+import { diaTool, type ToolScope, toolText } from '@dia/plugin'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
@@ -16,7 +16,7 @@ const pingTool = diaTool({
   name: 'ping',
   description: 'Answer pong.',
   input: Schema.Struct({}),
-  run: () => Effect.succeed({ text: 'pong', isError: false })
+  run: () => Effect.succeed(toolText('pong'))
 })
 
 const listOverStdio = (script: string, endpointFile: string, token: string) =>

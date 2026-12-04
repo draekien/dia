@@ -1,4 +1,10 @@
-import { diaTool, type HostPluginContext, isRunScope, type PluginSetup } from '@dia/plugin'
+import {
+  diaTool,
+  type HostPluginContext,
+  isRunScope,
+  type PluginSetup,
+  toolText
+} from '@dia/plugin'
 import { ReadGreeting } from '@dia-plugin/dia-example/messages'
 import { type Tools, ToolsKey } from '@dia-plugin/dia-tools/tools'
 import { Effect, Schema, Stream } from 'effect'
@@ -18,11 +24,9 @@ const approvalTool = (tools: Tools) =>
         after: input.change
       })
       yield* Effect.logInfo('Example approval answered', { answer })
-      return {
-        text:
-          answer === 'approved' ? 'The user approved the change.' : 'The user declined the change.',
-        isError: false
-      }
+      return toolText(
+        answer === 'approved' ? 'The user approved the change.' : 'The user declined the change.'
+      )
     })
   })
 

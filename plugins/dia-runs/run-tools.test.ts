@@ -1,4 +1,4 @@
-import { type DiaTool, diaTool, type ToolScope } from '@dia/plugin'
+import { type DiaTool, diaTool, type ToolScope, toolText } from '@dia/plugin'
 import { hashToken, type Tools } from '@dia-plugin/dia-tools/tools'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import { assert, describe, it } from '@effect/vitest'
@@ -13,7 +13,7 @@ const pluginReload = diaTool({
   name: 'plugin_reload',
   description: 'Reload a plugin.',
   input: Schema.Struct({ name: Schema.String }),
-  run: () => Effect.succeed({ text: 'ok', isError: false })
+  run: () => Effect.succeed(toolText('ok'))
 })
 
 const fakeTools = () => {

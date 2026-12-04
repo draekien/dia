@@ -1,4 +1,11 @@
-import { type DiaTool, diaTool, type PluginControl, type PluginInfo } from '@dia/plugin'
+import {
+  type DiaTool,
+  diaTool,
+  type PluginControl,
+  type PluginInfo,
+  toolError,
+  toolText
+} from '@dia/plugin'
 import { Effect, Schema } from 'effect'
 
 const problemOf = (info: PluginInfo): string | undefined => {
@@ -42,7 +49,7 @@ export const makeCreatorTools = (plugins: PluginControl): ReadonlyArray<DiaTool>
     run: Effect.fn('CreatorTools.list')(function* () {
       const list = yield* plugins.list
       yield* Effect.logDebug('Listed plugins for a Creator run', { plugins: list.length })
-      return { text: list.map(listLine).join('\n'), isError: false }
+      return toolText(list.map(listLine).join('\n'))
     })
   }),
   diaTool({
@@ -52,15 +59,12 @@ export const makeCreatorTools = (plugins: PluginControl): ReadonlyArray<DiaTool>
     input: PluginInspectInput,
     run: (input) =>
       plugins.inspect(input.name).pipe(
-        Effect.map((description) => ({
-          text: JSON.stringify(description, null, 2),
-          isError: false
-        })),
+        Effect.map((description) => toolText(JSON.stringify(description, null, 2))),
         Effect.catchTag('PluginNotFound', () =>
-          Effect.succeed({ text: `No plugin named ${input.name}`, isError: true })
+          Effect.succeed(toolError(`No plugin named ${input.name}`))
         ),
         Effect.catchTag('PluginManifestUnreadable', (error) =>
-          Effect.succeed({ text: error.message, isError: true })
+          Effect.succeed(toolError(error.message))
         ),
         Effect.tap((result) =>
           Effect.logDebug('Inspected a plugin for a Creator run', {

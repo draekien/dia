@@ -1,4 +1,10 @@
-import { diaTool, type HostPluginContext, type PluginSetup, type ToolScope } from '@dia/plugin'
+import {
+  diaTool,
+  type HostPluginContext,
+  type PluginSetup,
+  type ToolScope,
+  toolText
+} from '@dia/plugin'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
@@ -35,7 +41,7 @@ const askingPlugin =
             run: (_, scope) =>
               tools.requestApproval(scope, { title: 'Change it', before: 'a', after: 'b' }).pipe(
                 Effect.tap((answer) => Effect.sync(() => void answers.push(answer))),
-                Effect.map((answer) => ({ text: answer, isError: false }))
+                Effect.map((answer) => toolText(answer))
               )
           }),
           { when: () => true }

@@ -170,8 +170,16 @@ export {
   type DiaToolResult,
   diaTool,
   isRunScope,
+  type ToolContent,
+  type ToolImage,
+  type ToolImageType,
   type ToolInput,
-  ToolScope
+  type ToolResourceLink,
+  ToolScope,
+  type ToolText,
+  toolError,
+  toolImage,
+  toolText
 } from './session/dia-tools'
 export {
   makePendingUserInput,

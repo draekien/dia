@@ -1,4 +1,4 @@
-import { type PluginControl, PluginNotFound } from '@dia/plugin'
+import { type PluginControl, PluginNotFound, toolError, toolText } from '@dia/plugin'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect } from 'effect'
 import { makeCreatorTools } from './plugin-tools'
@@ -42,14 +42,16 @@ describe('makeCreatorTools', () => {
     Effect.gen(function* () {
       const result = yield* tool('plugin_list').run({}, SCOPE)
 
-      assert.deepStrictEqual(result, {
-        text: [
-          'clock  Failed  override  C:/trees/creator/plugins/clock',
-          '  SyntaxError in host.ts',
-          'dia-chat  Loaded  default  C:/app/plugins/dia-chat'
-        ].join('\n'),
-        isError: false
-      })
+      assert.deepStrictEqual(
+        result,
+        toolText(
+          [
+            'clock  Failed  override  C:/trees/creator/plugins/clock',
+            '  SyntaxError in host.ts',
+            'dia-chat  Loaded  default  C:/app/plugins/dia-chat'
+          ].join('\n')
+        )
+      )
     })
   )
 
@@ -57,7 +59,7 @@ describe('makeCreatorTools', () => {
     Effect.gen(function* () {
       const result = yield* tool('plugin_inspect').run({ name: 'missing' }, SCOPE)
 
-      assert.deepStrictEqual(result, { text: 'No plugin named missing', isError: true })
+      assert.deepStrictEqual(result, toolError('No plugin named missing'))
     })
   )
 })

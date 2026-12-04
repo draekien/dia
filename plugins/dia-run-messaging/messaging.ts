@@ -5,7 +5,9 @@ import {
   type RunEvents,
   type RunInfo,
   type Runs,
-  type ToolScope
+  type ToolScope,
+  toolError,
+  toolText
 } from '@dia/plugin'
 import { Data, Deferred, Duration, Effect, Exit, Option, Schema, Scope, Stream } from 'effect'
 import {
@@ -21,8 +23,6 @@ import {
 const SEEN_LIMIT = Duration.seconds(30)
 const DEFAULT_WAIT_SECONDS = 300
 const MAX_WAIT_SECONDS = 1800
-
-const result = (text: string, isError = false): DiaToolResult => ({ text, isError })
 
 const replyText = (reply: string) => (reply === '' ? '(no reply)' : reply)
 
@@ -47,7 +47,7 @@ const refusalToResult = <R>(effect: Effect.Effect<DiaToolResult, ToolRefusal, R>
   effect.pipe(
     Effect.catch((refusal) =>
       Effect.logInfo('Refused a run messaging call', { reason: refusal.text }).pipe(
-        Effect.as(result(refusal.text, true))
+        Effect.as(toolError(refusal.text))
       )
     )
   )
@@ -107,16 +107,16 @@ export const makeMessagingTools = Effect.fnUntraced(function* (
       seen: Option.isSome(seen)
     })
     return Option.isSome(seen)
-      ? result(`Sent to run ${input.runId}.`)
-      : result(`Sent to run ${input.runId}; it has not shown the message yet.`)
+      ? toolText(`Sent to run ${input.runId}.`)
+      : toolText(`Sent to run ${input.runId}; it has not shown the message yet.`)
   }, Effect.scoped)
 
   const timedOut = Effect.fnUntraced(function* (runId: string) {
     const { state } = yield* runEvents.snapshot(runId)
     yield* Effect.logWarning('A run wait timed out', { runId, attention: state.attention._tag })
     return state.attention._tag === 'AwaitingPermission'
-      ? result(`Run ${runId} waits for the user to answer a request.`)
-      : result(`Run ${runId} is still working; call run_wait again.`)
+      ? toolText(`Run ${runId} waits for the user to answer a request.`)
+      : toolText(`Run ${runId} is still working; call run_wait again.`)
   })
 
   const wait = Effect.fn('RunMessaging.wait')(function* (
@@ -128,7 +128,7 @@ export const makeMessagingTools = Effect.fnUntraced(function* (
     if (!info.live) {
       yield* runEvents.seed(input.runId)
       const { state } = yield* runEvents.snapshot(input.runId)
-      return result(
+      return toolText(
         `Run ${input.runId} is not running. Its last reply:\n\n${replyText(replyOf(state))}`
       )
     }
@@ -148,7 +148,7 @@ export const makeMessagingTools = Effect.fnUntraced(function* (
     yield* Effect.logInfo('Waited for a run', { by: caller, runId: input.runId })
     return yield* Option.match(Option.flatten(Option.flatten(outcome)), {
       onNone: () => timedOut(input.runId),
-      onSome: (text) => Effect.succeed(result(text))
+      onSome: (text) => Effect.succeed(toolText(text))
     })
   }, Effect.scoped)
 
@@ -213,7 +213,7 @@ export const makeMessagingTools = Effect.fnUntraced(function* (
       runId,
       seen: Option.isSome(shown)
     })
-    return result(
+    return toolText(
       `Started run ${runId} in ${info.value.cwd}. Its reply arrives as your next message; end your turn to wait for it.`
     )
   })

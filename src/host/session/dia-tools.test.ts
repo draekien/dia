@@ -6,7 +6,10 @@ import {
   makePluginTools,
   PluginNameInput,
   PluginOverrideInput,
-  type ToolScope
+  type ToolScope,
+  toolError,
+  toolImage,
+  toolText
 } from './dia-tools'
 
 const info = (name: string, status: PluginInfo['status'] = { _tag: 'Loaded' }): PluginInfo => ({
@@ -68,19 +71,17 @@ describe('plugin tools', () => {
   it('reports a plugin that loaded cleanly as a success', async () => {
     const { call } = harness()
 
-    expect(await call('plugin_reload', { name: 'chat' })).toEqual({
-      text: 'Plugin "chat" is loaded.',
-      isError: false
-    })
+    expect(await call('plugin_reload', { name: 'chat' })).toEqual(
+      toolText('Plugin "chat" is loaded.')
+    )
   })
 
   it('reports a plugin that is still loading without calling it an error', async () => {
     const { call } = harness({ reloadResult: (name) => info(name, { _tag: 'Loading' }) })
 
-    expect(await call('plugin_reload', { name: 'chat' })).toEqual({
-      text: 'Plugin "chat" is still loading.',
-      isError: false
-    })
+    expect(await call('plugin_reload', { name: 'chat' })).toEqual(
+      toolText('Plugin "chat" is still loading.')
+    )
   })
 
   it('reports a plugin that failed to load as an error with the reason', async () => {
@@ -91,7 +92,9 @@ describe('plugin tools', () => {
     const result = await call('plugin_reload', { name: 'chat' })
 
     expect(result.isError).toBe(true)
-    expect(result.text).toContain('Cannot import "host.ts"')
+    expect(result.content).toEqual([
+      { type: 'text', text: expect.stringContaining('Cannot import "host.ts"') }
+    ])
   })
 
   it('reports a failed reload that left the previous version running as an error', async () => {
@@ -102,8 +105,10 @@ describe('plugin tools', () => {
     const result = await call('plugin_reload', { name: 'chat' })
 
     expect(result.isError).toBe(true)
-    expect(result.text).toContain('previous version')
-    expect(result.text).toContain('boom')
+    expect(result.content).toEqual([
+      { type: 'text', text: expect.stringContaining('previous version') }
+    ])
+    expect(result.content).toEqual([{ type: 'text', text: expect.stringContaining('boom') }])
   })
 
   it('reports a plugin that needs a restart as an error with the reason', async () => {
@@ -115,7 +120,9 @@ describe('plugin tools', () => {
     const result = await call('plugin_reload', { name: 'chat' })
 
     expect(result.isError).toBe(true)
-    expect(result.text).toContain('over the limit')
+    expect(result.content).toEqual([
+      { type: 'text', text: expect.stringContaining('over the limit') }
+    ])
   })
 
   it('sets the override and then reloads the plugin', async () => {
@@ -134,7 +141,7 @@ describe('plugin tools', () => {
     const result = await call('plugin_override', { name: 'chat', directory: '/work/chat' })
 
     expect(log.some((entry) => entry.startsWith('reload:'))).toBe(false)
-    expect(result).toEqual({ text: 'Override refused: no plugin.json', isError: true })
+    expect(result).toEqual(toolError('Override refused: no plugin.json'))
   })
 
   it('clears the override and then reloads the plugin', async () => {
@@ -152,10 +159,9 @@ describe('plugin tools', () => {
 
       const result = await call('plugin_reload', { name: CALLER })
 
-      expect(result).toEqual({
-        text: `Plugin "${CALLER}" runs this session, so it reloads when this turn ends.`,
-        isError: false
-      })
+      expect(result).toEqual(
+        toolText(`Plugin "${CALLER}" runs this session, so it reloads when this turn ends.`)
+      )
       expect(log).toEqual([])
     })
 
@@ -182,6 +188,16 @@ describe('plugin tools', () => {
     it('rejects an empty override directory and accepts any non-empty one', () => {
       expect(Schema.is(PluginOverrideInput)({ name: 'chat', directory: '' })).toBe(false)
       expect(Schema.is(PluginOverrideInput)({ name: 'chat', directory: ' ' })).toBe(true)
+    })
+  })
+})
+
+describe('toolImage', () => {
+  it('holds the bytes as standard base64 with the given format', () => {
+    expect(toolImage(Uint8Array.of(1, 2, 3), 'image/jpeg')).toEqual({
+      type: 'image',
+      mimeType: 'image/jpeg',
+      data: 'AQID'
     })
   })
 })
