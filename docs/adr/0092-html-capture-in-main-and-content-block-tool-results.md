@@ -19,25 +19,25 @@ Issue #295 adds an `html_preview` dia tool. An agent in a thread passes it an HT
 
 ## Considered Options
 
-* Main renders the HTML in a hidden window and returns a PNG; plugins call it through a Host service key
+* Main renders the HTML in a hidden window and returns a PNG; plugins call it as `ctx.window.captureHtml`
 * The plugin's renderer entry renders the HTML in a hidden iframe and rasterises its DOM with a script
 * The Host runs a headless browser (Playwright)
 
 ## Decision Outcome
 
-Chosen option: "Main renders the HTML in a hidden window and returns a PNG; plugins call it through a Host service key", because it is the only option that draws real Chromium pixels without a second browser and without dia's window showing the thread.
+Chosen option: "Main renders the HTML in a hidden window and returns a PNG; plugins call it as `ctx.window.captureHtml`", because it is the only option that draws real Chromium pixels without a second browser and without dia's window showing the thread.
 
 Capture:
 
-* Main gains one generic capability: render an HTML string at a given width in a hidden, sandboxed `BrowserWindow` and return the PNG, the content height and the page's console messages. The window uses its own session partition that cancels every request, and denies navigation and new windows.
-* The Host asks main with a `CaptureHtml` message over `parentPort` and main answers with `HtmlCaptured`. The Host provides the capability to plugins under a service key (ADR-0062).
+* Main gains one generic capability: render an HTML string at a given width in a hidden, sandboxed `BrowserWindow` and return the PNG, the content height and the page's console messages. The window uses its own in-memory session partition that cancels every request except `data:` URLs, and denies navigation and new windows.
+* The Host asks main with a `CaptureHtml` message over `parentPort` and main answers with `HtmlCaptured`. The Host offers the capability to plugins as `ctx.window.captureHtml`, beside `ctx.window.notify`.
 * Everything specific to `html_preview` (the tool, its inline view, theming and the iframe policy) lives in a `dia-html-preview` plugin.
 
 Tool results:
 
 * `DiaToolResult` becomes `{ content, isError }`, where `content` is a non-empty list of blocks: text, image and resource link, in the shapes MCP's `CallToolResult` uses. `toolText`, `toolError` and `toolImage` build them. `mcp-server.ts` sends the blocks unchanged.
 
-Design: `docs/designs/tool-result-content.md`. Amends ADR-0021 (main's role) and ADR-0075 (the tool result type).
+Designs: `docs/designs/tool-result-content.md` (tool results) and `docs/designs/html-capture.md` (capture). Amends ADR-0021 (main's role) and ADR-0075 (the tool result type).
 
 ### Consequences
 
