@@ -645,6 +645,7 @@ export const makeSessionEventReducer = (
       const { id, name } = streamEvent.content_block
       toolCallsByBlockIndex.set(streamEvent.index, { id, name })
       partialJsonByBlockIndex.set(streamEvent.index, '')
+      pendingToolCalls.set(id, { name, input: {} })
       return [ToolCallStarted.make({ toolCallId: id, toolName: name })]
     }
 
