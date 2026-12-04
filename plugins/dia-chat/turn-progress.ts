@@ -10,6 +10,7 @@ const runningStepProgress = (steps: ReadonlyArray<SubagentStep>) =>
 const toolCallProgress = (part: ToolCallPart) => [
   part.toolCallId,
   part.state,
+  part.inputBytes ?? null,
   part.elapsedSeconds ?? null,
   part.detail ?? null,
   part.subagentSteps?.length ?? 0,
@@ -29,8 +30,8 @@ const activeToolCallProgress = (state: PaneChatState): string =>
 
 /**
  * A string that changes whenever `state`'s in-flight turn reports progress: a new message or part,
- * more text or thinking in the last part, a tool call finishing, a new `elapsedSeconds` or `detail`
- * on any running tool call in the pane, a subagent step added or finishing, a new `elapsedSeconds`
+ * more text or thinking in the last part, a tool call finishing, a new `inputBytes`, `elapsedSeconds` or
+ * `detail` on any running tool call in the pane, a subagent step added or finishing, a new `elapsedSeconds`
  * or `detail` on a subagent's running tool call, or a new turn status. Pass it to
  * `useElapsedClock` as `activitySignature`. Equal strings mean no progress; the string's format is
  * not part of the contract.

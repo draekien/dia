@@ -573,7 +573,11 @@ function PaneChat({
       : null
   const activitySignature = useMemo(() => turnProgressSignature(chat), [chat])
 
-  const { elapsedMs, idleMs, nowMs } = useElapsedClock(isLoading, activitySignature)
+  const { elapsedMs, idleMs, nowMs } = useElapsedClock(
+    isLoading,
+    activitySignature,
+    chat.turnStartedAt
+  )
   const parkedForUser = summary !== undefined && awaitsUser(summary)
   const lastMessage = chat.messages.at(-1)
   const activity = turnActivity(chat, elapsedMs, idleMs)
