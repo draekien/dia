@@ -253,6 +253,8 @@ export interface SessionEventReducer {
 }
 
 const ENDED_BEFORE_RESULT = 'Claude Code ended before this call finished.'
+const INPUT_NOT_FINISHED = "The turn ended before this call's input finished streaming."
+const INPUT_PROGRESS_STEP_BYTES = 256
 
 interface PendingToolCall {
   readonly name: string
@@ -284,12 +286,14 @@ interface PendingToolCall {
  * subagent, until the `task_notification` naming it settles it with that notification's summary
  * (an error unless its status is `completed`). A heartbeat `tool_progress` (`<id>-heartbeat-<n>`)
  * updates the `Agent` call `<id>` while that call awaits its result. Which Agent SDK messages are
- * shown is recorded in `docs/designs/agent-sdk-message-display.md`.
+ * shown is recorded in `docs/designs/agent-sdk-message-display.md`. While a tool call's input
+ * streams, `ToolCallUpdated` reports `inputBytes` each time it crosses a multiple of 256. A call
+ * whose input is still streaming when the turn's `result` arrives completes as an error.
  */
 export const makeSessionEventReducer = (
   continuesFrom: Option.Option<string>
 ): SessionEventReducer => {
-  const toolCallsByBlockIndex = new Map<number, { id: string; name: string }>()
+  const toolCallsByBlockIndex = new Map<number, { id: string; name: string; bytes: number }>()
   const partialJsonByBlockIndex = new Map<number, string>()
   const pendingToolCalls = new Map<string, PendingToolCall>()
   let lastAssistantUuid = Option.getOrUndefined(continuesFrom)
@@ -342,6 +346,16 @@ export const makeSessionEventReducer = (
     }
   }
 
+  const inputProgress = (blockIndex: number, partialJson: string): OutboundMessage[] => {
+    const toolCall = toolCallsByBlockIndex.get(blockIndex)
+    if (!toolCall) return []
+    const before = Math.floor(toolCall.bytes / INPUT_PROGRESS_STEP_BYTES)
+    toolCall.bytes += Buffer.byteLength(partialJson, 'utf8')
+    return Math.floor(toolCall.bytes / INPUT_PROGRESS_STEP_BYTES) > before
+      ? [ToolCallUpdated.make({ toolCallId: toolCall.id, inputBytes: toolCall.bytes })]
+      : []
+  }
+
   const runsInBackground = (toolCallId: string): boolean => {
     const pending = pendingToolCalls.get(toolCallId)
     const parentToolCallId = pending?.parentToolCallId
@@ -363,8 +377,20 @@ export const makeSessionEventReducer = (
       return message ? [message] : []
     })
 
-  const flushPendingToolCalls = (): OutboundMessage[] =>
-    completeWhere((toolCallId) => !runsInBackground(toolCallId))
+  const flushPendingToolCalls = (): OutboundMessage[] => {
+    const streaming = new Set([...toolCallsByBlockIndex.values()].map(({ id }) => id))
+    return [...pendingToolCalls.keys()]
+      .filter((toolCallId) => !runsInBackground(toolCallId))
+      .flatMap((toolCallId) => {
+        const message = completeToolCall(
+          toolCallId,
+          streaming.has(toolCallId)
+            ? { output: INPUT_NOT_FINISHED, isError: true, sourceId: undefined }
+            : undefined
+        )
+        return message ? [message] : []
+      })
+  }
 
   const launchesBackgroundAgent = (pending: PendingToolCall): boolean =>
     pending?.name === 'Agent' &&
@@ -643,7 +669,7 @@ export const makeSessionEventReducer = (
       streamEvent.content_block.type === 'tool_use'
     ) {
       const { id, name } = streamEvent.content_block
-      toolCallsByBlockIndex.set(streamEvent.index, { id, name })
+      toolCallsByBlockIndex.set(streamEvent.index, { id, name, bytes: 0 })
       partialJsonByBlockIndex.set(streamEvent.index, '')
       pendingToolCalls.set(id, { name, input: {} })
       return [ToolCallStarted.make({ toolCallId: id, toolName: name })]
@@ -659,6 +685,7 @@ export const makeSessionEventReducer = (
       if (streamEvent.delta.type === 'input_json_delta') {
         const existing = partialJsonByBlockIndex.get(streamEvent.index) ?? ''
         partialJsonByBlockIndex.set(streamEvent.index, existing + streamEvent.delta.partial_json)
+        return inputProgress(streamEvent.index, streamEvent.delta.partial_json)
       }
       return []
     }

@@ -1,3 +1,4 @@
+import { InputBytes } from '@shared/domain/agent-event'
 import { PaneError, PermissionUpdate, Question } from '@shared/domain/attention'
 import { BackgroundTask } from '@shared/domain/background-task'
 import { CompactionFailure, ContextUsage, TokenUsage } from '@shared/domain/context-usage'
@@ -46,10 +47,11 @@ export const SubagentContentReceived = Schema.TaggedStruct('SubagentContentRecei
   kind: Schema.Literals(['text', 'thinking']),
   text: Schema.String
 })
-/** Emitted by a pane's agent session with news about a tool call it already reported via `ToolCallStarted`: `input` once the call's input has streamed in (before it runs), `elapsedSeconds` while it runs, and `detail` for a line to show on its row (a subagent's progress, or why it was denied or failed). An absent field leaves the row's value unchanged. */
+/** Emitted by a pane's agent session with news about a tool call it already reported via `ToolCallStarted`: `input` once the call's input has streamed in (before it runs), `elapsedSeconds` while it runs, and `detail` for a line to show on its row (a subagent's progress, or why it was denied or failed). `inputBytes`, while the call's input is still streaming, is how many UTF-8 bytes of it have arrived. An absent field leaves the row's value unchanged. */
 export const ToolCallUpdated = Schema.TaggedStruct('ToolCallUpdated', {
   toolCallId: Schema.String,
   input: Schema.optional(JsonRecord),
+  inputBytes: Schema.optional(InputBytes),
   elapsedSeconds: Schema.optional(Schema.Number),
   detail: Schema.optional(Schema.String)
 })

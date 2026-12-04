@@ -2,6 +2,9 @@ import { Schema } from 'effect'
 import { JsonRecord } from './json-record'
 import { ConversationMessage, SessionId } from './pane'
 
+/** A count of UTF-8 bytes of a tool call's input that have arrived while it streams; positive. */
+export const InputBytes = Schema.Int.check(Schema.isGreaterThan(0))
+
 /** A message in an agent's conversation was created, grew while streaming, or was finalised. `itemId` names the item across its updates. `parentToolCallId` is the `Agent` tool call whose subagent produced this item; absent for the agent's own items. */
 export const MessageUpdated = Schema.TaggedStruct('MessageUpdated', {
   itemId: Schema.String,

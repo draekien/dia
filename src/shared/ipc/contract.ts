@@ -1,6 +1,6 @@
 import { Schema } from 'effect'
 import type { AdapterStatusSnapshot } from '../domain/adapter-status'
-import { AgentEvent } from '../domain/agent-event'
+import { AgentEvent, InputBytes } from '../domain/agent-event'
 import { Attachment, type AttachmentType, type ProjectEntry } from '../domain/attachment'
 import {
   AttentionState,
@@ -307,13 +307,15 @@ export type PaneAgentEvent = typeof PaneAgentEvent.Type
 /**
  * Event pushed to the renderer with news about tool call `toolCallId` in pane
  * `paneId`: `input` once it has streamed in (before the call runs), `elapsedSeconds` while it runs, and `detail` for a line to show on
- * its row (a subagent's progress, or why it was denied or failed). An absent
- * field leaves the row's value unchanged.
+ * its row (a subagent's progress, or why it was denied or failed). `inputBytes`,
+ * while the call's input is still streaming, is how many UTF-8 bytes of it have
+ * arrived. An absent field leaves the row's value unchanged.
  */
 export const PaneToolCallUpdated = Schema.TaggedStruct('PaneToolCallUpdated', {
   paneId: Uuid,
   toolCallId: Schema.String,
   input: Schema.optional(JsonRecord),
+  inputBytes: Schema.optional(InputBytes),
   elapsedSeconds: Schema.optional(Schema.Number),
   detail: Schema.optional(Schema.String)
 })

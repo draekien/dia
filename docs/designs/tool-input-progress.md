@@ -17,7 +17,7 @@ In scope:
 - `PaneChatState.turnStartedAt` holds the time the in-flight turn started; the pane times the turn from it.
 - A reasoning entry `docs/reasoning/2026-12-04-tool-input-streams-in-steps.md` (from `docs/reasoning/template.md`) holding the probe table and the finding that a 31.9 s Sonnet input crossed the 30 s stall threshold with no events, and its line in `docs/REASONING.md`.
 - `.impeccable/design-full.md` Turn steps: Running summary and Tool rows describe `receiving input, <size>`, and that a new size counts as activity.
-- A regression test: a tool call interrupted while its input streams is completed with an error (already the behaviour since `704cd206`).
+- A tool call whose input is still streaming when the turn's `result` arrives (an interrupt, an error) completes as an error. Since `704cd206` it completes at `result`, but with `isError: false`, so its row shows a check for a tool that never ran.
 
 Out of scope:
 
@@ -108,7 +108,8 @@ const INPUT_PROGRESS_STEP_BYTES = 256
 
 - The `toolCallsByBlockIndex` entry becomes `{ id, name, bytes }`, with `bytes: 0` at `content_block_start`.
 - `input_json_delta` adds `Buffer.byteLength(delta.partial_json, 'utf8')` to the entry's `bytes`. When `Math.floor(bytes / INPUT_PROGRESS_STEP_BYTES)` grew, it returns `[ToolCallUpdated.make({ toolCallId: entry.id, inputBytes: entry.bytes })]`; otherwise `[]`. The first report is therefore at least 256, never 0.
-- The reducer JSDoc gains one sentence: "While a tool call's input streams, `ToolCallUpdated` reports `inputBytes` each time it crosses a multiple of 256."
+- At `result`, `flushPendingToolCalls` completes a call still in `toolCallsByBlockIndex` with `isError: true` and output `INPUT_NOT_FINISHED` (`'The turn ended before this call's input finished streaming.'`); other pending calls complete as today.
+- The reducer JSDoc gains two sentences: "While a tool call's input streams, `ToolCallUpdated` reports `inputBytes` each time it crosses a multiple of 256. A call whose input is still streaming when the turn's `result` arrives completes as an error."
 
 ### `plugins/dia-chat/tool-call-label.tsx`
 
@@ -185,7 +186,7 @@ No logging is added. The reducer, `reducePaneChat`, `formatInputSize` and the la
 | 2 | `pane-chat.test.ts`: `PaneToolCallUpdated { inputBytes }` sets it on a running call and is ignored on a done call; `tool-call-label.test.tsx` (new, `// @vitest-environment jsdom` as in `subagent-card.test.tsx`): `formatInputSize` boundaries (999 → `999 B`, 1,000 → `1.0 KB`, 10,977 → `11.0 KB`, 999,949 → `999.9 KB`, 999,950 → `1.0 MB`, 1,250,000 → `1.3 MB`) and the label: size shown with no input, summary shown once input arrives, name only for a running call with `input: {}` and `inputBytes` |
 | 3 | `turn-progress.test.ts`: the signature changes when `inputBytes` changes; app: no stall actions during the Sonnet 2000-line `Write` |
 | 4 | `pane-chat.test.ts`: `turnStartedAt` set to `now` on `PaneUserMessagesSent`; kept on a second `PaneUserMessagesSent` during the turn and on later events; null after the turn ends, after a reset, and when the fold has no `now`; set when an assistant part opens a turn; `reducePaneChat` returns the same object (`toBe`) for a `PaneToolCallUpdated` of an unknown call. `use-elapsed-clock.test.ts` (new, `renderHook`, fake timers, `vi.setSystemTime`): `elapsedMs` counts from a past `startedAtMs`, is 0 for a future one, and counts from the mount when it is null. App: the activity line's time before the first step, before and after reselecting the tab |
-| 5 | `reducer.test.ts`: `Write` started, deltas, then `result` → `ToolCallCompleted` with `isError: true` |
+| 5 | `reducer.test.ts`: `Write` started, deltas, then `result` → `ToolCallCompleted` with `isError: true` and the `INPUT_NOT_FINISHED` output; a call whose input finished and that got no result still completes with `isError: false` |
 
 ## Refinement record
 
@@ -224,3 +225,7 @@ No logging is added. The reducer, `reducePaneChat`, `formatInputSize` and the la
 Verified clean: `withTurnStart` across every `isLoading` write (`pane-chat.ts:402, 513, 766, 774, 817, 826`, reset at 895); no `PaneChatState` builder outside `pane-chat.ts` skips `emptyPaneChatState`; no existing `toEqual` breaks; the `InputBytes` schema (`Schema.ts:7969`, `7710`).
 
 Verified clean (round 2): `Buffer` in the reducer (`tsconfig.node.json` `types: ["node"]`; `plugins/dia-tools/http-server.ts:83` uses it); no import cycle from `protocol.ts` → `agent-event.ts`; `formatInputSize` boundaries.
+
+### Implementation
+
+- *Correctness* — the spec said an interrupted streaming call already completes as an error; it completed with `isError: false` (`reducer.ts:314, 581`). The user chose to make it an error; Scope, the reducer section and the test plan updated.
