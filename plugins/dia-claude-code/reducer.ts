@@ -283,8 +283,8 @@ interface PendingToolCall {
  * tool result is not an error stays awaiting its result past the turn's end, with the steps of its
  * subagent, until the `task_notification` naming it settles it with that notification's summary
  * (an error unless its status is `completed`). A heartbeat `tool_progress` (`<id>-heartbeat-<n>`)
- * updates the `Agent` call `<id>` while that call awaits its result. Which Agent SDK messages are shown is recorded in
- * `docs/designs/agent-sdk-message-display.md`.
+ * updates the `Agent` call `<id>` while that call awaits its result. Which Agent SDK messages are
+ * shown is recorded in `docs/designs/agent-sdk-message-display.md`.
  */
 export const makeSessionEventReducer = (
   continuesFrom: Option.Option<string>
@@ -354,9 +354,7 @@ export const makeSessionEventReducer = (
 
   const progressTarget = (toolUseId: string): string => {
     const agentCallId = toolUseId.replace(HEARTBEAT_SUFFIX, '')
-    return agentCallId !== toolUseId && pendingToolCalls.get(agentCallId)?.name === 'Agent'
-      ? agentCallId
-      : toolUseId
+    return pendingToolCalls.get(agentCallId)?.name === 'Agent' ? agentCallId : toolUseId
   }
 
   const completeWhere = (settles: (toolCallId: string) => boolean): OutboundMessage[] =>

@@ -6,6 +6,7 @@ import type {
   SubagentToolCallPart,
   ToolCallPart
 } from '@shared/domain/pane-chat'
+import { Duration } from 'effect'
 
 /** How a subagent stands: still working, failed, or finished. */
 export type SubagentStatus = 'running' | 'failed' | 'done'
@@ -93,7 +94,7 @@ const elapsedOf = (
       : Math.max(0, endMs - part.startedAt)
   const reportedMs =
     status === 'running' && part.elapsedSeconds !== undefined
-      ? part.elapsedSeconds * 1000
+      ? Duration.toMillis(Duration.seconds(part.elapsedSeconds))
       : undefined
   if (reportedMs === undefined) return observedMs
   return observedMs === undefined ? reportedMs : Math.max(observedMs, reportedMs)

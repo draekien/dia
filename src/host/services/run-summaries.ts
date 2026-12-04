@@ -102,7 +102,9 @@ export const RunSummariesLive = Layer.effect(
         const previous = before.get(paneId)
         if (previous !== undefined && Equal.equals(previous, summary)) continue
         const count = subagentsRunningAfterTurn(summary)
-        if (previous === undefined || subagentsRunningAfterTurn(previous) !== count) {
+        const previousCount =
+          previous === undefined ? undefined : subagentsRunningAfterTurn(previous)
+        if (previousCount !== count) {
           yield* Effect.logDebug('Running subagents changed', { paneId, count })
         }
         if (previous === undefined || !Equal.equals(previous.activity, summary.activity)) {
