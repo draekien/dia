@@ -212,7 +212,9 @@ One capture:
 7. `setContentSize(request.width, capturedHeight)`, wait `Duration.millis(100)`, then
    `capturePage(undefined, { stayHidden: true })`. An empty image fails with `failed`. When the
    image is not `request.width` × `capturedHeight` (a display scale factor other than 1),
-   `resize({ width: request.width, height: capturedHeight })`. `toPNG()` gives the bytes.
+   `resize({ width: request.width, height: capturedHeight })`, unless the image's aspect ratio
+   differs from the page's by more than 2 px of height, which means the window was clamped; that
+   fails with `failed` instead of stretching the image. `toPNG()` gives the bytes.
 8. Steps 2–7 run under `Effect.timeout(Duration.seconds(15))`, which starts once the permit is
    held; a timeout fails with `timeout`.
 
@@ -249,7 +251,8 @@ established:
   `fetch`, `WebSocket` and `<img>` requests to `https://` fail.
 - In the 1 px tall viewport, a 100 px page measures 100 and an `html, body { height: 100% }`
   page with 2,000 px of content measures 2,000.
-- A 4,000 px tall capture is not clamped.
+- A 10,000 px tall capture is not clamped: a 10,000 px page with `maxHeight` 10,000 returned a
+  720 × 10000 PNG.
 - A 512,000-character document loads as a base64 `data:` URL.
 - A blocked subframe fires `did-fail-load` with `isMainFrame` false and `loadURL` still
   resolves.
@@ -258,10 +261,6 @@ established:
   Its `sourceId` is the page's own `data:` URL, so `keepConsoleMessage` keeps it. A packaged
   build does not print it, and the `dia-html-preview` document sets a CSP without
   `unsafe-eval`.
-
-Not established: a capture taller than 4,000 px up to `maxHeight` 10,000. If Windows clamps
-the window there, the fallback is the `Page.captureScreenshot` command with
-`captureBeyondViewport` through `webContents.debugger`.
 
 ## Tests
 

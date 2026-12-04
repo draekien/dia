@@ -1,6 +1,10 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- composes the unpacked esbuild binary path from Electron's resourcesPath outside any Effect.
 import { join } from 'node:path'
-import type { HtmlCaptureOutcome, HtmlCaptureRequest } from '@shared/domain/html-capture'
+import {
+  HtmlCaptureFailed,
+  type HtmlCaptureOutcome,
+  type HtmlCaptureRequest
+} from '@shared/domain/html-capture'
 import type { AgentNotification } from '@shared/domain/notification'
 import {
   HostReadyReached,
@@ -19,6 +23,7 @@ import {
   MainToHostMessage
 } from '@shared/ipc/host-process'
 import {
+  Cause,
   Deferred,
   Duration,
   Effect,
@@ -119,11 +124,25 @@ export const startHostProcess = Effect.fn('HostProcess.start')(function* (option
       const services = yield* Effect.context<never>()
       const runScope = yield* Effect.scope
       const messages = yield* Queue.unbounded<HostToMainMessage>()
+      const reply = (requestId: string, outcome: HtmlCaptureOutcome) =>
+        Effect.sync(() =>
+          child.postMessage(encodeToHost(HtmlCaptured.make({ requestId, outcome })))
+        )
       const answerCapture = ({ requestId, request }: CaptureHtml) =>
         options.onCaptureHtml(request).pipe(
-          Effect.flatMap((outcome) =>
-            Effect.sync(() =>
-              child.postMessage(encodeToHost(HtmlCaptured.make({ requestId, outcome })))
+          Effect.flatMap((outcome) => reply(requestId, outcome)),
+          Effect.catchCause((cause) =>
+            Effect.logError('Could not send a capture to the Host', {
+              requestId,
+              cause: Cause.pretty(cause)
+            }).pipe(
+              Effect.andThen(
+                reply(
+                  requestId,
+                  HtmlCaptureFailed.make({ reason: 'failed', message: Cause.pretty(cause) })
+                )
+              ),
+              Effect.catchCause(() => Effect.void)
             )
           ),
           Effect.forkIn(runScope)

@@ -24,6 +24,8 @@ in-memory partition that cancels every non-`data:` request, and screenshots it (
   window. A frameless window created with `height: 1` and `useContentSize: true` has a 1 px
   viewport, so `scrollHeight` of `html` and `body` is the content height, including for
   `html, body { height: 100% }`.
+- Windows does not clamp the hidden window's height: a 720 × 10,000 px content size captured as
+  a 720 × 10000 PNG.
 - A 512,000-character document loads as a base64 `data:` URL, and offline network emulation
   (`session.enableNetworkEmulation({ offline: true })`) does not stop it.
 

@@ -90,7 +90,7 @@ const measureContentHeight = (contents: WebContents) =>
     const height: unknown = yield* fromPromise('failed', () =>
       contents.executeJavaScript(MEASURE_HEIGHT)
     )
-    if (typeof height !== 'number' || !Number.isFinite(height)) {
+    if (typeof height !== 'number' || !Number.isInteger(height)) {
       return yield* new CaptureFailed({
         reason: 'failed',
         message: `The page reported a height of ${String(height)}`
@@ -99,9 +99,23 @@ const measureContentHeight = (contents: WebContents) =>
     return height
   })
 
-const toCssPixels = (image: NativeImage, width: number, height: number): NativeImage => {
+const toCssPixels = (
+  image: NativeImage,
+  width: number,
+  height: number
+): Effect.Effect<NativeImage, CaptureFailed> => {
   const size = image.getSize()
-  return size.width === width && size.height === height ? image : image.resize({ width, height })
+  if (size.width === width && size.height === height) return Effect.succeed(image)
+  const scaledHeight = (size.height * width) / size.width
+  if (Math.abs(scaledHeight - height) > 2) {
+    return Effect.fail(
+      new CaptureFailed({
+        reason: 'failed',
+        message: `The window rendered ${size.width}×${size.height} px for a ${width}×${height} px page`
+      })
+    )
+  }
+  return Effect.succeed(image.resize({ width, height }))
 }
 
 const render = (request: HtmlCaptureRequest) =>
@@ -135,7 +149,8 @@ const render = (request: HtmlCaptureRequest) =>
         if (image.isEmpty()) {
           return yield* new CaptureFailed({ reason: 'failed', message: 'The capture was empty' })
         }
-        const png = new Uint8Array(toCssPixels(image, request.width, capturedHeight).toPNG())
+        const scaled = yield* toCssPixels(image, request.width, capturedHeight)
+        const png = new Uint8Array(scaled.toPNG())
         return { png, contentHeight, capturedHeight, console: consoleMessages }
       })
 

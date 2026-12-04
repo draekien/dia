@@ -11,6 +11,7 @@ import {
   HostReady,
   HostShutdownComplete,
   HostToMainMessage,
+  type HtmlCaptured,
   MainToHostMessage
 } from '@shared/ipc/host-process'
 import {
@@ -89,8 +90,6 @@ const handleMainMessage = Effect.fn('Host.handleMainMessage')(function* (
   switch (message._tag) {
     case 'WindowAttention':
       return yield* (yield* AppWindow).setAttended(message.attended)
-    case 'HtmlCaptured':
-      return yield* (yield* AppWindow).settleCapture(message.requestId, message.outcome)
     case 'ShowAgent': {
       const hub = yield* EventHub
       yield* Effect.logInfo('Showing an agent from its notification', { paneId: message.paneId })
@@ -217,9 +216,12 @@ const buildHostLayer = (init: HostInit, token: string) => {
 export const runHost = Effect.scoped(
   Effect.gen(function* () {
     const inbox = yield* Queue.unbounded<MainToHostMessage>()
-    yield* Stream.runForEach(mainMessages, (message) => Queue.offer(inbox, message)).pipe(
-      Effect.forkScoped
-    )
+    const captureAnswers = yield* Queue.unbounded<HtmlCaptured>()
+    yield* Stream.runForEach(mainMessages, (message) =>
+      message._tag === 'HtmlCaptured'
+        ? Queue.offer(captureAnswers, message)
+        : Queue.offer(inbox, message)
+    ).pipe(Effect.forkScoped)
     yield* post(HostBooted.make({}))
 
     const init = yield* Effect.gen(function* () {
@@ -237,6 +239,12 @@ export const runHost = Effect.scoped(
     const hostScope = yield* Scope.make()
     yield* Effect.addFinalizer(() => Scope.close(hostScope, Exit.void))
     const context = yield* Layer.buildWithScope(buildHostLayer(init, token), hostScope)
+    const appWindow = Context.get(context, AppWindow)
+    yield* Effect.forever(
+      Effect.flatMap(Queue.take(captureAnswers), ({ requestId, outcome }) =>
+        appWindow.settleCapture(requestId, outcome)
+      )
+    ).pipe(Effect.forkIn(hostScope))
     yield* Effect.gen(function* () {
       const server = Context.get(context, HttpServer.HttpServer)
       const address = server.address
