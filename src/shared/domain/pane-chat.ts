@@ -19,13 +19,14 @@ import type {
   PaneTurnStatusChanged,
   PaneUserMessagesSent
 } from '../ipc/contract'
-import type {
-  AgentEvent,
-  AgentItem,
-  MessageUpdated,
-  ReasoningUpdated,
-  ToolCallCompleted,
-  ToolCallStarted
+import {
+  type AgentEvent,
+  type AgentItem,
+  InputBytes,
+  type MessageUpdated,
+  type ReasoningUpdated,
+  type ToolCallCompleted,
+  type ToolCallStarted
 } from './agent-event'
 import { Attachment } from './attachment'
 import { AttentionState, Idle, isParkedState, type PaneError, type ParkedState } from './attention'
@@ -69,6 +70,7 @@ const toolCallFields = {
   name: Schema.String,
   state: Schema.Literals(['running', 'done']),
   input: Schema.optional(JsonRecord),
+  inputBytes: Schema.optional(InputBytes),
   output: Schema.optional(Schema.String),
   isError: Schema.optional(Schema.Boolean),
   elapsedSeconds: Schema.optional(Schema.Number),
@@ -88,7 +90,9 @@ export type SubagentStep = typeof SubagentStep.Type
 /**
  * One tool invocation in an assistant turn. `running` while in flight; `done`
  * once resolved, at which point `output`/`isError` are populated. `input` is set once it has
- * streamed in, which is before the call runs.
+ * streamed in, which is before the call runs. `inputBytes` is how many UTF-8 bytes of the input had
+ * arrived when the session last reported it while the input streamed. Read it only while `state` is
+ * `running`. Subagent steps never carry it.
  * `elapsedSeconds` is how long it has run, when the session reported it, and
  * `detail` is a line about it (a subagent's progress, or why it was denied or failed).
  * `endedAt` is when it resolved, in epoch milliseconds, for a live turn.
@@ -172,12 +176,15 @@ export type PaneMessage = typeof PaneMessage.Type
  * compaction. `backgroundTasks` is the work the agent started that runs outside its turns, empty
  * when none runs. `setup` is the latest list of setup steps the Host reported for a worktree tab
  * being created or resumed, absent until one arrives. `attention` is the pane's latest attention
- * state. This is the sole contract consumers depend on — how
+ * state. `turnStartedAt` is when the in-flight turn started, in epoch milliseconds: set when
+ * `isLoading` turns true, null while it is false. `isLoading` true with `turnStartedAt` null occurs
+ * only when {@link reducePaneChat} ran without `now`. This is the sole contract consumers depend on — how
  * streaming deltas are assembled into it is private to {@link reducePaneChat}.
  */
 export const PaneChatState = Schema.Struct({
   messages: Schema.Array(PaneMessage),
   isLoading: Schema.Boolean,
+  turnStartedAt: Schema.NullOr(Schema.Number),
   slashCommands: Schema.Array(SlashCommandInfo),
   warmingCommands: Schema.Boolean,
   queued: Schema.Array(OutgoingMessage),
@@ -257,6 +264,7 @@ export const isPaneStreamEvent = (event: IpcEvent): event is PaneStreamEvent =>
 export const emptyPaneChatState: PaneChatState = {
   messages: [],
   isLoading: false,
+  turnStartedAt: null,
   slashCommands: [],
   warmingCommands: false,
   queued: [],
@@ -562,6 +570,7 @@ const updatedCall = <Call extends SubagentToolCallPart>(
 ): Call => ({
   ...call,
   ...(event.input !== undefined ? { input: event.input } : {}),
+  ...(event.inputBytes !== undefined ? { inputBytes: event.inputBytes } : {}),
   ...(event.elapsedSeconds !== undefined ? { elapsedSeconds: event.elapsedSeconds } : {}),
   ...(event.detail !== undefined ? { detail: event.detail } : {})
 })
@@ -848,14 +857,15 @@ const foldAttention = (
  * clears the transcript while keeping the available commands and the queue.
  * `PaneCompactionFailed` sets
  * `compactionFailure`, which `PaneUserMessagesSent`, `PaneConversationCompacted` and a reset clear.
- * `PaneToolCallUpdated` sets a running row's input, elapsed time or detail line (a subagent step's
+ * `PaneToolCallUpdated` sets a running row's input, input size, elapsed time or detail line (a subagent step's
  * tool call included, and a background subagent's after its turn ended) and is ignored for a call
  * that is not running, `PaneSessionNotice`
  * appends a `notice` divider, `PaneSetupProgress` replaces `setup`, and `PaneTurnStatusChanged` sets `turnStatus`, which the next
  * `PaneUserMessagesSent` also clears. `PaneBackgroundTasksChanged` replaces `backgroundTasks`; a
  * crash and a rewind empty it, because both end the session's process and its tasks with it.
  * `now`, the event's arrival time in epoch milliseconds, stamps `startedAt` on each new part and
- * `endedAt` on each completed tool call; omit it and parts carry no times.
+ * `endedAt` on each completed tool call, and `turnStartedAt` when `isLoading` turns true; omit it
+ * and parts carry no times and `turnStartedAt` stays null.
  * `PaneRewoundToCheckpoint` truncates the transcript back to (and excluding) the
  * turn holding that uuid, ending any in-flight turn. Pure and total — drive a
  * pane's state atom by scanning the IPC stream with it.
@@ -864,6 +874,31 @@ export const reducePaneChat = (
   state: PaneChatState,
   event: PaneStreamEvent,
   now?: number
+): PaneChatState => withTurnStart(state, foldPaneChat(state, event, now), now)
+
+const withTurnStart = (
+  previous: PaneChatState,
+  next: PaneChatState,
+  now: number | undefined
+): PaneChatState => {
+  const turnStartedAt = turnStartOf(previous, next, now)
+  return turnStartedAt === next.turnStartedAt ? next : { ...next, turnStartedAt }
+}
+
+const turnStartOf = (
+  previous: PaneChatState,
+  next: PaneChatState,
+  now: number | undefined
+): number | null => {
+  if (!next.isLoading) return null
+  if (!previous.isLoading) return now ?? null
+  return next.turnStartedAt
+}
+
+const foldPaneChat = (
+  state: PaneChatState,
+  event: PaneStreamEvent,
+  now: number | undefined
 ): PaneChatState => {
   switch (event._tag) {
     case 'PaneAgentEvent':

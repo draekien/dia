@@ -240,6 +240,7 @@ function turnProgressEvent(
         paneId,
         toolCallId: message.toolCallId,
         ...(message.input !== undefined ? { input: message.input } : {}),
+        ...(message.inputBytes !== undefined ? { inputBytes: message.inputBytes } : {}),
         ...(message.elapsedSeconds !== undefined ? { elapsedSeconds: message.elapsedSeconds } : {}),
         ...(message.detail !== undefined ? { detail: message.detail } : {})
       })

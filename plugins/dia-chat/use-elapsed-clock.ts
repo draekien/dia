@@ -8,6 +8,12 @@ interface ClockReading {
 
 const TICK_MS = 1000
 
+function performanceTimeOf(startedAtMs: number | null): number {
+  if (startedAtMs === null) return performance.now()
+  // @effect-diagnostics-next-line globalDate:off -- startedAtMs is a wall-clock time the host stamps, which performance.now() drifts from after a system sleep.
+  return performance.now() - Math.max(0, Date.now() - startedAtMs)
+}
+
 function createClock() {
   let turnStartMs: number | null = null
   let lastActivityMs = performance.now()
@@ -37,10 +43,10 @@ function createClock() {
       return () => listeners.delete(listener)
     },
     read: () => reading,
-    setRunning: (running: boolean) => {
+    setRunning: (running: boolean, startedAtMs: number | null) => {
       window.clearInterval(intervalId)
       intervalId = undefined
-      turnStartMs = running ? performance.now() : null
+      turnStartMs = running ? performanceTimeOf(startedAtMs) : null
       if (running) intervalId = window.setInterval(publish, TICK_MS)
       publish()
     },
@@ -53,17 +59,23 @@ function createClock() {
 
 /**
  * The time of a running agent turn, refreshed every second while `running` is true. `elapsedMs` is
- * the time since `running` last became true (0 while it is false). `idleMs` is the time since
- * `activitySignature` last changed; pass a string that changes whenever the turn shows new
- * activity. `nowMs` is the wall-clock time of the reading, in epoch milliseconds.
+ * the time since `startedAtMs` (epoch milliseconds) while `running` is true; when `startedAtMs` is
+ * null, the time since `running` last became true. 0 while `running` is false. A `startedAtMs` in
+ * the future counts as now. `idleMs` is the time since the later of the mount and the last change
+ * of `activitySignature`; pass a string that changes whenever the turn shows new activity. `nowMs`
+ * is the wall-clock time of the reading, in epoch milliseconds.
  */
-export function useElapsedClock(running: boolean, activitySignature: string): ClockReading {
+export function useElapsedClock(
+  running: boolean,
+  activitySignature: string,
+  startedAtMs: number | null = null
+): ClockReading {
   const [clock] = useState(createClock)
 
   useEffect(() => {
-    clock.setRunning(running)
-    return () => clock.setRunning(false)
-  }, [clock, running])
+    clock.setRunning(running, startedAtMs)
+    return () => clock.setRunning(false, null)
+  }, [clock, running, startedAtMs])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: restarts the idle time whenever the activity changes
   useEffect(() => clock.markActivity(), [clock, activitySignature])

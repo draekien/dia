@@ -1456,3 +1456,87 @@ describe('reducePaneChat: subagent steps', () => {
     expect(result).toEqual(running)
   })
 })
+
+describe('reducePaneChat: tool input size', () => {
+  const loading = loadingWith(emptyPaneChatState)
+  const inputArrived = (inputBytes: number) =>
+    PaneToolCallUpdated.make({ paneId: PANE, toolCallId: 'toolu_1', inputBytes })
+
+  it('sets the streamed input size on a running call', () => {
+    const started = reducePaneChat(loading, toolStarted('toolu_1', 'Write'))
+    const updated = reducePaneChat(started, inputArrived(512))
+    expect(updated.messages.at(-1)?.parts[0]).toMatchObject({ state: 'running', inputBytes: 512 })
+  })
+
+  it('ignores an input size for a call that is already done', () => {
+    const started = reducePaneChat(loading, toolStarted('toolu_1', 'Write'))
+    const done = reducePaneChat(
+      started,
+      toolCompleted('toolu_1', 'Write', { file_path: 'a.txt' }, 'ok', false)
+    )
+    expect(reducePaneChat(done, inputArrived(512))).toBe(done)
+  })
+})
+
+describe('reducePaneChat: turn start', () => {
+  const SENT_AT = 1_000
+  const LATER = 5_000
+  const send = (state: PaneChatState, id: string, now?: number) =>
+    reducePaneChat(state, userMessagesSent([{ id, text: 'hi' }]), now)
+
+  it('records the send time as the turn start when a send starts a turn', () => {
+    expect(send(emptyPaneChatState, 'u-1', SENT_AT).turnStartedAt).toBe(SENT_AT)
+  })
+
+  it('keeps the turn start when another message is sent during the turn', () => {
+    const steered = send(send(emptyPaneChatState, 'u-1', SENT_AT), 'u-2', LATER)
+    expect(steered.turnStartedAt).toBe(SENT_AT)
+  })
+
+  it('keeps the turn start as the turn streams', () => {
+    const streaming = reducePaneChat(
+      send(emptyPaneChatState, 'u-1', SENT_AT),
+      reply('a-1', 'Hel'),
+      LATER
+    )
+    expect(streaming.turnStartedAt).toBe(SENT_AT)
+  })
+
+  it('records the arrival time when an assistant part opens a turn with no send', () => {
+    expect(reducePaneChat(emptyPaneChatState, reply('a-1', 'Hel'), LATER).turnStartedAt).toBe(LATER)
+  })
+
+  it('clears the turn start when the turn ends', () => {
+    const ended = reducePaneChat(
+      send(emptyPaneChatState, 'u-1', SENT_AT),
+      attentionChanged(Completed.make({})),
+      LATER
+    )
+    expect(ended.turnStartedAt).toBeNull()
+  })
+
+  it('clears the turn start on a conversation reset', () => {
+    const reset = reducePaneChat(
+      send(emptyPaneChatState, 'u-1', SENT_AT),
+      conversationReset(),
+      LATER
+    )
+    expect(reset.turnStartedAt).toBeNull()
+  })
+
+  it('leaves the turn start null when no arrival time is given', () => {
+    const sent = send(emptyPaneChatState, 'u-1')
+    expect(sent.isLoading).toBe(true)
+    expect(sent.turnStartedAt).toBeNull()
+  })
+
+  it('returns the same state object for an event that changes nothing', () => {
+    const running = send(emptyPaneChatState, 'u-1', SENT_AT)
+    const unknownCall = PaneToolCallUpdated.make({
+      paneId: PANE,
+      toolCallId: 'toolu_x',
+      inputBytes: 256
+    })
+    expect(reducePaneChat(running, unknownCall, LATER)).toBe(running)
+  })
+})

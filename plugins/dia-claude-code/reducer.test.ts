@@ -1527,3 +1527,112 @@ describe('makeSessionEventReducer — background subagents', () => {
     expect([tags, afterReset]).toEqual([['ToolCallCompleted', 'ConversationReset'], []])
   })
 })
+
+describe('makeSessionEventReducer — tool input progress', () => {
+  const STEP_BYTES = 256
+  const inputProgress = (emitted: ReadonlyArray<OutboundMessage>): number[] =>
+    emitted.flatMap((message) =>
+      message._tag === 'ToolCallUpdated' && message.inputBytes !== undefined
+        ? [message.inputBytes]
+        : []
+    )
+  const asciiBytes = (count: number): string => 'a'.repeat(count)
+
+  it('reports nothing while the streamed input stays under one step', () => {
+    const emitted = run([
+      toolUseStart(0, 'tool-1', 'Write'),
+      inputJsonDelta(0, asciiBytes(STEP_BYTES - 1))
+    ])
+
+    expect(inputProgress(emitted)).toEqual([])
+  })
+
+  it('reports the byte count when the streamed input reaches one step', () => {
+    const emitted = run([
+      toolUseStart(0, 'tool-1', 'Write'),
+      inputJsonDelta(0, asciiBytes(STEP_BYTES - 1)),
+      inputJsonDelta(0, asciiBytes(1))
+    ])
+
+    expect(emitted.at(-1)).toEqual({
+      _tag: 'ToolCallUpdated',
+      toolCallId: 'tool-1',
+      inputBytes: STEP_BYTES
+    })
+  })
+
+  it('reports once with the new total when one delta crosses several steps', () => {
+    const emitted = run([
+      toolUseStart(0, 'tool-1', 'Write'),
+      inputJsonDelta(0, asciiBytes(300)),
+      inputJsonDelta(0, asciiBytes(600))
+    ])
+
+    expect(inputProgress(emitted)).toEqual([300, 900])
+  })
+
+  it('counts the UTF-8 bytes of a multi-byte character, not its string length', () => {
+    const twoByteCharacter = 'é'
+    const emitted = run([
+      toolUseStart(0, 'tool-1', 'Write'),
+      inputJsonDelta(0, twoByteCharacter.repeat(STEP_BYTES / 2))
+    ])
+
+    expect(inputProgress(emitted)).toEqual([STEP_BYTES])
+  })
+
+  it('reports nothing for a subagent tool call’s streamed input', () => {
+    const subagentStream = (message: SDKMessage): SDKMessage =>
+      ({ ...message, parent_tool_use_id: 'toolu_task' }) as SDKMessage
+    const emitted = run([
+      subagentStream(toolUseStart(0, 'tool-inner', 'Write')),
+      subagentStream(inputJsonDelta(0, asciiBytes(STEP_BYTES * 2)))
+    ])
+
+    expect(inputProgress(emitted)).toEqual([])
+  })
+
+  it('completes a call whose input was still streaming at the turn end as an error', () => {
+    const [completion] = toolCompletions(
+      run([
+        toolUseStart(0, 'tool-1', 'Write'),
+        inputJsonDelta(0, '{"file_path":"numbers.txt","content":"1\n2'),
+        sdkMessage({ type: 'result', subtype: 'error_during_execution', errors: [] })
+      ])
+    )
+
+    expect(completion).toMatchObject({
+      toolCallId: 'tool-1',
+      isError: true,
+      output: "The turn ended before this call's input finished streaming."
+    })
+  })
+
+  it('does not complete a cut-off call again when a later turn stops a block at its index', () => {
+    const result = sdkMessage({ type: 'result', subtype: 'error_during_execution', errors: [] })
+    const laterTurn = toolCompletions(
+      run([
+        toolUseStart(0, 'tool-1', 'Write'),
+        inputJsonDelta(0, '{"file'),
+        result,
+        blockStop(0),
+        result
+      ])
+    ).slice(1)
+
+    expect(laterTurn).toEqual([])
+  })
+
+  it('completes a call whose input finished but got no result without an error', () => {
+    const [completion] = toolCompletions(
+      run([
+        toolUseStart(0, 'tool-1', 'Bash'),
+        inputJsonDelta(0, '{"command":"ls"}'),
+        blockStop(0),
+        sdkMessage({ type: 'result', subtype: 'error_during_execution', errors: [] })
+      ])
+    )
+
+    expect(completion?.isError).toBe(false)
+  })
+})

@@ -30,7 +30,11 @@ const startAgent = (state: PaneChatState, toolCallId: string): PaneChatState =>
 const update = (
   state: PaneChatState,
   toolCallId: string,
-  fields: { readonly detail?: string; readonly elapsedSeconds?: number }
+  fields: {
+    readonly detail?: string
+    readonly elapsedSeconds?: number
+    readonly inputBytes?: number
+  }
 ): PaneChatState =>
   reducePaneChat(state, PaneToolCallUpdated.make({ paneId: PANE, toolCallId, ...fields }))
 
@@ -67,6 +71,12 @@ const expectEveryUpdateToChangeTheSignature = (
 
 describe('turnProgressSignature', () => {
   it.each([
+    {
+      name: 'an input size update to a running call whose input streams',
+      initial: startAgent(loading, 'toolu_a'),
+      updateAt: (state: PaneChatState, step: number) =>
+        update(state, 'toolu_a', { inputBytes: (step + 1) * 256 })
+    },
     {
       name: 'a detail update to a running sub-agent call',
       initial: startAgent(loading, 'toolu_a'),
