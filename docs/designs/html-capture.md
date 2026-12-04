@@ -92,6 +92,9 @@ export const HtmlCaptured = Schema.TaggedStruct('HtmlCaptured', {
 ```
 
 `CaptureHtml` joins `HostToMainMessage`; `HtmlCaptured` joins `MainToHostMessage`.
+`HtmlCaptureSucceeded`, `HtmlCaptureFailed` and `HtmlCaptureOutcome` live in
+`src/shared/domain/html-capture.ts` with the other capture schemas, because main's capturer
+returns an `HtmlCaptureOutcome` without referring to the messages.
 
 ### Plugin API (`src/shared/plugin/api.ts`)
 
@@ -195,10 +198,10 @@ One capture:
 3. On the window: `setWindowOpenHandler(() => ({ action: 'deny' }))`; `will-navigate` and
    `will-redirect` call `preventDefault()`; `console-message` passes `{ level, message,
    lineNumber }` (Electron 45 `WebContentsConsoleMessageEventParams`) to
-   `keepConsoleMessage`; `render-process-gone` fails the capture with `crashed`; a
-   `did-fail-load` with `isMainFrame` true fails it with `load-failed`, and one for a subframe
-   is ignored.
-4. `loadURL('data:text/html;base64,' + Base64.encode(html))`.
+   `keepConsoleMessage`; `render-process-gone` fails the capture with `crashed`.
+4. `loadURL('data:text/html;base64,' + Base64.encode(html))`. Its promise rejects when the main
+   frame fails to load, which fails the capture with `load-failed`; a subframe that fails to load
+   (a blocked `<iframe src="https://…">`) does not reject it.
 5. After `did-finish-load`, `insertCSS('html{scrollbar-width:none}::-webkit-scrollbar{display:none}')`
    so measurement and capture use the full `width` with no scrollbar, then `executeJavaScript('document.fonts.ready.then(() => undefined)')`,
    then wait `Duration.millis(300)`.
@@ -234,27 +237,31 @@ gains `captureHtml` and `settleCapture`, the `startHostProcess` JSDoc gains `onC
 ADR-0092 names `ctx.window.captureHtml` as the plugin surface and says the partition lets
 `data:` URLs through (amended in commit 422aad76, on PR 1's branch).
 
-## Unverified, checked during implementation
+## Established in Electron 45 on Windows
 
-- `capturePage` on a `show: false` window with `stayHidden: true` returns the page pixels
-  (Electron 45 `electron.d.ts` `capturePage` JSDoc says it does, and also that the image may be
-  empty when the page is not visible).
-- `webRequest.onBeforeRequest` lets the top-level `data:` URL through, and `data:` pages render
-  with network emulation offline. `ws:` and `wss:` connections are blocked.
-- A frameless hidden window's viewport is 1 px tall after creation with `height: 1` on Windows,
-  and a page measured in it reports its content height; a page that sizes itself with `100vh`
-  or `height: 100%` reports its unstretched height. If the viewport is taller than 1 px, the
-  fallback is `webContents.enableDeviceEmulation` with `viewSize: { width, height: 1 }` before
-  the load.
-- With scrollbars hidden by `insertCSS`, the `contentHeight` of a wrapped-text page equals its
-  height in a browser window `width` px wide, and resizing to `capturedHeight` leaves no blank
-  band at the bottom.
-- A window up to 10,000 CSS px tall is not clamped by Windows, and its capture is not truncated.
-  If it is, the fallback is the `Page.captureScreenshot` command with `captureBeyondViewport`
-  through `webContents.debugger`.
-- A 512,000-character document (about 683,000 characters as base64) loads as a `data:` URL.
-  If it does not, the fallback is a temporary file in `os.tmpdir()` loaded with `loadFile` and
-  deleted in the release step, with the session filter also allowing that one `file:` URL.
+A scratch script ran `makeHtmlCapturer` in Electron on 2026-12-05 (results under Proof). It
+established:
+
+- `capturePage(undefined, { stayHidden: true })` on a `show: false`, frameless window returns
+  the page's pixels, at `request.width` × `capturedHeight` (the display scale factor was handled
+  by `resize`).
+- The top-level `data:` URL loads with `onBeforeRequest` and offline network emulation in place;
+  `fetch`, `WebSocket` and `<img>` requests to `https://` fail.
+- In the 1 px tall viewport, a 100 px page measures 100 and an `html, body { height: 100% }`
+  page with 2,000 px of content measures 2,000.
+- A 4,000 px tall capture is not clamped.
+- A 512,000-character document loads as a base64 `data:` URL.
+- A blocked subframe fires `did-fail-load` with `isMainFrame` false and `loadURL` still
+  resolves.
+- In an unpackaged build, Electron adds an "Electron Security Warning (Insecure
+  Content-Security-Policy)" warning to the console of a page with no CSP or with `unsafe-eval`.
+  Its `sourceId` is the page's own `data:` URL, so `keepConsoleMessage` keeps it. A packaged
+  build does not print it, and the `dia-html-preview` document sets a CSP without
+  `unsafe-eval`.
+
+Not established: a capture taller than 4,000 px up to `maxHeight` 10,000. If Windows clamps
+the window there, the fallback is the `Page.captureScreenshot` command with
+`captureBeyondViewport` through `webContents.debugger`.
 
 ## Tests
 
@@ -270,11 +277,10 @@ side and the pure parts of main; the Electron part is proved in Electron.
 - `src/host/services/app-window.test.ts`: `captureHtml` posts one `CaptureHtml` and succeeds
   with the capture settled for its id; a `Failed` outcome fails with `HtmlCaptureError` of the
   same reason; a request with `width` 100 fails with `invalid-request` and posts nothing; a
-  third concurrent call posts only after one of the first two settles; a third call queued
-  behind two unsettled calls fails with `timeout` 60 s after it was called and posts nothing; a settle for another id
-  leaves it waiting; with no settle it fails with reason
-  `timeout` after 60 seconds of `TestClock`; interrupting it then settling its id is dropped
-  without error.
+  third concurrent call posts only after one of the first two settles; a call queued at 30 s
+  behind two unsettled calls fails with `timeout` at 90 s, 60 s after its own call; a settle for
+  another id leaves it waiting; with no settle it fails with reason `timeout` after 60 seconds of
+  `TestClock`; interrupting it then settling its id is dropped without error.
 - `src/main/html-capture-console.test.ts`: `info` and `debug` are dropped; the 21st message is
   dropped; a 2,001-character message is cut to 2,000; `clampCapturedHeight` gives `maxHeight`
   for a taller page, the height for a shorter one, and 1 for 0.
