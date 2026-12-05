@@ -2,16 +2,16 @@ import type { PaneId } from '@dia/plugin'
 import {
   actions,
   Button,
+  formatMegabytes,
   LocalImage,
   resolveLocalPath,
   ToggleGroup,
   ToggleGroupItem,
+  tabOf,
   useProvided,
   useWorkspace
 } from '@dia/renderer-plugin'
 import { MarkdownKey } from '@dia-plugin/dia-markdown/markdown'
-import { tabOf } from '@shared/domain/workspace'
-import { formatMegabytes } from '@shared/plugin/manifest'
 import { Duration, Result } from 'effect'
 import { FolderOpenIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'

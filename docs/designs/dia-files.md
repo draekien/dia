@@ -37,7 +37,7 @@ PR 2 of the #336 stack (`feat/file-panel`, on `feat/shiki-highlight`, PR #340). 
 ### `plugins/dia-files/plugin.json`
 
 ```json
-{ "name": "dia-files", "api": "0.0.50", "category": "feature", "host": "host.ts", "renderer": "renderer.ts", "load": "eager", "exports": ["files.ts"] }
+{ "name": "dia-files", "api": "0.0.51", "category": "feature", "host": "host.ts", "renderer": "renderer.ts", "load": "eager", "exports": ["files.ts"] }
 ```
 
 ### `plugins/dia-files/files.ts` (exported)
