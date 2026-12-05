@@ -13,7 +13,7 @@ import {
 } from '@dia/renderer-plugin'
 import { Option, Schema } from 'effect'
 import { Maximize2, PanelTop } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { type RefObject, useRef, useState } from 'react'
 import { previewDocument } from './document'
 import { useDarkTheme } from './hooks/use-dark-theme'
 import { useReportedHeight } from './hooks/use-reported-height'
@@ -42,21 +42,19 @@ export const isShownPreview = (part: ToolCallPart): boolean =>
   Option.isSome(previewOf(part))
 
 function PreviewFrame({
+  frame,
   title,
   srcDoc,
-  maxHeight,
-  className
+  className,
+  height
 }: {
+  readonly frame?: RefObject<HTMLIFrameElement | null>
   readonly title: string
   readonly srcDoc: string
-  readonly maxHeight: number | undefined
-  readonly className?: string
+  readonly className: string
+  readonly height?: number
 }): React.JSX.Element {
-  const frame = useRef<HTMLIFrameElement>(null)
-  const reported = useReportedHeight(frame)
   const dark = useDarkTheme()
-  const height =
-    maxHeight === undefined ? undefined : Math.min(reported ?? INITIAL_HEIGHT, maxHeight)
   return (
     <iframe
       ref={frame}
@@ -67,6 +65,26 @@ function PreviewFrame({
       allow={DENIED_FEATURES}
       className={className}
       style={{ colorScheme: dark ? 'dark' : 'light', height }}
+    />
+  )
+}
+
+function InlineFrame({
+  title,
+  srcDoc
+}: {
+  readonly title: string
+  readonly srcDoc: string
+}): React.JSX.Element {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const reported = useReportedHeight(frame)
+  return (
+    <PreviewFrame
+      frame={frame}
+      title={title}
+      srcDoc={srcDoc}
+      className="block w-full basis-full rounded-md border-0"
+      height={Math.min(reported ?? INITIAL_HEIGHT, INLINE_MAX_HEIGHT)}
     />
   )
 }
@@ -101,12 +119,7 @@ export function PreviewCard({ part }: { readonly part: ToolCallPart }): React.JS
           Expand
         </Button>
       </ItemActions>
-      <PreviewFrame
-        title={title}
-        srcDoc={srcDoc}
-        maxHeight={INLINE_MAX_HEIGHT}
-        className="block w-full basis-full rounded-md border-0"
-      />
+      <InlineFrame title={title} srcDoc={srcDoc} />
       <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogContent className="flex h-[90vh] flex-col gap-3 sm:max-w-[min(96vw,1400px)]">
           <DialogHeader>
@@ -116,7 +129,6 @@ export function PreviewCard({ part }: { readonly part: ToolCallPart }): React.JS
             <PreviewFrame
               title={title}
               srcDoc={srcDoc}
-              maxHeight={undefined}
               className="block min-h-0 w-full flex-1 rounded-md border-0"
             />
           )}

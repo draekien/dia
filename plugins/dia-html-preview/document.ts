@@ -1,54 +1,38 @@
-const TOKEN_NAMES = [
-  'background',
-  'surface',
-  'ink',
-  'ink-muted',
-  'border',
-  'primary',
-  'chart-1',
-  'chart-2',
-  'chart-3',
-  'chart-4',
-  'chart-5'
-] as const
+const LIGHT = {
+  background: 'oklch(0.97 0.004 255)',
+  surface: 'oklch(0.995 0.001 255)',
+  ink: 'oklch(0.25 0.015 255)',
+  'ink-muted': 'oklch(0.5 0.02 255)',
+  border: 'oklch(0.9 0.006 255)',
+  primary: 'oklch(0.52 0.18 265)',
+  'chart-1': 'oklch(0.52 0.16 265)',
+  'chart-2': 'oklch(0.55 0.12 195)',
+  'chart-3': 'oklch(0.55 0.14 145)',
+  'chart-4': 'oklch(0.62 0.14 85)',
+  'chart-5': 'oklch(0.52 0.16 320)'
+}
 
-type TokenName = (typeof TOKEN_NAMES)[number]
+type TokenName = keyof typeof LIGHT
+
+const DARK: Readonly<Record<TokenName, string>> = {
+  background: 'oklch(0.16 0.008 255)',
+  surface: 'oklch(0.21 0.01 255)',
+  ink: 'oklch(0.94 0.005 255)',
+  'ink-muted': 'oklch(0.64 0.015 255)',
+  border: 'oklch(0.32 0.012 255)',
+  primary: 'oklch(0.62 0.14 265)',
+  'chart-1': 'oklch(0.62 0.14 265)',
+  'chart-2': 'oklch(0.7 0.13 195)',
+  'chart-3': 'oklch(0.72 0.15 145)',
+  'chart-4': 'oklch(0.75 0.14 85)',
+  'chart-5': 'oklch(0.66 0.16 320)'
+}
 
 /**
  * dia's colour tokens for the light and dark theme, as `src/renderer/src/index.css` defines them.
  * A preview document exposes each as `--dia-<name>`.
  */
-export const PREVIEW_TOKENS: {
-  readonly light: Readonly<Record<TokenName, string>>
-  readonly dark: Readonly<Record<TokenName, string>>
-} = {
-  light: {
-    background: 'oklch(0.97 0.004 255)',
-    surface: 'oklch(0.995 0.001 255)',
-    ink: 'oklch(0.25 0.015 255)',
-    'ink-muted': 'oklch(0.5 0.02 255)',
-    border: 'oklch(0.9 0.006 255)',
-    primary: 'oklch(0.52 0.18 265)',
-    'chart-1': 'oklch(0.52 0.16 265)',
-    'chart-2': 'oklch(0.55 0.12 195)',
-    'chart-3': 'oklch(0.55 0.14 145)',
-    'chart-4': 'oklch(0.62 0.14 85)',
-    'chart-5': 'oklch(0.52 0.16 320)'
-  },
-  dark: {
-    background: 'oklch(0.16 0.008 255)',
-    surface: 'oklch(0.21 0.01 255)',
-    ink: 'oklch(0.94 0.005 255)',
-    'ink-muted': 'oklch(0.64 0.015 255)',
-    border: 'oklch(0.32 0.012 255)',
-    primary: 'oklch(0.62 0.14 265)',
-    'chart-1': 'oklch(0.62 0.14 265)',
-    'chart-2': 'oklch(0.7 0.13 195)',
-    'chart-3': 'oklch(0.72 0.15 145)',
-    'chart-4': 'oklch(0.75 0.14 85)',
-    'chart-5': 'oklch(0.66 0.16 320)'
-  }
-}
+export const PREVIEW_TOKENS = { light: LIGHT, dark: DARK } as const
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
@@ -65,7 +49,9 @@ const CONTENT_SECURITY_POLICY = [
 ].join('; ')
 
 const declarations = (tokens: Readonly<Record<TokenName, string>>): string =>
-  TOKEN_NAMES.map((name) => `--dia-${name}: ${tokens[name]};`).join(' ')
+  Object.entries(tokens)
+    .map(([name, value]) => `--dia-${name}: ${value};`)
+    .join(' ')
 
 const STYLE = [
   `:root { color-scheme: light dark; ${declarations(PREVIEW_TOKENS.light)} }`,

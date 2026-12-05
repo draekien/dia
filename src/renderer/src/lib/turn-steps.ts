@@ -33,8 +33,6 @@ const isStep = (
   part.type === 'thinking' ||
   (part.type === 'tool-call' && !isSubagentCall(part) && !standsAlone(part))
 
-const nothingStandsAlone = (): boolean => false
-
 const isShown = (part: MessagePart): boolean =>
   part.type === 'tool-call' || part.content.trim() !== ''
 
@@ -73,7 +71,7 @@ const withFollowedAt = (blocks: ReadonlyArray<TurnBlock>): ReadonlyArray<TurnBlo
  */
 export const turnBlocks = (
   parts: ReadonlyArray<MessagePart>,
-  standsAlone: (part: ToolCallPart) => boolean = nothingStandsAlone
+  standsAlone: (part: ToolCallPart) => boolean = () => false
 ): ReadonlyArray<TurnBlock> => withFollowedAt(groupSteps(parts.filter(isShown), standsAlone))
 
 /**
