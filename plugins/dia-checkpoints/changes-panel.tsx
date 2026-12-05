@@ -121,9 +121,15 @@ function LineCounts({
 
 const LOADING_DELAY = Duration.millis(150)
 
-function Loading({ children }: { readonly children: React.ReactNode }): React.JSX.Element | null {
+function Loading({
+  id,
+  children
+}: {
+  readonly id?: string
+  readonly children: React.ReactNode
+}): React.JSX.Element | null {
   return useDelayElapsed(LOADING_DELAY) ? (
-    <p role="status" className="text-muted-foreground text-xs">
+    <p id={id} role="status" className="text-muted-foreground text-xs">
       {children}
     </p>
   ) : null
@@ -159,7 +165,7 @@ function CouldNotRead({ onRetry }: { readonly onRetry: () => void }): React.JSX.
         </Button>
       }
     >
-      Git could not read this run's folder.
+      dia could not read this run's changes.
     </State>
   )
 }
@@ -200,7 +206,7 @@ function Patch({
     return { lines, digits: String(widest).length }
   }, [patch])
   if (AsyncResult.isInitial(result)) {
-    return <Loading>Reading the diff…</Loading>
+    return <Loading id={id}>Reading the diff…</Loading>
   }
   if (AsyncResult.isFailure(result)) {
     return (
@@ -336,19 +342,14 @@ function TurnFiles({
   readonly runId: string
   readonly changes: TurnChanges
 }): React.JSX.Element {
+  const comparison = useMemo(() => TurnComparison.make({ turn: changes.turn }), [changes.turn])
   if (changes._tag === 'TurnOpen') {
     return <p className="text-muted-foreground text-xs">Changes show when this turn ends</p>
   }
   if (changes.files.length === 0) {
     return <p className="text-muted-foreground text-xs">No file changes</p>
   }
-  return (
-    <FileList
-      runId={runId}
-      comparison={TurnComparison.make({ turn: changes.turn })}
-      files={changes.files}
-    />
-  )
+  return <FileList runId={runId} comparison={comparison} files={changes.files} />
 }
 
 function Turn({
@@ -535,7 +536,16 @@ function WorkingTreeFiles({
 
 function RefreshButton({ viewAtom }: { readonly viewAtom: ViewAtom }): React.JSX.Element {
   const refresh = useAtomRefresh(viewAtom)
-  const reading = AsyncResult.isWaiting(useAtomValue(viewAtom))
+  const result = useAtomValue(viewAtom)
+  const value = AsyncResult.isSuccess(result) ? result.value : undefined
+  const [refreshedFrom, setRefreshedFrom] = useState<{ readonly value: typeof value }>()
+  const reading =
+    AsyncResult.isInitial(result) ||
+    (refreshedFrom !== undefined && refreshedFrom.value === value && !AsyncResult.isFailure(result))
+  const readAgain = () => {
+    setRefreshedFrom({ value })
+    refresh()
+  }
   return (
     <Tooltip>
       <TooltipTrigger
@@ -545,7 +555,7 @@ function RefreshButton({ viewAtom }: { readonly viewAtom: ViewAtom }): React.JSX
             size="icon-sm"
             aria-label="Refresh"
             className="ml-auto"
-            onClick={refresh}
+            onClick={readAgain}
           >
             <RefreshCwIcon className={cn(reading && 'motion-safe:animate-spin')} />
           </Button>
@@ -622,6 +632,7 @@ export function ChangesPanel({
           <TurnList runId={runId} changesAtoms={changesAtoms} />
         ) : (
           <WorkingTreeFiles
+            key={`${runId}/${workingTreeView}`}
             runId={runId}
             view={workingTreeView}
             viewAtom={viewAtom}

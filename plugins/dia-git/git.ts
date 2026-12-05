@@ -66,9 +66,9 @@ const parseRawNumstat = (output: string): ReadonlyArray<GitFileChange> => {
       statuses.set(items[index] ?? '', statusOf(item))
       continue
     }
-    const [added = '', deleted = '', ...rest] = item.split('	')
+    const [added = '', deleted = '', ...rest] = item.split('\t')
     const binary = added === '-'
-    const path = rest.join('	')
+    const path = rest.join('\t')
     files.push({
       path,
       status: statuses.get(path) ?? 'modified',
