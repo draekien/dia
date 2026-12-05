@@ -71,10 +71,10 @@ Organised by the knowledge each part owns:
 - **`sanitize-schema.ts`** — `sanitizeSchema`: `defaultSchema` (imported from `rehype-sanitize`) plus
   - `pre`, `span`: `className` values matching `/^th-/` (every class TanStack Highlight emits: `th-code*`, `th-line*`, `th-token`, `th-<kind>`, `th-decoration`; `markdown.js:33-48`, `core.js:111-120,235-255`); `span`: `dataLine`; `pre`: `dataLanguage`, `dataTitle`. `code` keeps the default (no class needed; the adapter emits `properties: {}`).
   - `strip: [...defaultSchema.strip, 'style']`, so `<style>` content is not shown as text.
-  - composes `imageSanitizeOverrides` from `markdown-images.tsx`.
+  - is wrapped in `withImagePolicy` from `markdown-images.tsx`.
 - **`markdown-images.tsx`** — the single owner of image policy. Exports:
-  - `imageSanitizeOverrides` — removes `protocols.src` from the schema, so an image `src` such as `C:/x.png` reaches `urlTransform` (the default schema reads it as scheme `c` and strips it; `hast-util-sanitize` `safeProtocol`; with no `protocols.src` entry `safeProtocol` returns true).
-    It also removes `picture` and `source` from `tagNames` (`schema.js:62,182,191`): `<source srcset>` is not an attribute `urlTransform` sees, so it could make a `<picture>` load a different host than the "Load image from <host>" button names. In `defaultSchema`, `src` is allowed only on `img`, so no other element reaches the `defaultUrlTransform` fallback with a `src`.
+  - `withImagePolicy(schema)` — returns `schema` without `protocols.src`, so an image `src` such as `C:/x.png` reaches `urlTransform` (the default schema reads it as scheme `c` and strips it; `hast-util-sanitize` `safeProtocol`; with no `protocols.src` entry `safeProtocol` returns true).
+    It also drops `picture` and `source` from `tagNames` (`schema.js:62,182,191`): `<source srcset>` is not an attribute `urlTransform` sees, so it could make a `<picture>` load a different host than the "Load image from <host>" button names. In `defaultSchema`, `src` is allowed only on `img`, so no other element reaches the `defaultUrlTransform` fallback with a `src`.
   - `urlTransformFor(baseDirectory)` — `(url, key, node)`: when `node.tagName === 'img'` and `key === 'src'`, keeps an absolute `http(s)` URL, resolves anything else through `resolveLocalPath` + `isImagePath`, else `null`; every other attribute goes through react-markdown's `defaultUrlTransform`.
   - `MarkdownImage` — `components.img`. Renders `RemoteImage` for an `http(s)` `src`, `LocalImage` for any other non-empty `src` (only a resolved absolute path reaches here), and the `alt` text as plain text when `src` is absent — which is how a `null` from `urlTransform` arrives (react-markdown sets `src = null` and `hast-util-to-jsx-runtime` omits it). Destructures `node` away.
   - Moves `isRemoteImage`, `percentDecoded`, `localImagePath`, `RemoteImage` from `markdown-view.tsx`.
@@ -132,7 +132,7 @@ No logging: these are pure synchronous render functions. CLAUDE.md's logging rul
 - *Correctness* (minor) — `hast-util-sanitize` dependency dropped; import from `rehype-sanitize`.
 - *Project rules* (major) — ADR number and index, `REASONING.md` row, `agent-images.md:157` added.
 - *Project rules* (minor) — JSDoc on every export stated; logging rule scoped.
-- *Information Hiding* (strict) — image policy split across schema, `image-url.ts`, `markdown-image.tsx`; now one module `markdown-images.tsx` owns the `src` sanitize override, `urlTransformFor` and `MarkdownImage`.
+- *Information Hiding* (strict) — image policy split across schema, `image-url.ts`, `markdown-image.tsx`; now one module `markdown-images.tsx` owns the `src` sanitize override (`withImagePolicy`), `urlTransformFor` and `MarkdownImage`.
 - *Minimize Complexity* (minor) — plugin arrays and `components` are module-scope constants.
 
 **Round 2 — applied**

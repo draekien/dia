@@ -4,14 +4,14 @@
 
 ## Context
 
-Assistant Markdown is untrusted. `@tanstack/markdown`'s `sanitizeUrl` removes every scheme except `http`, `https`, `mailto` and `tel`, but keeps relative URLs. `setWindowOpenHandler` passed every `details.url` to `shell.openExternal`, and Markdown images loaded remote URLs as soon as they rendered.
+Assistant Markdown is untrusted. react-markdown's `defaultUrlTransform` blanks every scheme except `http`, `https`, `irc`, `ircs`, `mailto` and `xmpp`, but keeps relative URLs (ADR-0094). `setWindowOpenHandler` passed every `details.url` to `shell.openExternal`, and Markdown images loaded remote URLs as soon as they rendered.
 
 ## Reasoning / Learning
 
 - The packaged renderer runs at `dia://app`, so a relative href such as `//attacker/share` resolves to `dia://attacker/share`, not to a `file://` UNC path. `serveRenderer` only serves files inside `out/renderer`.
 - `details.url` in `setWindowOpenHandler` and the `url` in `will-navigate` are resolved absolute URLs. `src/main/external-url.ts` allows only `http:`, `https:` and `mailto:` through `shell.openExternal`, and both handlers use it.
 - Node's `URL` in the main process reports `origin` as `'null'` for `dia://app/...`, because Node does not know that `dia:` is registered as a standard scheme. Comparing `new URL(url).origin` against `RENDERER_ORIGIN` therefore blocks the app's own navigations. `isAppNavigation` compares `${protocol}//${host}` instead. A packaged-build run showed the failure; the dev build, at `http://localhost`, does not show it.
-- `urlTransform` in `plugins/dia-markdown/markdown-view.tsx` reads the raw image URL. An absolute `http(s)` URL renders as a "Load image from <host>" button and loads only after a click, because no Content-Security-Policy restricts `img-src`. Any other URL goes through `resolveLocalPath` (`src/shared/local-image.ts`) against the pane's working directory: an absolute local path, a relative path, or a `file:` URL with an empty or `localhost` host resolves to an absolute path, which `LocalImage` loads through the `dia-image:` scheme (ADR-0093). A UNC path, a `file:` URL with another host, another scheme, or a path that is not an image file returns `null`, and the package renders the image's alt text.
+- `urlTransformFor` in `plugins/dia-markdown/markdown-images.tsx` decides every image source, from Markdown and from raw HTML. The sanitize schema has no protocol check on `src`, because `rehype-sanitize`'s default reads `C:/x.png` as scheme `c` and removes it, and it drops `picture` and `source`, whose `srcset` the transform never sees. An absolute `http(s)` URL renders as a "Load image from <host>" button and loads only after a click, because no Content-Security-Policy restricts `img-src`. Any other URL goes through `resolveLocalPath` (`src/shared/local-image.ts`) against the pane's working directory: an absolute local path, a relative path, or a `file:` URL with an empty or `localhost` host resolves to an absolute path, which `LocalImage` loads through the `dia-image:` scheme (ADR-0093). A UNC path, a `file:` URL with another host, another scheme, or a path that is not an image file returns `null`, and `MarkdownImage` renders the image's alt text.
 
 ## Implication
 
