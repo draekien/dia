@@ -112,6 +112,7 @@ import { useToolCallViews } from './hooks/use-tool-call-views'
 import { Markdown } from './markdown'
 import { ModelPicker } from './model-picker'
 import { PaneDirectoryContext } from './pane-directory'
+import { PaneIdContext } from './pane-id'
 import { PermissionRequestCard } from './permission-request-card'
 import { PlanReviewCard } from './plan-review-card'
 import { QueuedMessages } from './queued-messages'
@@ -1065,29 +1066,31 @@ function Pane({
       onDrop={(event) => event.preventDefault()}
     >
       <div className="flex min-w-0 flex-1 flex-col">
-        <PaneChat
-          key={paneId}
-          paneId={paneId}
-          cwd={cwd}
-          model={chosenModel}
-          backend={backend}
-          onModelChange={changeModel}
-          thinkingLevel={fitThinkingLevel(level, thinkingLevels)}
-          thinkingLevels={thinkingLevels}
-          onThinkingLevelChange={changeThinkingLevel}
-          permissionMode={mode}
-          disabledPermissionModes={disabledPermissionModesFor(
-            settingsDisabledModes,
-            modelOption(chosenModel)
-          )}
-          onPermissionModeChange={changePermissionMode}
-          column={transcriptColumn({ width })}
-          columnMax={COLUMN_MAX_PX[width]}
-          focusComposer={focusComposer}
-          projectName={projectName}
-          branch={branch}
-          fixedSettings={fixedSettings}
-        />
+        <PaneIdContext value={paneId}>
+          <PaneChat
+            key={paneId}
+            paneId={paneId}
+            cwd={cwd}
+            model={chosenModel}
+            backend={backend}
+            onModelChange={changeModel}
+            thinkingLevel={fitThinkingLevel(level, thinkingLevels)}
+            thinkingLevels={thinkingLevels}
+            onThinkingLevelChange={changeThinkingLevel}
+            permissionMode={mode}
+            disabledPermissionModes={disabledPermissionModesFor(
+              settingsDisabledModes,
+              modelOption(chosenModel)
+            )}
+            onPermissionModeChange={changePermissionMode}
+            column={transcriptColumn({ width })}
+            columnMax={COLUMN_MAX_PX[width]}
+            focusComposer={focusComposer}
+            projectName={projectName}
+            branch={branch}
+            fixedSettings={fixedSettings}
+          />
+        </PaneIdContext>
         <ChatBottomPanel paneId={paneId} />
       </div>
       <ChatRightPanel paneId={paneId} />

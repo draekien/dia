@@ -12,6 +12,13 @@ export interface MarkdownProps {
   readonly content: string
   readonly className?: string
   readonly baseDirectory?: string
+  /**
+   * Opens a file the Markdown names in inline code or a link destination: `path` as written, except
+   * a `file:` URL, whose decoded absolute path is passed; the path is checked to resolve, and a
+   * relative path (relative to `baseDirectory`) stays relative. `line` is 1-based. Without it no
+   * file links are drawn.
+   */
+  readonly onOpenFile?: (path: string, line: number | undefined) => void
 }
 
 /**

@@ -21,6 +21,7 @@ import { useId } from 'react'
 import { useShownSubagent } from './hooks/use-shown-subagent'
 import { Markdown } from './markdown'
 import { PaneDirectoryContext } from './pane-directory'
+import { PaneIdContext } from './pane-id'
 import {
   anySubagentRunning,
   SUBAGENT_STATUS_NAME,
@@ -184,8 +185,10 @@ export function SubagentsPanel({ paneId }: { readonly paneId: PaneId }): React.J
   const cwd = found !== undefined && Result.isSuccess(found) ? found.success.tab.config.cwd : ''
   if (subagent === undefined) return <SubagentList subagents={subagents} onShow={show} />
   return (
-    <PaneDirectoryContext value={cwd}>
-      <SubagentDetail subagent={subagent} onBack={showList} />
-    </PaneDirectoryContext>
+    <PaneIdContext value={paneId}>
+      <PaneDirectoryContext value={cwd}>
+        <SubagentDetail subagent={subagent} onBack={showList} />
+      </PaneDirectoryContext>
+    </PaneIdContext>
   )
 }
