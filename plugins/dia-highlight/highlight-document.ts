@@ -50,7 +50,7 @@ class TokenizerDocument implements HighlightDocument {
   readonly append = (text: string): void => {
     if (this.#closed || this.#finished || text === '') return
     this.#addLines(text)
-    if (this.#sentCharacters < this.#limit) {
+    if (!this.#stopped && this.#sentCharacters < this.#limit) {
       this.#sentCharacters += text.length
       this.#sentNewlines += countNewlines(text)
       this.#send(text, false, this.#sentNewlines)
@@ -125,7 +125,15 @@ class TokenizerDocument implements HighlightDocument {
   }
 
   #enqueue(call: Effect.Effect<void>): void {
-    this.#calls = this.#calls.then(() => Effect.runPromise(call))
+    this.#calls = this.#calls.then(() =>
+      Effect.runPromise(
+        call.pipe(
+          Effect.catchCause((cause) =>
+            this.#stop('A highlight document call died', { cause: String(cause) })
+          )
+        )
+      )
+    )
   }
 
   #apply(tokens: DocumentTokens, expectedLineCount: number): void {
@@ -150,6 +158,7 @@ class TokenizerDocument implements HighlightDocument {
 
   #stop(message: string, details: Record<string, unknown>): Effect.Effect<void> {
     this.#stopped = true
+    this.#forget()
     return Effect.logWarning(message, { path: this.#path, ...details })
   }
 

@@ -28,7 +28,7 @@ const unavailableOf =
 const textParts = (
   fs: FileSystem.FileSystem,
   path: string,
-  header: FilePart
+  header: typeof FileHeader.Type
 ): Stream.Stream<FilePart, FileUnavailable> =>
   Stream.suspend(() => {
     const decoder = new TextDecoder('utf-8')
@@ -51,7 +51,7 @@ const textParts = (
       if (text !== '') parts.push(FileText.make({ text }))
       return parts
     }
-    return fs.stream(path, { chunkSize: CHUNK_SIZE }).pipe(
+    return fs.stream(path, { chunkSize: CHUNK_SIZE, bytesToRead: header.size }).pipe(
       Stream.catch((error) => Stream.fromEffect(unavailableOf(path)(error))),
       Stream.mapEffect(partsOf),
       Stream.concat(Stream.suspend(() => Stream.make(rest()))),

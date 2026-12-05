@@ -1,4 +1,5 @@
 import { Effect } from 'effect'
+import type { Rpc } from 'effect/rpc'
 import { EMPTY_TOKENIZED, type Tokenized } from './drawn-lines'
 import { languageOfPath } from './languages'
 import { LineTokenizer } from './line-tokenizer'
@@ -6,6 +7,7 @@ import { createShikiHighlighter, type ShikiHighlighter } from './shiki-highlight
 import {
   type CodeTokens,
   type DocumentTokens,
+  type SyncCode,
   TokenizerLoadFailed,
   TokenizerRpcs
 } from './tokenizer-rpcs'
@@ -22,15 +24,7 @@ interface Document {
   lineCount: number
 }
 
-const syncFence = (
-  fence: Fence,
-  payload: {
-    readonly language: string
-    readonly from: number
-    readonly text: string
-    readonly knownLines: number
-  }
-) =>
+const syncFence = (fence: Fence, payload: Omit<Rpc.Payload<typeof SyncCode>, 'id'>) =>
   Effect.gen(function* () {
     const { language, from, text, knownLines } = payload
     const previous = fence.previous

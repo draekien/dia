@@ -203,7 +203,7 @@ export interface Highlight {
   /** Constructors and matchers for `FileState`. */
   export const FileState = Data.taggedEnum<FileState>()
   ```
-  - `lines` is a `HighlightDocument` when `Highlight` is provided, otherwise a `PlainLines` (`plain-lines.ts`, dia-files): an appendable line list with the same read members (`lineCount`, `line`, `subscribe`, `version`) that re-splits only its last line plus each new part on `\r?\n`. `FileLines` is that shared read shape, declared in `plain-lines.ts`; `HighlightDocument` satisfies it structurally.
+  - `lines` is a `HighlightDocument` when `Highlight` is provided, otherwise a `PlainLines` (`plain-lines.ts`, dia-files): an appendable line list with the same read members (`lineCount`, `line`, `subscribe`, `version`) that re-splits only its last line plus each new part on `\r?\n`. `FileLines` is that shared read shape, `Pick<HighlightDocument, 'subscribe' | 'version' | 'lineCount' | 'line'>`, declared in `plain-lines.ts`; `PlainLines` implements `HighlightDocument` with `finish` and `close` that do nothing.
   - `text` is kept only for a `.md`/`.markdown` file whose header `size` is at most 1,000,000 (for Rendered); otherwise it is `undefined`.
 - A path that cannot be resolved (a relative path with no pane directory, or a path `resolveLocalPath` refuses: UNC, another scheme) is decided in `FilePanel`, which then does not call `useFile` with it.
 
@@ -214,7 +214,7 @@ export interface Highlight {
 - `read-file.ts`: `readFile(fs: FileSystem.FileSystem, path: string): Stream<FilePart, FileUnavailable>`. It takes the service as an argument because a `ctx.serve` handler returns a stream with no requirements (`src/shared/plugin/api.ts:277-279`).
   1. `fs.stat(path)`: `NotFound` → `FileNotFound`; not `File` → `NotAFile`; other error → `FileUnreadable`. `File.Info.size` is a `bigint` `ByteSize`, so `const size = Number(info.size)` is the value compared and sent. `size > 50_000_000` → `FileTooLarge { size }`.
   2. `isImagePath(path)` → emit `FileHeader { size, kind: 'image' }` and end.
-  3. `fs.stream(path, { chunkSize: 64 * 1024 })`. The first chunk is checked for a `0x00` byte before anything is emitted: a NUL fails the stream with `FileIsBinary`, so a binary file emits no header. Otherwise `FileHeader { size, kind: 'text' }` is emitted, then the text. Each chunk is decoded with one `TextDecoder('utf-8')` using `{ stream: true }`, and a final `decode()` flushes it. Empty decoded strings are not emitted.
+  3. `fs.stream(path, { chunkSize: 64 * 1024, bytesToRead: size })`, so a file that grows during the read is read only up to the size in its header. The first chunk is checked for a `0x00` byte before anything is emitted: a NUL fails the stream with `FileIsBinary`, so a binary file emits no header. Otherwise `FileHeader { size, kind: 'text' }` is emitted, then the text. Each chunk is decoded with one `TextDecoder('utf-8')` using `{ stream: true }`, and a final `decode()` flushes it. Empty decoded strings are not emitted.
   - Logs: `logDebug` on start with path and size, `logWarning` on `FileUnreadable`.
 - `host.ts`: in setup, `const fs = yield* FileSystem.FileSystem` (with `NodeServices.layer` provided to the setup, as `plugins/dia-claude-code/host.ts:45` does), then `yield* ctx.serve(ReadFile, ({ path }) => readFile(fs, path))`.
 
@@ -233,7 +233,7 @@ export interface Highlight {
   - A `FileText` before the `FileHeader`, or a second `FileHeader`, is a protocol error: it logs `logWarning` and ignores the part.
   - A failure that is not a `FileUnavailable` (`PluginCallInvalid`) is logged with `logWarning` and shown as `Unavailable { FileUnreadable { message } }`.
   - It closes the document when the path changes or the panel unmounts.
-- `file-panel.tsx`: `FilePanel({ paneId, shownFiles })`. Resolves the shown path against the pane's `cwd` (`useWorkspace`, `tabOf`, `resolveLocalPath`). Header: the path as given, the size (`formatMegabytes`, or KB below 1 MB), a Reveal in File Explorer button calling `actions.revealPath(absolute)` from `@dia/renderer-plugin`. Body by state:
+- `file-panel.tsx`: `FilePanel({ paneId, shownFiles })`. Resolves the shown path against the pane's `cwd` (`useWorkspace`, `tabOf`, `resolveLocalPath`). Header: the path as given, the size (`formatByteSize`, added beside `formatMegabytes` in `src/shared/plugin/manifest.ts`, re-exported from `@dia/renderer-plugin` and also used by dia-chat's `formatInputSize`), a Reveal in File Explorer button calling `actions.revealPath(absolute)` from `@dia/renderer-plugin`. Body by state:
   - no shown file: "No file open."
   - `Loading`: nothing until `Duration.millis(150)`, then "Loading…".
   - `Image`: `<LocalImage path={absolute} size="panel" />` (a new `panel` value in both `cva` variant tables of `local-image.tsx`, fitting the panel width).
@@ -320,7 +320,10 @@ export interface Highlight {
 ## Changes during implementation
 
 - `FileHeader` and `FileText` are `Schema.TaggedStruct`s, constructed with `.make`.
-- `MAX_FILE_SIZE` (`calls.ts`) and `CHUNK_SIZE` (`read-file.ts`) are exported for tests; `MAX_RENDERED_SIZE`, `isMarkdownPath` (`hooks/use-file.ts`), `formatFileSize` and `unavailableMessage` (`file-panel.tsx`) are exported for tests.
+- `MAX_FILE_SIZE` (`calls.ts`) and `CHUNK_SIZE` (`read-file.ts`) are exported for tests; the File panel's too-large message reads its limit from `MAX_FILE_SIZE`.
+- `languageOfPath` finds the extension with `extensionOf`, now exported from `src/shared/local-image.ts`.
+- A highlight document stops, logs a warning and sends `Forget` when a queued call dies or the line counts disagree, and sends nothing more after it stops.
+- `useFile` returns `Loading` while its state belongs to an earlier `path`.
 - `highlight.ts` re-exports `splitLines` from `tokens.ts`, because `plugin.json` exports only `highlight.ts` and `PlainLines` imports `@dia-plugin/dia-highlight/highlight`.
 - `HighlightDocument.lineCount()` is at least 1: an empty document has one empty line, as `splitLines('')` does.
 - The worker answers `covered`, not `finishedLength`; see `SyncCode` above.

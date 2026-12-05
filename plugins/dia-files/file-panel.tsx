@@ -15,7 +15,7 @@ import { MarkdownKey } from '@dia-plugin/dia-markdown/markdown'
 import { Duration, Result } from 'effect'
 import { FolderOpenIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { FileUnavailable } from './calls'
+import { type FileUnavailable, MAX_FILE_SIZE } from './calls'
 import { FileTextView } from './file-text-view'
 import { type FileState, useFile } from './hooks/use-file'
 import { useShownFile } from './hooks/use-shown-file'
@@ -25,7 +25,7 @@ const LOADING_DELAY = Duration.millis(150)
 
 type View = 'rendered' | 'source'
 
-const directoryOf = (path: string): string => path.replace(/[\\/][^\\/]*$/, '')
+const directoryOf = (path: string): string => path.replace(/[\\/][^\\/]*$/, '') || path.charAt(0)
 
 const unavailableMessage = (reason: FileUnavailable, path: string): string => {
   switch (reason._tag) {
@@ -34,7 +34,7 @@ const unavailableMessage = (reason: FileUnavailable, path: string): string => {
     case 'NotAFile':
       return `${path} is not a file`
     case 'FileTooLarge':
-      return `File is ${Math.ceil(reason.size / 1_000_000)} MB; dia shows files up to 50 MB`
+      return `File is ${Math.ceil(reason.size / 1_000_000)} MB; dia shows files up to ${MAX_FILE_SIZE / 1_000_000} MB`
     case 'FileIsBinary':
       return 'Binary file, not shown'
     case 'FileUnreadable':

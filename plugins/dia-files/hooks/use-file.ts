@@ -136,10 +136,10 @@ class FileReading {
  */
 export const useFile = (path: string | undefined): FileState => {
   const highlight = useProvided(HighlightKey)
-  const [state, setState] = useState<FileState>(FileState.Loading())
+  const [read, setRead] = useState<{ readonly path: string; readonly state: FileState }>()
   useEffect(() => {
     if (path === undefined) return
-    const reading = new FileReading(path, highlight, setState)
+    const reading = new FileReading(path, highlight, (state) => setRead({ path, state }))
     const fiber = Effect.runFork(
       followHost(PLUGIN, ReadFile, { path }).pipe(
         Stream.runForEach(reading.receive),
@@ -154,5 +154,5 @@ export const useFile = (path: string | undefined): FileState => {
       reading.close()
     }
   }, [path, highlight])
-  return state
+  return read !== undefined && read.path === path ? read.state : FileState.Loading()
 }
