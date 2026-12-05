@@ -1,11 +1,31 @@
 import type { GitFileChange, PluginServices } from '@dia/plugin'
-import { callHost, cn, followHost } from '@dia/renderer-plugin'
+import {
+  Button,
+  callHost,
+  cn,
+  followHost,
+  ToggleGroup,
+  ToggleGroupItem
+} from '@dia/renderer-plugin'
 import { useAtomValue } from '@effect/atom-react'
 import { Option } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
-import { ChevronRightIcon } from 'lucide-react'
+import { ChevronRightIcon, RefreshCwIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { FollowRunChanges, GetFileDiff, type TurnChanges } from './calls'
+import {
+  BranchVsBase,
+  type Comparison,
+  FollowRunChanges,
+  FollowWorkingTreeView,
+  GetFileDiff,
+  SinceSessionStart,
+  type TurnChanges,
+  TurnComparison,
+  Uncommitted,
+  ViewComparison,
+  type WorkingTreeChanges,
+  type WorkingTreeView
+} from './calls'
 
 const PLUGIN = 'dia-checkpoints'
 
@@ -53,16 +73,16 @@ const lineClass: Record<LineKind, string> = {
 
 function Patch({
   runId,
-  turn,
+  comparison,
   path
 }: {
   readonly runId: string
-  readonly turn: number
+  readonly comparison: Comparison
   readonly path: string
 }): React.JSX.Element {
   const diffAtom = useMemo(
-    () => Atom.make(callHost(PLUGIN, GetFileDiff, { runId, turn, path })),
-    [runId, turn, path]
+    () => Atom.make(callHost(PLUGIN, GetFileDiff, { runId, comparison, path })),
+    [runId, comparison, path]
   )
   const result = useAtomValue(diffAtom)
   return AsyncResult.match(result, {
@@ -98,11 +118,11 @@ const folderOf = (path: string) => path.split('/').slice(0, -1).join('/')
 
 function FileRow({
   runId,
-  turn,
+  comparison,
   file
 }: {
   readonly runId: string
-  readonly turn: number
+  readonly comparison: Comparison
   readonly file: GitFileChange
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
@@ -127,7 +147,7 @@ function FileRow({
           {file.binary ? 'Binary' : `+${file.added} −${file.deleted}`}
         </span>
       </button>
-      {open && <Patch runId={runId} turn={turn} path={file.path} />}
+      {open && <Patch runId={runId} comparison={comparison} path={file.path} />}
     </li>
   )
 }
@@ -146,9 +166,27 @@ function TurnFiles({
     return <p className="text-muted-foreground text-xs">No file changes</p>
   }
   return (
+    <FileList
+      runId={runId}
+      comparison={TurnComparison.make({ turn: changes.turn })}
+      files={changes.files}
+    />
+  )
+}
+
+function FileList({
+  runId,
+  comparison,
+  files
+}: {
+  readonly runId: string
+  readonly comparison: Comparison
+  readonly files: ReadonlyArray<GitFileChange>
+}): React.JSX.Element {
+  return (
     <ul className="flex flex-col gap-1">
-      {changes.files.map((file) => (
-        <FileRow key={file.path} runId={runId} turn={changes.turn} file={file} />
+      {files.map((file) => (
+        <FileRow key={file.path} runId={runId} comparison={comparison} file={file} />
       ))}
     </ul>
   )
@@ -179,12 +217,65 @@ function Turn({
   )
 }
 
-/**
- * The right panel's Changes body for run `runId`: its turns, newest first, each headed by its
- * prompt, file count and line totals, with the files it changed; a file opens to its diff. It
- * follows `changesAtoms(runId)` and says so when the run is not in a git repository.
- */
-export function ChangesPanel({
+type PanelView = 'Turns' | 'Uncommitted' | 'All'
+
+type AllView = 'SinceSessionStart' | 'BranchVsBase'
+
+const workingTreeViews: Record<Exclude<PanelView, 'Turns'> | AllView, WorkingTreeView> = {
+  Uncommitted: Uncommitted.make({}),
+  All: SinceSessionStart.make({}),
+  SinceSessionStart: SinceSessionStart.make({}),
+  BranchVsBase: BranchVsBase.make({})
+}
+
+function Note({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
+  return <p className="text-muted-foreground text-sm">{children}</p>
+}
+
+const missingText: Record<Exclude<WorkingTreeChanges['_tag'], 'ViewFiles'>, string> = {
+  NoTurns: 'No changes yet',
+  NoBaseBranch: 'No base branch',
+  NoCommits: 'No commits yet',
+  NotARepository: 'Not a git repository',
+  ViewUnavailable: 'These changes are not available'
+}
+
+function WorkingTreeFiles({
+  runId,
+  view
+}: {
+  readonly runId: string
+  readonly view: WorkingTreeView
+}): React.JSX.Element {
+  const viewAtom = useMemo(
+    () => Atom.make(followHost(PLUGIN, FollowWorkingTreeView, { runId, view })),
+    [runId, view]
+  )
+  const result = useAtomValue(viewAtom)
+  const changes = AsyncResult.isSuccess(result) ? Option.getOrUndefined(result.value) : undefined
+  if (changes === undefined) {
+    return (
+      <Note>
+        {AsyncResult.isFailure(result) ? missingText.ViewUnavailable : 'Reading the working tree…'}
+      </Note>
+    )
+  }
+  if (changes._tag !== 'ViewFiles') return <Note>{missingText[changes._tag]}</Note>
+  if (changes.files.length === 0) return <Note>No changes yet</Note>
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-muted-foreground text-xs tabular-nums">{turnSummary(changes.files)}</h3>
+      <FileList
+        key={changes.reading}
+        runId={runId}
+        comparison={ViewComparison.make({ reading: changes.reading })}
+        files={changes.files}
+      />
+    </section>
+  )
+}
+
+function TurnList({
   runId,
   changesAtoms
 }: {
@@ -193,18 +284,110 @@ export function ChangesPanel({
 }): React.JSX.Element {
   const result = useAtomValue(changesAtoms(runId))
   const changes = AsyncResult.isSuccess(result) ? Option.getOrUndefined(result.value) : undefined
-  if (changes?._tag === 'NotARepository') {
-    return <p className="p-3 text-muted-foreground text-sm">Not a git repository</p>
-  }
+  if (changes?._tag === 'NotARepository') return <Note>Not a git repository</Note>
   const turns = changes?._tag === 'RunTurns' ? changes.turns : []
-  if (turns.length === 0) {
-    return <p className="p-3 text-muted-foreground text-sm">No changes yet</p>
-  }
+  if (turns.length === 0) return <Note>No changes yet</Note>
   return (
-    <ul className="flex flex-col divide-y divide-border p-3">
+    <ul className="flex flex-col divide-y divide-border">
       {[...turns].reverse().map((turn) => (
         <Turn key={turn.turn} runId={runId} changes={turn} />
       ))}
     </ul>
+  )
+}
+
+function Choice<V extends string>({
+  label,
+  value,
+  options,
+  onChange
+}: {
+  readonly label: string
+  readonly value: V
+  readonly options: ReadonlyArray<readonly [V, string]>
+  readonly onChange: (value: V) => void
+}): React.JSX.Element {
+  return (
+    <ToggleGroup
+      value={[value]}
+      onValueChange={([next]) => {
+        if (next !== undefined) onChange(next as V)
+      }}
+      variant="outline"
+      size="sm"
+      aria-label={label}
+    >
+      {options.map(([option, text]) => (
+        <ToggleGroupItem key={option} value={option}>
+          {text}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+}
+
+const PANEL_VIEWS = [
+  ['Turns', 'Turns'],
+  ['Uncommitted', 'Uncommitted'],
+  ['All', 'All']
+] as const satisfies ReadonlyArray<readonly [PanelView, string]>
+
+const ALL_VIEWS = [
+  ['SinceSessionStart', 'Since session start'],
+  ['BranchVsBase', 'Branch vs base']
+] as const satisfies ReadonlyArray<readonly [AllView, string]>
+
+/**
+ * The right panel's Changes body for run `runId`. A switcher chooses `Turns` (the run's turns,
+ * newest first, each with the files it changed; it follows `changesAtoms(runId)`), `Uncommitted`
+ * (the working tree against `HEAD`) or `All` (the working tree since the run's first turn, or
+ * against the branch's merge-base with its base branch). Every view lists files that open to
+ * their patch; the working-tree views have a Refresh button that reads the working tree again.
+ */
+export function ChangesPanel({
+  runId,
+  changesAtoms
+}: {
+  readonly runId: string
+  readonly changesAtoms: ChangesAtoms
+}): React.JSX.Element {
+  const [panelView, setPanelView] = useState<PanelView>('Turns')
+  const [allView, setAllView] = useState<AllView>('SinceSessionStart')
+  const [refresh, setRefresh] = useState(0)
+  const view =
+    workingTreeViews[
+      panelView === 'All' ? allView : panelView === 'Turns' ? 'Uncommitted' : panelView
+    ]
+  return (
+    <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Choice
+          label="Show changes"
+          value={panelView}
+          options={PANEL_VIEWS}
+          onChange={setPanelView}
+        />
+        {panelView !== 'Turns' && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Refresh"
+            title="Read the working tree again"
+            className="ml-auto"
+            onClick={() => setRefresh((count) => count + 1)}
+          >
+            <RefreshCwIcon />
+          </Button>
+        )}
+      </div>
+      {panelView === 'All' && (
+        <Choice label="Compare against" value={allView} options={ALL_VIEWS} onChange={setAllView} />
+      )}
+      {panelView === 'Turns' ? (
+        <TurnList runId={runId} changesAtoms={changesAtoms} />
+      ) : (
+        <WorkingTreeFiles key={refresh} runId={runId} view={view} />
+      )}
+    </div>
   )
 }

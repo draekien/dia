@@ -2,7 +2,7 @@ import { makeGit } from '@dia-plugin/dia-git/git'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, FileSystem, Path, Result, type Scope } from 'effect'
-import { TurnFinished, TurnOpen } from './calls'
+import { TurnComparison, TurnFinished, TurnOpen } from './calls'
 import { makeCheckpoints } from './checkpoints'
 
 const RUN = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -144,7 +144,12 @@ describe('makeCheckpoints', { timeout: 30_000 }, () => {
         yield* write('b.txt', 'b\n')
         yield* checkpoints.endTurn(RUN, directory)
 
-        const patch = yield* checkpoints.fileDiff(RUN, directory, 1, 'a.txt')
+        const patch = yield* checkpoints.fileDiff(
+          RUN,
+          directory,
+          TurnComparison.make({ turn: 1 }),
+          'a.txt'
+        )
 
         assert.include(patch, '-one\n+two\n')
         assert.notInclude(patch, 'b.txt')
@@ -158,7 +163,9 @@ describe('makeCheckpoints', { timeout: 30_000 }, () => {
         const { directory, checkpoints } = yield* committedRepo
         yield* checkpoints.beginTurn(RUN, directory, 'Edit')
 
-        const result = yield* Effect.result(checkpoints.fileDiff(RUN, directory, 1, 'a.txt'))
+        const result = yield* Effect.result(
+          checkpoints.fileDiff(RUN, directory, TurnComparison.make({ turn: 1 }), 'a.txt')
+        )
 
         assert.isTrue(Result.isFailure(result) && result.failure._tag === 'ChangesUnavailable')
       })

@@ -182,16 +182,23 @@ export interface Git {
   ) => Effect.Effect<void, GitError>
   /** Stops the `git fsmonitor--daemon` watching `cwd`. Succeeds when none runs; never fails. */
   readonly stopFsmonitor: (cwd: string) => Effect.Effect<void>
+  /** The best common ancestor commit of `a` and `b` in `cwd`, or `None` when they share no history. */
+  readonly mergeBase: (
+    cwd: string,
+    a: string,
+    b: string
+  ) => Effect.Effect<Option.Option<string>, GitError>
   /**
    * Records `cwd`'s working tree (tracked files and the untracked files `.gitignore` does not
-   * exclude) as a parentless commit with `message`, and points every ref in `refs` at it. Leaves
-   * the index, `HEAD` and the working tree unchanged, and needs no git identity configured.
+   * exclude) as a parentless commit with `message`, points every ref in `refs` at it, and returns
+   * the commit's id. Leaves the index, `HEAD` and the working tree unchanged, and needs no git
+   * identity configured.
    */
   readonly snapshot: (
     cwd: string,
     refs: Arr.NonEmptyReadonlyArray<string>,
     message: string
-  ) => Effect.Effect<void, GitError>
+  ) => Effect.Effect<string, GitError>
   /** The refs under the ref folder `prefix` (a name ending in `/`) in `cwd`'s repository, in name order. */
   readonly refs: (cwd: string, prefix: string) => Effect.Effect<ReadonlyArray<GitRef>, GitError>
   /** The files that differ between commits `from` and `to`; a rename is a deletion and an addition. */
@@ -248,6 +255,7 @@ const GIT_MEMBERS = [
   'listWorktrees',
   'repairWorktrees',
   'stopFsmonitor',
+  'mergeBase',
   'snapshot',
   'refs',
   'changedFiles',
