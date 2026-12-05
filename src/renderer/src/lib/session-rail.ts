@@ -8,7 +8,8 @@ import { appRegistry } from './workspace-atoms'
 
 /**
  * A card the session rail draws: an entry of the chat plugin's rail card list. The rail draws the
- * frame and `title`; `component` draws the body for the visible pane.
+ * frame and `title`; `component` draws the body for the visible pane, or renders `null` when there
+ * is nothing to show, which hides the card.
  */
 export type RailCardView = ListEntry<{
   readonly id: string

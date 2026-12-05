@@ -65,6 +65,25 @@ describe('SessionRail', () => {
     expect(screen.getByText('Context body for pane-1')).toBeTruthy()
   })
 
+  it('leaves the body of a card with nothing to show empty, so the card is hidden', () => {
+    fitCards(true)
+    render(
+      <RegistryContext.Provider value={appRegistry}>
+        <TooltipProvider>
+          <SessionRail
+            paneId="pane-1"
+            cards={[...CARDS, { ...card('usage', 30, 'Usage'), component: () => null }]}
+          />
+        </TooltipProvider>
+      </RegistryContext.Provider>
+    )
+    const body = (title: string) =>
+      screen.getByRole('region', { name: title }).querySelector('[data-rail-card-body]')
+
+    expect(body('Usage')?.childNodes).toHaveLength(0)
+    expect(body('Context')?.textContent).toBe('Context body for pane-1')
+  })
+
   it('hides a card unchecked in a card menu', () => {
     fitCards(true)
     showRail()

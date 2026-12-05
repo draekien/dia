@@ -116,7 +116,7 @@ function RailCardFrame({
   return (
     <section
       aria-labelledby={titleId}
-      className="pointer-events-auto flex shrink-0 flex-col gap-2 rounded-lg border border-border bg-card p-3 text-sm"
+      className="pointer-events-auto flex shrink-0 flex-col gap-2 rounded-lg border border-border bg-card p-3 text-sm has-[[data-rail-card-body]:empty]:hidden"
     >
       <header className="flex items-center justify-between gap-2">
         <h2 id={titleId} className="text-xs font-medium text-ink-muted">
@@ -124,16 +124,18 @@ function RailCardFrame({
         </h2>
         <CardMenu title={card.title} cards={cards} />
       </header>
-      <PluginBoundary
-        plugin={card.key.plugin}
-        at="chat.railCards"
-        resetKey={Body}
-        fallback={(error, retry) => (
-          <PluginFailed plugin={card.key.plugin} error={error} onRetry={retry} size="card" />
-        )}
-      >
-        <Body paneId={paneId} />
-      </PluginBoundary>
+      <div data-rail-card-body>
+        <PluginBoundary
+          plugin={card.key.plugin}
+          at="chat.railCards"
+          resetKey={Body}
+          fallback={(error, retry) => (
+            <PluginFailed plugin={card.key.plugin} error={error} onRetry={retry} size="card" />
+          )}
+        >
+          <Body paneId={paneId} />
+        </PluginBoundary>
+      </div>
     </section>
   )
 }
@@ -151,7 +153,8 @@ function AllCardsHidden(): React.JSX.Element {
 
 /**
  * The session rail for `paneId`: `cards`, in the order given, stacked at the top
- * right of the nearest positioned ancestor, over whatever is beneath them. Renders nothing while
+ * right of the nearest positioned ancestor, over whatever is beneath them. A card whose body renders
+ * nothing is hidden until the body has content. Renders nothing while
  * the rail is off or the cards do not fit and are not shown temporarily. Render it inside the
  * pane's positioned container and size the transcript column with `useRailLayout`.
  */
