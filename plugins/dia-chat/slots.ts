@@ -23,6 +23,21 @@ export interface RailCard {
 /** The session rail's cards, declared by the chat plugin. Add a card with `addEntry(ctx, RailCardsSlot, card)`. */
 export const RailCardsSlot = ListSlot.make<RailCard>('chat.railCards')
 
+/** A section of the Settings › Threads page, below Session details. `component` draws the whole section. */
+export interface ThreadsSettingsSection {
+  readonly id: string
+  readonly order: number
+  readonly component: ComponentType
+}
+
+/**
+ * The sections other plugins add to the Settings › Threads page, declared by the chat plugin and
+ * shown in `order`. Add one with `addEntry(ctx, ThreadsSettingsSectionsSlot, section)`.
+ */
+export const ThreadsSettingsSectionsSlot = ListSlot.make<ThreadsSettingsSection>(
+  'chat.threadsSettingsSections'
+)
+
 /**
  * A panel in the right panel region beside the transcript. The region draws the header with
  * `title`; `component` draws the body for the tab's pane.

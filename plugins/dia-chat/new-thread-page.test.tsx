@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 
+import { WorktreesKey } from '@dia/plugin'
 import type { Draft, ThreadTarget } from '@dia/renderer-plugin'
 import type { ThreadTargetEntry } from '@dia-plugin/dia-chat/slots'
+import type { BranchList } from '@dia-plugin/dia-git/calls'
+import {
+  DEFAULT_WORKSPACE_SETTINGS,
+  RepositoryDefaultBase,
+  type WorkspaceSettings
+} from '@dia-plugin/dia-worktrees/calls'
 import type { ModelOption } from '@shared/domain/model'
 import { EMPTY_MODEL_PREFERENCES, type ModelPreferences } from '@shared/domain/model-preferences'
 import { ProjectId, type Workspace } from '@shared/domain/project'
@@ -17,6 +24,32 @@ import { NewThreadPage as Page, startingSelection } from './new-thread-page'
 const slashCommandsFor = vi.hoisted(() => vi.fn())
 
 vi.mock('./hooks/use-slash-commands', () => ({ useSlashCommands: slashCommandsFor }))
+
+const BRANCHES: BranchList = {
+  head: { _tag: 'OnBranch', branch: 'main' },
+  defaultBase: 'origin/main',
+  branches: [
+    { name: 'main', remote: null },
+    { name: 'origin/main', remote: 'origin' }
+  ]
+}
+
+const git = vi.hoisted(() => ({
+  settings: undefined as unknown,
+  worktreesLoaded: false,
+  branchesLoading: false
+}))
+
+vi.mock('./hooks/use-workspace-settings', () => ({ useWorkspaceSettings: () => git.settings }))
+vi.mock('./hooks/use-branches', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./hooks/use-branches')>()),
+  useBranches: (directory: string | null) => [
+    directory === null || git.branchesLoading
+      ? { _tag: 'Loading' }
+      : { _tag: 'Loaded', list: BRANCHES },
+    () => {}
+  ]
+}))
 
 const NewThreadPage = ({ draftId }: { readonly draftId: Uuid }) => (
   <QueryClientProvider client={new QueryClient()}>
@@ -63,7 +96,9 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
     useModelCatalogs: () => new Map([[CLAUDE, ready([model(SONNET)])]]),
     useModelPreferences: () => state.preferences,
     useAdapterStatus: () => undefined,
-    usePluginList: () => ({ plugins: [] }),
+    usePluginList: () => ({
+      plugins: git.worktreesLoaded ? [{ name: 'dia-worktrees', provides: [WorktreesKey.name] }] : []
+    }),
     useDisabledPermissionModes: () => [],
     useAttachmentTypes: () => [],
     actions: {
@@ -102,7 +137,7 @@ const draftFor = (target: ThreadTarget | null, text: string): Draft => ({
   selection: null,
   thinkingLevel: null,
   permissionMode: null,
-  worktree: null,
+  workspace: { _tag: 'DefaultWorkspace' },
   sentAs: null
 })
 
@@ -120,6 +155,9 @@ let failCreate: (event: { paneId: string; reason: string }) => void
 
 beforeEach(() => {
   state.workspace = workspaceWith(false)
+  git.settings = DEFAULT_WORKSPACE_SETTINGS
+  git.worktreesLoaded = false
+  git.branchesLoading = false
   state.preferences = EMPTY_MODEL_PREFERENCES
   state.drafts = []
   state.entries = []
@@ -345,5 +383,111 @@ describe('NewThreadPage command completion', () => {
 
     expect(state.drafts[0]?.text).toBe('/review ')
     expect(createTab).not.toHaveBeenCalled()
+  })
+})
+
+const worktreeByDefault: WorkspaceSettings = {
+  defaults: { workspace: 'Worktree', base: RepositoryDefaultBase.make({}) },
+  projects: {}
+}
+
+describe('NewThreadPage workspace defaults', () => {
+  const projectDraft = (fields: Partial<Draft> = {}): Draft => ({
+    ...draftFor({ _tag: 'ProjectTarget', projectId: PROJECT }, 'Fix the login'),
+    ...fields
+  })
+  const sentWorktree = () =>
+    (createTab.mock.calls[0]?.[0] as { worktree: unknown } | undefined)?.worktree
+
+  beforeEach(() => {
+    state.workspace = workspaceWith(true)
+    git.worktreesLoaded = true
+    git.settings = worktreeByDefault
+  })
+
+  it("starts a worktree from the repository's default base when dia defaults to Worktree", () => {
+    state.drafts = [projectDraft()]
+    render(<NewThreadPage draftId={DRAFT} />)
+
+    fireEvent.click(sendButton())
+
+    expect(
+      screen.getByRole('button', { name: 'Workspace: Worktree from origin/main' })
+    ).toBeTruthy()
+    expect(sentWorktree()).toEqual({ base: 'origin/main' })
+  })
+
+  it("works in the checkout when the project overrides dia's Worktree default with Checkout", () => {
+    git.settings = {
+      ...worktreeByDefault,
+      projects: { [PROJECT]: { workspace: 'Checkout', base: null } }
+    }
+    state.drafts = [projectDraft()]
+    render(<NewThreadPage draftId={DRAFT} />)
+
+    fireEvent.click(sendButton())
+
+    expect(sentWorktree()).toBeNull()
+  })
+
+  it('keeps the checkout a draft chose over a Worktree default', () => {
+    state.drafts = [projectDraft({ workspace: { _tag: 'ChosenWorkspace', worktree: null } })]
+    render(<NewThreadPage draftId={DRAFT} />)
+
+    fireEvent.click(sendButton())
+
+    expect(sentWorktree()).toBeNull()
+  })
+
+  it('works in the project directory of a project that is not a git repo', () => {
+    state.workspace = workspaceWith(false)
+    state.drafts = [projectDraft()]
+    render(<NewThreadPage draftId={DRAFT} />)
+
+    fireEvent.click(sendButton())
+
+    expect(sentWorktree()).toBeNull()
+  })
+
+  it('holds Send until the workspace settings arrive', () => {
+    git.settings = undefined
+    state.drafts = [projectDraft()]
+    render(<NewThreadPage draftId={DRAFT} />)
+
+    fireEvent.click(sendButton())
+
+    expect(createTab).not.toHaveBeenCalled()
+  })
+
+  it("holds Send for a worktree until the project's branches load", () => {
+    git.branchesLoading = true
+    state.drafts = [projectDraft()]
+    render(<NewThreadPage draftId={DRAFT} />)
+
+    fireEvent.click(sendButton())
+
+    expect(createTab).not.toHaveBeenCalled()
+  })
+
+  it('sends a draft that chose the checkout while the branches still load', () => {
+    git.branchesLoading = true
+    state.drafts = [projectDraft({ workspace: { _tag: 'ChosenWorkspace', worktree: null } })]
+    render(<NewThreadPage draftId={DRAFT} />)
+
+    fireEvent.click(sendButton())
+
+    expect(sentWorktree()).toBeNull()
+  })
+
+  it('saves the worktree it sent on the draft, so a later change of defaults does not alter it', () => {
+    state.drafts = [projectDraft()]
+    render(<NewThreadPage draftId={DRAFT} />)
+
+    fireEvent.click(sendButton())
+
+    expect(state.drafts[0]?.workspace).toEqual({
+      _tag: 'ChosenWorkspace',
+      worktree: { base: 'origin/main' }
+    })
   })
 })

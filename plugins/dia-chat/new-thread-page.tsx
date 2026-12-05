@@ -2,7 +2,9 @@ import { WorktreesKey } from '@dia/plugin'
 import {
   actions,
   Button,
+  ChosenWorkspace,
   CREATE_PERMISSION_MODE_OPTIONS,
+  DefaultWorkspace,
   type Draft,
   DropdownMenu,
   DropdownMenuContent,
@@ -49,6 +51,8 @@ import {
   ThreadTargetsSlot,
   targetEntryOf
 } from '@dia-plugin/dia-chat/slots'
+import { DEFAULT_WORKSPACE_SETTINGS } from '@dia-plugin/dia-worktrees/calls'
+import { configuredBase, defaultWorktree } from '@dia-plugin/dia-worktrees/workspace-defaults'
 import { useAtomValue } from '@effect/atom-react'
 import {
   adapterPreferencesOf,
@@ -74,11 +78,13 @@ import { AttachmentChip } from './attachment-chips'
 import { composerAction } from './composer-action'
 import { useComposerCompletion } from './composer-completion'
 import { PermissionModeSelect, ThinkingLevelSelect } from './composer-setting-selects'
+import { useBranches } from './hooks/use-branches'
 import { useSlashCommands } from './hooks/use-slash-commands'
+import { useWorkspaceSettings } from './hooks/use-workspace-settings'
 import { ModelPicker } from './model-picker'
 import { ComposerActionButton } from './pane'
 import { filesOf, useComposerAttachments } from './use-composer-attachments'
-import { WorkspaceMenu } from './workspace-menu'
+import { WorkspaceMenu, worktreeBase } from './workspace-menu'
 
 type SendState =
   | { readonly step: 'editing' }
@@ -311,12 +317,26 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
     draft.permissionMode ?? prefs.defaults.permissionMode ?? 'auto'
   const permissionMode = disabledPermissionModes.includes(chosenMode) ? 'default' : chosenMode
   const showsWorkspace = project?.isGitRepo === true && worktreesAvailable
-  const worktree = showsWorkspace ? draft.worktree : null
+  const workspaceSettings = useWorkspaceSettings()
+  const settings = workspaceSettings ?? DEFAULT_WORKSPACE_SETTINGS
+  const [branches, setBranches] = useBranches(showsWorkspace ? (project?.directory ?? null) : null)
+  const branchList = branches._tag === 'Loaded' ? branches.list : undefined
+  const worktree: WorktreeStart | null =
+    !showsWorkspace || project === undefined
+      ? null
+      : draft.workspace._tag === 'ChosenWorkspace'
+        ? draft.workspace.worktree
+        : defaultWorktree(settings, project.projectId)
+  const workspacePending =
+    showsWorkspace &&
+    ((draft.workspace._tag === 'DefaultWorkspace' && workspaceSettings === undefined) ||
+      (worktree !== null && branches._tag === 'Loading'))
   const sending = state.step === 'sending'
   const text = draft.text
   const hasContent = text.trim() !== '' || attachments.ready.length > 0
   const blocked =
     resolved === null ||
+    workspacePending ||
     (resolved._tag === 'Project' &&
       (selection === undefined || installProblem(adapterStatus) !== undefined))
 
@@ -336,8 +356,15 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
   const sendToProject = (target: ProjectTarget, start: ModelSelection) => {
     // @effect-diagnostics-next-line cryptoRandomUUID:off -- a React handler outside any Effect; the id only has to be unique.
     const paneId = Uuid.make(crypto.randomUUID())
-    actions.saveDraft({ ...draft, sentAs: paneId })
-    Effect.runSync(Effect.logInfo('Starting a thread from a draft', { draftId, paneId, worktree }))
+    const sent = worktree === null ? null : { base: worktreeBase(worktree, branchList) }
+    actions.saveDraft({
+      ...draft,
+      sentAs: paneId,
+      workspace: ChosenWorkspace.make({ worktree: sent })
+    })
+    Effect.runSync(
+      Effect.logInfo('Starting a thread from a draft', { draftId, paneId, worktree: sent })
+    )
     window.dia.createTab(
       CreateTab.make({
         projectId: target.projectId,
@@ -347,7 +374,7 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
         backend: start.backend,
         thinkingLevel,
         permissionMode,
-        worktree,
+        worktree: sent,
         firstMessage: { text: text.trim(), attachments: attachments.ready }
       })
     )
@@ -373,7 +400,7 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
   const pickTarget = (target: ThreadTarget) => {
     setState({ step: 'editing' })
     attachments.clear()
-    update({ target, worktree: null })
+    update({ target, workspace: DefaultWorkspace.make({}) })
   }
 
   const slashCommands = useSlashCommands(adapter, project?.directory ?? null)
@@ -552,7 +579,12 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
                 <WorkspaceMenu
                   directory={project.directory}
                   worktree={worktree}
-                  onWorktreeChange={(next: WorktreeStart | null) => update({ worktree: next })}
+                  onWorktreeChange={(next: WorktreeStart | null) =>
+                    update({ workspace: ChosenWorkspace.make({ worktree: next }) })
+                  }
+                  branches={branches}
+                  onBranchesChanged={setBranches}
+                  configuredBase={configuredBase(settings, project.projectId)}
                   busyThread={busyThreadIn(
                     workspace,
                     project.directory,

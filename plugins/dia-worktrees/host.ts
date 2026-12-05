@@ -8,10 +8,18 @@ import {
 import { makeGit } from '@dia-plugin/dia-git/git'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Effect, Path } from 'effect'
-import { DiscardWorktree, KeepWorktree, WatchWorktrees } from './calls'
+import {
+  DiscardWorktree,
+  FollowWorkspaceSettings,
+  KeepWorktree,
+  SetProjectWorkspaceOverride,
+  SetWorkspaceDefaults,
+  WatchWorktrees
+} from './calls'
 import { repairWorktrees } from './folder-move'
 import { type GitCommands, makeGitOps } from './git-ops'
 import { type Ledger, makeLedger, worktreeMigrations } from './ledger'
+import { makeWorkspaceSettings } from './workspace-settings'
 
 /**
  * Composes `git` and `ledger` into the {@link GitOps} the plugin provides: every create, reattach
@@ -42,6 +50,12 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     const root = (yield* Path.Path).join(ctx.dataDir, 'trees')
     yield* ctx.serve(WatchWorktrees, () => ledger.changes)
     yield* ctx.serve(KeepWorktree, ({ path }) => ledger.keep(path))
+    const settings = yield* makeWorkspaceSettings(ctx.dataDir)
+    yield* ctx.serve(FollowWorkspaceSettings, () => settings.follow)
+    yield* ctx.serve(SetWorkspaceDefaults, ({ defaults }) => settings.setDefaults(defaults))
+    yield* ctx.serve(SetProjectWorkspaceOverride, ({ projectId, override }) =>
+      settings.setProjectOverride(projectId, override)
+    )
     yield* ctx.whenProvided([GitKey], ({ git: provided }) =>
       Effect.gen(function* () {
         const git = yield* makeGitOps(root, provided).pipe(Effect.provide(NodeServices.layer))

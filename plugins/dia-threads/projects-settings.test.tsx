@@ -3,12 +3,14 @@
 import type { ProjectEntry, Workspace } from '@shared/domain/project'
 import { AgentName, ProjectId } from '@shared/domain/project'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ProjectsSettings } from './projects-settings'
+import { ProjectsSettings as Page } from './projects-settings'
 
 const state = vi.hoisted(() => ({
   workspace: undefined as Workspace | undefined,
-  revealProject: (_directory: string) => {}
+  revealProject: (_directory: string) => {},
+  sections: [] as Array<unknown>
 }))
 
 vi.mock('@dia/renderer-plugin', async (importOriginal) => {
@@ -19,9 +21,32 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
       ...original.actions,
       revealProject: (directory: string) => state.revealProject(directory)
     },
-    useWorkspace: () => state.workspace
+    useWorkspace: () => state.workspace,
+    useList: () => state.sections
   }
 })
+
+function ProjectsSettings({ initialSection }: { readonly initialSection?: string }) {
+  const [section, setSection] = useState<{ id: string; label: string } | undefined>(
+    initialSection === undefined ? undefined : { id: initialSection, label: initialSection }
+  )
+  return (
+    <Page
+      requestedSection={section?.id}
+      lastSection={initialSection === undefined ? section?.id : undefined}
+      onSectionShown={setSection}
+    />
+  )
+}
+
+const projectNameSection = {
+  id: 'name',
+  order: 1,
+  key: { plugin: 'sample-plugin', id: 'name' },
+  component: ({ project }: { readonly project: { readonly displayName: string } }) => (
+    <p>Settings for {project.displayName}</p>
+  )
+}
 
 const entry = (n: number, displayName: string, withThread: boolean): ProjectEntry => ({
   project: {
@@ -59,6 +84,7 @@ beforeEach(() => {
     }
   )
   state.revealProject = vi.fn()
+  state.sections = [projectNameSection]
   state.workspace = {
     projects: [entry(1, 'dia', true), entry(2, 'skills', false)],
     visibleTab: null
@@ -124,5 +150,31 @@ describe('ProjectsSettings', () => {
     expect((await screen.findByText('dia already has a project for that directory.')).tagName).toBe(
       'P'
     )
+  })
+
+  it("shows the project's page with the sections plugins add when its row is clicked", () => {
+    render(<ProjectsSettings />)
+
+    fireEvent.click(screen.getByRole('button', { name: /^skills/ }))
+
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('skills')
+    expect(screen.getByText('Settings for skills')).toBeTruthy()
+  })
+
+  it('returns to the project list from a project page', () => {
+    render(<ProjectsSettings />)
+    fireEvent.click(screen.getByRole('button', { name: /^skills/ }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Projects' }))
+
+    expect(screen.getByText('F:/Dev/dia')).toBeTruthy()
+    expect(screen.queryByText('Settings for skills')).toBeNull()
+  })
+
+  it('shows the project list when the requested section names no project', () => {
+    render(<ProjectsSettings initialSection="00000000-0000-4000-8000-000000000009" />)
+
+    expect(screen.getByText('F:/Dev/skills')).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
   })
 })

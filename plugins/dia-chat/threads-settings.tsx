@@ -1,12 +1,20 @@
-import { RailCardChecklist, SettingsSectionHeading, useList } from '@dia/renderer-plugin'
-import { RailCardsSlot } from './slots'
+import {
+  PluginBoundary,
+  PluginFailed,
+  RailCardChecklist,
+  SettingsSectionHeading,
+  useList
+} from '@dia/renderer-plugin'
+import { RailCardsSlot, ThreadsSettingsSectionsSlot } from './slots'
 
 /**
  * The Threads Settings page: a Session details section with a checkbox for each session rail
- * card, which chooses the cards the rail shows. Add it to `SettingsPagesSlot` with `addEntry`.
+ * card, which chooses the cards the rail shows, then the sections other plugins add to
+ * `ThreadsSettingsSectionsSlot`. Add it to `SettingsPagesSlot` with `addEntry`.
  */
 export function ThreadsSettingsPage(): React.JSX.Element {
   const cards = useList(RailCardsSlot)
+  const sections = useList(ThreadsSettingsSectionsSlot)
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-6">
       <section className="flex flex-col gap-3" aria-labelledby="session-details-heading">
@@ -21,6 +29,19 @@ export function ThreadsSettingsPage(): React.JSX.Element {
         </div>
         <RailCardChecklist cards={cards} />
       </section>
+      {sections.map((section) => (
+        <PluginBoundary
+          key={`${section.key.plugin}/${section.id}`}
+          plugin={section.key.plugin}
+          at={ThreadsSettingsSectionsSlot.name}
+          resetKey={section.component}
+          fallback={(error, retry) => (
+            <PluginFailed plugin={section.key.plugin} error={error} onRetry={retry} />
+          )}
+        >
+          <section.component />
+        </PluginBoundary>
+      ))}
     </div>
   )
 }

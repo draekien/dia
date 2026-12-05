@@ -5,6 +5,7 @@
   "host": "host.ts",
   "renderer": "renderer.ts",
   "load": "eager",
+  "exports": ["calls.ts", "workspace-defaults.ts"],
   "dataMigrations": [
     { "id": "1_dia_prefix", "from": "plugins/worktrees", "before": "data-migration.ts" }
   ]

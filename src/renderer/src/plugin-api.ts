@@ -45,6 +45,8 @@ export { RailCardChecklist, SessionRail } from './components/session-rail'
 export * from './components/ui/breadcrumb'
 export * from './components/ui/sidebar'
 export {
+  ChosenWorkspace,
+  DefaultWorkspace,
   type Draft,
   emptyDraft,
   PluginThreadTarget,

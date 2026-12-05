@@ -46,6 +46,14 @@ describe('worktreeBase', () => {
   it('is null while the branches are not read and the draft chose none', () => {
     expect(worktreeBase({ base: null }, undefined)).toBeNull()
   })
+
+  it("is the repository's default base when the repository has no branch of the chosen name", () => {
+    expect(worktreeBase({ base: 'origin/develop' }, list)).toBe('origin/main')
+  })
+
+  it('keeps the chosen name while the branches are not read', () => {
+    expect(worktreeBase({ base: 'origin/develop' }, undefined)).toBe('origin/develop')
+  })
 })
 
 describe('uncommittedText', () => {

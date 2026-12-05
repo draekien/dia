@@ -1,4 +1,5 @@
-import { type ListEntryFields, ListSlot } from '@dia/plugin'
+import { type ListEntryFields, ListSlot, type Project } from '@dia/plugin'
+import type { ComponentType } from 'react'
 
 /** One entry another plugin adds to a thread row's right-click menu. */
 export interface ThreadRowMenuEntry extends ListEntryFields {
@@ -23,3 +24,14 @@ export interface MetaThreadSource extends ListEntryFields {
 
 /** The Meta group's thread sources, declared by dia-threads. Add one with `addEntry(ctx, MetaThreadSourcesSlot, source)`. */
 export const MetaThreadSourcesSlot = ListSlot.make<MetaThreadSource>('threads.metaSources')
+
+/** A section of a project's page in Settings › Projects. `component` draws it for `project`. */
+export interface ProjectSettingsSection extends ListEntryFields {
+  readonly component: ComponentType<{ readonly project: Project }>
+}
+
+/**
+ * The sections of a project's page in Settings › Projects, declared by dia-threads and shown in
+ * `order`. Add one with `addEntry(ctx, ProjectSettingsSlot, section)`.
+ */
+export const ProjectSettingsSlot = ListSlot.make<ProjectSettingsSection>('threads.projectSettings')

@@ -40,4 +40,24 @@ describe('saved drafts', () => {
 
     expect(draft?.selection).toEqual(selection)
   })
+
+  it('reads a draft saved with a worktree choice as following the default workspace', async () => {
+    localStorage.setItem(
+      'dia.drafts',
+      JSON.stringify([savedDraft({ worktree: { base: 'origin/feat/x' } })])
+    )
+
+    const [draft] = await readDrafts()
+
+    expect(draft?.workspace).toEqual({ _tag: 'DefaultWorkspace' })
+  })
+
+  it('keeps the workspace a draft was saved with', async () => {
+    const workspace = { _tag: 'ChosenWorkspace', worktree: { base: 'origin/feat/x' } }
+    localStorage.setItem('dia.drafts', JSON.stringify([savedDraft({ workspace })]))
+
+    const [draft] = await readDrafts()
+
+    expect(draft?.workspace).toEqual(workspace)
+  })
 })
