@@ -34,6 +34,7 @@ import {
 import { DEFAULT_LOG_RETENTION, makeLoggerLive, pruneOldLogEntries } from './logger'
 import { makeStartupRecorder } from './services/startup-recorder'
 import { makeUpdaterBridge, type UpdaterSignal } from './services/updater'
+import { isRefusedSubframeNavigation } from './subframe-navigation'
 import { loadWindowState, saveWindowStateOnClose } from './window-state'
 
 const isDev = !app.isPackaged
@@ -167,6 +168,12 @@ function createWindow(): BrowserWindow {
     if (isAppNavigation(url, allowedOrigins)) return
     event.preventDefault()
     openExternalUrl(url)
+  })
+
+  mainWindow.webContents.on('will-frame-navigate', (event) => {
+    if (!isRefusedSubframeNavigation(event)) return
+    event.preventDefault()
+    runLog(Effect.logWarning('Refused a subframe navigation', { url: event.url }))
   })
 
   if (isDev && Option.isSome(rendererDevUrl)) {
