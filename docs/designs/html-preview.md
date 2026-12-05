@@ -66,8 +66,10 @@ export const htmlPreviewTool = (window: Pick<PluginWindow, 'captureHtml'>) =>
 
 The tool description says: the user sees the document inline in the thread, up to 480 px tall
 with an Expand control; the agent gets back a PNG screenshot of the top 4,000 px at
-`screenshotWidth`, the content height, and up to 20 console warnings and errors; a viewport-height
-unit (`100vh`) reads as 1 px in the screenshot; to revise a preview, call the tool again.
+`screenshotWidth`, the content height, and up to 20 console warnings and errors; content must not
+be sized with `100vh` or `window.innerHeight`, which read as 1 px in the screenshot and make the
+inline preview grow to 480 px (its reported height includes the body margin); the screenshot uses
+the OS light or dark setting and the preview uses dia's; to revise a preview, call the tool again.
 
 `run(input)`:
 
@@ -112,7 +114,8 @@ lists `plugins/dia-pull-requests/summary.ts`, because a renderer `.tsx` imports 
 
 ```ts
 /** The complete, sandbox-safe document for an agent's `html`. Use it as the iframe's `srcDoc` and as
- *  the `captureHtml` request's `html`, so the screenshot matches the preview. */
+ *  the `captureHtml` request's `html`, so the screenshot shows the same document as the preview.
+ *  Its colours follow `prefers-color-scheme`: dia's theme in the iframe, the OS setting in a capture. */
 export const previewDocument = (html: string): string
 ```
 

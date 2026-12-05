@@ -21,8 +21,8 @@ export interface StepsSection {
 }
 
 /**
- * One block of an assistant turn as the transcript lays it out: visible text, a section, or a call
- * that started a subagent.
+ * One block of an assistant turn as the transcript lays it out: visible text, a section, a call
+ * that started a subagent, or a call that `standsAlone`.
  */
 export type TurnBlock = TextPart | StepsSection | ToolCallPart
 
@@ -76,7 +76,7 @@ export const turnBlocks = (
 
 /**
  * The section that shows a running turn's activity among `blocks`: the last section, unless a
- * subagent call follows it, in which case the activity shows under the turn instead. `undefined`
+ * subagent call or a call that stands alone follows it, in which case the activity shows under the turn instead. `undefined`
  * when there is no such section.
  */
 export const liveSection = (blocks: ReadonlyArray<TurnBlock>): StepsSection | undefined => {

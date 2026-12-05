@@ -13,7 +13,7 @@ import {
 } from '@dia/renderer-plugin'
 import { Option, Schema } from 'effect'
 import { Maximize2, PanelTop } from 'lucide-react'
-import { type RefObject, useRef, useState } from 'react'
+import { type RefObject, useMemo, useRef, useState } from 'react'
 import { previewDocument } from './document'
 import { useDarkTheme } from './hooks/use-dark-theme'
 import { useReportedHeight } from './hooks/use-reported-height'
@@ -97,10 +97,13 @@ function InlineFrame({
  */
 export function PreviewCard({ part }: { readonly part: ToolCallPart }): React.JSX.Element | null {
   const [expanded, setExpanded] = useState(false)
-  const preview = previewOf(part)
+  const preview = useMemo(
+    () =>
+      Option.map(previewOf(part), ({ title, html }) => ({ title, srcDoc: previewDocument(html) })),
+    [part]
+  )
   if (Option.isNone(preview)) return null
-  const { title, html } = preview.value
-  const srcDoc = previewDocument(html)
+  const { title, srcDoc } = preview.value
   return (
     <Item variant="outline" size="sm" className="items-center">
       <ItemMedia variant="icon">

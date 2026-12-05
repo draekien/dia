@@ -77,7 +77,8 @@ const HEAD = [
 
 /**
  * The complete, sandbox-safe document for an agent's `html`. Use it as the iframe's `srcDoc` and
- * as the `captureHtml` request's `html`, so the screenshot matches the preview. The document posts
+ * as the `captureHtml` request's `html`, so the screenshot shows the same document as the preview.
+ * Its colours follow `prefers-color-scheme`: dia's theme in the iframe, the OS setting in a capture. The document posts
  * `{ diaPreviewHeight }`, its content height in CSS pixels, to its parent when it loads and
  * whenever that height changes.
  */

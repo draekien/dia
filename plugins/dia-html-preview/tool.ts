@@ -20,7 +20,8 @@ const DESCRIPTION = [
   'The user sees it in the thread, up to 480 px tall with an Expand control.',
   `You get back a PNG screenshot of its top ${SCREENSHOT_MAX_HEIGHT} px at screenshotWidth, its content height, and up to 20 console warnings and errors, so you can check it.`,
   'The page loads nothing from the network: inline every style, script and image (data: URLs).',
-  'In the screenshot, 100vh and window.innerHeight read as 1 px; size content without them.',
+  'Do not size content with 100vh or window.innerHeight: they read as 1 px in the screenshot, and the inline preview grows to its 480 px limit.',
+  "The screenshot uses the operating system's light or dark setting, and the user's preview uses dia's, so their colours can differ.",
   'To revise a preview, call the tool again with the whole fixed document.'
 ].join(' ')
 
