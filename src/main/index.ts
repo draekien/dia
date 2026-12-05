@@ -3,7 +3,7 @@ import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import { HostInit, ShowAgent, WindowAttention } from '@shared/ipc/host-process'
-import { Config, Effect, Layer, Option, References } from 'effect'
+import { Config, Effect, type FileSystem, Layer, Option, References } from 'effect'
 import {
   app,
   BrowserWindow,
@@ -31,6 +31,7 @@ import {
   wireToggleDevTools,
   wireUpdaterCommands
 } from './ipc/window-ipc'
+import { LOCAL_IMAGE_SCHEME, serveLocalImage } from './local-image-protocol'
 import { DEFAULT_LOG_RETENTION, makeLoggerLive, pruneOldLogEntries } from './logger'
 import { makeStartupRecorder } from './services/startup-recorder'
 import { makeUpdaterBridge, type UpdaterSignal } from './services/updater'
@@ -76,7 +77,8 @@ protocol.registerSchemesAsPrivileged([
   {
     scheme: RENDERER_SCHEME,
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true }
-  }
+  },
+  { scheme: LOCAL_IMAGE_SCHEME, privileges: { standard: true, secure: true } }
 ])
 
 const rendererRoot = resolve(import.meta.dirname, '../renderer')
@@ -101,6 +103,9 @@ const allowedOrigins = [
 
 // The window exists before the file logger, so this is swapped for the logger runtime once it starts.
 let runLog = (effect: Effect.Effect<void>): void => void Effect.runFork(effect)
+let runFileRequest = (
+  effect: Effect.Effect<Response, never, FileSystem.FileSystem>
+): Promise<Response> => Effect.runPromise(Effect.provide(effect, NodeFileSystem.layer))
 
 const openExternalUrl = (url: string): void => {
   if (isExternalUrl(url)) {
@@ -190,6 +195,8 @@ app.whenReady().then(async () => {
   if (!hasSingleInstanceLock) return
 
   protocol.handle(RENDERER_SCHEME, serveRenderer)
+  const serveImage = serveLocalImage(allowedOrigins)
+  protocol.handle(LOCAL_IMAGE_SCHEME, (request) => runFileRequest(serveImage(request)))
 
   const mainWindow = createWindow()
 
@@ -213,6 +220,8 @@ app.whenReady().then(async () => {
       Effect.gen(function* () {
         const services = yield* Effect.context<never>()
         runLog = (effect) => void Effect.runForkWith(services)(effect)
+        runFileRequest = (effect) =>
+          Effect.runPromiseWith(services)(Effect.provide(effect, NodeFileSystem.layer))
         const startupRecorder = yield* makeStartupRecorder({
           send: (channel, ...args) => {
             if (!mainWindow.isDestroyed()) mainWindow.webContents.send(channel, ...args)
