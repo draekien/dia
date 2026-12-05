@@ -48,37 +48,37 @@ const SNAPSHOT_IDENTITY = {
 
 const SNAPSHOT_INDEX_CONFIG = ['-c', 'core.splitIndex=false', '-c', 'core.fsmonitor=false']
 
-const statusOf = (letter: string): GitFileChange['status'] => {
+const statusOf = (rawRecord: string): GitFileChange['status'] => {
+  const letter = rawRecord.split(' ').at(-1)
   if (letter === 'A') return 'added'
   if (letter === 'D') return 'deleted'
   return 'modified'
 }
 
-const parseNameStatus = (output: string): ReadonlyMap<string, GitFileChange['status']> => {
+const parseRawNumstat = (output: string): ReadonlyArray<GitFileChange> => {
   const items = splitNul(output)
   const statuses = new Map<string, GitFileChange['status']>()
-  for (let index = 0; index + 1 < items.length; index += 2) {
-    statuses.set(items[index + 1] ?? '', statusOf(items[index] ?? ''))
-  }
-  return statuses
-}
-
-const parseNumstat = (
-  output: string,
-  statuses: ReadonlyMap<string, GitFileChange['status']>
-): ReadonlyArray<GitFileChange> =>
-  splitNul(output).map((line) => {
-    const [added = '', deleted = '', ...rest] = line.split('\t')
+  const files: Array<GitFileChange> = []
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index] ?? ''
+    if (item.startsWith(':')) {
+      index++
+      statuses.set(items[index] ?? '', statusOf(item))
+      continue
+    }
+    const [added = '', deleted = '', ...rest] = item.split('	')
     const binary = added === '-'
-    const path = rest.join('\t')
-    return {
+    const path = rest.join('	')
+    files.push({
       path,
       status: statuses.get(path) ?? 'modified',
       added: binary ? 0 : Number(added),
       deleted: binary ? 0 : Number(deleted),
       binary
-    }
-  })
+    })
+  }
+  return files
+}
 
 const subcommand = (args: ReadonlyArray<string>): string | undefined => {
   let index = 0
@@ -357,11 +357,8 @@ export const makeGit = Effect.gen(function* () {
         )
       ),
     changedFiles: (cwd, from, to) =>
-      Effect.zipWith(
-        runOk(cwd, ['diff', '--numstat', '-z', '--no-renames', from, to]),
-        runOk(cwd, ['diff', '--name-status', '-z', '--no-renames', from, to]),
-        (numstat, nameStatus) => parseNumstat(numstat, parseNameStatus(nameStatus)),
-        { concurrent: true }
+      runOk(cwd, ['diff', '--raw', '--numstat', '-z', '--no-renames', from, to]).pipe(
+        Effect.map(parseRawNumstat)
       ),
     revert: Effect.fnUntraced(function* (cwd, commits, { message, author }) {
       const args = ['revert', '--no-commit', ...commits]

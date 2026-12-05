@@ -51,7 +51,7 @@ interface Git {
 }
 ```
 
-`GitFileChange` (in `git-seam.ts`): `GitFileChange = Schema.Struct({ path, status: Literals(['added', 'modified', 'deleted']), added: Int, deleted: Int, binary: Boolean })` — line counts are 0 when `binary`. `changedFiles` runs `git diff --numstat -z --no-renames` and `git diff --name-status -z --no-renames` concurrently and joins them by path; status `A` is `added`, `D` is `deleted`, every other letter is `modified`.
+`GitFileChange` (in `git-seam.ts`): `GitFileChange = Schema.Struct({ path, status: Literals(['added', 'modified', 'deleted']), added: Int, deleted: Int, binary: Boolean })` — line counts are 0 when `binary`. `changedFiles` runs one `git diff --raw --numstat -z --no-renames` and takes each path's status letter from its raw record and its counts from its numstat record; status `A` is `added`, `D` is `deleted`, every other letter is `modified`.
 
 `GIT_MEMBERS` gains the three names. `makeGit`'s `run` takes an optional environment merged over `GIT_TERMINAL_PROMPT=0`; `snapshot` passes `GIT_INDEX_FILE` inside a `FileSystem.makeTempDirectoryScoped` directory and `-c core.splitIndex=false`. `makeGit` then requires `FileSystem` and `Path` besides `ChildProcessSpawner`; every caller provides `NodeServices.layer` or both services. `docs/designs/dia-git.md` is updated to match.
 

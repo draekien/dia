@@ -193,6 +193,12 @@ function Patch({
     [runId, comparison, path]
   )
   const result = useAtomValue(diffAtom)
+  const patch = AsyncResult.isSuccess(result) ? result.value : undefined
+  const { lines, digits } = useMemo(() => {
+    const lines = patch === undefined ? [] : patchLines(patch)
+    const widest = lines.reduce((max, line) => Math.max(max, line.number ?? 0), 0)
+    return { lines, digits: String(widest).length }
+  }, [patch])
   if (AsyncResult.isInitial(result)) {
     return <Loading>Reading the diff…</Loading>
   }
@@ -203,7 +209,6 @@ function Patch({
       </p>
     )
   }
-  const lines = patchLines(result.value)
   if (lines.length === 0) {
     return (
       <p id={id} className="text-muted-foreground text-xs">
@@ -211,7 +216,6 @@ function Patch({
       </p>
     )
   }
-  const digits = String(Math.max(...lines.map((line) => line.number ?? 0))).length
   return (
     <pre
       id={id}
@@ -474,12 +478,12 @@ function WorkingTreeFiles({
 }): React.JSX.Element {
   const result = useAtomValue(viewAtom)
   const retry = useAtomRefresh(viewAtom)
-  if (AsyncResult.isFailure(result)) return <CouldNotRead onRetry={retry} />
   const changes = AsyncResult.isSuccess(result) ? Option.getOrUndefined(result.value) : undefined
+  if (AsyncResult.isFailure(result) || changes?._tag === 'ViewUnavailable') {
+    return <CouldNotRead onRetry={retry} />
+  }
   if (changes === undefined) return <Loading>Reading the working tree…</Loading>
   switch (changes._tag) {
-    case 'ViewUnavailable':
-      return <CouldNotRead onRetry={retry} />
     case 'NotARepository':
       return <NotARepository />
     case 'NoTurns':
