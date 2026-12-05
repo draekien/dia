@@ -14,6 +14,7 @@ import type { Attachment } from '@shared/domain/attachment'
 import type { ConversationMessage, SessionId } from '@shared/domain/pane'
 import { Array as Arr, Data, Effect, Option, Schema } from 'effect'
 import { flattenToolResultContent } from './reducer'
+import { toolResultImagePaths } from './tool-result-images'
 
 const TextBlock = Schema.Struct({
   type: Schema.Literal('text'),
@@ -210,13 +211,15 @@ const userEvents = (
   const completed = decodedBlocks(envelope.content, decodeToolResultBlock).flatMap((result) => {
     const start = toolCalls.get(result.tool_use_id)
     if (start === undefined) return []
+    const imagePaths = toolResultImagePaths(start.toolName, start.input, result.content)
     return [
       AgentEvents.ToolCallCompleted.make({
         toolCallId: result.tool_use_id,
         toolName: start.toolName,
         input: start.input,
         output: AgentEvents.capToolOutput(flattenToolResultContent(result.content)),
-        isError: result.is_error ?? false
+        isError: result.is_error ?? false,
+        ...(imagePaths.length > 0 ? { imagePaths } : {})
       })
     ]
   })

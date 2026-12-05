@@ -506,6 +506,31 @@ describe('makeSessionEventReducer — tool output capture', () => {
     expect(completion?.output).toBe('first second')
   })
 
+  it('names the image file a Read returned', () => {
+    const [completion] = toolCompletions(
+      run([
+        toolUseStart(0, 'tool-read', 'Read'),
+        inputJsonDelta(0, '{"file_path":"C:/shots/login.png"}'),
+        blockStop(0),
+        userMessage(
+          toolResult('tool-read', {
+            content: [
+              { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } }
+            ]
+          })
+        )
+      ])
+    )
+
+    expect(completion?.imagePaths).toEqual(['C:/shots/login.png'])
+  })
+
+  it('leaves imagePaths out when a result shows no image', () => {
+    const completion = completeCall(toolResult('tool-1', { content: 'hello world' }))
+
+    expect(completion).not.toHaveProperty('imagePaths')
+  })
+
   it('flags a failed or denied result via isError', () => {
     const completion = completeCall(
       toolResult('tool-1', { content: 'permission denied', isError: true })

@@ -298,6 +298,29 @@ describe('RunEventRecorder messages', () => {
     )
   )
 
+  it.effect('keeps the image paths a tool call result showed', () =>
+    run(
+      {},
+      [
+        ToolCallStarted.make({ toolCallId: 'toolu_1', toolName: 'Read' }),
+        ToolCallCompleted.make({
+          toolCallId: 'toolu_1',
+          toolName: 'Read',
+          input: { file_path: 'C:/s/a.png' },
+          output: '[image]',
+          isError: false,
+          imagePaths: ['C:/s/a.png']
+        })
+      ],
+      (store) =>
+        Effect.gen(function* () {
+          const [tool] = yield* itemsOf(store)
+
+          assert.deepStrictEqual(tool._tag === 'ToolCallItem' && tool.imagePaths, ['C:/s/a.png'])
+        })
+    )
+  )
+
   it.effect('gives each sent user message its checkpoint, in send order', () =>
     run(
       {},

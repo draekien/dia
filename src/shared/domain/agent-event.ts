@@ -31,13 +31,14 @@ export const ToolCallStarted = Schema.TaggedStruct('ToolCallStarted', {
 })
 export type ToolCallStarted = typeof ToolCallStarted.Type
 
-/** A tool call finished, with the input it ran with, its output flattened to text, and whether it failed. `parentToolCallId` is the `Agent` tool call whose subagent produced this item; absent for the agent's own items. */
+/** A tool call finished, with the input it ran with, its output flattened to text, and whether it failed. `imagePaths` names the image files its result showed; absent when it showed none. `parentToolCallId` is the `Agent` tool call whose subagent produced this item; absent for the agent's own items. */
 export const ToolCallCompleted = Schema.TaggedStruct('ToolCallCompleted', {
   toolCallId: Schema.String,
   toolName: Schema.String,
   input: JsonRecord,
   output: Schema.String,
   isError: Schema.Boolean,
+  imagePaths: Schema.optional(Schema.Array(Schema.String)),
   parentToolCallId: Schema.optional(Schema.String)
 })
 export type ToolCallCompleted = typeof ToolCallCompleted.Type
@@ -123,7 +124,7 @@ export const ReasoningItem = Schema.TaggedStruct('ReasoningItem', {
 })
 export type ReasoningItem = typeof ReasoningItem.Type
 
-/** A tool call at `position`: `running` until its `ToolCallCompleted`, after which `input`, `output` and `isError` are present. `parentToolCallId` is the `Agent` tool call whose subagent produced this item; absent for the agent's own items. */
+/** A tool call at `position`: `running` until its `ToolCallCompleted`, after which `input`, `output` and `isError` are present, and `imagePaths` when its result showed image files. `parentToolCallId` is the `Agent` tool call whose subagent produced this item; absent for the agent's own items. */
 export const ToolCallItem = Schema.TaggedStruct('ToolCallItem', {
   itemId: Schema.String,
   position: Schema.Int,
@@ -132,6 +133,7 @@ export const ToolCallItem = Schema.TaggedStruct('ToolCallItem', {
   input: Schema.optional(JsonRecord),
   output: Schema.optional(Schema.String),
   isError: Schema.optional(Schema.Boolean),
+  imagePaths: Schema.optional(Schema.Array(Schema.String)),
   parentToolCallId: Schema.optional(Schema.String)
 })
 export type ToolCallItem = typeof ToolCallItem.Type

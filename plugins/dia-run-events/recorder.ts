@@ -492,6 +492,7 @@ const makeRecorder = Effect.gen(function* () {
                 input: message.input,
                 output: capToolOutput(message.output),
                 isError: message.isError,
+                ...(message.imagePaths !== undefined ? { imagePaths: message.imagePaths } : {}),
                 ...parented(parentToolCallId)
               }),
               sourceUuid: message.sourceId
