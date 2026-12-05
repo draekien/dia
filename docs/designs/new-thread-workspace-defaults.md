@@ -76,11 +76,13 @@ export const configuredBase = (settings: WorkspaceSettings, projectId: ProjectId
 
 ### `plugins/dia-chat/hooks/use-workspace-settings.ts` (renderer)
 
-`useWorkspaceSettings(): WorkspaceSettings` reads a module-level `Atom.make(followHost(WORKTREES_PLUGIN, FollowWorkspaceSettings, {}))` with `useAtomValue`, and returns `Option.getOrUndefined(result.value)` when `AsyncResult.isSuccess(result)`, else `DEFAULT_WORKSPACE_SETTINGS` (until the Host answers, and while dia-worktrees is not serving). This is the read pattern of `text-generation-settings.tsx`. dia-worktrees' own settings sections build their atom with `makeWorkspaceSettingsAtom(ctx)` in `settings-page.tsx`, beside `makeWorktreesAtom`.
+`useWorkspaceSettings(): WorkspaceSettings` reads a module-level `Atom.make(followHost(WORKTREES_PLUGIN, FollowWorkspaceSettings, {}))` with `useAtomValue`, and returns `Option.getOrUndefined(result.value)` when `AsyncResult.isSuccess(result)`, else `DEFAULT_WORKSPACE_SETTINGS` (until the Host answers, and while dia-worktrees is not serving). This is the read pattern of `text-generation-settings.tsx`. dia-worktrees' own settings sections live in `new-thread-settings.tsx` (`WorkspaceDefaultsSection`, `ProjectWorkspaceSection`) and build their atom with `makeWorkspaceSettingsAtom(ctx)`. The project base picker reads branches with `hooks/use-branch-list.ts`.
 
-`plugin.json` gains `"exports": ["calls.ts", "workspace-defaults.ts"]`; both files go into `tsconfig.plugin-exports.json` `include` (ADR-0059 and `plugin-exports.test.ts`: an exported module imports only `effect`, `@dia/plugin`, `@dia-plugin/*` and relative files, type imports included, so no atom, `followHost` or `@shared` import lives in one). `calls.ts` imports `ProjectId` from `@dia/plugin`. `DEFAULT_WORKSPACE_SETTINGS` lives in `calls.ts`.
+`plugin.json` gains `"exports": ["calls.ts", "workspace-defaults.ts"]`; both files go into the `include` of `tsconfig.plugin-exports.json` and `tsconfig.web.json` (ADR-0059 and `plugin-exports.test.ts`: an exported module imports only `effect`, `@dia/plugin`, `@dia-plugin/*` and relative files, type imports included, so no atom, `followHost` or `@shared` import lives in one). `calls.ts` imports `ProjectId` from `@dia/plugin`. `DEFAULT_WORKSPACE_SETTINGS` lives in `calls.ts`.
 
 ### `plugins/dia-threads/slots.ts`
+
+`Project` is added to the `@dia/plugin` exports (`src/host/plugin-api.ts`) so the exported `slots.ts` can type the prop.
 
 ```ts
 /** A section of the Settings › Projects › <project> page. */
@@ -94,7 +96,7 @@ export const ProjectSettingsSlot = ListSlot.make<ProjectSettingsSection>('thread
 
 ### `plugins/dia-worktrees/renderer.ts`
 
-Adds `WorkspaceDefaultsSection` to the top of `WorktreesSettings`, and `ProjectWorkspaceSection` to `ProjectSettingsSlot`.
+Renders `WorkspaceDefaultsSection` above `WorktreesSettings` on the Worktrees page, and `ProjectWorkspaceSection` to `ProjectSettingsSlot`.
 
 ### Draft (`src/renderer/src/lib/drafts.ts`)
 
@@ -112,7 +114,7 @@ A draft saved before this change has no `workspace` key and decodes as `DefaultW
 
 ### New-thread page (`dia-chat`)
 
-- `useBranches(directory)` moves from `workspace-menu.tsx` to `plugins/dia-chat/hooks/use-branches.ts` and is called by `NewThreadPage`; `WorkspaceMenu` takes `branches` and `onBranchesChanged` props instead of reading them. The menu's effect that wrote `defaultBase` into the draft is removed.
+- `useBranches(directory | null)` moves from `workspace-menu.tsx` to `plugins/dia-chat/hooks/use-branches.ts` and is called by `NewThreadPage` (null, reading nothing, while the workspace control is not shown); `WorkspaceMenu` takes `branches` and `onBranchesChanged` props instead of reading them. The menu's effect that wrote `defaultBase` into the draft is removed.
 - `worktree = !showsWorkspace ? null : draft.workspace._tag === 'ChosenWorkspace' ? draft.workspace.worktree : defaultWorktree(settings, project.projectId)`, so a non-git project or a session without a `WorktreesKey` provider never gets a worktree whatever the defaults say.
 - `WorkspaceMenu` takes `configuredBase: string | null` (from `configuredBase(settings, projectId)`). Flipping the switch on calls `onWorktreeChange({ base: configuredBase })`; flipping it off calls `onWorktreeChange(null)`.
 - `worktreeBase(worktree, list)` returns `list?.defaultBase ?? null` when `worktree.base` is null; otherwise `worktree.base` when `list` is undefined or lists a branch of that name, else `list.defaultBase`. The label and Send both use it. `sendToProject` resolves once: `sent = worktree === null ? null : { base: worktreeBase(worktree, list) }`, passes `sent` as `CreateTab.worktree`, and saves `ChosenWorkspace.make({ worktree: sent })` in the same `saveDraft` that sets `sentAs`, so the Setup steps condition (`draft.sentAs !== null && worktree !== null`) reads what was sent even if the defaults change afterwards. A Send before the branch list loads passes a configured name unchecked; a project without that branch then fails the create and the page shows its reason, as it does for any create failure.

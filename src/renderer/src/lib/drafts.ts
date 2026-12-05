@@ -21,10 +21,24 @@ export type PluginThreadTarget = typeof PluginThreadTarget.Type
 export const ThreadTarget = Schema.Union([ProjectTarget, PluginThreadTarget])
 export type ThreadTarget = typeof ThreadTarget.Type
 
+/** The draft follows its project's default workspace for new threads. */
+export const DefaultWorkspace = Schema.TaggedStruct('DefaultWorkspace', {})
+export type DefaultWorkspace = typeof DefaultWorkspace.Type
+
+/** The user picked a workspace in this draft: `worktree` is null to work in the project's checkout. */
+export const ChosenWorkspace = Schema.TaggedStruct('ChosenWorkspace', {
+  worktree: Schema.NullOr(WorktreeStart)
+})
+export type ChosenWorkspace = typeof ChosenWorkspace.Type
+
+/** Where a draft's thread works: its project's default, or the user's choice. */
+export const DraftWorkspace = Schema.Union([DefaultWorkspace, ChosenWorkspace])
+export type DraftWorkspace = typeof DraftWorkspace.Type
+
 /**
  * A new thread the user has not sent yet. `target` is null while there is nowhere to start it (no
  * project is registered). `selection` (a model of one adapter), `thinkingLevel` and `permissionMode` are null to use the agent
- * defaults. A draft saved before `selection` existed decodes with `selection` null. `worktree` is null to work in the project's checkout. `text` is the composer text.
+ * defaults. A draft saved before `selection` existed decodes with `selection` null. `workspace` is `DefaultWorkspace` until the user picks one; a draft saved before `workspace` existed decodes with `DefaultWorkspace`. `text` is the composer text.
  * `sentAs` is the pane id of the tab the last Send asked the Host to create, or null before a Send.
  */
 export const Draft = Schema.Struct({
@@ -36,7 +50,9 @@ export const Draft = Schema.Struct({
   ),
   thinkingLevel: Schema.NullOr(ThinkingLevel),
   permissionMode: Schema.NullOr(StartupPermissionMode),
-  worktree: Schema.NullOr(WorktreeStart),
+  workspace: DraftWorkspace.pipe(
+    Schema.withDecodingDefaultType(Effect.succeed(DefaultWorkspace.make({})))
+  ),
   sentAs: Schema.NullOr(Uuid)
 })
 export type Draft = typeof Draft.Type
@@ -56,7 +72,7 @@ export const emptyDraft = (draftId: Uuid, target: ThreadTarget | null): Draft =>
   selection: null,
   thinkingLevel: null,
   permissionMode: null,
-  worktree: null,
+  workspace: DefaultWorkspace.make({}),
   sentAs: null
 })
 

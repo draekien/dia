@@ -24,33 +24,34 @@ import {
   type Branch,
   type BranchList,
   type CheckoutHead,
-  ReadBranches,
   SwitchBranch
 } from '@dia-plugin/dia-git/calls'
 import type { WorktreeStart } from '@shared/domain/project'
-import { Effect, Result } from 'effect'
+import { Effect } from 'effect'
 import { CheckIcon, ChevronDownIcon, GitBranchIcon } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
+import type { Branches } from './hooks/use-branches'
 
 const GIT = 'dia-git'
-
-type Branches =
-  | { readonly _tag: 'Loading' }
-  | { readonly _tag: 'Loaded'; readonly list: BranchList }
-  | { readonly _tag: 'Failed'; readonly reason: string }
 
 /** How the trigger names checkout `head`: its branch, or "detached at" its short commit. */
 export const headLabel = (head: CheckoutHead): string =>
   head._tag === 'OnBranch' ? head.branch : `detached at ${head.commit}`
 
 /**
- * The branch a new worktree starts from: the draft's chosen `worktree.base`, else the repository's
- * default base, else null when neither is known.
+ * The branch a new worktree starts from: `worktree.base` while `list` is unknown or names a branch
+ * of that name, else the repository's default base; the default base when `worktree.base` is null;
+ * null when neither is known.
  */
 export const worktreeBase = (
   worktree: WorktreeStart,
   list: BranchList | undefined
-): string | null => worktree.base ?? list?.defaultBase ?? null
+): string | null => {
+  const named = worktree.base
+  if (named === null) return list?.defaultBase ?? null
+  if (list === undefined || list.branches.some((branch) => branch.name === named)) return named
+  return list.defaultBase
+}
 
 /**
  * The bases the worktree list offers, in order: the default base first, then remote branches, then
@@ -72,16 +73,6 @@ export const uncommittedText = (branch: string | null): string =>
 const failureText = (failure: { readonly reason: string } | { readonly message: string }) =>
   'reason' in failure ? failure.reason : failure.message
 
-const readBranches = (directory: string) =>
-  callHost(GIT, ReadBranches, { directory }).pipe(
-    Effect.mapError(failureText),
-    Effect.tapError((reason) =>
-      Effect.logWarning('Could not read branches', { directory, reason })
-    ),
-    Effect.result,
-    Effect.runPromise
-  )
-
 const switchBranch = (directory: string, branch: Branch) =>
   callHost(GIT, SwitchBranch, { directory, branch }).pipe(
     Effect.mapError((failure) =>
@@ -98,30 +89,6 @@ const workspaceLabel = (worktree: WorktreeStart | null, branches: Branches): str
   if (worktree !== null) return `Worktree from ${worktreeBase(worktree, list) ?? 'HEAD'}`
   if (list !== undefined) return headLabel(list.head)
   return branches._tag === 'Failed' ? 'Checkout' : '…'
-}
-
-const LOADING: Branches = { _tag: 'Loading' }
-
-function useBranches(directory: string) {
-  const [read, setRead] = useState<{ readonly directory: string; readonly branches: Branches }>()
-  useEffect(() => {
-    let current = true
-    void readBranches(directory).then((result) => {
-      if (!current) return
-      setRead({
-        directory,
-        branches: Result.isSuccess(result)
-          ? { _tag: 'Loaded', list: result.success }
-          : { _tag: 'Failed', reason: result.failure }
-      })
-    })
-    return () => {
-      current = false
-    }
-  }, [directory])
-  const branches = read?.directory === directory ? read.branches : LOADING
-  const loaded = (list: BranchList) => setRead({ directory, branches: { _tag: 'Loaded', list } })
-  return [branches, loaded] as const
 }
 
 function BranchItem({
@@ -147,10 +114,16 @@ function BranchItem({
 interface WorkspaceMenuProps {
   /** The project's checkout directory. */
   readonly directory: string
-  /** The draft's worktree choice: null to work in the checkout. */
+  /** The worktree the thread will start with: null to work in the checkout. */
   readonly worktree: WorktreeStart | null
   /** Called with the new worktree choice when the user flips the switch or picks a base. */
   readonly onWorktreeChange: (worktree: WorktreeStart | null) => void
+  /** The checkout's branches, from `useBranches(directory)`. */
+  readonly branches: Branches
+  /** Called with the branch list a branch switch returned. */
+  readonly onBranchesChanged: (list: BranchList) => void
+  /** The base the project's settings name for a new worktree, or null for the repository default. */
+  readonly configuredBase: string | null
   /** The name of a thread working in this checkout now, which a branch switch would disturb. */
   readonly busyThread: string | null
 }
@@ -160,14 +133,17 @@ interface WorkspaceMenuProps {
  * switch off, the trigger names the checkout's branch and picking a branch switches the checkout
  * (asking first when `busyThread` is working there; refusing over uncommitted changes). With it
  * on, the trigger names the base branch the new worktree starts from, and picking one sets it.
+ * Turning the switch on starts from `configuredBase`.
  */
 export function WorkspaceMenu({
   directory,
   worktree,
   onWorktreeChange,
+  branches,
+  onBranchesChanged,
+  configuredBase,
   busyThread
 }: WorkspaceMenuProps) {
-  const [branches, setLoaded] = useBranches(directory)
   const [open, setOpen] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
   const [guarded, setGuarded] = useState<Branch | null>(null)
@@ -185,7 +161,7 @@ export function WorkspaceMenu({
             setOpen(true)
           },
           onSuccess: (next) => {
-            setLoaded(next)
+            onBranchesChanged(next)
             setOpen(false)
           }
         })
@@ -205,12 +181,6 @@ export function WorkspaceMenu({
     }
     switchTo(branch)
   }
-
-  const defaultBase = list?.defaultBase ?? null
-  useEffect(() => {
-    if (worktree?.base !== null || defaultBase === null) return
-    onWorktreeChange({ base: defaultBase })
-  }, [worktree?.base, defaultBase, onWorktreeChange])
 
   const pickBase = (branch: Branch) => {
     onWorktreeChange({ base: branch.name })
@@ -257,7 +227,7 @@ export function WorkspaceMenu({
               checked={worktree !== null}
               onCheckedChange={(checked) => {
                 setRefusal(null)
-                onWorktreeChange(checked ? { base: null } : null)
+                onWorktreeChange(checked ? { base: configuredBase } : null)
               }}
             />
           </div>
