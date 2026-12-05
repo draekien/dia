@@ -145,6 +145,7 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
     ])
   })
 
+  let projectsFolder = Option.none<string>()
   const settings = Layer.succeed(SettingsStore, {
     getAdapterPreferences: () => Effect.succeed({ adapters: {}, defaults: {} }),
     setAdapterPreferences: () => Effect.void,
@@ -164,6 +165,15 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
     setUsageLimitResume: (mode) =>
       Effect.sync(() => {
         calls.push(`settings.setUsageLimitResume:${mode}`)
+      }),
+    getProjectsFolder: () => Effect.sync(() => projectsFolder),
+    setProjectsFolder: (folder) =>
+      Effect.sync(() => {
+        projectsFolder = Option.some(folder)
+      }),
+    clearProjectsFolder: () =>
+      Effect.sync(() => {
+        projectsFolder = Option.none()
       }),
     getPluginOverrides: () => Effect.succeed({}),
     setPluginOverride: () => Effect.void,
@@ -646,6 +656,41 @@ describe('Dia RPC handlers', () => {
 
       assert.strictEqual(mode, 'steer')
       assert.deepStrictEqual(harness.calls, ['setSendMode:queue'])
+    })
+  )
+
+  it.effect('reports no projects folder when none is stored', () =>
+    Effect.gen(function* () {
+      const folder = yield* withHandlers(makeHarness(), (handlers) => handlers.GetProjectsFolder())
+
+      assert.strictEqual(folder, null)
+    })
+  )
+
+  it.effect('reports the projects folder a SetProjectsFolder stored', () =>
+    Effect.gen(function* () {
+      const folder = yield* withHandlers(makeHarness(), (handlers) =>
+        handlers
+          .SetProjectsFolder({ folder: 'F:/Dev' })
+          .pipe(Effect.andThen(handlers.GetProjectsFolder()))
+      )
+
+      assert.strictEqual(folder, 'F:/Dev')
+    })
+  )
+
+  it.effect('reports no projects folder after ClearProjectsFolder', () =>
+    Effect.gen(function* () {
+      const folder = yield* withHandlers(makeHarness(), (handlers) =>
+        handlers
+          .SetProjectsFolder({ folder: 'F:/Dev' })
+          .pipe(
+            Effect.andThen(handlers.ClearProjectsFolder()),
+            Effect.andThen(handlers.GetProjectsFolder())
+          )
+      )
+
+      assert.strictEqual(folder, null)
     })
   )
 
