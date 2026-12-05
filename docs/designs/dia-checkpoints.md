@@ -51,7 +51,7 @@ interface Git {
 }
 ```
 
-`GitFileChange` (in `git-seam.ts`): `GitFileChange = Schema.Struct({ path, added: Int, deleted: Int, binary: Boolean })` — line counts are 0 when `binary`.
+`GitFileChange` (in `git-seam.ts`): `GitFileChange = Schema.Struct({ path, status: Literals(['added', 'modified', 'deleted']), added: Int, deleted: Int, binary: Boolean })` — line counts are 0 when `binary`. `changedFiles` runs `git diff --numstat -z --no-renames` and `git diff --name-status -z --no-renames` concurrently and joins them by path; status `A` is `added`, `D` is `deleted`, every other letter is `modified`.
 
 `GIT_MEMBERS` gains the three names. `makeGit`'s `run` takes an optional environment merged over `GIT_TERMINAL_PROMPT=0`; `snapshot` passes `GIT_INDEX_FILE` inside a `FileSystem.makeTempDirectoryScoped` directory and `-c core.splitIndex=false`. `makeGit` then requires `FileSystem` and `Path` besides `ChildProcessSpawner`; every caller provides `NodeServices.layer` or both services. `docs/designs/dia-git.md` is updated to match.
 
@@ -86,11 +86,11 @@ export const GetFileDiff = Rpc.make('GetFileDiff', { payload: { runId, turn, pat
 - `checkpoints.ts` — `makeCheckpoints(git)` returns the turn record of any run, given its id and directory; owns the ref layout and the file-list cache. `beginTurn(runId, cwd, prompt)`, `endTurn(runId, cwd)` (does nothing when the run has no turn), `turns(runId, cwd)` and `fileDiff(runId, cwd, turn, path)`.
 - `boundaries.ts` — `boundaryOf(event: StoredEvent): Option<Boundary>`, `Boundary = TurnStart { prompt } | TurnEnd`: whether a stored run event starts or ends a turn.
 - `host.ts` — inside `ctx.whenProvided([RunsKey, RunEventsKey, GitKey])`: subscribes, maps each committed event to a boundary, looks up the run's `cwd` with `Runs.list`, calls `beginTurn`/`endTurn`, then publishes the run id to a `PubSub`; the calls read the current services from a `SubscriptionRef` (the `dia-inbox` precedent), so outside that scope `FollowRunChanges` emits `RunTurns` with no turns and `GetFileDiff` fails `ChangesUnavailable`.
-- `changes-panel.tsx`, `renderer.ts` — a `PanelsSlot` entry `Changes` (order 40) for every chat tab: turns newest first, separated by hairlines; each turn header shows `Turn N`, the prompt and, for a finished turn with files, `2 files +14 −3` (`1 file` in the singular; binary files count as files with no lines). File rows show the file name, its folder muted and `+added −deleted` (`Binary`); a row expands to its patch, fetched with `GetFileDiff`, with added and deleted lines coloured and no height cap, because the panel body scrolls. Empty states: `No changes yet`, `Not a git repository`.
+- `changes-panel.tsx`, `renderer.ts` — a `PanelsSlot` entry `Changes` (order 40) for every chat tab; its Each turn view lists turns newest first, spaced apart with no dividers; each turn header shows `Turn N`, the prompt and, for a finished turn with files, `2 files +14 −3` (`1 file` in the singular; binary files count as files with no lines). File rows show the file name, its folder muted and `+added −deleted` (`Binary`); a row expands to its patch, fetched with `GetFileDiff`, with added and deleted lines coloured and no height cap, because the panel body scrolls. Empty states: `No changes yet`, `Not a git repository`.
 
 ## Working-tree views (#140)
 
-Adds three working-tree views to the Changes panel: `Uncommitted`, `All › Since session start` and `All › Branch vs base`. Each view compares a base commit with a fresh snapshot of the run's working tree and lists the changed files, each opening to its patch.
+Adds three working-tree views to the Changes panel: `Since session start` (the default), `Uncommitted` and `Branch vs base`, chosen from one Compare menu beside `Each turn`. Each view compares a base commit with a fresh snapshot of the run's working tree and lists the changed files, each opening to its patch.
 
 Issue: draekien/dia#140, part of #72. Scope: module (`plugins/dia-checkpoints`), plus one new member and one changed return type on the kernel `Git` seam.
 
@@ -154,9 +154,10 @@ export const Comparison = Schema.Union([TurnComparison, ViewComparison])
 /**
  * The files one reading of a working-tree view found changed. `reading` is an opaque identifier:
  * pass it back unchanged in a `ViewComparison`, and do not interpret it. Two reads in different
- * seconds have different readings even when no file changed.
+ * seconds have different readings even when no file changed. `baseBranch` names the branch a
+ * `BranchVsBase` reading compared against, such as `origin/main`; the other views leave it out.
  */
-export const ViewFiles = Schema.TaggedStruct('ViewFiles', { files: Schema.Array(GitFileChange), reading: Reading })
+export const ViewFiles = Schema.TaggedStruct('ViewFiles', { files: Schema.Array(GitFileChange), reading: Reading, baseBranch: Schema.optionalKey(Schema.String) })
 /** `SinceSessionStart` for a run with no turns. */
 export const NoTurns = Schema.TaggedStruct('NoTurns', {})
 /** `BranchVsBase` in a repository with no resolvable `origin/HEAD`, `main` or `master`, or none that shares history with `HEAD`. */
@@ -234,19 +235,20 @@ Before editing it, invoke the `shadcn` and `impeccable` skills, as `src/renderer
 
 ```
 Changes
-[ Turns | Uncommitted | All ]              [↻]        (ToggleGroup, from @dia/renderer-plugin; Refresh button under Uncommitted and All)
-[ Since session start | Branch vs base ]              (second ToggleGroup only under All)
-3 files +40 −7
-  rpc.ts        src/host     +9 −2
-  notes.md                   +31 −0
+[ Since session start ▾ ]                   [↻]   (borderless Select labelled "Compare"; Refresh only for working-tree views)
+3 files changed since the session started +5 −1
+  a.txt                             +2
+  format.ts   src/lib/helpers   new +3
+  util.ts     src/lib       deleted −1
 ```
 
-- The selected view is React state in `ChangesPanel`, `Turns` on mount; the `All` sub-view defaults to `Since session start`.
-- Each `ToggleGroup` is controlled: `value={[selected]}`, each `ToggleGroupItem` has a `value`, and `onValueChange` ignores an empty array, so one item is always selected (Base UI's `value` is an array and pressing the selected item yields `[]`).
-- A working-tree view follows `Atom.make(followHost(PLUGIN, FollowWorkingTreeView, { runId, view }))`, made in `useMemo` keyed on `runId` and the view tag (the `diffAtom` pattern, which passes the module's `PLUGIN` name). `Refresh` (`RefreshCwIcon`, `aria-label="Refresh"`) calls `useAtomRefresh` on that atom (the retry pattern in `plugins/dia-inbox/inbox-page.tsx`), which re-subscribes and takes a new reading.
-- The file list is keyed on `ViewFiles.reading`, and each row requests its patch with `ViewComparison.make({ reading })`. A new reading closes open rows; a row never shows a patch of another reading than its list.
-- `FileRow` and `Patch` take a `comparison: Comparison` instead of `turn: number`; the Turns view passes `TurnComparison.make({ turn })`.
-- Header line: `turnSummary(files)`. States: `No changes yet` (`NoTurns`, or `ViewFiles` with no files), `No base branch`, `No commits yet`, `Not a git repository`, `These changes are not available` (`ViewUnavailable`), `Reading the working tree…` while the first result is pending.
+- The menu offers `Since session start`, `Uncommitted`, `Branch vs base` and `Each turn`, in that order. The choice is kept per run in `chosenViews`, an `Atom.family` keyed on the run id and kept alive, so it survives closing and reopening the panel; a new run starts on `Since session start`.
+- A working-tree view follows `Atom.make(followHost(PLUGIN, FollowWorkingTreeView, { runId, view }))`, made in `useMemo` keyed on `runId` and the view tag (the `diffAtom` pattern, which passes the module's `PLUGIN` name). `Refresh` (`RefreshCwIcon`, tooltip `Read the working tree again`) calls `useAtomRefresh` on that atom (the retry pattern in `plugins/dia-inbox/inbox-page.tsx`), which re-subscribes and takes a new reading; its icon spins while the atom is waiting.
+- Each row requests its patch with `ViewComparison.make({ reading })` from the list's current reading. The set of open paths is state in `FileList` and survives a new reading, so an open patch re-reads instead of closing.
+- `FileRow` and `Patch` take a `comparison: Comparison`; the Each turn view passes `TurnComparison.make({ turn })`.
+- File rows show the name in medium-weight mono, the folder muted, `new` for an added file or `deleted` for a deleted one, then `+n` in `--syntax-addition` and `−n` in `--syntax-deletion` (a zero side is left out; `binary` for a binary file). A patch renders as `.dia-code` rows with new-side line numbers in the gutter and `data-mark` on added and removed lines.
+- Summary line: `fileCount(files)`, then `changed since the session started`, `changed since the last commit` or `changed since branching from <baseBranch>`, then the line totals from `lineTotals(files)`.
+- States, each an `Empty` with a title and a sentence: `No changes since the session started`, `No uncommitted changes` and `No changes against <baseBranch>` for a `ViewFiles` with no files; `No changes yet` (`NoTurns`, or a run with no turns under Each turn); `No commits yet` with a `Show since session start` button; `No base branch` (`dia looked for origin/HEAD, main and master, and found none that shares history with this branch.`); `Not a git repository`; `Could not read the changes` with a `Try again` button that refreshes the atom (`ViewUnavailable`, or a failed Each turn read). `Reading the working tree…` and `Reading turns…` show after 150 ms while the first result is pending.
 
 ### Decisions
 
