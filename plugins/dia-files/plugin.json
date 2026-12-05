@@ -1,0 +1,9 @@
+{
+  "name": "dia-files",
+  "api": "0.0.50",
+  "category": "feature",
+  "host": "host.ts",
+  "renderer": "renderer.ts",
+  "load": "eager",
+  "exports": ["files.ts"]
+}

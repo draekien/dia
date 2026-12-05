@@ -4,6 +4,7 @@ import type { ComponentType } from 'react'
 import type { Line } from './tokens'
 
 export type { Line, Token } from './tokens'
+export { splitLines } from './tokens'
 
 /**
  * How a line of a code block is drawn: with the highlight background (`highlighted`), or with the
