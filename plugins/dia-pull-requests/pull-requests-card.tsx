@@ -56,8 +56,9 @@ function Row({
 
 /**
  * The `Pull requests` rail card body for the tab showing run `runId`: one row per linked pull
- * request; renders nothing while none is linked. Clicking a row shows it in the `Pull request` right panel, the list entry `panel` names; Ctrl+click (⌘+click on
- * macOS) or a middle click opens it in the browser instead.
+ * request; renders nothing while none is linked. Clicking a row shows it in the `Pull request`
+ * right panel, the list entry `panel` names; Ctrl+click (⌘+click on macOS) or a middle click
+ * opens it in the browser instead.
  */
 export function PullRequestsCard({
   runId,
