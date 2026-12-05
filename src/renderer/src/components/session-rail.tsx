@@ -18,6 +18,7 @@ import { PluginBoundary } from './plugin-boundary'
 import { PluginFailed } from './plugin-failed'
 import { Button } from './ui/button'
 import { Checkbox } from './ui/checkbox'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from './ui/empty'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 const TOGGLE_RAIL = 'Mod+Shift+B'
@@ -122,6 +123,20 @@ function RailCardFrame({
   )
 }
 
+function NothingToShow(): React.JSX.Element {
+  return (
+    <Empty
+      role="status"
+      className="pointer-events-auto flex-none rounded-lg border bg-card p-4 [[data-session-rail]:has([data-rail-card-body]:not(:empty))_&]:hidden"
+    >
+      <EmptyHeader>
+        <EmptyTitle>Nothing to show yet</EmptyTitle>
+        <EmptyDescription>Cards appear here as the agent works.</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  )
+}
+
 function AllCardsHidden(): React.JSX.Element {
   return (
     <section className="pointer-events-auto flex items-center justify-between gap-2 rounded-lg border border-border bg-card py-2 pr-2 pl-3 text-xs text-ink-muted">
@@ -136,7 +151,8 @@ function AllCardsHidden(): React.JSX.Element {
 /**
  * The session rail for `paneId`: `cards`, in the order given, stacked at the top
  * right of the nearest positioned ancestor, over whatever is beneath them. A card whose body renders
- * nothing is hidden until the body has content. Renders nothing while
+ * nothing is hidden until the body has content; while no shown card has content, one card reads
+ * `Nothing to show yet`. Renders nothing while
  * the rail is off or the cards do not fit and are not shown temporarily. Render it inside the
  * pane's positioned container and size the transcript column with `useRailLayout`.
  */
@@ -160,7 +176,12 @@ export function SessionRail({
       {visible.length === 0 ? (
         <AllCardsHidden />
       ) : (
-        visible.map((card) => <RailCardFrame key={railCardKey(card)} card={card} paneId={paneId} />)
+        <>
+          {visible.map((card) => (
+            <RailCardFrame key={railCardKey(card)} card={card} paneId={paneId} />
+          ))}
+          <NothingToShow />
+        </>
       )}
     </aside>
   )

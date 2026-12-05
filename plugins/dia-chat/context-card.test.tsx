@@ -64,8 +64,7 @@ describe('ContextUsageView', () => {
 
   it('renders nothing before the first reading while no compaction has failed', () => {
     show({ reading: null })
-    expect(screen.queryByRole('button', { name: 'Compact conversation' })).toBeNull()
-    expect(screen.queryByText('No usage yet')).toBeNull()
+    expect(document.body.firstElementChild?.childNodes).toHaveLength(0)
   })
 
   it('shows Compact and the failure before the first reading once a compaction has failed', () => {
