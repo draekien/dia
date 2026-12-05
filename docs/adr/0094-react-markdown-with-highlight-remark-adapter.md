@@ -1,5 +1,5 @@
 ---
-status: "accepted"
+status: "accepted, amended by ADR-0095"
 date: 2026-12-05
 decision-makers: William Pei
 ---
@@ -71,4 +71,4 @@ Chosen option: "react-markdown with `@tanstack/highlight/remark`", because it is
 
 ## More Information
 
-Design: `docs/designs/react-markdown-renderer.md`. Related: ADR-0093.
+Design: `docs/designs/react-markdown-renderer.md`. Related: ADR-0093. ADR-0095 replaces the highlighter: fences are drawn by `dia-highlight` with Shiki, and the sanitize schema no longer allows `th-*` classes.

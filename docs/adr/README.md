@@ -101,7 +101,8 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0091](0091-remove-org-and-issues-plugins.md) | Remove the org and issues plugins, and build threads next | accepted |
 | [0092](0092-html-capture-in-main-and-content-block-tool-results.md) | Electron main renders agent HTML in a hidden window and returns a screenshot, and a dia tool result is a list of MCP content blocks | accepted |
 | [0093](0093-local-image-protocol.md) | Serve image files from absolute local paths to the renderer through a second privileged scheme, `dia-image:` | accepted |
-| [0094](0094-react-markdown-with-highlight-remark-adapter.md) | Render Markdown with react-markdown, sanitised raw HTML and TanStack Highlight's remark adapter | accepted |
+| [0094](0094-react-markdown-with-highlight-remark-adapter.md) | Render Markdown with react-markdown, sanitised raw HTML and TanStack Highlight's remark adapter | accepted, amended by ADR-0095 |
+| [0095](0095-shiki-stream-highlighting-plugin.md) | Highlight code with Shiki's stream tokenizer in a `dia-highlight` plugin | accepted |
 
 ## Adding a new ADR
 

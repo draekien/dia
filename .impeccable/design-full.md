@@ -160,7 +160,7 @@ The Control Room palette: a cool-neutral ramp (hue 255) with one indigo accent a
 - **Hairline** (`--border`): 1px dividers, field borders and the scrollbar thumb.
 - **Quiet Fill** (`--secondary`): hover fills, the neutral `secondary` button and the code surface.
 
-Charts use `--chart-1` to `--chart-5`, and code highlighting uses the `--syntax-*` set; neither set is used for chrome.
+Charts use `--chart-1` to `--chart-5`, and code highlighting uses Shiki's github-light and github-dark colours with the `--syntax-*` set for plain code text and diff lines; neither set is used for chrome.
 
 ### Named Rules
 **The One Voice Rule.** Amber marks every warning and alert. Red marks every error. Green marks a finished agent. No element uses these colours for decoration or emphasis: diff added and removed lines are neither warnings nor errors, so they do not use them. Amber and red pulse only on the status indicator. The OS-drawn close button's red hover is not dia's and does not follow this rule (ADR-0039).
