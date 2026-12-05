@@ -3,11 +3,15 @@ import type { ComponentType } from 'react'
 
 /**
  * Props of dia's Markdown block. `content` is the raw Markdown, which may be a partially streamed
- * response; `className` is appended to the typeset wrapper for context-specific spacing or colour.
+ * response; `className` is appended to the typeset wrapper for context-specific spacing or colour;
+ * `baseDirectory` is the absolute directory a relative image path in `content` is resolved against,
+ * so `![chart](out/chart.png)` draws `<baseDirectory>/out/chart.png`. Without it only absolute image
+ * paths are drawn.
  */
 export interface MarkdownProps {
   readonly content: string
   readonly className?: string
+  readonly baseDirectory?: string
 }
 
 /**

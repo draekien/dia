@@ -105,6 +105,55 @@ describe('Markdown images', () => {
   })
 })
 
+describe('Markdown local images', () => {
+  const localImageSrc = (content: string, baseDirectory?: string): string | null | undefined => {
+    const { container } = render(<Markdown content={content} baseDirectory={baseDirectory} />)
+    const image = container.querySelector('button img')
+    return image === null ? undefined : image.getAttribute('src')
+  }
+
+  it('draws a relative image path from the base directory', () => {
+    expect(localImageSrc('![chart](out/chart.png)', 'C:/repo')).toBe(
+      'dia-image://file/?path=C%3A%2Frepo%2Fout%2Fchart.png'
+    )
+  })
+
+  it('draws an absolute image path without a base directory', () => {
+    expect(localImageSrc('![chart](D:/shots/chart.png)')).toBe(
+      'dia-image://file/?path=D%3A%2Fshots%2Fchart.png'
+    )
+  })
+
+  it('draws an image path with spaces written in angle brackets', () => {
+    expect(localImageSrc('![chart](<C:/My Files/chart.png>)')).toBe(
+      'dia-image://file/?path=C%3A%2FMy%20Files%2Fchart.png'
+    )
+  })
+
+  it('draws the path of a file URL', () => {
+    expect(localImageSrc('![chart](file:///C:/shots/chart.png)')).toBe(
+      'dia-image://file/?path=C%3A%2Fshots%2Fchart.png'
+    )
+  })
+
+  it('names the image after its alt text', () => {
+    render(<Markdown content="![revenue chart](C:/shots/chart.png)" />)
+
+    expect(screen.getByRole('button', { name: 'Open revenue chart' })).toBeTruthy()
+  })
+
+  it.each([
+    ['a non-image file', '![x](C:/secrets.txt)'],
+    ['a network share', '![x](//host/share/x.png)'],
+    ['a file URL on another host', '![x](file://host/share/x.png)']
+  ])('shows only the alt text for %s', (_kind, content) => {
+    const { container } = render(<Markdown content={content} baseDirectory="C:/repo" />)
+
+    expect(container.querySelector('img, button')).toBeNull()
+    expect(container.textContent).toBe('x')
+  })
+})
+
 describe('Markdown autolinks', () => {
   function links(content: string): Array<[string | null, string | null]> {
     const { container } = render(<Markdown content={content} />)

@@ -1,4 +1,4 @@
-import { Button, cn } from '@dia/renderer-plugin'
+import { Button, cn, isImagePath, LocalImage, resolveLocalPath } from '@dia/renderer-plugin'
 import { createHighlighter } from '@tanstack/highlight/core'
 import { c } from '@tanstack/highlight/languages/c'
 import { cpp } from '@tanstack/highlight/languages/cpp'
@@ -41,7 +41,7 @@ import {
   Markdown as TanStackMarkdown
 } from '@tanstack/markdown/react'
 import { ImageIcon } from 'lucide-react'
-import { memo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 
 const typesetClassName = 'typeset typeset-docs max-w-[75ch]'
 
@@ -137,8 +137,17 @@ function isRemoteImage(url: string): boolean {
   return URL.canParse(url) && ['http:', 'https:'].includes(new URL(url).protocol)
 }
 
-const urlTransform: UrlTransform = (_url, kind, defaultUrl) =>
-  kind === 'image' && !isRemoteImage(defaultUrl) ? null : defaultUrl
+const localImagePath = (directory: string, url: string): string | undefined => {
+  const path = resolveLocalPath(directory, url)
+  return path !== undefined && isImagePath(path) ? path : undefined
+}
+
+const urlTransformFor =
+  (directory: string): UrlTransform =>
+  (url, kind, defaultUrl) => {
+    if (kind !== 'image' || isRemoteImage(defaultUrl)) return defaultUrl
+    return localImagePath(directory, url) ?? null
+  }
 
 function RemoteImage({ src, alt, title }: MarkdownComponentProps<'img'>): React.JSX.Element {
   const [loaded, setLoaded] = useState(false)
@@ -159,26 +168,36 @@ function RemoteImage({ src, alt, title }: MarkdownComponentProps<'img'>): React.
   )
 }
 
+function MarkdownImage(props: MarkdownComponentProps<'img'>): React.JSX.Element {
+  const src = String(props.src ?? '')
+  if (isRemoteImage(src)) return <RemoteImage {...props} />
+  return <LocalImage path={src} alt={props.alt} size="inline" />
+}
+
 const components = {
   a: (props) => <a {...props} target="_blank" rel="noreferrer" />,
-  img: RemoteImage
+  img: MarkdownImage
 } satisfies MarkdownComponents
 
 /**
  * Renders a string of Markdown as dia's standard prose block: the shared
  * `typeset` styling, syntax-highlighted code with line numbers, links
- * opening in a new tab, and remote images that load only after the user clicks
- * them. Pass the raw markdown `content`, which may be a
- * partially streamed response; `className` appends to the typeset wrapper for
- * context-specific spacing or colour.
+ * opening in a new tab, remote images that load only after the user clicks
+ * them, and image files on the user's disk drawn inline. Pass the raw markdown `content`, which
+ * may be a partially streamed response; `className` appends to the typeset wrapper for
+ * context-specific spacing or colour; `baseDirectory` is the directory a relative image path is
+ * resolved against, and without it only absolute image paths are drawn.
  */
 export const Markdown = memo(function Markdown({
   content,
-  className
+  className,
+  baseDirectory = ''
 }: {
   content: string
   className?: string
+  baseDirectory?: string
 }): React.JSX.Element {
+  const urlTransform = useMemo(() => urlTransformFor(baseDirectory), [baseDirectory])
   return (
     <div className={cn(typesetClassName, className)}>
       <TanStackMarkdown
