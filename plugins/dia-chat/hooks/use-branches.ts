@@ -11,9 +11,13 @@ export type Branches =
 
 const LOADING: Branches = { _tag: 'Loading' }
 
+/** The text shown for a dia-git failure: its `reason` when it has one, otherwise its `message`. */
+export const failureText = (failure: { readonly reason: string } | { readonly message: string }) =>
+  'reason' in failure ? failure.reason : failure.message
+
 const readBranches = (directory: string) =>
   callHost('dia-git', ReadBranches, { directory }).pipe(
-    Effect.mapError((failure) => ('reason' in failure ? failure.reason : failure.message)),
+    Effect.mapError(failureText),
     Effect.tapError((reason) =>
       Effect.logWarning('Could not read branches', { directory, reason })
     ),

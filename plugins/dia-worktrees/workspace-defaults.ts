@@ -1,21 +1,17 @@
 import type { ProjectId } from '@dia/plugin'
-import type {
-  NewThreadWorkspace,
-  ProjectWorkspaceOverride,
-  WorkspaceSettings,
-  WorktreeBaseSetting
-} from './calls'
+import type { NewThreadWorkspace, ProjectWorkspaceOverride, WorkspaceSettings } from './calls'
 
 const NO_OVERRIDE: ProjectWorkspaceOverride = { workspace: null, base: null }
 
 const resolved = (
   settings: WorkspaceSettings,
   projectId: ProjectId
-): { readonly workspace: NewThreadWorkspace; readonly base: WorktreeBaseSetting } => {
+): { readonly workspace: NewThreadWorkspace; readonly base: string | null } => {
   const override = settings.projects[projectId] ?? NO_OVERRIDE
+  const base = override.base ?? settings.defaults.base
   return {
     workspace: override.workspace ?? settings.defaults.workspace,
-    base: override.base ?? settings.defaults.base
+    base: base._tag === 'NamedBase' ? base.name : null
   }
 }
 
@@ -23,13 +19,8 @@ const resolved = (
  * The branch name a new worktree in project `projectId` starts from by `settings`, or null for the
  * repository default. Each field of the project's override, when set, replaces dia's default.
  */
-export const configuredBase = (
-  settings: WorkspaceSettings,
-  projectId: ProjectId
-): string | null => {
-  const { base } = resolved(settings, projectId)
-  return base._tag === 'NamedBase' ? base.name : null
-}
+export const configuredBase = (settings: WorkspaceSettings, projectId: ProjectId): string | null =>
+  resolved(settings, projectId).base
 
 /**
  * The worktree a new thread in project `projectId` starts with by `settings`, or null to work in the
@@ -39,7 +30,7 @@ export const configuredBase = (
 export const defaultWorktree = (
   settings: WorkspaceSettings,
   projectId: ProjectId
-): { readonly base: string | null } | null =>
-  resolved(settings, projectId).workspace === 'Worktree'
-    ? { base: configuredBase(settings, projectId) }
-    : null
+): { readonly base: string | null } | null => {
+  const { workspace, base } = resolved(settings, projectId)
+  return workspace === 'Worktree' ? { base } : null
+}

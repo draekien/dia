@@ -30,7 +30,7 @@ import type { WorktreeStart } from '@shared/domain/project'
 import { Effect } from 'effect'
 import { CheckIcon, ChevronDownIcon, GitBranchIcon } from 'lucide-react'
 import { useId, useState } from 'react'
-import type { Branches } from './hooks/use-branches'
+import { type Branches, failureText } from './hooks/use-branches'
 
 const GIT = 'dia-git'
 
@@ -69,9 +69,6 @@ export const baseChoices = (list: BranchList): ReadonlyArray<Branch> => {
 /** The sentence shown when the checkout refuses a switch over uncommitted changes on `branch`. */
 export const uncommittedText = (branch: string | null): string =>
   `${branch ?? 'The checkout'} has uncommitted changes. Commit or stash them first, or turn on Worktree.`
-
-const failureText = (failure: { readonly reason: string } | { readonly message: string }) =>
-  'reason' in failure ? failure.reason : failure.message
 
 const switchBranch = (directory: string, branch: Branch) =>
   callHost(GIT, SwitchBranch, { directory, branch }).pipe(

@@ -48,7 +48,6 @@ export {
   ChosenWorkspace,
   DefaultWorkspace,
   type Draft,
-  DraftWorkspace,
   emptyDraft,
   PluginThreadTarget,
   ProjectTarget,
