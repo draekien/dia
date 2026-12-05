@@ -1,14 +1,13 @@
 import type { LineMark } from '@dia-plugin/dia-highlight/highlight'
 
-const MARKERS: ReadonlyArray<readonly [string, LineMark]> = ['++', '--'].flatMap((change) => {
-  const mark: LineMark = change === '++' ? 'added' : 'removed'
-  const notation = `[!code ${change}]`
-  return [
-    [`// ${notation}`, mark],
-    [`# ${notation}`, mark],
-    [`<!-- ${notation} -->`, mark]
-  ] as const
-})
+const MARKERS: ReadonlyArray<readonly [string, LineMark]> = [
+  ['// [!code ++]', 'added'],
+  ['# [!code ++]', 'added'],
+  ['<!-- [!code ++] -->', 'added'],
+  ['// [!code --]', 'removed'],
+  ['# [!code --]', 'removed'],
+  ['<!-- [!code --] -->', 'removed']
+]
 
 const withoutTrailingMarker = (
   line: string

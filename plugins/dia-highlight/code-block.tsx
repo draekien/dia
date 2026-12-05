@@ -2,24 +2,8 @@ import { Effect } from 'effect'
 import { type ComponentType, Fragment, useEffect, useRef, useState } from 'react'
 import type { CodeBlockProps } from './highlight'
 import { HighlightedLine } from './highlighted-line'
-import { type Line, LineTokenizer, type Tokenized } from './line-tokenizer'
+import { EMPTY_TOKENIZED, LineTokenizer, linesToDraw, type Tokenized } from './line-tokenizer'
 import type { ShikiHighlighter } from './shiki-highlighter'
-
-const NOTHING: Tokenized = { covered: '', language: undefined, lines: [], tail: [] }
-
-const plainLine = (text: string): Line => (text === '' ? [] : [{ content: text, style: {} }])
-
-const linesToDraw = (
-  code: string,
-  language: string | undefined,
-  held: Tokenized
-): ReadonlyArray<Line> => {
-  const usable = held.language === language && code.startsWith(held.covered)
-  const base = usable ? held : NOTHING
-  const [first = '', ...rest] = code.slice(base.covered.length).split('\n')
-  const tail = first === '' ? base.tail : [...base.tail, ...plainLine(first)]
-  return [...base.lines, tail, ...rest.map(plainLine)]
-}
 
 function ShikiCodeBlock({
   highlighter,
@@ -28,7 +12,7 @@ function ShikiCodeBlock({
   marks
 }: CodeBlockProps & { readonly highlighter: ShikiHighlighter }): React.JSX.Element {
   const tokenizer = useRef<LineTokenizer | null>(null)
-  const [held, setHeld] = useState<Tokenized>(NOTHING)
+  const [held, setHeld] = useState<Tokenized>(EMPTY_TOKENIZED)
 
   useEffect(() => {
     tokenizer.current ??= new LineTokenizer(highlighter)
@@ -44,7 +28,7 @@ function ShikiCodeBlock({
   return (
     <pre className="dia-code" data-language={language}>
       <code>
-        {linesToDraw(code, language, held).map((line, index) => (
+        {linesToDraw(held, code, language).map((line, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: a line is identified by its line number
           <Fragment key={index}>
             {index > 0 && '\n'}

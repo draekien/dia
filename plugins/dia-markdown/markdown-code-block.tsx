@@ -1,5 +1,6 @@
 import { useProvided } from '@dia/renderer-plugin'
 import { HighlightKey } from '@dia-plugin/dia-highlight/highlight'
+import { memo } from 'react'
 import type { ExtraProps } from 'react-markdown'
 import { fenceMarks } from './fence-marks'
 
@@ -27,6 +28,27 @@ const metaOf = (code: HastElement): string | undefined => {
   return typeof meta === 'string' ? meta : undefined
 }
 
+const Fence = memo(function Fence({
+  text,
+  language,
+  meta
+}: {
+  readonly text: string
+  readonly language: string | undefined
+  readonly meta: string | undefined
+}): React.JSX.Element {
+  const highlight = useProvided(HighlightKey)
+  const marked = fenceMarks(text, meta)
+  if (highlight === undefined) {
+    return (
+      <pre data-language={language}>
+        <code>{marked.code}</code>
+      </pre>
+    )
+  }
+  return <highlight.CodeBlock code={marked.code} language={language} marks={marked.marks} />
+})
+
 /**
  * react-markdown's `pre` component: draws a code fence with the `CodeBlock` that `dia-highlight`
  * provides, with the fence's language, its `{2}` line highlights and its `[!code ++]` and
@@ -37,17 +59,9 @@ export function MarkdownCodeBlock({
   node,
   ...props
 }: React.ComponentProps<'pre'> & ExtraProps): React.JSX.Element {
-  const highlight = useProvided(HighlightKey)
   const code = codeChild(node)
   if (code === undefined) return <pre {...props} />
-  const language = languageOf(code)
-  const marked = fenceMarks(textOf(code).replace(/\n$/, ''), metaOf(code))
-  if (highlight === undefined) {
-    return (
-      <pre data-language={language}>
-        <code>{marked.code}</code>
-      </pre>
-    )
-  }
-  return <highlight.CodeBlock code={marked.code} language={language} marks={marked.marks} />
+  return (
+    <Fence text={textOf(code).replace(/\n$/, '')} language={languageOf(code)} meta={metaOf(code)} />
+  )
 }

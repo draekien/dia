@@ -18,6 +18,6 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
     yield* Effect.logInfo('Shiki loaded', {
       duration: Duration.format(Duration.millis(finished - started))
     })
-  })
+  }).pipe(Effect.forkScoped, Effect.asVoid)
 
 export default setup

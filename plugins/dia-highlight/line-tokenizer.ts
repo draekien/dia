@@ -30,7 +30,27 @@ export interface Tokenized {
 
 class TokenizeFailed extends Data.TaggedError('TokenizeFailed')<{ readonly cause: unknown }> {}
 
-const EMPTY: Tokenized = { covered: '', language: undefined, lines: [], tail: [] }
+/** A {@link Tokenized} that covers nothing: the state to draw before the first `sync` result. */
+export const EMPTY_TOKENIZED: Tokenized = { covered: '', language: undefined, lines: [], tail: [] }
+
+const plainLine = (text: string): Line => (text === '' ? [] : [{ content: text, style: {} }])
+
+/**
+ * The lines to draw for `code` in `language`, given the latest result `held` of a
+ * {@link LineTokenizer}: its tokenized lines while `code` extends what it covered in the same
+ * language, followed by the rest of `code` as plain text. The last line of the result is the
+ * unfinished one; finished lines keep their identity between calls.
+ */
+export const linesToDraw = (
+  held: Tokenized,
+  code: string,
+  language: string | undefined
+): ReadonlyArray<Line> => {
+  const base = held.language === language && code.startsWith(held.covered) ? held : EMPTY_TOKENIZED
+  const [first = '', ...rest] = code.slice(base.covered.length).split('\n')
+  const tail = first === '' ? base.tail : [...base.tail, ...plainLine(first)]
+  return [...base.lines, tail, ...rest.map(plainLine)]
+}
 
 const tokenOf = (token: ThemedToken): Token => ({
   content: token.content,
@@ -61,7 +81,7 @@ export class LineTokenizer {
   readonly #permit = Semaphore.makeUnsafe(1)
   #stream: ShikiStreamTokenizer | undefined
   #language = PLAIN_TEXT
-  #held: Tokenized = EMPTY
+  #held: Tokenized = EMPTY_TOKENIZED
 
   constructor(highlighter: ShikiHighlighter) {
     this.#highlighter = highlighter
@@ -84,22 +104,19 @@ export class LineTokenizer {
     language: string | undefined
   ) {
     const resolved = yield* this.#highlighter.ensureLanguage(language)
+    const current = this.#stream
     const continues =
-      this.#stream !== undefined &&
-      resolved === this.#language &&
-      code.startsWith(this.#held.covered)
+      current !== undefined && resolved === this.#language && code.startsWith(this.#held.covered)
     if (continues && code.length === this.#held.covered.length) {
       if (this.#held.language !== language) this.#held = { ...this.#held, language }
       return this.#held
     }
     if (!continues && this.#held.covered !== '')
       yield* Effect.logDebug('Restarted a code tokenizer', { language: resolved })
-    const stream = (continues ? this.#stream : undefined) ?? this.#restart(resolved)
-    const before: Tokenized = continues ? this.#held : EMPTY
-    const pending = stream.enqueue(code.slice(before.covered.length))
-    this.#held = { ...before, covered: code, language }
+    const stream = continues ? current : this.#restart(resolved)
+    const before: Tokenized = continues ? this.#held : EMPTY_TOKENIZED
     return yield* Effect.tryPromise({
-      try: () => pending,
+      try: () => stream.enqueue(code.slice(before.covered.length)),
       catch: (cause) => new TokenizeFailed({ cause })
     }).pipe(
       Effect.map((result) => {
@@ -116,7 +133,8 @@ export class LineTokenizer {
           language: resolved,
           cause
         }).pipe(Effect.map(() => this.#discard(language)))
-      )
+      ),
+      Effect.uninterruptible
     )
   })
 
@@ -133,7 +151,7 @@ export class LineTokenizer {
 
   #discard(language: string | undefined): Tokenized {
     this.#stream = undefined
-    this.#held = { ...EMPTY, language }
+    this.#held = { ...EMPTY_TOKENIZED, language }
     return this.#held
   }
 }

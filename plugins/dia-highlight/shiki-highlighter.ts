@@ -27,12 +27,12 @@ const isBundledLanguage = (language: string): language is BundledLanguage =>
 const ensureLanguageIn = (core: HighlighterCore) => {
   const loads = new Map<BundledLanguage, Promise<boolean>>()
   const load = (language: BundledLanguage): Promise<boolean> => {
-    const pending =
-      loads.get(language) ??
-      core.loadLanguage(bundledLanguages[language]).then(
-        () => true,
-        () => false
-      )
+    const loaded = loads.get(language)
+    if (loaded !== undefined) return loaded
+    const pending = core.loadLanguage(bundledLanguages[language]).then(
+      () => true,
+      () => false
+    )
     loads.set(language, pending)
     return pending
   }
