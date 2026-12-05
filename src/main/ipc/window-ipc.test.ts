@@ -67,6 +67,12 @@ describe('wireChooseDirectory', () => {
     expect(electron.dialogOptions.map((options) => options.defaultPath)).toEqual([directory])
   })
 
+  it('opens the folder picker in a start folder written with forward slashes as the platform path', async () => {
+    await choose(CHANNEL.chooseDirectory, directory.replaceAll('\\', '/'))
+
+    expect(electron.dialogOptions.map((options) => options.defaultPath)).toEqual([directory])
+  })
+
   it('opens the folder picker at the OS default when the start folder does not exist', async () => {
     await choose(CHANNEL.chooseDirectory, join(directory, 'missing'))
 

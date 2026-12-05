@@ -29,7 +29,8 @@ export function wireGetHostConnection(connection: Effect.Effect<HostConnection>)
 const existingDirectory = Effect.fn('existingDirectory')(function* (path: string) {
   const fs = yield* FileSystem.FileSystem
   const info = yield* fs.stat(path).pipe(Effect.option)
-  if (Option.isSome(info) && info.value.type === 'Directory') return path
+  if (Option.isSome(info) && info.value.type === 'Directory')
+    return (yield* Path.Path).resolve(path)
   yield* Effect.logWarning(
     'Opened the folder picker at the OS default because its start folder is not a directory',
     { defaultPath: path }
@@ -41,7 +42,7 @@ const existingDirectory = Effect.fn('existingDirectory')(function* (path: string
  * Registers the IPC handlers that open a native directory picker (`chooseDirectory`) or file
  * picker (`chooseFile`) and return the chosen path, or `null` when the user cancels. The renderer
  * passes the path to start in (`null` for the OS default); the directory picker opens at the OS
- * default instead when that path is not an existing directory. Only one picker is open at a
+ * default instead when that path is not an existing directory, and accepts either slash. Only one picker is open at a
  * time; a request while one is open receives that picker's result. Call once during main-process
  * startup with the window that should own the dialog.
  */
@@ -71,7 +72,7 @@ export function wireChooseDirectory(ownerWindow: BrowserWindow): void {
         )
         if (result.canceled || result.filePaths.length === 0) return null
         return Option.getOrNull(Option.fromNullishOr(result.filePaths[0]))
-      }).pipe(Effect.provide(NodeFileSystem.layer))
+      }).pipe(Effect.provide(Layer.merge(NodeFileSystem.layer, NodePath.layer)))
     ).finally(() => {
       pending = null
     })

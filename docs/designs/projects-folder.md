@@ -65,15 +65,15 @@ clearProjectsFolder: () => query((client) => client.ClearProjectsFolder()),
 
 ### Main process: the folder picker's start folder must exist
 
-In `wireChooseDirectory`, `choose` checks `defaultPath` only when `property` is `'openDirectory'`, with `fs.stat(...)` provided by `NodeFileSystem.layer`, as `wireRevealPath` does (`window-ipc.ts:80-96`):
+In `wireChooseDirectory`, `choose` checks `defaultPath` only when `property` is `'openDirectory'`, with `fs.stat(...)` and `Path.resolve`, provided by `NodeFileSystem.layer` and `NodePath.layer`, as `wireRevealPath` does (`window-ipc.ts:80-96`):
 
 | `defaultPath` received by `chooseDirectory` | Dialog `defaultPath` | Log |
 | --- | --- | --- |
 | not a string | `undefined` | none |
-| a string naming an existing directory | that string | none |
+| a string naming an existing directory | that directory as a platform path (`path.resolve`, so `F:/Dev` becomes `F:\Dev` on Windows) | none |
 | a string naming nothing, or naming a file | `undefined` | `logWarning('Opened the folder picker at the OS default because its start folder is not a directory', { defaultPath })` |
 
-`chooseFile` passes `defaultPath` through unchanged, because Electron accepts a file path there. Electron's behaviour for a `defaultPath` that does not exist is not relied on (unverified).
+`chooseFile` passes `defaultPath` through unchanged, because Electron accepts a file path there. The directory is resolved to a platform path because the Windows picker ignores a start folder written with forward slashes and opens at the folder the user last selected (`docs/reasoning/2026-12-06-folder-picker-ignores-forward-slash-start-folder.md`).
 
 ### Renderer: `projectsFolderAtom`
 
