@@ -18,13 +18,17 @@ const remarkPlugins: Options['remarkPlugins'] = [
   [remarkHighlightCodeBlocks, { highlighter, lineNumbers: true }]
 ]
 
+const clobberPrefix = sanitizeSchema.clobberPrefix ?? ''
+
 const rehypePlugins: Options['rehypePlugins'] = [rehypeRaw, [rehypeSanitize, sanitizeSchema]]
 
 function MarkdownLink({
   node: _node,
+  href,
   ...props
 }: React.ComponentProps<'a'> & ExtraProps): React.JSX.Element {
-  return <a {...props} target="_blank" rel="noreferrer" />
+  if (href?.startsWith('#')) return <a {...props} href={`#${clobberPrefix}${href.slice(1)}`} />
+  return <a {...props} href={href} target="_blank" rel="noreferrer" />
 }
 
 const components: Components = { a: MarkdownLink, img: MarkdownImage }

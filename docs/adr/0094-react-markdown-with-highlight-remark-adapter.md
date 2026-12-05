@@ -44,7 +44,7 @@ Chosen option: "react-markdown with `@tanstack/highlight/remark`", because it is
 * Good, because `<details>`, `<kbd>` and similar HTML render in replies and pull request bodies.
 * Good, because remark-gfm links bare URLs, `www.` addresses and email addresses, and the hand-written autolink parser is gone.
 * Bad, because every update still re-parses the whole document, and the unified pipeline costs more per parse than `@tanstack/markdown`. Neither has been measured.
-* Bad, because `rehype-sanitize` prefixes `id` and `name` with `user-content-`, so GFM footnote links may not resolve.
+* Bad, because `rehype-sanitize` prefixes every `id` and `name` with `user-content-`, so `MarkdownLink` adds the same prefix to an in-page `#` link, which it also opens without `target="_blank"`.
 
 ## Pros and Cons of the Options
 

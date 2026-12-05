@@ -3,17 +3,14 @@ interface Block {
   children?: Block[]
 }
 
-function isEmptyPlaceholder(block: Block): boolean {
-  if (block.type === 'heading') return (block.children ?? []).length === 0
-  if (!['blockquote', 'list', 'listItem'].includes(block.type)) return false
-  trimTrailingPlaceholder(block)
-  return (block.children ?? []).length === 0
-}
+const containers = ['blockquote', 'list', 'listItem']
 
 function trimTrailingPlaceholder(parent: Block): void {
-  const children = parent.children
-  const last = children?.at(-1)
-  if (children !== undefined && last !== undefined && isEmptyPlaceholder(last)) children.pop()
+  const last = parent.children?.at(-1)
+  if (last === undefined) return
+  if (containers.includes(last.type)) trimTrailingPlaceholder(last)
+  const canBeEmpty = last.type === 'heading' || containers.includes(last.type)
+  if (canBeEmpty && (last.children ?? []).length === 0) parent.children?.pop()
 }
 
 /**

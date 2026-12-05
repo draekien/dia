@@ -72,6 +72,18 @@ describe('Markdown images', () => {
     expect(image?.getAttribute('alt')).toBe('chart')
   })
 
+  it('asks again before loading a different remote image drawn in the same place', () => {
+    const { container, rerender } = render(
+      <Markdown content="![chart](https://example.com/chart.png)" />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Load image from example.com' }))
+
+    rerender(<Markdown content="![chart](https://other.example/chart.png)" />)
+
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Load image from other.example' })).toBeTruthy()
+  })
+
   it('cancels the enclosing link when the load button inside it is clicked', () => {
     render(
       <Markdown content="[![chart](https://example.com/chart.png)](https://example.com/page)" />
@@ -236,6 +248,30 @@ describe('Markdown autolinks', () => {
 
   it('does not link a scheme with no host, or a URL joined to a preceding word', () => {
     expect(links('https:// and xhttps://example.com')).toEqual([])
+  })
+})
+
+describe('Markdown footnotes', () => {
+  const footnoteContent = 'Claim[^1].\n\n[^1]: Source.'
+
+  it('links a footnote reference to the footnote in the same pane', () => {
+    const { container } = render(<Markdown content={footnoteContent} />)
+
+    const reference = container.querySelector('a[data-footnote-ref]')
+    const target = reference?.getAttribute('href')?.slice(1) ?? ''
+    expect(reference?.hasAttribute('target')).toBe(false)
+    expect(container.querySelector(`[id="${target}"]`)?.textContent).toContain('Source.')
+  })
+
+  it('links a footnote back to its reference in the same pane', () => {
+    const { container } = render(<Markdown content={footnoteContent} />)
+
+    const backReference = container.querySelector('a[data-footnote-backref]')
+    const target = backReference?.getAttribute('href')?.slice(1) ?? ''
+    expect(backReference?.hasAttribute('target')).toBe(false)
+    expect(container.querySelector(`[id="${target}"]`)?.hasAttribute('data-footnote-ref')).toBe(
+      true
+    )
   })
 })
 

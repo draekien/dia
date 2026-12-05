@@ -6,8 +6,9 @@ import type { Options as SanitizeSchema } from 'rehype-sanitize'
 
 type ImageProps = React.ComponentProps<'img'> & ExtraProps
 
-function isRemoteImage(url: string): boolean {
-  return URL.canParse(url) && ['http:', 'https:'].includes(new URL(url).protocol)
+function remoteHost(url: string): string | undefined {
+  const parsed = URL.parse(url)
+  return parsed !== null && ['http:', 'https:'].includes(parsed.protocol) ? parsed.host : undefined
 }
 
 const percentDecoded = (url: string): string => {
@@ -49,19 +50,16 @@ export const urlTransformFor =
   (directory: string): UrlTransform =>
   (url, key, node) => {
     if (node.tagName !== 'img' || key !== 'src') return defaultUrlTransform(url)
-    if (isRemoteImage(url)) return url
+    if (remoteHost(url) !== undefined) return url
     return localImagePath(directory, url) ?? null
   }
 
 function RemoteImage({
   src,
+  host,
   alt,
   title
-}: {
-  src: string
-  alt?: string
-  title?: string
-}): React.JSX.Element {
+}: Pick<ImageProps, 'alt' | 'title'> & { src: string; host: string }): React.JSX.Element {
   const [loaded, setLoaded] = useState(false)
   if (loaded) return <img src={src} alt={alt} title={title} />
   return (
@@ -75,7 +73,7 @@ function RemoteImage({
       }}
     >
       <ImageIcon data-icon="inline-start" />
-      Load image from {new URL(src).host}
+      Load image from {host}
     </Button>
   )
 }
@@ -87,6 +85,8 @@ function RemoteImage({
  */
 export function MarkdownImage({ src, alt, title }: ImageProps): React.JSX.Element {
   if (typeof src !== 'string' || src === '') return <>{alt}</>
-  if (isRemoteImage(src)) return <RemoteImage src={src} alt={alt} title={title} />
+  const host = remoteHost(src)
+  if (host !== undefined)
+    return <RemoteImage key={src} src={src} host={host} alt={alt} title={title} />
   return <LocalImage key={src} path={src} alt={alt} size="inline" />
 }

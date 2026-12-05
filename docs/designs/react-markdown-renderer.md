@@ -117,7 +117,7 @@ No logging: these are pure synchronous render functions. CLAUDE.md's logging rul
 
 ## Known limits
 
-- `clobberPrefix`: sanitize prefixes `id`/`name` with `user-content-`; GFM footnote links may not resolve. Footnotes did not work under TanStack Markdown either.
+- `clobberPrefix`: sanitize prefixes `id`/`name` with `user-content-`. `MarkdownLink` renders an in-page `#` link with the same prefix and no `target`, so GFM footnote links resolve (found in `/code-review`).
 - Every update re-parses the whole document (same as today). Not measured.
 
 ## Refinement Record
