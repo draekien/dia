@@ -342,7 +342,7 @@
 
 .dia-code[data-nowrap] [data-line] {
   display: block;
-  padding-left: calc(var(--line-digits, 2) * 1ch + 1.75rem);
+  padding-left: calc(var(--line-digits, 2) * 1ch + 2.5rem);
   white-space: pre;
   overflow-wrap: normal;
   width: max-content;
@@ -350,7 +350,7 @@
 }
 
 .dia-code[data-nowrap] [data-line]::before {
-  width: calc(var(--line-digits, 2) * 1ch + 0.75rem);
+  width: calc(var(--line-digits, 2) * 1ch + 1.5rem);
 }
 
 .dia-code [data-mark='highlighted'] {
