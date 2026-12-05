@@ -106,19 +106,21 @@ readonly onOpenFile?: (path: string, line: number | undefined) => void
 - `MarkdownLink` (`a`): when `onOpenFile` is set and `fileReferenceOf(data-file-reference, baseDirectory)` returns a reference, it draws a file link. Otherwise it draws the link as today (an `<a>` whose `href` the pipeline kept, opening in a new tab).
 - `MarkdownInlineCode` (`code`, inline only: fences render through `pre`): the same check; a file link wraps the `<code>`, otherwise `<code>` is drawn as today. Known limit: inline code inside a raw-HTML `<a>` has no mdast `link` ancestor, is marked, and draws a nested anchor; react-markdown passes no parent to a component, so this is not detected.
 
-A file link is `<a href="#" data-file-link title="Open <path> in the File panel">children</a>`. `onClick` and `onAuxClick` call `preventDefault`; `onClick` calls `onOpenFile(path, line)`. It keeps the typeset link styling; the inline code inside it keeps its code styling. Before adding any CSS for `a > code` (hover, `focus-visible`, link colour on code), run the `impeccable` skill and record the result in `.impeccable/design-full.md`.
+A file link is `<button type="button" data-file-link title="Open <path> in the File panel">children</button>`, because Biome's `lint/a11y/useValidAnchor` refuses an `<a href="#">` with a click handler. `onClick` calls `onOpenFile(path, line)`. `src/renderer/src/index.css` styles `.typeset button[data-file-link]` as a typeset link (inherited colour, weight 500, an underline at 30% of the text colour that turns solid on hover, a `focus-visible` ring); the inline code inside it keeps its code styling. `.impeccable/design-full.md` records this under Messages.
 
 No new logging: the click handler delegates to `openFile`, which logs (`plugins/dia-files/renderer.ts:20`).
 
 ### `dia-chat`
 
-`pane-id.ts` exports, with JSDoc, `PaneIdContext = createContext<PaneId | undefined>(undefined)`. `PaneChat` (`pane.tsx:487`) wraps its tree in it, and `SubagentsPanel` (`subagents-panel.tsx:176`) wraps its detail in it. The archived transcript provides none. `PaneIdContext` is a sibling of `PaneDirectoryContext`; merging the two is rejected to keep the change surgical.
+`pane-id.ts` exports, with JSDoc, `PaneIdContext = createContext<PaneId | undefined>(undefined)`. `Pane` (`pane.tsx`) wraps its `<PaneChat>` element in it, and `SubagentsPanel` (`subagents-panel.tsx:176`) wraps its detail in it. The archived transcript provides none. `PaneIdContext` is a sibling of `PaneDirectoryContext`; merging the two is rejected to keep the change surgical.
 
 `markdown.tsx` reads `PaneIdContext` and `useProvided(FilesKey)` (imported from `@dia-plugin/dia-files/files`). When both are defined it passes `onOpenFile = (path, line) => files.openFile(paneId, path, line)`, memoised on both, to the provided Markdown component.
 
 `PROTOCOL_VERSION` and `PLUGIN_API_VERSION` are unchanged. `PLUGIN_API_VERSION` versions the plugin context (`src/shared/plugin/manifest.ts:15-22`); `MarkdownProps` is a module dia-markdown exports, and no `@dia/renderer-plugin` export changes. Commit `ad1e31ed`, which added `baseDirectory`, bumped it for its new `src/renderer/src/plugin-api.ts` exports (`resolveLocalPath`, `LocalImage`).
 
 Link destinations skip `isFilePathCode`: any destination that resolves to a local path opens the File panel, and a directory or a missing file shows the File panel's own message (`[x](docs)` shows "docs is not a file"). User-authored messages render through the same `Markdown` (`pane.tsx:161-166`), so a path the user wrote is a file link too; this is intended.
+
+`file-references.ts` and `remark-file-references.ts` import `@dia/renderer-plugin`, so `tsconfig.node.json` excludes them and `tsconfig.web.json` includes them, as for `sanitize-schema.ts`.
 
 ## Tests
 
@@ -166,3 +168,8 @@ Link destinations skip `isFilePathCode`: any destination that resolves to a loca
 | 8 S6 proof scope | minor | Applied |
 
 Round budget (medium, 3) spent. No escalated findings.
+
+## Changes during implementation
+
+- A file link is a `<button>`, not an `<a href="#">`: Biome's `lint/a11y/useValidAnchor` refuses an anchor whose `href` is `#` with a click handler.
+- `PaneIdContext` wraps the `<PaneChat>` element in `Pane` rather than the tree inside `PaneChat`; both give every transcript in the pane the id, and wrapping the element re-indents one element instead of about 300 lines.
