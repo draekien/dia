@@ -1,6 +1,7 @@
 import { memo } from 'react'
-import type { LineMark } from './highlight'
-import type { Line } from './line-tokenizer'
+import { plainLine } from './drawn-lines'
+import type { CodeLineProps, LineMark } from './highlight'
+import type { Line } from './tokens'
 
 /**
  * Draws one line of code: a `data-line` span numbered `number` for the CSS gutter, marked with
@@ -26,4 +27,16 @@ export const HighlightedLine = memo(function HighlightedLine({
       ))}
     </span>
   )
+})
+
+/**
+ * Draws one line of a `HighlightDocument` with {@link HighlightedLine}: its tokens, or its text as one
+ * plain token while it has none. Pass the same `line` object while the line is unchanged.
+ */
+export const CodeLine = memo(function CodeLine({
+  line,
+  number,
+  mark
+}: CodeLineProps): React.JSX.Element {
+  return <HighlightedLine line={line.tokens ?? plainLine(line.text)} number={number} mark={mark} />
 })

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { codeBlockFor } from '@dia-plugin/dia-highlight/code-block'
 import { HighlightKey } from '@dia-plugin/dia-highlight/highlight'
-import { createShikiHighlighter } from '@dia-plugin/dia-highlight/shiki-highlighter'
+import { makeInProcessTokenizerClient } from '@dia-plugin/dia-highlight/in-process-client'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { Effect } from 'effect'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { Effect, Exit, Scope } from 'effect'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Markdown } from './markdown-view'
 
 const provided = vi.hoisted(() => ({ highlight: undefined as unknown }))
@@ -14,8 +14,16 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => ({
   useProvided: (key: unknown) => (key === HighlightKey ? provided.highlight : undefined)
 }))
 
+const clientScope = Effect.runSync(Scope.make())
+
+afterAll(() => Effect.runPromise(Scope.close(clientScope, Exit.void)))
+
 beforeAll(async () => {
-  provided.highlight = { CodeBlock: codeBlockFor(await Effect.runPromise(createShikiHighlighter)) }
+  provided.highlight = {
+    CodeBlock: codeBlockFor(
+      await Effect.runPromise(makeInProcessTokenizerClient.pipe(Scope.provide(clientScope)))
+    )
+  }
 })
 
 afterEach(cleanup)

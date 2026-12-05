@@ -1,15 +1,21 @@
 // @vitest-environment jsdom
 import { cleanup, render, waitFor } from '@testing-library/react'
-import { Effect } from 'effect'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { Effect, Exit, Scope } from 'effect'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { codeBlockFor } from './code-block'
 import type { CodeBlockProps } from './highlight'
-import { createShikiHighlighter } from './shiki-highlighter'
+import { makeInProcessTokenizerClient } from './in-process-client'
 
 let CodeBlock: React.ComponentType<CodeBlockProps>
 
+const clientScope = Effect.runSync(Scope.make())
+
+afterAll(() => Effect.runPromise(Scope.close(clientScope, Exit.void)))
+
 beforeAll(async () => {
-  CodeBlock = codeBlockFor(await Effect.runPromise(createShikiHighlighter))
+  CodeBlock = codeBlockFor(
+    await Effect.runPromise(makeInProcessTokenizerClient.pipe(Scope.provide(clientScope)))
+  )
 })
 
 afterEach(cleanup)
@@ -74,5 +80,42 @@ describe('CodeBlock', () => {
 
     await keywordToken(container, 'return')
     expect(container.querySelector('code')?.textContent).toBe('const a = 1\nreturn a')
+  })
+
+  it('keeps the element of a finished line while more code streams in', async () => {
+    const { container, rerender } = render(<CodeBlock code={'const a = 1\nlet'} language="ts" />)
+    await keywordToken(container, 'const')
+    const firstLine = container.querySelector('[data-line="1"]')
+
+    rerender(<CodeBlock code={'const a = 1\nlet b = 2\nreturn b'} language="ts" />)
+    await keywordToken(container, 'return')
+
+    expect(container.querySelector('[data-line="1"]')).toBe(firstLine)
+  })
+
+  it('highlights the final code when it streams in one character at a time', async () => {
+    const code = 'const a = 1\nlet b = 2\nreturn b'
+    const { container, rerender } = render(<CodeBlock code="" language="ts" />)
+
+    for (let end = 1; end <= code.length; end++)
+      rerender(<CodeBlock code={code.slice(0, end)} language="ts" />)
+
+    await keywordToken(container, 'return')
+    expect(container.querySelector('code')?.textContent).toBe(code)
+  })
+
+  it('draws each line of code with CRLF line endings without the carriage return', async () => {
+    const code = 'const a = 1\r\nlet b = 2\r\nreturn b'
+    const { container, rerender } = render(<CodeBlock code={code.slice(0, 13)} language="ts" />)
+    await keywordToken(container, 'const')
+
+    rerender(<CodeBlock code={code} language="ts" />)
+    await keywordToken(container, 'return')
+
+    expect([...container.querySelectorAll('[data-line]')].map((line) => line.textContent)).toEqual([
+      'const a = 1',
+      'let b = 2',
+      'return b'
+    ])
   })
 })
