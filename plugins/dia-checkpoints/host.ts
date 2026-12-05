@@ -86,12 +86,7 @@ const workingTreeOf = (services: Services, runId: string, view: WorkingTreeView)
       yield* Effect.logWarning('No working-tree view for an unknown run', { runId })
       return VIEW_UNAVAILABLE
     }
-    const changes: WorkingTreeChanges = yield* services.checkpoints.viewFiles(
-      runId,
-      cwd.value,
-      view
-    )
-    return changes
+    return yield* services.checkpoints.viewFiles(runId, cwd.value, view)
   }).pipe(
     Effect.catchTag('GitError', (error): Effect.Effect<WorkingTreeChanges> => {
       if (isNotARepository(error)) return Effect.succeed(NotARepository.make({}))
@@ -107,24 +102,28 @@ const workingTreeOf = (services: Services, runId: string, view: WorkingTreeView)
   )
 
 const followRun = <A>(
-  provided: Option.Option<Services>,
+  services: SubscriptionRef.SubscriptionRef<Option.Option<Services>>,
   recorded: PubSub.PubSub<string>,
   runId: string,
   whenMissing: A,
   read: (services: Services) => Effect.Effect<A>
 ) =>
-  Option.match(provided, {
-    onNone: () => Stream.make(whenMissing),
-    onSome: (services) =>
-      Stream.unwrap(
-        Effect.map(PubSub.subscribe(recorded), (subscription) =>
-          Stream.concat(
-            Stream.make(runId),
-            Stream.fromSubscription(subscription).pipe(Stream.filter((id) => id === runId))
-          )
-        )
-      ).pipe(Stream.mapEffect(() => read(services)))
-  })
+  SubscriptionRef.changes(services).pipe(
+    Stream.switchMap(
+      Option.match({
+        onNone: () => Stream.make(whenMissing),
+        onSome: (current) =>
+          Stream.unwrap(
+            Effect.map(PubSub.subscribe(recorded), (subscription) =>
+              Stream.concat(
+                Stream.make(runId),
+                Stream.fromSubscription(subscription).pipe(Stream.filter((id) => id === runId))
+              )
+            )
+          ).pipe(Stream.mapEffect(() => read(current)))
+      })
+    )
+  )
 
 const fileDiff = (
   provided: Option.Option<Services>,
@@ -167,19 +166,11 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
       })
     )
     yield* ctx.serve(FollowRunChanges, ({ runId }) =>
-      SubscriptionRef.changes(services).pipe(
-        Stream.switchMap((provided) =>
-          followRun(provided, recorded, runId, NO_TURNS, (current) => changesOf(current, runId))
-        )
-      )
+      followRun(services, recorded, runId, NO_TURNS, (current) => changesOf(current, runId))
     )
     yield* ctx.serve(FollowWorkingTreeView, ({ runId, view }) =>
-      SubscriptionRef.changes(services).pipe(
-        Stream.switchMap((provided) =>
-          followRun(provided, recorded, runId, VIEW_UNAVAILABLE, (current) =>
-            workingTreeOf(current, runId, view)
-          )
-        )
+      followRun(services, recorded, runId, VIEW_UNAVAILABLE, (current) =>
+        workingTreeOf(current, runId, view)
       )
     )
     yield* ctx.serve(GetFileDiff, ({ runId, comparison, path }) =>

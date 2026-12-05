@@ -7,7 +7,7 @@ import {
   ToggleGroup,
   ToggleGroupItem
 } from '@dia/renderer-plugin'
-import { useAtomValue } from '@effect/atom-react'
+import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { Option } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { ChevronRightIcon, RefreshCwIcon } from 'lucide-react'
@@ -221,36 +221,40 @@ type PanelView = 'Turns' | 'Uncommitted' | 'All'
 
 type AllView = 'SinceSessionStart' | 'BranchVsBase'
 
-const workingTreeViews: Record<Exclude<PanelView, 'Turns'> | AllView, WorkingTreeView> = {
+const WORKING_TREE_VIEWS: Record<WorkingTreeView['_tag'], WorkingTreeView> = {
   Uncommitted: Uncommitted.make({}),
-  All: SinceSessionStart.make({}),
   SinceSessionStart: SinceSessionStart.make({}),
   BranchVsBase: BranchVsBase.make({})
 }
+
+const followView = (runId: string, view: WorkingTreeView['_tag']) =>
+  Atom.make(followHost(PLUGIN, FollowWorkingTreeView, { runId, view: WORKING_TREE_VIEWS[view] }))
+
+type ViewAtom = ReturnType<typeof followView>
 
 function Note({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
   return <p className="text-muted-foreground text-sm">{children}</p>
 }
 
+const NO_CHANGES = 'No changes yet'
+
+const NOT_A_REPOSITORY = 'Not a git repository'
+
 const missingText: Record<Exclude<WorkingTreeChanges['_tag'], 'ViewFiles'>, string> = {
-  NoTurns: 'No changes yet',
+  NoTurns: NO_CHANGES,
   NoBaseBranch: 'No base branch',
   NoCommits: 'No commits yet',
-  NotARepository: 'Not a git repository',
+  NotARepository: NOT_A_REPOSITORY,
   ViewUnavailable: 'These changes are not available'
 }
 
 function WorkingTreeFiles({
   runId,
-  view
+  viewAtom
 }: {
   readonly runId: string
-  readonly view: WorkingTreeView
+  readonly viewAtom: ViewAtom
 }): React.JSX.Element {
-  const viewAtom = useMemo(
-    () => Atom.make(followHost(PLUGIN, FollowWorkingTreeView, { runId, view })),
-    [runId, view]
-  )
   const result = useAtomValue(viewAtom)
   const changes = AsyncResult.isSuccess(result) ? Option.getOrUndefined(result.value) : undefined
   if (changes === undefined) {
@@ -261,7 +265,7 @@ function WorkingTreeFiles({
     )
   }
   if (changes._tag !== 'ViewFiles') return <Note>{missingText[changes._tag]}</Note>
-  if (changes.files.length === 0) return <Note>No changes yet</Note>
+  if (changes.files.length === 0) return <Note>{NO_CHANGES}</Note>
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-muted-foreground text-xs tabular-nums">{turnSummary(changes.files)}</h3>
@@ -275,6 +279,22 @@ function WorkingTreeFiles({
   )
 }
 
+function RefreshButton({ viewAtom }: { readonly viewAtom: ViewAtom }): React.JSX.Element {
+  const refresh = useAtomRefresh(viewAtom)
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label="Refresh"
+      title="Read the working tree again"
+      className="ml-auto"
+      onClick={refresh}
+    >
+      <RefreshCwIcon />
+    </Button>
+  )
+}
+
 function TurnList({
   runId,
   changesAtoms
@@ -284,9 +304,9 @@ function TurnList({
 }): React.JSX.Element {
   const result = useAtomValue(changesAtoms(runId))
   const changes = AsyncResult.isSuccess(result) ? Option.getOrUndefined(result.value) : undefined
-  if (changes?._tag === 'NotARepository') return <Note>Not a git repository</Note>
+  if (changes?._tag === 'NotARepository') return <Note>{NOT_A_REPOSITORY}</Note>
   const turns = changes?._tag === 'RunTurns' ? changes.turns : []
-  if (turns.length === 0) return <Note>No changes yet</Note>
+  if (turns.length === 0) return <Note>{NO_CHANGES}</Note>
   return (
     <ul className="flex flex-col divide-y divide-border">
       {[...turns].reverse().map((turn) => (
@@ -304,7 +324,7 @@ function Choice<V extends string>({
 }: {
   readonly label: string
   readonly value: V
-  readonly options: ReadonlyArray<readonly [V, string]>
+  readonly options: Readonly<Record<V, string>>
   readonly onChange: (value: V) => void
 }): React.JSX.Element {
   return (
@@ -317,7 +337,7 @@ function Choice<V extends string>({
       size="sm"
       aria-label={label}
     >
-      {options.map(([option, text]) => (
+      {Object.entries<string>(options).map(([option, text]) => (
         <ToggleGroupItem key={option} value={option}>
           {text}
         </ToggleGroupItem>
@@ -326,16 +346,16 @@ function Choice<V extends string>({
   )
 }
 
-const PANEL_VIEWS = [
-  ['Turns', 'Turns'],
-  ['Uncommitted', 'Uncommitted'],
-  ['All', 'All']
-] as const satisfies ReadonlyArray<readonly [PanelView, string]>
+const PANEL_VIEWS: Record<PanelView, string> = {
+  Turns: 'Turns',
+  Uncommitted: 'Uncommitted',
+  All: 'All'
+}
 
-const ALL_VIEWS = [
-  ['SinceSessionStart', 'Since session start'],
-  ['BranchVsBase', 'Branch vs base']
-] as const satisfies ReadonlyArray<readonly [AllView, string]>
+const ALL_VIEWS: Record<AllView, string> = {
+  SinceSessionStart: 'Since session start',
+  BranchVsBase: 'Branch vs base'
+}
 
 /**
  * The right panel's Changes body for run `runId`. A switcher chooses `Turns` (the run's turns,
@@ -353,11 +373,10 @@ export function ChangesPanel({
 }): React.JSX.Element {
   const [panelView, setPanelView] = useState<PanelView>('Turns')
   const [allView, setAllView] = useState<AllView>('SinceSessionStart')
-  const [refresh, setRefresh] = useState(0)
-  const view =
-    workingTreeViews[
-      panelView === 'All' ? allView : panelView === 'Turns' ? 'Uncommitted' : panelView
-    ]
+  const viewAtom = useMemo(
+    () => followView(runId, panelView === 'Uncommitted' ? 'Uncommitted' : allView),
+    [runId, panelView, allView]
+  )
   return (
     <div className="flex flex-col gap-3 p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -367,18 +386,7 @@ export function ChangesPanel({
           options={PANEL_VIEWS}
           onChange={setPanelView}
         />
-        {panelView !== 'Turns' && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Refresh"
-            title="Read the working tree again"
-            className="ml-auto"
-            onClick={() => setRefresh((count) => count + 1)}
-          >
-            <RefreshCwIcon />
-          </Button>
-        )}
+        {panelView !== 'Turns' && <RefreshButton viewAtom={viewAtom} />}
       </div>
       {panelView === 'All' && (
         <Choice label="Compare against" value={allView} options={ALL_VIEWS} onChange={setAllView} />
@@ -386,7 +394,7 @@ export function ChangesPanel({
       {panelView === 'Turns' ? (
         <TurnList runId={runId} changesAtoms={changesAtoms} />
       ) : (
-        <WorkingTreeFiles key={refresh} runId={runId} view={view} />
+        <WorkingTreeFiles runId={runId} viewAtom={viewAtom} />
       )}
     </div>
   )
