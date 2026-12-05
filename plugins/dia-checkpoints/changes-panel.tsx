@@ -17,13 +17,14 @@ import {
   SelectValue,
   Tooltip,
   TooltipContent,
-  TooltipTrigger
+  TooltipTrigger,
+  useDelayElapsed
 } from '@dia/renderer-plugin'
 import { useAtom, useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { Duration, Option } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { ChevronRightIcon, RefreshCwIcon } from 'lucide-react'
-import { type CSSProperties, useEffect, useId, useMemo, useState } from 'react'
+import { type CSSProperties, useId, useMemo, useState } from 'react'
 import {
   BranchVsBase,
   type Comparison,
@@ -121,13 +122,7 @@ function LineCounts({
 const LOADING_DELAY = Duration.millis(150)
 
 function Loading({ children }: { readonly children: React.ReactNode }): React.JSX.Element | null {
-  const [shown, setShown] = useState(false)
-  useEffect(() => {
-    // @effect-diagnostics-next-line globalTimers:off -- a React effect delays the loading message; no Effect runtime runs it.
-    const timer = setTimeout(() => setShown(true), Duration.toMillis(LOADING_DELAY))
-    return () => clearTimeout(timer)
-  }, [])
-  return shown ? (
+  return useDelayElapsed(LOADING_DELAY) ? (
     <p role="status" className="text-muted-foreground text-xs">
       {children}
     </p>
