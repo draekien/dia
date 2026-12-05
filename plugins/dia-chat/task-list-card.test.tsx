@@ -59,9 +59,9 @@ describe('latestTodos', () => {
 })
 
 describe('TaskList', () => {
-  it('says there is no task list while it is empty', () => {
-    render(<TaskList todos={[]} />)
-    expect(screen.getByText('No task list')).toBeTruthy()
+  it('renders nothing while it is empty', () => {
+    const { container } = render(<TaskList todos={[]} />)
+    expect(container.childNodes).toHaveLength(0)
   })
 
   it('names each item with its status for screen readers', () => {

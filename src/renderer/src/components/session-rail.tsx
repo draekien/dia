@@ -1,7 +1,7 @@
 import { useAtomValue } from '@effect/atom-react'
 import type { PaneId } from '@shared/domain/pane'
 import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
-import { EllipsisIcon, GalleryVerticalEndIcon } from 'lucide-react'
+import { GalleryVerticalEndIcon } from 'lucide-react'
 import { useEffect, useId } from 'react'
 import {
   endRailPeek,
@@ -18,7 +18,7 @@ import { PluginBoundary } from './plugin-boundary'
 import { PluginFailed } from './plugin-failed'
 import { Button } from './ui/button'
 import { Checkbox } from './ui/checkbox'
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from './ui/empty'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 const TOGGLE_RAIL = 'Mod+Shift+B'
@@ -66,49 +66,35 @@ function CardChoice({
   )
 }
 
-function CardMenu({
-  title,
+/**
+ * A checkbox for each of `cards`, in the order given, checked while the card is shown on the
+ * session rail. Unchecking one hides that card on every pane; the choice is saved app-wide.
+ * Render it in a settings page.
+ */
+export function RailCardChecklist({
   cards
 }: {
-  readonly title: string
   readonly cards: ReadonlyArray<RailCardView>
 }): React.JSX.Element {
   const hidden = useAtomValue(hiddenRailCardsAtom)
   return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className="-my-1 -mr-1.5 text-ink-muted"
-            aria-label={`${title} card options`}
-          >
-            <EllipsisIcon />
-          </Button>
-        }
-      />
-      <PopoverContent data-session-rail align="end" className="flex w-56 flex-col gap-1 p-3">
-        <span className="pb-1 text-xs font-medium text-ink-muted">Cards</span>
-        {cards.map((card) => (
-          <CardChoice
-            key={railCardKey(card)}
-            card={card}
-            hidden={hidden.includes(railCardKey(card))}
-          />
-        ))}
-      </PopoverContent>
-    </Popover>
+    <div className="flex flex-col gap-1">
+      {cards.map((card) => (
+        <CardChoice
+          key={railCardKey(card)}
+          card={card}
+          hidden={hidden.includes(railCardKey(card))}
+        />
+      ))}
+    </div>
   )
 }
 
 function RailCardFrame({
   card,
-  cards,
   paneId
 }: {
   readonly card: RailCardView
-  readonly cards: ReadonlyArray<RailCardView>
   readonly paneId: PaneId
 }): React.JSX.Element {
   const titleId = useId()
@@ -116,25 +102,38 @@ function RailCardFrame({
   return (
     <section
       aria-labelledby={titleId}
-      className="pointer-events-auto flex shrink-0 flex-col gap-2 rounded-lg border border-border bg-card p-3 text-sm"
+      className="pointer-events-auto flex shrink-0 flex-col gap-2 rounded-lg border border-border bg-card p-3 text-sm has-[[data-rail-card-body]:empty]:hidden"
     >
-      <header className="flex items-center justify-between gap-2">
-        <h2 id={titleId} className="text-xs font-medium text-ink-muted">
-          {card.title}
-        </h2>
-        <CardMenu title={card.title} cards={cards} />
-      </header>
-      <PluginBoundary
-        plugin={card.key.plugin}
-        at="chat.railCards"
-        resetKey={Body}
-        fallback={(error, retry) => (
-          <PluginFailed plugin={card.key.plugin} error={error} onRetry={retry} size="card" />
-        )}
-      >
-        <Body paneId={paneId} />
-      </PluginBoundary>
+      <h2 id={titleId} className="text-xs font-medium text-ink-muted">
+        {card.title}
+      </h2>
+      <div data-rail-card-body>
+        <PluginBoundary
+          plugin={card.key.plugin}
+          at="chat.railCards"
+          resetKey={Body}
+          fallback={(error, retry) => (
+            <PluginFailed plugin={card.key.plugin} error={error} onRetry={retry} size="card" />
+          )}
+        >
+          <Body paneId={paneId} />
+        </PluginBoundary>
+      </div>
     </section>
+  )
+}
+
+function NothingToShow(): React.JSX.Element {
+  return (
+    <Empty
+      role="status"
+      className="pointer-events-auto flex-none rounded-lg border bg-card p-4 [[data-session-rail]:has([data-rail-card-body]:not(:empty))_&]:hidden"
+    >
+      <EmptyHeader>
+        <EmptyTitle>Nothing to show yet</EmptyTitle>
+        <EmptyDescription>Cards appear here as the agent works.</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   )
 }
 
@@ -151,7 +150,9 @@ function AllCardsHidden(): React.JSX.Element {
 
 /**
  * The session rail for `paneId`: `cards`, in the order given, stacked at the top
- * right of the nearest positioned ancestor, over whatever is beneath them. Renders nothing while
+ * right of the nearest positioned ancestor, over whatever is beneath them. A card whose body renders
+ * nothing is hidden until the body has content; while no shown card has content, one card reads
+ * `Nothing to show yet`. Renders nothing while
  * the rail is off or the cards do not fit and are not shown temporarily. Render it inside the
  * pane's positioned container and size the transcript column with `useRailLayout`.
  */
@@ -175,9 +176,12 @@ export function SessionRail({
       {visible.length === 0 ? (
         <AllCardsHidden />
       ) : (
-        visible.map((card) => (
-          <RailCardFrame key={railCardKey(card)} card={card} cards={cards} paneId={paneId} />
-        ))
+        <>
+          {visible.map((card) => (
+            <RailCardFrame key={railCardKey(card)} card={card} paneId={paneId} />
+          ))}
+          <NothingToShow />
+        </>
       )}
     </aside>
   )

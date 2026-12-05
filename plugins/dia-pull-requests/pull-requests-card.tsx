@@ -56,8 +56,9 @@ function Row({
 
 /**
  * The `Pull requests` rail card body for the tab showing run `runId`: one row per linked pull
- * request. Clicking a row shows it in the `Pull request` right panel, the list entry `panel` names; Ctrl+click (⌘+click on
- * macOS) or a middle click opens it in the browser instead.
+ * request; renders nothing while none is linked. Clicking a row shows it in the `Pull request`
+ * right panel, the list entry `panel` names; Ctrl+click (⌘+click on macOS) or a middle click
+ * opens it in the browser instead.
  */
 export function PullRequestsCard({
   runId,
@@ -67,10 +68,10 @@ export function PullRequestsCard({
   readonly runId: string
   readonly atoms: PullRequestAtoms
   readonly panel: { readonly plugin: string; readonly id: string }
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const pullRequests = useRunPullRequests(atoms, runId)
   const setShown = useAtomSet(atoms.shown(runId))
-  if (pullRequests.length === 0) return <p className="text-muted-foreground">No pull requests</p>
+  if (pullRequests.length === 0) return null
   return (
     <ul className="flex flex-col gap-1">
       {pullRequests.map((pullRequest) => (

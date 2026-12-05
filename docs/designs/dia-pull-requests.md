@@ -1,5 +1,7 @@
 # `dia-pull-requests` plugin
 
+> Superseded in part by PR `feat/hide-empty-rail-cards`: the Pull requests card is hidden while no pull request is linked, instead of showing `No pull requests` (row 12 and the `Empty:` line below).
+
 An agent links the GitHub pull requests it opens to its run with the dia tool `link_pull_request`. The plugin stores the links per run, reads each pull request with the `gh` CLI, shows them in a `Pull requests` session rail card, and shows one pull request's details in a `Pull request` right panel. Shaped with the user on 2026-11-17 (`/impeccable shape`, `/implement-task`).
 
 ## Scope

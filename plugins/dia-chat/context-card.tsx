@@ -92,7 +92,8 @@ export const COMPACT_COMMAND = '/compact'
  * {@link contextColor}, a Compact conversation button that calls `onCompact`, and why the last
  * compaction did not run. Pass `usage` null before the first reading, `failure` for the last
  * compaction that did not run, `compacting` while a `/compact` turn runs, and `running` while
- * any other turn runs, which disables Compact.
+ * any other turn runs, which disables Compact. Renders nothing while there is neither a reading
+ * nor a failure.
  */
 export function ContextUsageView({
   usage,
@@ -106,16 +107,13 @@ export function ContextUsageView({
   compacting: boolean
   running: boolean
   onCompact: () => void
-}): React.JSX.Element {
+}): React.JSX.Element | null {
+  if (usage === null && failure === null) return null
   const failed = failure?.reason === 'failed'
   const colour = usage === null || compacting ? 'var(--ink-muted)' : contextColor(usage, failed)
   return (
     <div className="flex flex-col gap-3">
-      {usage === null ? (
-        <p className="text-muted-foreground">No usage yet</p>
-      ) : (
-        <Reading usage={usage} colour={colour} />
-      )}
+      {usage !== null && <Reading usage={usage} colour={colour} />}
       <CompactButton running={running} compacting={compacting} onCompact={onCompact} />
       {failure !== null && (
         <p className={cn('text-xs', failed ? 'text-error' : 'text-muted-foreground')} role="status">
@@ -127,7 +125,7 @@ export function ContextUsageView({
 }
 
 /** The session rail's Context card body for `paneId`. Add it to `RailCardsSlot` with `addEntry`. */
-export function ContextCard({ paneId }: { readonly paneId: PaneId }): React.JSX.Element {
+export function ContextCard({ paneId }: { readonly paneId: PaneId }): React.JSX.Element | null {
   const chat = usePaneChat(paneId)
   const usage = useRunSummaries().get(paneId)?.contextUsage ?? null
   const sendMessage = useAtomSet(paneSendAtom(paneId))

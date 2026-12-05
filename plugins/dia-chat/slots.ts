@@ -9,7 +9,10 @@ import {
 import type { Effect } from 'effect'
 import type { ComponentType } from 'react'
 
-/** A card on the session rail. The rail draws the card's frame and `title`; `component` draws its body for the visible pane. */
+/**
+ * A card on the session rail. The rail draws the card's frame and `title`; `component` draws its
+ * body for the visible pane, or renders `null` when there is nothing to show, which hides the card.
+ */
 export interface RailCard {
   readonly id: string
   readonly order: number

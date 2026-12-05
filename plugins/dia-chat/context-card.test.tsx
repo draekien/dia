@@ -62,9 +62,18 @@ describe('ContextUsageView', () => {
     expect(screen.getByRole('meter').getAttribute('aria-valuenow')).toBe('88')
   })
 
-  it('says there is no usage before the first reading', () => {
+  it('renders nothing before the first reading while no compaction has failed', () => {
     show({ reading: null })
-    expect(screen.getByText('No usage yet')).toBeTruthy()
+    expect(document.body.firstElementChild?.childNodes).toHaveLength(0)
+  })
+
+  it('shows Compact and the failure before the first reading once a compaction has failed', () => {
+    show({
+      reading: null,
+      failure: { reason: 'nothingToCompact', message: 'Not enough messages to compact.' }
+    })
+    expect(compactButton()).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('Not enough messages to compact.')
   })
 
   it('sends a compaction when Compact conversation is clicked while idle', () => {

@@ -23,4 +23,25 @@ describe('UsageCard', () => {
 
     expect(line?.textContent).toBe('620,773 tokens main agent')
   })
+
+  it('renders nothing once the run is known to have used no tokens', async () => {
+    const none: TokenUsage = {
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0
+    }
+    render(
+      <>
+        <div data-testid="empty-card">
+          <UsageCard runId={RUN} usageAtoms={followed({ turns: [], total: none })} />
+        </div>
+        <UsageCard runId={RUN} usageAtoms={followed({ turns: [], total })} />
+      </>
+    )
+
+    await screen.findByText('main agent')
+
+    expect(screen.getByTestId('empty-card').childNodes).toHaveLength(0)
+  })
 })
