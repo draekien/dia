@@ -59,12 +59,11 @@ export function wireChooseDirectory(ownerWindow: BrowserWindow): void {
 
     pending = Effect.runPromise(
       Effect.gen(function* () {
+        const requested = typeof defaultPath === 'string' ? defaultPath : undefined
         const startIn =
-          typeof defaultPath !== 'string'
-            ? undefined
-            : property === 'openDirectory'
-              ? yield* existingDirectory(defaultPath)
-              : defaultPath
+          requested !== undefined && property === 'openDirectory'
+            ? yield* existingDirectory(requested)
+            : requested
         // Passing the owner window makes this an app-modal dialog: the window can't be
         // interacted with again until the picker closes, reinforcing the single-picker guard.
         const result = yield* Effect.tryPromise(() =>

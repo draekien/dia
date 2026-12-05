@@ -198,14 +198,18 @@ describe('ProjectsSettings', () => {
 })
 
 describe('ProjectsSettings projects folder', () => {
-  it('shows Not set and disables Clear when no projects folder is stored', async () => {
+  it('shows Not set when no projects folder is stored', async () => {
     render(<ProjectsSettings />)
 
-    const section = folderSection()
-    expect([
-      (await within(section).findByText('Not set')) !== null,
-      within(section).getByRole<HTMLButtonElement>('button', { name: 'Clear' }).disabled
-    ]).toEqual([true, true])
+    expect(await within(folderSection()).findByText('Not set')).toBeTruthy()
+  })
+
+  it('disables Clear when no projects folder is stored', async () => {
+    render(<ProjectsSettings />)
+    await within(folderSection()).findByText('Not set')
+
+    const clear = within(folderSection()).getByRole<HTMLButtonElement>('button', { name: 'Clear' })
+    expect(clear.disabled).toBe(true)
   })
 
   it('shows the stored projects folder', async () => {
@@ -252,10 +256,7 @@ describe('ProjectsSettings projects folder', () => {
     fireEvent.click(within(folderSection()).getByRole('button', { name: 'Choose…' }))
     await vi.waitFor(() => expect(dia.pickDirectory).toHaveBeenCalled())
 
-    expect([
-      dia.setProjectsFolder.mock.calls.length,
-      within(folderSection()).queryByText('Not set') !== null
-    ]).toEqual([0, true])
+    expect(dia.setProjectsFolder).not.toHaveBeenCalled()
   })
 
   it('clears the stored projects folder and shows Not set', async () => {

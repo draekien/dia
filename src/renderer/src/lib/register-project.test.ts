@@ -48,6 +48,7 @@ describe('registerProject', () => {
 
     const result = await registerProject()
 
-    expect([result, register.mock.calls.length]).toEqual([undefined, 0])
+    expect(result).toBeUndefined()
+    expect(register).not.toHaveBeenCalled()
   })
 })
