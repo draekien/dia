@@ -56,6 +56,16 @@ export const PLUGIN_MEMORY_LIMIT = ByteSize.megabytes(100)
 /** Formats a byte count in decimal megabytes with one decimal, for example `19.7 MB`. */
 export const formatMegabytes = (bytes: number): string => `${(bytes / 1_000_000).toFixed(1)} MB`
 
+/**
+ * Formats a byte count as dia shows sizes: `999 B` under 1,000 bytes, `10.7 KB` (decimal kilobytes,
+ * one decimal) under 999,950, else `1.2 MB` (decimal megabytes, one decimal).
+ */
+export const formatByteSize = (bytes: number): string => {
+  if (bytes < 1_000) return `${bytes} B`
+  if (bytes < 999_950) return `${(bytes / 1_000).toFixed(1)} KB`
+  return formatMegabytes(bytes)
+}
+
 /** Name of a plugin: lowercase letters, digits and hyphens, starting with a letter. */
 export const PluginName = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]*$/))
 export type PluginName = typeof PluginName.Type

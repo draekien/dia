@@ -27,7 +27,7 @@ class TokenizerDocument implements HighlightDocument {
   readonly #lines: Array<DocumentLine> = [{ text: '', tokens: undefined }]
   readonly #listeners = new Set<() => void>()
   #characters = 0
-  #linesBeforeLimit = 1
+  #linesBeforeLimit: number
   #sentCharacters = 0
   #sentNewlines = 0
   #tokenizedLines = 0
@@ -43,7 +43,7 @@ class TokenizerDocument implements HighlightDocument {
     this.#client = client
     this.#path = path
     this.#limit = limit
-    if (limit <= 0) this.#linesBeforeLimit = 0
+    this.#linesBeforeLimit = limit > 0 ? 1 : 0
     Effect.runFork(Effect.logDebug('Opened a highlight document', { path, id: this.#id }))
   }
 

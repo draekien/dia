@@ -1,5 +1,9 @@
 import { followHost, useProvided } from '@dia/renderer-plugin'
-import { type Highlight, HighlightKey } from '@dia-plugin/dia-highlight/highlight'
+import {
+  type Highlight,
+  type HighlightDocument,
+  HighlightKey
+} from '@dia-plugin/dia-highlight/highlight'
 import { Data, Effect, Fiber, Option, Schema, Stream } from 'effect'
 import { useEffect, useState } from 'react'
 import { type FilePart, FileUnavailable, FileUnreadable, ReadFile } from '../calls'
@@ -7,8 +11,7 @@ import { type FileLines, PlainLines } from '../plain-lines'
 
 const PLUGIN = 'dia-files'
 
-/** The largest Markdown file, in bytes, the File panel keeps the text of to draw it rendered. */
-export const MAX_RENDERED_SIZE = 1_000_000
+const MAX_RENDERED_SIZE = 1_000_000
 
 /** What the File panel knows about the file it reads. */
 export type FileState = Data.TaggedEnum<{
@@ -26,31 +29,9 @@ export type FileState = Data.TaggedEnum<{
 /** Constructors and matchers for {@link FileState}. */
 export const FileState = Data.taggedEnum<FileState>()
 
-/** True for a path the File panel can draw as rendered Markdown, by its extension. */
-export const isMarkdownPath = (path: string): boolean => /\.(md|markdown)$/i.test(path)
+const isMarkdownPath = (path: string): boolean => /\.(md|markdown)$/i.test(path)
 
 const isFileUnavailable = Schema.is(FileUnavailable)
-
-interface GrowingLines {
-  readonly lines: FileLines
-  readonly append: (text: string) => void
-  readonly finish: () => void
-  readonly close: () => void
-}
-
-const growingLines = (highlight: Highlight | undefined, path: string): GrowingLines => {
-  if (highlight !== undefined) {
-    const document = highlight.openDocument(path)
-    return {
-      lines: document,
-      append: document.append,
-      finish: document.finish,
-      close: document.close
-    }
-  }
-  const plain = new PlainLines()
-  return { lines: plain, append: plain.append, finish: () => {}, close: () => {} }
-}
 
 class FileReading {
   readonly #path: string
@@ -58,7 +39,7 @@ class FileReading {
   readonly #publish: (state: FileState) => void
   #size = 0
   #started = false
-  #growing: GrowingLines | undefined
+  #growing: HighlightDocument | undefined
   #text: string | undefined
 
   constructor(path: string, highlight: Highlight | undefined, publish: (state: FileState) => void) {
@@ -121,7 +102,7 @@ class FileReading {
         this.#publish(FileState.Image({ size }))
         return
       }
-      this.#growing = growingLines(this.#highlight, this.#path)
+      this.#growing = this.#highlight?.openDocument(this.#path) ?? new PlainLines()
       this.#text = isMarkdownPath(this.#path) && size <= MAX_RENDERED_SIZE ? '' : undefined
       this.#publishText(false)
     })
@@ -142,7 +123,7 @@ class FileReading {
   #publishText(complete: boolean): void {
     if (this.#growing === undefined) return
     this.#publish(
-      FileState.Text({ size: this.#size, lines: this.#growing.lines, text: this.#text, complete })
+      FileState.Text({ size: this.#size, lines: this.#growing, text: this.#text, complete })
     )
   }
 }

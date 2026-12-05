@@ -1,3 +1,5 @@
+import { extensionOf } from '@shared/local-image'
+
 const EXTENSION_LANGUAGES: Readonly<Record<string, string>> = { h: 'c' }
 
 /**
@@ -7,9 +9,7 @@ const EXTENSION_LANGUAGES: Readonly<Record<string, string>> = { h: 'c' }
  * Shiki does not know draws plain.
  */
 export const languageOfPath = (path: string): string | undefined => {
-  const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
-  const dot = name.lastIndexOf('.')
-  if (dot <= 0) return undefined
-  const extension = name.slice(dot + 1).toLowerCase()
+  const extension = extensionOf(path)
+  if (extension === '') return undefined
   return EXTENSION_LANGUAGES[extension] ?? extension
 }

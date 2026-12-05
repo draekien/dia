@@ -2,7 +2,7 @@ import type { PaneId } from '@dia/plugin'
 import {
   actions,
   Button,
-  formatMegabytes,
+  formatByteSize,
   LocalImage,
   resolveLocalPath,
   ToggleGroup,
@@ -25,17 +25,9 @@ const LOADING_DELAY = Duration.millis(150)
 
 type View = 'rendered' | 'source'
 
-/** A file size as the File panel's header shows it: `812 B`, `4.2 KB` below 1 MB, else `3.1 MB`. */
-export const formatFileSize = (bytes: number): string => {
-  if (bytes < 1_000) return `${bytes} B`
-  if (bytes < 1_000_000) return `${(bytes / 1_000).toFixed(1)} KB`
-  return formatMegabytes(bytes)
-}
-
 const directoryOf = (path: string): string => path.replace(/[\\/][^\\/]*$/, '')
 
-/** The message the File panel shows for a file it cannot read, naming `path`. */
-export const unavailableMessage = (reason: FileUnavailable, path: string): string => {
+const unavailableMessage = (reason: FileUnavailable, path: string): string => {
   switch (reason._tag) {
     case 'FileNotFound':
       return `File no longer at ${path}`
@@ -162,7 +154,7 @@ function ShownFilePanel({
           {shown.path}
         </p>
         <div className="flex min-h-8 items-center gap-2 text-muted-foreground text-xs">
-          {size !== undefined && <span className="tabular-nums">{formatFileSize(size)}</span>}
+          {size !== undefined && <span className="tabular-nums">{formatByteSize(size)}</span>}
           {togglable && (
             <ViewToggle
               view={view}

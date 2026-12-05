@@ -1,27 +1,24 @@
-import { type DocumentLine, splitLines } from '@dia-plugin/dia-highlight/highlight'
+import {
+  type DocumentLine,
+  type HighlightDocument,
+  splitLines
+} from '@dia-plugin/dia-highlight/highlight'
 
 /**
  * The lines of a file as the File panel reads them: a highlighted document, or {@link PlainLines}
- * while dia-highlight is not loaded. The read members of `HighlightDocument`.
+ * while dia-highlight is not loaded.
  */
-export interface FileLines {
-  /** Calls `listener` after the lines change; returns the unsubscribe function. A stable reference. */
-  readonly subscribe: (listener: () => void) => () => void
-  /** A number that changes only when the lines change. */
-  readonly version: () => number
-  /** The number of lines, at least 1. */
-  readonly lineCount: () => number
-  /** Line `index` (0-based); the same object until that line changes. */
-  readonly line: (index: number) => DocumentLine
-}
+export type FileLines = Pick<HighlightDocument, 'subscribe' | 'version' | 'lineCount' | 'line'>
 
-/** An appendable list of plain lines, split on `\n` or `\r\n`, that the File panel draws without highlighting. */
-export class PlainLines implements FileLines {
+/**
+ * A `HighlightDocument` that is never highlighted: an appendable list of plain lines, split on `\n`
+ * or `\r\n`, that the File panel draws while dia-highlight is not loaded.
+ */
+export class PlainLines implements HighlightDocument {
   readonly #lines: Array<DocumentLine> = [{ text: '', tokens: undefined }]
   readonly #listeners = new Set<() => void>()
   #version = 0
 
-  /** Adds `text` to the end and notifies subscribers. */
   readonly append = (text: string): void => {
     if (text === '') return
     const last = this.#lines.pop()?.text ?? ''
@@ -30,6 +27,10 @@ export class PlainLines implements FileLines {
     this.#version++
     for (const listener of this.#listeners) listener()
   }
+
+  readonly finish = (): void => {}
+
+  readonly close = (): void => {}
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener)

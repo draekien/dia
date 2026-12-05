@@ -46,13 +46,12 @@ const syncFence = (
       knownLines === 0 ||
       result.lines.length < knownLines ||
       result.lines[knownLines - 1] !== previous.lines[knownLines - 1]
-    const tokens: CodeTokens = {
+    return {
       reset,
       covered: result.covered.length,
       lines: reset ? result.lines : result.lines.slice(knownLines),
       tail: result.tail
-    }
-    return tokens
+    } satisfies CodeTokens
   })
 
 const appendToDocument = (document: Document, text: string, final: boolean) =>
@@ -65,14 +64,12 @@ const appendToDocument = (document: Document, text: string, final: boolean) =>
         now: result.lines.length
       })
       document.lineCount = result.lines.length
-      const lost: DocumentTokens = { lines: [], lineCount: document.lineCount }
-      return lost
+      return { lines: [], lineCount: document.lineCount } satisfies DocumentTokens
     }
     const finished = result.lines.slice(document.lineCount)
     const lines = final ? [...finished, result.tail] : finished
     document.lineCount += lines.length
-    const tokens: DocumentTokens = { lines, lineCount: document.lineCount }
-    return tokens
+    return { lines, lineCount: document.lineCount } satisfies DocumentTokens
   })
 
 /**
@@ -112,14 +109,13 @@ export const TokenizerHandlers = TokenizerRpcs.toLayer(
         }),
       AppendDocument: ({ id, path, text, final }) =>
         withShiki((shiki) => {
-          const existing = documents.get(id)
-          const document = existing ?? {
+          const document = documents.get(id) ?? {
             tokenizer: new LineTokenizer(shiki),
             language: languageOfPath(path),
             covered: '',
             lineCount: 0
           }
-          if (existing === undefined) documents.set(id, document)
+          documents.set(id, document)
           return appendToDocument(document, text, final)
         }),
       Forget: ({ id }) =>

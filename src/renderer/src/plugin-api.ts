@@ -141,7 +141,7 @@ export { statusRank } from '@shared/domain/run-summary'
 export { tabOf, userProjects } from '@shared/domain/workspace'
 export { formatResetTime } from '@shared/format-reset-time'
 export { isImagePath, resolveLocalPath } from '@shared/local-image'
-export { formatMegabytes } from '@shared/plugin/manifest'
+export { formatByteSize } from '@shared/plugin/manifest'
 export { AboutDialog } from './components/about-dialog'
 /**
  * Kernel UI, state, hooks and helpers a renderer plugin renders from, so that a plugin file imports

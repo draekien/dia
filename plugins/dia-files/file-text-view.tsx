@@ -59,14 +59,13 @@ export function FileTextView({
     overscan: OVERSCAN
   })
   const scrolledFor = useRef<number | undefined>(undefined)
-  const target =
-    line === undefined ? undefined : line <= count ? line : complete ? count : undefined
+  const marked = line !== undefined && line <= count ? line : undefined
+  const target = marked ?? (line !== undefined && complete ? count : undefined)
   useEffect(() => {
     if (target === undefined || scrolledFor.current === request) return
     scrolledFor.current = request
     virtualizer.scrollToIndex(target - 1, { align: 'center' })
   })
-  const marked = line !== undefined && line <= count ? line : undefined
   const digits = String(count).length
   return (
     <div ref={scrollRef} className="h-full overflow-auto">
