@@ -26,10 +26,22 @@ export function wireGetHostConnection(connection: Effect.Effect<HostConnection>)
   )
 }
 
+const existingDirectory = Effect.fn('existingDirectory')(function* (path: string) {
+  const fs = yield* FileSystem.FileSystem
+  const info = yield* fs.stat(path).pipe(Effect.option)
+  if (Option.isSome(info) && info.value.type === 'Directory') return path
+  yield* Effect.logWarning(
+    'Opened the folder picker at the OS default because its start folder is not a directory',
+    { defaultPath: path }
+  )
+  return undefined
+})
+
 /**
  * Registers the IPC handlers that open a native directory picker (`chooseDirectory`) or file
  * picker (`chooseFile`) and return the chosen path, or `null` when the user cancels. The renderer
- * passes the directory to start in (`null` for the OS default). Only one picker is open at a
+ * passes the path to start in (`null` for the OS default); the directory picker opens at the OS
+ * default instead when that path is not an existing directory. Only one picker is open at a
  * time; a request while one is open receives that picker's result. Call once during main-process
  * startup with the window that should own the dialog.
  */
@@ -46,17 +58,20 @@ export function wireChooseDirectory(ownerWindow: BrowserWindow): void {
 
     pending = Effect.runPromise(
       Effect.gen(function* () {
+        const startIn =
+          typeof defaultPath !== 'string'
+            ? undefined
+            : property === 'openDirectory'
+              ? yield* existingDirectory(defaultPath)
+              : defaultPath
         // Passing the owner window makes this an app-modal dialog: the window can't be
         // interacted with again until the picker closes, reinforcing the single-picker guard.
         const result = yield* Effect.tryPromise(() =>
-          dialog.showOpenDialog(ownerWindow, {
-            properties: [property],
-            defaultPath: typeof defaultPath === 'string' ? defaultPath : undefined
-          })
+          dialog.showOpenDialog(ownerWindow, { properties: [property], defaultPath: startIn })
         )
         if (result.canceled || result.filePaths.length === 0) return null
         return Option.getOrNull(Option.fromNullishOr(result.filePaths[0]))
-      })
+      }).pipe(Effect.provide(NodeFileSystem.layer))
     ).finally(() => {
       pending = null
     })
