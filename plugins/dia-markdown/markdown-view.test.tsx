@@ -465,6 +465,23 @@ describe('Markdown file links', () => {
     expect(onOpenFile).toHaveBeenCalledWith('a/b.ts', 42)
   })
 
+  it('cancels the navigation a file link click would start', () => {
+    const { container } = renderWithOpener('See `a/b.ts:42`.')
+
+    const [link] = fileLinks(container)
+    const notCancelled = fireEvent.click(link)
+
+    expect(notCancelled).toBe(false)
+  })
+
+  it('points the file link at the file URL of the path resolved against the directory', () => {
+    const { container } = renderWithOpener('See [the notes](out/my%20notes.md).', 'C:/work')
+
+    const [link] = fileLinks(container)
+
+    expect(link.getAttribute('href')).toBe('file:///C:/work/out/my%20notes.md')
+  })
+
   it('keeps the inline code element inside the file link', () => {
     const { container } = renderWithOpener('See `a/b.ts:42`.')
 

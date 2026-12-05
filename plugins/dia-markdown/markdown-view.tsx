@@ -1,4 +1,4 @@
-import { cn } from '@dia/renderer-plugin'
+import { cn, resolveLocalPath } from '@dia/renderer-plugin'
 import { createContext, memo, useContext, useMemo } from 'react'
 import ReactMarkdown, { type Components, type ExtraProps, type Options } from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
@@ -36,7 +36,14 @@ const FileOpenerContext = createContext<FileOpener>({ baseDirectory: '', onOpenF
 
 interface FileTarget {
   readonly reference: FileReference
+  readonly href: string
   readonly onOpenFile: OpenFile
+}
+
+const fileUrlOf = (absolutePath: string): string => {
+  const forward = absolutePath.replaceAll('\\', '/')
+  const rooted = forward.startsWith('/') ? forward : `/${forward}`
+  return `file://${encodeURI(rooted).replace(/[?#]/g, encodeURIComponent)}`
 }
 
 const useFileTarget = (node: ExtraProps['node']): FileTarget | undefined => {
@@ -44,25 +51,30 @@ const useFileTarget = (node: ExtraProps['node']): FileTarget | undefined => {
   const written = node?.properties.dataFileReference
   if (onOpenFile === undefined || typeof written !== 'string') return undefined
   const reference = fileReferenceOf(written, baseDirectory)
-  return reference === undefined ? undefined : { reference, onOpenFile }
+  const absolutePath = reference && resolveLocalPath(baseDirectory, reference.path)
+  if (reference === undefined || absolutePath === undefined) return undefined
+  return { reference, href: fileUrlOf(absolutePath), onOpenFile }
 }
 
 function FileLink({
-  target: { reference, onOpenFile },
+  target: { reference, href, onOpenFile },
   children
 }: {
   readonly target: FileTarget
   readonly children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <button
-      type="button"
+    <a
+      href={href}
       data-file-link=""
       title={`Open ${reference.path} in the File panel`}
-      onClick={() => onOpenFile(reference.path, reference.line)}
+      onClick={(event) => {
+        event.preventDefault()
+        onOpenFile(reference.path, reference.line)
+      }}
     >
       {children}
-    </button>
+    </a>
   )
 }
 

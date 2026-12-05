@@ -106,7 +106,7 @@ readonly onOpenFile?: (path: string, line: number | undefined) => void
 - `MarkdownLink` (`a`): when `onOpenFile` is set and `fileReferenceOf(data-file-reference, baseDirectory)` returns a reference, it draws a file link. Otherwise it draws the link as today (an `<a>` whose `href` the pipeline kept, opening in a new tab).
 - `MarkdownInlineCode` (`code`, inline only: fences render through `pre`): the same check; a file link wraps the `<code>`, otherwise `<code>` is drawn as today. Known limit: inline code inside a raw-HTML `<a>` has no mdast `link` ancestor, is marked, and draws a nested anchor; react-markdown passes no parent to a component, so this is not detected.
 
-A file link is `<button type="button" data-file-link title="Open <path> in the File panel">children</button>`, because Biome's `lint/a11y/useValidAnchor` refuses an `<a href="#">` with a click handler. `onClick` calls `onOpenFile(path, line)`. `src/renderer/src/index.css` styles `.typeset button[data-file-link]` as a typeset link (inherited colour, weight 500, an underline at 30% of the text colour that turns solid on hover, a `focus-visible` ring); the inline code inside it keeps its code styling. `.impeccable/design-full.md` records this under Messages.
+A file link is `<a href="<file URL>" data-file-link title="Open <path> in the File panel">children</a>`, where `<file URL>` is the `file:` URL of the path resolved against `baseDirectory`. `onClick` calls `preventDefault`, then `onOpenFile(path, line)`. The main window refuses a navigation the click does not cancel (a middle click): `will-navigate` and `setWindowOpenHandler` open only `http:`, `https:` and `mailto:` URLs (`src/main/external-url.ts`). As an `<a>` it takes the typeset link styling from `src/renderer/src/typeset.css` and wraps across lines like any link; the inline code inside it keeps its code styling. `.impeccable/design-full.md` records this under Messages.
 
 No new logging: the click handler delegates to `openFile`, which logs (`plugins/dia-files/renderer.ts:20`).
 
@@ -171,5 +171,5 @@ Round budget (medium, 3) spent. No escalated findings.
 
 ## Changes during implementation
 
-- A file link is a `<button>`, not an `<a href="#">`: Biome's `lint/a11y/useValidAnchor` refuses an anchor whose `href` is `#` with a click handler.
+- A file link is an `<a>` whose `href` is the file's `file:` URL, not an `<a href="#">`: Biome's `lint/a11y/useValidAnchor` refuses an anchor whose `href` is `#` with a click handler. A `<button>` was tried first and rejected: Chromium lays out a `<button>` as `inline-block` even with `display: inline`, so a long link text moved to the next line as one box instead of wrapping. Biome's `lint/a11y/useSemanticElements` refuses a `<span role="button">`.
 - `PaneIdContext` wraps the `<PaneChat>` element in `Pane` rather than the tree inside `PaneChat`; both give every transcript in the pane the id, and wrapping the element re-indents one element instead of about 300 lines.

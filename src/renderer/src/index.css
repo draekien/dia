@@ -304,25 +304,6 @@
   background-color: color-mix(in oklch, var(--ink) 9%, transparent);
 }
 
-.typeset button[data-file-link] {
-  display: inline;
-  font-weight: 500;
-  text-align: inherit;
-  text-decoration-line: underline;
-  text-decoration-color: color-mix(in oklab, currentColor 30%, transparent);
-  cursor: pointer;
-}
-
-.typeset button[data-file-link]:hover {
-  text-decoration-color: currentColor;
-}
-
-.typeset button[data-file-link]:focus-visible {
-  outline: 2px solid var(--color-ring, currentColor);
-  outline-offset: 2px;
-  border-radius: 0.125em;
-}
-
 .typeset pre {
   background-color: var(--background);
 }
