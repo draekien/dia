@@ -9,7 +9,7 @@ describe('Markdown', () => {
   it('highlights a registered language and numbers each line', () => {
     const { container } = render(<Markdown content={'```ts\nconst a = 1\nlet b = 2\n```'} />)
 
-    expect(container.querySelector('pre')?.classList).toContain('tm-code--line-numbers')
+    expect(container.querySelector('pre')?.classList).toContain('th-code--line-numbers')
     expect(
       [...container.querySelectorAll('.th-line')].map((line) => line.getAttribute('data-line'))
     ).toEqual(['1', '2'])
@@ -70,6 +70,18 @@ describe('Markdown images', () => {
     const image = container.querySelector('img')
     expect(image?.getAttribute('src')).toBe('https://example.com/chart.png')
     expect(image?.getAttribute('alt')).toBe('chart')
+  })
+
+  it('asks again before loading a different remote image drawn in the same place', () => {
+    const { container, rerender } = render(
+      <Markdown content="![chart](https://example.com/chart.png)" />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Load image from example.com' }))
+
+    rerender(<Markdown content="![chart](https://other.example/chart.png)" />)
+
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Load image from other.example' })).toBeTruthy()
   })
 
   it('cancels the enclosing link when the load button inside it is clicked', () => {
@@ -227,7 +239,147 @@ describe('Markdown autolinks', () => {
     expect(links('`https://example.com`\n\n```\nhttps://example.com\n```')).toEqual([])
   })
 
+  it('links a www. address and an email address', () => {
+    expect(links('www.example.com or a@example.com')).toEqual([
+      ['http://www.example.com', 'www.example.com'],
+      ['mailto:a@example.com', 'a@example.com']
+    ])
+  })
+
   it('does not link a scheme with no host, or a URL joined to a preceding word', () => {
     expect(links('https:// and xhttps://example.com')).toEqual([])
+  })
+})
+
+describe('Markdown footnotes', () => {
+  const footnoteContent = 'Claim[^1].\n\n[^1]: Source.'
+
+  it('links a footnote reference to the footnote in the same pane', () => {
+    const { container } = render(<Markdown content={footnoteContent} />)
+
+    const reference = container.querySelector('a[data-footnote-ref]')
+    const target = reference?.getAttribute('href')?.slice(1) ?? ''
+    expect(reference?.hasAttribute('target')).toBe(false)
+    expect(container.querySelector(`[id="${target}"]`)?.textContent).toContain('Source.')
+  })
+
+  it('links a footnote back to its reference in the same pane', () => {
+    const { container } = render(<Markdown content={footnoteContent} />)
+
+    const backReference = container.querySelector('a[data-footnote-backref]')
+    const target = backReference?.getAttribute('href')?.slice(1) ?? ''
+    expect(backReference?.hasAttribute('target')).toBe(false)
+    expect(container.querySelector(`[id="${target}"]`)?.hasAttribute('data-footnote-ref')).toBe(
+      true
+    )
+  })
+})
+
+describe('Markdown code notation', () => {
+  it.each([
+    ['++', 'th-line--inserted'],
+    ['--', 'th-line--deleted']
+  ])('marks a [!code %s] line and removes the marker', (marker, lineClass) => {
+    const { container } = render(
+      <Markdown content={`\`\`\`ts\nconst a = 1\nconst b = 2 // [!code ${marker}]\n\`\`\``} />
+    )
+
+    const marked = container.querySelector(`.${lineClass}`)
+    expect(marked?.getAttribute('data-line')).toBe('2')
+    expect(container.querySelector('code')?.textContent).not.toContain('[!code')
+  })
+})
+
+describe('Markdown inline HTML', () => {
+  it('renders a details disclosure with its summary', () => {
+    const { container } = render(
+      <Markdown content={'<details><summary>More</summary>\n\nHidden body\n\n</details>'} />
+    )
+
+    expect(container.querySelector('details summary')?.textContent).toBe('More')
+    expect(container.querySelector('details')?.textContent).toContain('Hidden body')
+  })
+
+  it('renders a kbd element', () => {
+    const { container } = render(<Markdown content="Press <kbd>Ctrl</kbd> to copy." />)
+
+    expect(container.querySelector('kbd')?.textContent).toBe('Ctrl')
+  })
+
+  it.each([
+    ['a script', '<script>alert(1)</script>', 'script'],
+    ['a stylesheet', '<style>p { color: red }</style>', 'style']
+  ])('removes %s together with its content', (_kind, content, tag) => {
+    const { container } = render(<Markdown content={`before\n\n${content}\n\nafter`} />)
+
+    expect(container.querySelector(tag)).toBeNull()
+    expect(container.textContent).not.toMatch(/alert|color/)
+  })
+
+  it('removes an event handler attribute', () => {
+    const { container } = render(<Markdown content={'<b onclick="alert(1)">bold</b>'} />)
+
+    expect(container.querySelector('b')?.hasAttribute('onclick')).toBe(false)
+  })
+
+  it('removes a javascript: link target', () => {
+    const { container } = render(<Markdown content={'<a href="javascript:alert(1)">run</a>'} />)
+
+    expect(container.querySelector('a')?.getAttribute('href') ?? '').not.toMatch(/javascript/i)
+  })
+
+  it('shows a load button for a remote image written as HTML', () => {
+    const { container } = render(
+      <Markdown content={'<img src="https://example.com/chart.png" alt="chart">'} />
+    )
+
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Load image from example.com' })).toBeTruthy()
+  })
+
+  it('draws a local image written as HTML from the base directory', () => {
+    const { container } = render(
+      <Markdown content={'<img src="out/chart.png" alt="chart">'} baseDirectory="C:/repo" />
+    )
+
+    expect(container.querySelector('button img')?.getAttribute('src')).toBe(
+      'dia-image://file/?path=C%3A%2Frepo%2Fout%2Fchart.png'
+    )
+  })
+
+  it('removes a picture source so the image loads only from the host the button names', () => {
+    const { container } = render(
+      <Markdown
+        content={
+          '<picture><source srcset="https://other.example/x.png"><img src="https://example.com/x.png" alt="x"></picture>'
+        }
+      />
+    )
+
+    expect(container.querySelector('source, picture')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Load image from example.com' })).toBeTruthy()
+  })
+})
+
+describe('Markdown while streaming', () => {
+  it.each([
+    ['an empty heading', 'Intro\n\n#', 'h1'],
+    ['an empty blockquote', 'Intro\n\n>', 'blockquote']
+  ])('does not draw %s at the end', (_kind, content, tag) => {
+    const { container } = render(<Markdown content={content} />)
+
+    expect(container.querySelector(tag)).toBeNull()
+  })
+
+  it('keeps a heading that has text', () => {
+    const { container } = render(<Markdown content={'Intro\n\n# Title'} />)
+
+    expect(container.querySelector('h1')?.textContent).toBe('Title')
+  })
+
+  it('drops only the empty item at the end of a list', () => {
+    const { container } = render(<Markdown content={'- first\n- '} />)
+
+    expect([...container.querySelectorAll('li')].map((item) => item.textContent)).toEqual(['first'])
   })
 })

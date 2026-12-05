@@ -154,7 +154,7 @@ export function LocalImage(props: { path: string; alt?: string; size: 'thumbnail
 ## dia-markdown
 
 - `MarkdownProps` gains `baseDirectory?: string`.
-- `urlTransform(url, kind, defaultUrl)` reads the raw `url` (its first argument), because `defaultUrl` is already `''` for `C:/x.png` and `file:` URLs (`sanitizeUrl` in `@tanstack/markdown/dist/utils.js` blanks every scheme except `http`, `https`, `mailto`, `tel`). For an image it returns `url` when remote `http(s)`, otherwise `resolveLocalPath(baseDirectory, url)` when that is an image path, otherwise `null` as today.
+- `urlTransform(url, key, node)` (react-markdown, ADR-0094) handles an `img` `src` itself and passes every other URL to `defaultUrlTransform`, which blanks `C:/x.png` and `file:` URLs. For an image it returns `url` when remote `http(s)`, otherwise `resolveLocalPath(baseDirectory, url)` when that is an image path, otherwise `null` as today.
 - A path with spaces must be written `![x](<C:/My Files/x.png>)`; `parseDestination` rejects an unbracketed destination with a space.
 - `urlTransform` is built per `baseDirectory` with `useMemo` in the memoised `Markdown`; `components` stays module-level, because the `src` it receives is already resolved.
 - `img` renders `RemoteImage` for an `http(s)` `src` and `LocalImage size="inline"` for any other `src`.
