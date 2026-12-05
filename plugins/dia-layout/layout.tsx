@@ -26,10 +26,12 @@ import {
   type StatusBarItem,
   StatusBarItemsSlot
 } from '@dia-plugin/dia-layout/slots'
+import { useHotkey } from '@tanstack/react-hotkeys'
 import { Effect } from 'effect'
 import { TriangleAlertIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+const TOGGLE_SIDEBAR = 'Mod+B'
 const OPEN_KEY = 'dia.sidebar.open'
 const LEGACY_RAIL_KEY = 'dia.agent-overview.rail'
 const WIDTH_KEY = 'dia.sidebar.width'
@@ -107,6 +109,8 @@ export function Layout() {
     setOpen(next)
     localStorage.setItem(OPEN_KEY, next ? '1' : '0')
   }
+
+  useHotkey(TOGGLE_SIDEBAR, () => saveOpen(!open), { requireReset: true })
 
   const saveWidth = (next: number | undefined) => {
     setWidth(next)

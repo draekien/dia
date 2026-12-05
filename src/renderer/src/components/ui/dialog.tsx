@@ -1,8 +1,10 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { Button } from '@renderer/components/ui/button'
 import { cn } from '@renderer/lib/utils'
+import { HotkeysProvider } from '@tanstack/react-hotkeys'
 import { XIcon } from 'lucide-react'
 import type * as React from 'react'
+import { useId } from 'react'
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
@@ -41,6 +43,7 @@ function DialogContent({
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
 }) {
+  const scope = `dialog-${useId()}`
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -52,7 +55,9 @@ function DialogContent({
         )}
         {...props}
       >
-        {children}
+        <HotkeysProvider scope={scope} exclusive>
+          {children}
+        </HotkeysProvider>
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"

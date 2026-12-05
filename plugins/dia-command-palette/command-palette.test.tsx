@@ -3,6 +3,7 @@ import type { PluginServices, PluginSetup } from '@dia/plugin'
 import { addEntry, openSettings, toast } from '@dia/renderer-plugin'
 import { CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
 import type { PluginRegistry } from '@shared/plugin/plugin-registry'
+import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Effect } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -66,6 +67,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  HotkeyManager.resetInstance()
   vi.unstubAllGlobals()
   vi.mocked(openSettings).mockClear()
   vi.mocked(toast.add).mockClear()
@@ -118,6 +120,26 @@ describe('CommandPalette', () => {
       id: 'adapters',
       section: 'dia-claude-code'
     })
+  })
+
+  it.each([
+    ['Ctrl+Shift+K', { shiftKey: true }],
+    ['Ctrl+Alt+K', { altKey: true }]
+  ])('stays closed on %s', async (_chord, extra) => {
+    await act(() => startRendererRegistry(PLUGINS))
+    render(<CommandPalette />)
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true, ...extra })
+
+    expect(screen.queryByRole('combobox')).toBeNull()
+  })
+
+  it('closes on Ctrl+K while open', async () => {
+    await openPalette()
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+
+    expect(screen.queryByRole('combobox')).toBeNull()
   })
 
   it('clears the query when the palette closes', async () => {

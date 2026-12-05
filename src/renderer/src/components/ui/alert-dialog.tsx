@@ -1,8 +1,10 @@
 import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog'
 import { buttonVariants } from '@renderer/components/ui/button'
 import { cn } from '@renderer/lib/utils'
+import { HotkeysProvider } from '@tanstack/react-hotkeys'
 import type { VariantProps } from 'class-variance-authority'
 import type * as React from 'react'
+import { useId } from 'react'
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
@@ -29,7 +31,8 @@ function AlertDialogOverlay({ className, ...props }: AlertDialogPrimitive.Backdr
   )
 }
 
-function AlertDialogContent({ className, ...props }: AlertDialogPrimitive.Popup.Props) {
+function AlertDialogContent({ className, children, ...props }: AlertDialogPrimitive.Popup.Props) {
+  const scope = `alert-dialog-${useId()}`
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -40,7 +43,11 @@ function AlertDialogContent({ className, ...props }: AlertDialogPrimitive.Popup.
           className
         )}
         {...props}
-      />
+      >
+        <HotkeysProvider scope={scope} exclusive>
+          {children}
+        </HotkeysProvider>
+      </AlertDialogPrimitive.Popup>
     </AlertDialogPortal>
   )
 }
