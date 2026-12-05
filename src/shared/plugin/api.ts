@@ -1,6 +1,11 @@
 import { Data, type DateTime, type Effect, type Option, type Scope, type Stream } from 'effect'
 import type { Rpc } from 'effect/rpc'
 import type { SqlClient } from 'effect/sql'
+import type {
+  HtmlCapture,
+  HtmlCaptureFailureReason,
+  HtmlCaptureRequest
+} from '../domain/html-capture'
 import type { AgentNotification } from '../domain/notification'
 import type { AgentName, TabNotFoundError, Workspace } from '../domain/project'
 import type { EventFrame } from '../ipc/rpc'
@@ -168,7 +173,27 @@ export interface PluginWindow {
    * the tab of its `paneId`. A newer notification for the same `paneId` replaces the older one.
    */
   readonly notify: (notification: AgentNotification) => Effect.Effect<void>
+  /**
+   * Renders `request.html` in a hidden window that loads nothing from the network and cannot
+   * navigate or open windows, and returns a PNG of its top `request.maxHeight` CSS pixels with the
+   * page's console warnings and errors. Scripts have about 300 ms after the page loads to finish
+   * drawing. Layout that reads the viewport height (`100vh`, `window.innerHeight`) sees a viewport
+   * 1 px tall. Fails with {@link HtmlCaptureError} when a request field is out of range, the
+   * capture does not complete within 60 seconds of the call (15 seconds of rendering plus time
+   * queued behind other captures), the page's renderer crashes, the page fails to load, or the
+   * capture fails for any other reason. Only reason `timeout` is worth retrying. Interrupting it
+   * discards the result; a capture main has started still runs to completion.
+   */
+  readonly captureHtml: (
+    request: HtmlCaptureRequest
+  ) => Effect.Effect<HtmlCapture, HtmlCaptureError>
 }
+
+/** Why {@link PluginWindow.captureHtml} produced no PNG: its `reason`, and a `message` for logs. */
+export class HtmlCaptureError extends Data.TaggedError('HtmlCaptureError')<{
+  readonly reason: HtmlCaptureFailureReason
+  readonly message: string
+}> {}
 
 /**
  * The context a plugin's `host` entry receives: {@link PluginServices} plus `events`, a fresh

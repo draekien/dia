@@ -11,6 +11,7 @@ import {
   HostReady,
   HostShutdownComplete,
   HostToMainMessage,
+  type HtmlCaptured,
   MainToHostMessage
 } from '@shared/ipc/host-process'
 import {
@@ -215,9 +216,12 @@ const buildHostLayer = (init: HostInit, token: string) => {
 export const runHost = Effect.scoped(
   Effect.gen(function* () {
     const inbox = yield* Queue.unbounded<MainToHostMessage>()
-    yield* Stream.runForEach(mainMessages, (message) => Queue.offer(inbox, message)).pipe(
-      Effect.forkScoped
-    )
+    const captureAnswers = yield* Queue.unbounded<HtmlCaptured>()
+    yield* Stream.runForEach(mainMessages, (message) =>
+      message._tag === 'HtmlCaptured'
+        ? Queue.offer(captureAnswers, message)
+        : Queue.offer(inbox, message)
+    ).pipe(Effect.forkScoped)
     yield* post(HostBooted.make({}))
 
     const init = yield* Effect.gen(function* () {
@@ -235,6 +239,12 @@ export const runHost = Effect.scoped(
     const hostScope = yield* Scope.make()
     yield* Effect.addFinalizer(() => Scope.close(hostScope, Exit.void))
     const context = yield* Layer.buildWithScope(buildHostLayer(init, token), hostScope)
+    const appWindow = Context.get(context, AppWindow)
+    yield* Effect.forever(
+      Effect.flatMap(Queue.take(captureAnswers), ({ requestId, outcome }) =>
+        appWindow.settleCapture(requestId, outcome)
+      )
+    ).pipe(Effect.forkIn(hostScope))
     yield* Effect.gen(function* () {
       const server = Context.get(context, HttpServer.HttpServer)
       const address = server.address

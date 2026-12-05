@@ -18,6 +18,7 @@ import electronUpdater from 'electron-updater'
 import { isWindowAttended, makeAgentNotifier, watchWindowAttention } from './agent-notifications'
 import { isAppNavigation, isExternalUrl } from './external-url'
 import { resolveEsbuildBinaryPath, startHostProcess } from './host-process'
+import { makeHtmlCapturer } from './html-capture'
 import {
   TITLE_BAR_OVERLAY_COLOR,
   wireChooseDirectory,
@@ -211,6 +212,7 @@ app.whenReady().then(async () => {
           }
         })
         wireGetStartupLog(startupRecorder.current)
+        const captureHtml = yield* makeHtmlCapturer
         const host = yield* startHostProcess({
           hostEntry: join(import.meta.dirname, 'host.js'),
           init: HostInit.make({
@@ -236,7 +238,8 @@ app.whenReady().then(async () => {
             runLog(Effect.logInfo('Showing an agent notification', notification))
             showNotification(notification)
           },
-          onStartup: (event) => Effect.runSyncWith(services)(startupRecorder.record(event))
+          onStartup: (event) => Effect.runSyncWith(services)(startupRecorder.record(event)),
+          onCaptureHtml: captureHtml
         })
         const showNotification = makeAgentNotifier(mainWindow, (paneId) =>
           runLog(host.send(ShowAgent.make({ paneId })))
