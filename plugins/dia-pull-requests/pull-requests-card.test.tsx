@@ -76,9 +76,20 @@ describe('PullRequestsCard', () => {
     expect(panelRegion()).toBeNull()
   })
 
-  it('says so when no pull request is linked', async () => {
-    showTab('run-empty', fakeAtoms([]))
+  it('renders nothing once the run is known to have no linked pull request', async () => {
+    render(
+      <RegistryContext.Provider value={appRegistry}>
+        <TooltipProvider>
+          <div data-testid="empty-card">
+            <PullRequestsCard runId="run-empty" atoms={fakeAtoms([])} panel={PANEL} />
+          </div>
+          <PullRequestsCard runId="run-linked" atoms={twoLinked()} panel={PANEL} />
+        </TooltipProvider>
+      </RegistryContext.Provider>
+    )
 
-    expect(await screen.findByText('No pull requests')).toBeTruthy()
+    await row('#1 First change')
+
+    expect(screen.getByTestId('empty-card').childNodes).toHaveLength(0)
   })
 })

@@ -37,9 +37,9 @@ const statuses = {
   completed: { Icon: CheckIcon, label: 'Completed' }
 } as const
 
-/** The agent's task list `todos`, each with its status, or `No task list` when it is empty. */
-export function TaskList({ todos }: { todos: ReadonlyArray<TodoItem> }): React.JSX.Element {
-  if (todos.length === 0) return <p className="text-muted-foreground">No task list</p>
+/** The agent's task list `todos`, each with its status. Renders nothing when it is empty. */
+export function TaskList({ todos }: { todos: ReadonlyArray<TodoItem> }): React.JSX.Element | null {
+  if (todos.length === 0) return null
   return (
     <ul className="flex flex-col gap-1.5">
       {todos.map((todo, index) => {
@@ -67,7 +67,7 @@ export function TaskList({ todos }: { todos: ReadonlyArray<TodoItem> }): React.J
 }
 
 /** The session rail's Task list card body for `paneId`. Add it to `RailCardsSlot` with `addEntry`. */
-export function TaskListCard({ paneId }: { readonly paneId: PaneId }): React.JSX.Element {
+export function TaskListCard({ paneId }: { readonly paneId: PaneId }): React.JSX.Element | null {
   const chat = usePaneChat(paneId)
   const todos = useMemo(() => latestTodos(chat.messages), [chat.messages])
   return <TaskList todos={todos} />

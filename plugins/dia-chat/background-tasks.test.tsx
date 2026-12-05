@@ -10,10 +10,9 @@ const watcher = { taskId: 'b1', description: 'Run the test watcher' }
 const reviewer = { taskId: 'a1', description: 'Review the diff' }
 
 describe('BackgroundTaskList', () => {
-  it('says none are running while the list is empty', () => {
-    render(<BackgroundTaskList tasks={[]} />)
-    expect(screen.getByText('None running')).toBeTruthy()
-    expect(screen.queryByRole('list')).toBeNull()
+  it('renders nothing while the list is empty', () => {
+    const { container } = render(<BackgroundTaskList tasks={[]} />)
+    expect(container.childNodes).toHaveLength(0)
   })
 
   it('lists each task description in the order given', () => {

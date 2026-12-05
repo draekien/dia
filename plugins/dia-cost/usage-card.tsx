@@ -22,7 +22,8 @@ export const useRunUsage = (usageAtoms: UsageAtoms, runId: string): RunUsage | u
 
 /**
  * The session rail's Usage card body for run `runId`: one line with the exact number of tokens
- * the run's main agent loop has used across all its turns. It follows `usageAtoms(runId)`.
+ * the run's main agent loop has used across all its turns. Renders nothing until the run has used
+ * a token. It follows `usageAtoms(runId)`.
  */
 export function UsageCard({
   runId,
@@ -30,12 +31,10 @@ export function UsageCard({
 }: {
   readonly runId: string
   readonly usageAtoms: UsageAtoms
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const usage = useRunUsage(usageAtoms, runId)
   const total = usage === undefined ? 0 : tokenTotal(usage.total)
-  if (total === 0) {
-    return <p className="text-muted-foreground">No token usage yet</p>
-  }
+  if (total === 0) return null
   return (
     <p className="tabular-nums">
       {exactTokens(total)} <span className="text-muted-foreground">main agent</span>
