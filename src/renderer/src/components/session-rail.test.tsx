@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { RegistryContext } from '@effect/atom-react'
+import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type RailCardView, toggleRail, useRailLayout } from '../lib/session-rail'
@@ -48,6 +49,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  HotkeyManager.resetInstance()
   vi.unstubAllGlobals()
   appRegistry.reset()
 })

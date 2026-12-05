@@ -1,4 +1,5 @@
 import type { PaneId } from '@shared/domain/pane'
+import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { PanelBottomIcon } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import {
@@ -22,10 +23,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 const KEY_STEP = 16
 
-const IS_MAC =
-  typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
-
-const SHORTCUT = IS_MAC ? '⌘ J' : 'Ctrl J'
+const TOGGLE_BOTTOM_PANEL = 'Mod+J'
 
 const columnHeightOf = (handle: HTMLElement): number =>
   handle.parentElement?.parentElement?.clientHeight ?? 0
@@ -172,16 +170,9 @@ export function BottomPanel({
   )
 }
 
-const isToggleShortcut = (event: KeyboardEvent): boolean =>
-  event.code === 'KeyJ' &&
-  (IS_MAC ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
-  !event.altKey &&
-  !event.shiftKey &&
-  !event.getModifierState('AltGraph')
-
 /**
  * The content header's bottom panel button for the tab showing `paneId`, pressed while that tab's
- * panel is open, with the shortcut Ctrl J (⌘ J on macOS, where Ctrl J stays with the focused element). The shortcut is handled before the
+ * panel is open, with the shortcut Ctrl+J (⌘ J on macOS, where Ctrl+J stays with the focused element). The shortcut is handled before the
  * focused element sees it, so it also works while a terminal has focus. Renders nothing while the
  * visible tab has no bottom panel. Render it in the header of a tab.
  */
@@ -192,17 +183,12 @@ export function BottomPanelToggle({
 }): React.JSX.Element | null {
   const available = useBottomPanelsAvailable()
   const { open } = useBottomPanel(paneId)
-  useEffect(() => {
-    if (!available) return
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (!isToggleShortcut(event)) return
-      event.preventDefault()
-      event.stopPropagation()
-      toggleBottomPanel(paneId)
-    }
-    window.addEventListener('keydown', onKeyDown, { capture: true })
-    return () => window.removeEventListener('keydown', onKeyDown, { capture: true })
-  }, [available, paneId])
+  const format = useFormatForDisplay()
+  useHotkey(TOGGLE_BOTTOM_PANEL, () => toggleBottomPanel(paneId), {
+    enabled: available,
+    capture: true,
+    requireReset: true
+  })
   if (!available) return null
   return (
     <Tooltip>
@@ -220,7 +206,7 @@ export function BottomPanelToggle({
         }
       />
       <TooltipContent side="bottom" align="end">
-        Bottom panel ({SHORTCUT})
+        Bottom panel ({format(TOGGLE_BOTTOM_PANEL)})
       </TooltipContent>
     </Tooltip>
   )

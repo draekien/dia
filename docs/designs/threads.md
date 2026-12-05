@@ -18,7 +18,7 @@ Confirmed with the user before design. Each maps to a test or to the Verify phas
 6. A collapsed group header shows its most urgent status and its agent count.
 7. Search matches agent and project names; status filters combine with search by AND; `Ctrl P` focuses search; arrow keys and `Enter` select a row and show its tab.
 8. Dragging a project header, or the keyboard drag, changes the project order, and the order survives a restart.
-9. `Ctrl B` collapses the sidebar to its icon mode (the status rail): one dot per agent, a divider between projects, a tooltip naming project and agent. Since `docs/designs/settings-dialog-and-inset-sidebar.md`, `SidebarProvider` handles `Ctrl B`.
+9. `Ctrl B` collapses the sidebar to its icon mode (the status rail): one dot per agent, a divider between projects, a tooltip naming project and agent. Since `docs/designs/hotkeys.md`, `Layout` registers `Mod+B` with `useHotkey`.
 10. With no projects, "Add project" opens the directory picker; a project with no agents offers "New agent".
 11. The content header shows `project / agent`.
 12. The transcript column is centred, capped at the chosen width, fills a narrower content area, and the setting survives a restart.

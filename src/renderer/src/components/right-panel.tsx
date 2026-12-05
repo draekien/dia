@@ -1,4 +1,5 @@
 import type { PaneId } from '@shared/domain/pane'
+import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { PanelRightIcon } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import {
@@ -31,10 +32,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 const KEY_STEP = 16
 
-const SHORTCUT =
-  typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
-    ? '⌘ ⌥ B'
-    : 'Ctrl Alt B'
+const TOGGLE_RIGHT_PANEL = 'Mod+Alt+B'
 
 const paneWidthOf = (handle: HTMLElement): number =>
   handle.parentElement?.parentElement?.clientWidth ?? 0
@@ -219,7 +217,7 @@ export function RightPanel({
 
 /**
  * The content header's right panel button for the tab showing `paneId`, pressed while that tab's
- * panel is open, with the shortcut Ctrl Alt B (⌘ ⌥ B on macOS). Renders nothing while the visible
+ * panel is open, with the shortcut Ctrl+Alt+B (⌥ ⌘ B on macOS). Renders nothing while the visible
  * tab has no panel. Render it in the header of a tab.
  */
 export function RightPanelToggle({
@@ -229,23 +227,11 @@ export function RightPanelToggle({
 }): React.JSX.Element | null {
   const available = usePanelsAvailable()
   const { open } = useRightPanel(paneId)
-  useEffect(() => {
-    if (!available) return
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (
-        event.code === 'KeyB' &&
-        (event.metaKey || event.ctrlKey) &&
-        event.altKey &&
-        !event.shiftKey &&
-        !event.getModifierState('AltGraph')
-      ) {
-        event.preventDefault()
-        toggleRightPanel(paneId)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [available, paneId])
+  const format = useFormatForDisplay()
+  useHotkey(TOGGLE_RIGHT_PANEL, () => toggleRightPanel(paneId), {
+    enabled: available,
+    requireReset: true
+  })
   if (!available) return null
   return (
     <Tooltip>
@@ -263,7 +249,7 @@ export function RightPanelToggle({
         }
       />
       <TooltipContent side="bottom" align="end">
-        Right panel ({SHORTCUT})
+        Right panel ({format(TOGGLE_RIGHT_PANEL)})
       </TooltipContent>
     </Tooltip>
   )

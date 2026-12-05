@@ -104,6 +104,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0094](0094-react-markdown-with-highlight-remark-adapter.md) | Render Markdown with react-markdown, sanitised raw HTML and TanStack Highlight's remark adapter | accepted, amended by ADR-0095 |
 | [0095](0095-shiki-stream-highlighting-plugin.md) | Highlight code with Shiki's stream tokenizer in a `dia-highlight` plugin | accepted, amended by ADR-0096 |
 | [0096](0096-file-panel-host-read-and-tokenizer-worker.md) | Read files for the File panel through a host stream, and tokenize in a Web Worker | accepted |
+| [0097](0097-tanstack-hotkeys-for-renderer-shortcuts.md) | Register every renderer keyboard shortcut with TanStack Hotkeys, and suspend them behind dialogs | accepted |
 
 ## Adding a new ADR
 

@@ -158,6 +158,7 @@ export * from './components/list'
 export { LocalImage, type LocalImageProps } from './components/local-image'
 export * from './components/meter'
 export {
+  COMMAND_PALETTE_HOTKEY,
   OPEN_COMMAND_PALETTE_EVENT,
   openCommandPalette
 } from './components/open-command-palette'

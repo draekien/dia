@@ -1,5 +1,6 @@
 import { useAtomValue } from '@effect/atom-react'
 import type { PaneId } from '@shared/domain/pane'
+import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { EllipsisIcon, GalleryVerticalEndIcon } from 'lucide-react'
 import { useEffect, useId } from 'react'
 import {
@@ -20,30 +21,27 @@ import { Checkbox } from './ui/checkbox'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
-const MODIFIER_KEY =
-  typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
-    ? '⌘'
-    : 'Ctrl'
+const TOGGLE_RAIL = 'Mod+Shift+B'
 
 const insideRail = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest('[data-session-rail]') !== null
 
 function useEndPeekOnOutsideFocus(peeking: boolean): void {
+  useHotkey('Escape', endRailPeek, {
+    enabled: peeking,
+    preventDefault: false,
+    stopPropagation: false
+  })
   useEffect(() => {
     if (!peeking) return
     const onOutside = (event: Event): void => {
       if (!insideRail(event.target)) endRailPeek()
     }
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') endRailPeek()
-    }
     document.addEventListener('pointerdown', onOutside)
     document.addEventListener('focusin', onOutside)
-    document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('pointerdown', onOutside)
       document.removeEventListener('focusin', onOutside)
-      document.removeEventListener('keydown', onKeyDown)
     }
   }, [peeking])
 }
@@ -187,27 +185,14 @@ export function SessionRail({
 
 /**
  * The content header's rail button, pressed while the cards are on screen, with the shortcut
- * Ctrl/⌘ Shift B. While the cards fit it turns the rail on or off; otherwise it shows the cards
+ * Ctrl+Shift+B (⇧ ⌘ B on macOS). While the cards fit it turns the rail on or off; otherwise it shows the cards
  * over the transcript until focus returns to it. Render it in the header of a tab.
  */
 export function RailToggle(): React.JSX.Element {
   const shown = useAtomValue(railShownAtom)
   useEndPeekOnOutsideFocus(useAtomValue(railPeekAtom))
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (
-        event.key.toLowerCase() === 'b' &&
-        (event.metaKey || event.ctrlKey) &&
-        event.shiftKey &&
-        !event.altKey
-      ) {
-        event.preventDefault()
-        toggleRail()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  const format = useFormatForDisplay()
+  useHotkey(TOGGLE_RAIL, toggleRail, { requireReset: true })
   return (
     <Tooltip>
       <TooltipTrigger
@@ -225,7 +210,7 @@ export function RailToggle(): React.JSX.Element {
         }
       />
       <TooltipContent side="bottom" align="end">
-        Session details ({MODIFIER_KEY} Shift B)
+        Session details ({format(TOGGLE_RAIL)})
       </TooltipContent>
     </Tooltip>
   )

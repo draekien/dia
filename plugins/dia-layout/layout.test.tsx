@@ -11,6 +11,7 @@ import {
 } from '@dia/renderer-plugin'
 import { type StatusBarItem, StatusBarItemsSlot } from '@dia-plugin/dia-layout/slots'
 import { setKernelDefault } from '@renderer/lib/slots'
+import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Effect } from 'effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -38,6 +39,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  HotkeyManager.resetInstance()
   Reflect.deleteProperty(window, 'dia')
 })
 
@@ -93,7 +95,7 @@ describe('Layout', () => {
 
     it('persists the state when Ctrl B toggles the sidebar', () => {
       render(<Layout />)
-      fireEvent.keyDown(window, { key: 'b', ctrlKey: true })
+      fireEvent.keyDown(document, { key: 'b', ctrlKey: true })
 
       expect(screen.getByText('sidebar is collapsed')).toBeTruthy()
       expect(localStorage.getItem('dia.sidebar.open')).toBe('0')
@@ -101,7 +103,7 @@ describe('Layout', () => {
 
     it.each(['shiftKey', 'altKey'])('ignores Ctrl B with %s held', (modifier) => {
       render(<Layout />)
-      fireEvent.keyDown(window, { key: 'b', ctrlKey: true, [modifier]: true })
+      fireEvent.keyDown(document, { key: 'b', ctrlKey: true, [modifier]: true })
 
       expect(screen.getByText('sidebar is expanded')).toBeTruthy()
     })

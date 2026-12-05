@@ -1,5 +1,6 @@
 import type { ListEntry } from '@dia/plugin'
 import {
+  COMMAND_PALETTE_HOTKEY,
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -12,6 +13,7 @@ import {
   useList
 } from '@dia/renderer-plugin'
 import { type CommandEntry, CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
+import { useHotkey } from '@tanstack/react-hotkeys'
 import { Effect } from 'effect'
 import { useEffect, useState } from 'react'
 
@@ -41,6 +43,17 @@ const runCommand = (command: Command) => {
   }
 }
 
+function PaletteCloseHotkey({ onClose }: { onClose: () => void }) {
+  useHotkey(COMMAND_PALETTE_HOTKEY, unlessRepeat(onClose))
+  return null
+}
+
+const unlessRepeat =
+  (action: () => void) =>
+  (event: KeyboardEvent): void => {
+    if (!event.repeat) action()
+  }
+
 /**
  * The command palette, opened with Cmd/Ctrl+K or `openCommandPalette`. Lists the commands in
  * `CommandsSlot` by group, and the search-only commands once the user types. Add it to the
@@ -51,20 +64,15 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
 
+  useHotkey(
+    COMMAND_PALETTE_HOTKEY,
+    unlessRepeat(() => setOpen(true))
+  )
+
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'k' && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault()
-        setOpen((previous) => !previous)
-      }
-    }
     const onOpen = () => setOpen(true)
-    document.addEventListener('keydown', onKeyDown)
     window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, onOpen)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, onOpen)
-    }
+    return () => window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, onOpen)
   }, [])
 
   if (!open && query !== '') setQuery('')
@@ -83,6 +91,7 @@ export function CommandPalette() {
       title="Command palette"
       description="Search for a command to run."
     >
+      <PaletteCloseHotkey onClose={() => setOpen(false)} />
       <CommandInput
         placeholder="Type a command or search…"
         value={query}

@@ -7,3 +7,7 @@ allowBuilds:
   msgpackr-extract: true
   lefthook: true
   electron-winstaller: false
+
+minimumReleaseAgeExclude:
+  - '@tanstack/hotkeys@0.43.0'
+  - '@tanstack/react-hotkeys@0.31.0'
