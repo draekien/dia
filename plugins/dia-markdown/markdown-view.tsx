@@ -1,12 +1,14 @@
 import { cn } from '@dia/renderer-plugin'
-import { memo, useMemo } from 'react'
+import { createContext, memo, useContext, useMemo } from 'react'
 import ReactMarkdown, { type Components, type ExtraProps, type Options } from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
+import { type FileReference, fileReferenceOf } from './file-references'
 import { MarkdownCodeBlock } from './markdown-code-block'
 import { MarkdownImage, urlTransformFor } from './markdown-images'
 import { remarkFenceMeta } from './remark-fence-meta'
+import { remarkFileReferences } from './remark-file-references'
 import { remarkTrimStreamingPlaceholder } from './remark-trim-streaming-placeholder'
 import { sanitizeSchema } from './sanitize-schema'
 
@@ -15,23 +17,82 @@ const typesetClassName = 'typeset typeset-docs max-w-[75ch]'
 const remarkPlugins: Options['remarkPlugins'] = [
   remarkGfm,
   remarkTrimStreamingPlaceholder,
-  remarkFenceMeta
+  remarkFenceMeta,
+  remarkFileReferences
 ]
 
 const clobberPrefix = sanitizeSchema.clobberPrefix ?? ''
 
 const rehypePlugins: Options['rehypePlugins'] = [rehypeRaw, [rehypeSanitize, sanitizeSchema]]
 
+type OpenFile = (path: string, line: number | undefined) => void
+
+interface FileOpener {
+  readonly baseDirectory: string
+  readonly onOpenFile: OpenFile | undefined
+}
+
+const FileOpenerContext = createContext<FileOpener>({ baseDirectory: '', onOpenFile: undefined })
+
+const useFileReference = (node: ExtraProps['node']): FileReference | undefined => {
+  const { baseDirectory, onOpenFile } = useContext(FileOpenerContext)
+  const reference = node?.properties.dataFileReference
+  if (onOpenFile === undefined || typeof reference !== 'string') return undefined
+  return fileReferenceOf(reference, baseDirectory)
+}
+
+function FileLink({
+  reference,
+  children
+}: {
+  readonly reference: FileReference
+  readonly children: React.ReactNode
+}): React.JSX.Element {
+  const { onOpenFile } = useContext(FileOpenerContext)
+  return (
+    <button
+      type="button"
+      data-file-link=""
+      title={`Open ${reference.path} in the File panel`}
+      onClick={() => onOpenFile?.(reference.path, reference.line)}
+    >
+      {children}
+    </button>
+  )
+}
+
 function MarkdownLink({
-  node: _node,
+  node,
   href,
   ...props
 }: React.ComponentProps<'a'> & ExtraProps): React.JSX.Element {
-  if (href?.startsWith('#')) return <a {...props} href={`#${clobberPrefix}${href.slice(1)}`} />
-  return <a {...props} href={href} target="_blank" rel="noreferrer" />
+  const { 'data-file-reference': _reference, ...linkProps } = props as typeof props & {
+    readonly 'data-file-reference'?: string
+  }
+  const reference = useFileReference(node)
+  if (reference !== undefined) return <FileLink reference={reference}>{props.children}</FileLink>
+  if (href?.startsWith('#')) return <a {...linkProps} href={`#${clobberPrefix}${href.slice(1)}`} />
+  return <a {...linkProps} href={href} target="_blank" rel="noreferrer" />
 }
 
-const components: Components = { a: MarkdownLink, img: MarkdownImage, pre: MarkdownCodeBlock }
+function MarkdownInlineCode({
+  node,
+  ...props
+}: React.ComponentProps<'code'> & ExtraProps): React.JSX.Element {
+  const { 'data-file-reference': _reference, ...codeProps } = props as typeof props & {
+    readonly 'data-file-reference'?: string
+  }
+  const reference = useFileReference(node)
+  const code = <code {...codeProps} />
+  return reference === undefined ? code : <FileLink reference={reference}>{code}</FileLink>
+}
+
+const components: Components = {
+  a: MarkdownLink,
+  code: MarkdownInlineCode,
+  img: MarkdownImage,
+  pre: MarkdownCodeBlock
+}
 
 /**
  * Renders a string of Markdown as dia's standard prose block: the shared
@@ -40,28 +101,35 @@ const components: Components = { a: MarkdownLink, img: MarkdownImage, pre: Markd
  * them, and image files on the user's disk drawn inline. Pass the raw markdown `content`, which
  * may be a partially streamed response; `className` appends to the typeset wrapper for
  * context-specific spacing or colour; `baseDirectory` is the directory a relative image path is
- * resolved against, and without it only absolute image paths are drawn.
+ * resolved against, and without it only absolute image paths are drawn. With `onOpenFile`, a path in
+ * inline code (`src/a.ts:12`) or a link to a local file (`[report](out/report.md)`) is drawn as a link
+ * that calls `onOpenFile` with the path and line it names.
  */
 export const Markdown = memo(function Markdown({
   content,
   className,
-  baseDirectory = ''
+  baseDirectory = '',
+  onOpenFile
 }: {
   content: string
   className?: string
   baseDirectory?: string
+  onOpenFile?: OpenFile
 }): React.JSX.Element {
   const urlTransform = useMemo(() => urlTransformFor(baseDirectory), [baseDirectory])
+  const fileOpener = useMemo(() => ({ baseDirectory, onOpenFile }), [baseDirectory, onOpenFile])
   return (
     <div className={cn(typesetClassName, className)}>
-      <ReactMarkdown
-        remarkPlugins={remarkPlugins}
-        rehypePlugins={rehypePlugins}
-        urlTransform={urlTransform}
-        components={components}
-      >
-        {content}
-      </ReactMarkdown>
+      <FileOpenerContext value={fileOpener}>
+        <ReactMarkdown
+          remarkPlugins={remarkPlugins}
+          rehypePlugins={rehypePlugins}
+          urlTransform={urlTransform}
+          components={components}
+        >
+          {content}
+        </ReactMarkdown>
+      </FileOpenerContext>
     </div>
   )
 })

@@ -439,3 +439,122 @@ describe('Markdown while streaming', () => {
     expect([...container.querySelectorAll('li')].map((item) => item.textContent)).toEqual(['first'])
   })
 })
+
+describe('Markdown file links', () => {
+  const BACKSLASH = String.fromCharCode(92)
+  const UNC_PATH = `${BACKSLASH}${BACKSLASH}host${BACKSLASH}share${BACKSLASH}a.ts`
+
+  const renderWithOpener = (content: string, baseDirectory = '/work') => {
+    const onOpenFile = vi.fn()
+    const view = render(
+      <Markdown content={content} baseDirectory={baseDirectory} onOpenFile={onOpenFile} />
+    )
+    return { ...view, onOpenFile }
+  }
+
+  const fileLinks = (container: HTMLElement): ReadonlyArray<HTMLElement> => [
+    ...container.querySelectorAll<HTMLElement>('[data-file-link]')
+  ]
+
+  it('opens the path and line named in inline code', () => {
+    const { container, onOpenFile } = renderWithOpener('See `a/b.ts:42`.')
+
+    const [link] = fileLinks(container)
+    fireEvent.click(link)
+
+    expect(onOpenFile).toHaveBeenCalledWith('a/b.ts', 42)
+  })
+
+  it('keeps the inline code element inside the file link', () => {
+    const { container } = renderWithOpener('See `a/b.ts:42`.')
+
+    expect(fileLinks(container)[0]?.querySelector('code')?.textContent).toBe('a/b.ts:42')
+  })
+
+  it.each([
+    ['src/main/index.ts', 'src/main/index.ts'],
+    ['C:/out/report.md', 'C:/out/report.md']
+  ])('links the inline code path %s', (code, path) => {
+    const { container, onOpenFile } = renderWithOpener(`\`${code}\``)
+
+    fireEvent.click(fileLinks(container)[0])
+
+    expect(onOpenFile).toHaveBeenCalledWith(path, undefined)
+  })
+
+  it.each([
+    ['a relative Markdown link', '[r](out/report.md)', 'out/report.md'],
+    ['a drive-path Markdown link', '[r](C:/out/report.md)', 'C:/out/report.md'],
+    ['a percent-encoded Markdown link', '[r](out/my%20file.md)', 'out/my file.md'],
+    ['a file URL Markdown link', '[r](file:///C:/My%20Files/a.ts)', 'C:/My Files/a.ts']
+  ])('opens %s', (_case, content, path) => {
+    const { container, onOpenFile } = renderWithOpener(content)
+
+    fireEvent.click(fileLinks(container)[0])
+
+    expect(onOpenFile).toHaveBeenCalledWith(path, undefined)
+  })
+
+  it('opens the line a Markdown link names with #L', () => {
+    const { container, onOpenFile } = renderWithOpener('[r](out/report.md#L7)')
+
+    fireEvent.click(fileLinks(container)[0])
+
+    expect(onOpenFile).toHaveBeenCalledWith('out/report.md', 7)
+  })
+
+  it.each([
+    ['a command', '`npm run build`'],
+    ['a version', '`v1.2.3`'],
+    ['a host and path', '`example.com/x`'],
+    ['a UNC path', `\`${UNC_PATH}\``],
+    ['a URL in inline code', '`https://x.com/a.ts`']
+  ])('draws %s as plain inline code', (_case, content) => {
+    const { container } = renderWithOpener(content)
+
+    expect([fileLinks(container).length, container.querySelectorAll('code').length]).toEqual([0, 1])
+  })
+
+  it('draws a relative path as plain inline code when there is no base directory', () => {
+    const { container } = renderWithOpener('`a/b.ts`', '')
+
+    expect(fileLinks(container)).toHaveLength(0)
+  })
+
+  it('keeps a link to a web page an external link with no file link inside', () => {
+    const { container } = renderWithOpener('[`src/a.ts`](https://x.com)')
+
+    const anchor = container.querySelector('a')
+    expect([anchor?.getAttribute('href'), fileLinks(container).length]).toEqual([
+      'https://x.com',
+      0
+    ])
+  })
+
+  it('draws no file link inside a reference-style link', () => {
+    const { container } = renderWithOpener('[`src/a.ts`][r]\n\n[r]: https://x.com')
+
+    expect([container.querySelectorAll('a').length, fileLinks(container).length]).toEqual([1, 0])
+  })
+
+  it('opens the file a data-file-reference attribute in raw HTML names', () => {
+    const { container, onOpenFile } = renderWithOpener(
+      '<code data-file-reference="src/b.ts">x</code>'
+    )
+
+    fireEvent.click(fileLinks(container)[0])
+
+    expect(onOpenFile).toHaveBeenCalledWith('src/b.ts', undefined)
+  })
+
+  it('draws no file link without onOpenFile', () => {
+    const { container } = render(
+      <Markdown content="`a/b.ts` [r](out/report.md)" baseDirectory="/work" />
+    )
+
+    expect([
+      fileLinks(container).length,
+      container.querySelector('a')?.getAttribute('target')
+    ]).toEqual([0, '_blank'])
+  })
+})

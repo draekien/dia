@@ -11,7 +11,12 @@ function remoteHost(url: string): string | undefined {
   return parsed !== null && ['http:', 'https:'].includes(parsed.protocol) ? parsed.host : undefined
 }
 
-const percentDecoded = (url: string): string => {
+/**
+ * `url` with its percent-escapes decoded (`out/my%20file.md` gives `out/my file.md`), or `url` as
+ * written when it is a `file:` URL, which `resolveLocalPath` decodes itself, or when its escapes
+ * are malformed.
+ */
+export const percentDecoded = (url: string): string => {
   if (/^file:/i.test(url)) return url
   try {
     return decodeURIComponent(url)

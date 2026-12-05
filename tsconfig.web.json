@@ -46,6 +46,8 @@
     "plugins/dia-mcp/editor.ts",
     "plugins/dia-markdown/markdown.ts",
     "plugins/dia-markdown/sanitize-schema.ts",
+    "plugins/dia-markdown/file-references.ts",
+    "plugins/dia-markdown/remark-file-references.ts",
     "plugins/dia-markdown/fence-marks.ts",
     "plugins/dia-markdown/remark-fence-meta.ts",
     "plugins/dia-highlight/highlight.ts",
@@ -121,7 +123,8 @@
     "plugins/dia-chat/use-pane-chat.ts",
     "plugins/dia-chat/subagents.ts",
     "plugins/dia-chat/use-elapsed-clock.ts",
-    "plugins/dia-chat/pane-directory.ts"
+    "plugins/dia-chat/pane-directory.ts",
+    "plugins/dia-chat/pane-id.ts"
   ],
   "exclude": [
     "src/**/*.test.ts",
