@@ -14,9 +14,11 @@ PR 2 of issue #336 moved Shiki into a Web Worker reached over Effect RPC, added 
 - **`FileSystem.truncate` pads a file with `0x00` bytes.** A test file made only by `truncate` fails as `FileIsBinary`. `read-file.test.ts` writes 64 KB of text first, so the NUL check, which reads only the first 64 KB part, sees text.
 - **The virtualizer reads `clientWidth` and `clientHeight` of the scroll element**, not `getBoundingClientRect` or `offsetHeight`. In jsdom both are 0, so no row is drawn. It also clamps a scroll target to `scrollHeight - clientHeight`, which is 0 in jsdom, so every `scrollTo` call goes to `top: 0`. `file-text-view.test.tsx` stubs `clientWidth`, `clientHeight` and `scrollHeight` on `HTMLElement.prototype`. The virtualizer also calls `scrollTo({ top: 0 })` once on mount; assert the last call, not the only call.
 - **A `vi.mock('@dia/renderer-plugin', factory)` whose factory imports a module that itself imports `@dia/renderer-plugin` hangs the test file** with no error: the factory waits for a module that waits for the factory. `file-panel.test.tsx` imports `markdown-view` in `beforeAll` and the factory reads it from a hoisted object.
+- **A `React.memo` component is an object, not a function.** `isHighlight` required `Predicate.isFunction(value.CodeLine)`, and `CodeLine` is `memo(...)`, so `HighlightKey` refused the value dia-highlight provided: every `useProvided(HighlightKey)` returned `undefined` and all code, fences included, drew plain. Tests that mock `useProvided` skip the key's check, so only the packaged app showed it. `highlight.test.ts` now checks `HighlightKey.is` on the provided value.
 
 ## Implication
 
 - Keep the tokenizer worker's imports to `effect`, `@effect/platform-browser` and Shiki.
 - A test of another `useVirtualizer` view needs the same three jsdom stubs.
 - Load a component that imports a mocked module after the mock is registered, never inside the mock factory.
+- A `ServiceKey` guard for a component accepts a function or an object with `$$typeof`, and a test runs the key's `is` on the value the provider passes to `ctx.provide`.

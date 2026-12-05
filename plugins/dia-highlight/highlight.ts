@@ -89,12 +89,16 @@ export interface Highlight {
   readonly openDocument: (path: string) => HighlightDocument
 }
 
+const isComponent = (value: unknown): boolean =>
+  Predicate.isFunction(value) ||
+  (Predicate.isObject(value) && Predicate.hasProperty(value, '$$typeof'))
+
 const isHighlight = (value: unknown): value is Highlight =>
   Predicate.isObject(value) &&
   Predicate.hasProperty(value, 'CodeBlock') &&
-  Predicate.isFunction(value.CodeBlock) &&
+  isComponent(value.CodeBlock) &&
   Predicate.hasProperty(value, 'CodeLine') &&
-  Predicate.isFunction(value.CodeLine) &&
+  isComponent(value.CodeLine) &&
   Predicate.hasProperty(value, 'openDocument') &&
   Predicate.isFunction(value.openDocument)
 
