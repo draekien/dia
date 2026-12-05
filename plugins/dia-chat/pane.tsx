@@ -711,7 +711,9 @@ function PaneChat({
             />
           )}
           {pendingPlanReview !== null && (
-            <PlanReviewCard request={pendingPlanReview} onResolve={respondToPlanReview} />
+            <PaneDirectoryContext value={cwd}>
+              <PlanReviewCard request={pendingPlanReview} onResolve={respondToPlanReview} />
+            </PaneDirectoryContext>
           )}
           <InstallNotice status={adapterStatus} />
           <form

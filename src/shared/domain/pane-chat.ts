@@ -719,6 +719,7 @@ const foldAgentEvent = (
             input: event.input,
             output: event.output,
             isError: event.isError,
+            ...(event.imagePaths !== undefined ? { imagePaths: event.imagePaths } : {}),
             ...(now === undefined ? {} : { endedAt: now })
           },
           false

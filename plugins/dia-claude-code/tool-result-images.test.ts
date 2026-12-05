@@ -68,6 +68,16 @@ describe('toolResultImagePaths', () => {
     ).toEqual([])
   })
 
+  it('drops a stated source that is not an absolute path', () => {
+    expect(
+      toolResultImagePaths('mcp__shots__take', {}, [image, text('[Image: source: shots/a.png]')])
+    ).toEqual([])
+  })
+
+  it('names nothing for a Read whose file_path is relative', () => {
+    expect(toolResultImagePaths('Read', { file_path: 'shots/login.png' }, [image])).toEqual([])
+  })
+
   it.each([
     ['a string', 'plain output'],
     ['no content', undefined]

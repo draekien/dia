@@ -130,6 +130,12 @@ describe('Markdown local images', () => {
     )
   })
 
+  it('draws a percent-encoded relative path as the file it decodes to', () => {
+    expect(localImageSrc('![chart](out/my%20chart.png)', 'C:/repo')).toBe(
+      'dia-image://file/?path=C%3A%2Frepo%2Fout%2Fmy%20chart.png'
+    )
+  })
+
   it('draws the path of a file URL', () => {
     expect(localImageSrc('![chart](file:///C:/shots/chart.png)')).toBe(
       'dia-image://file/?path=C%3A%2Fshots%2Fchart.png'
@@ -145,6 +151,7 @@ describe('Markdown local images', () => {
   it.each([
     ['a non-image file', '![x](C:/secrets.txt)'],
     ['a network share', '![x](//host/share/x.png)'],
+    ['a percent-encoded network share', '![x](%5C%5Chost/share/x.png)'],
     ['a file URL on another host', '![x](file://host/share/x.png)']
   ])('shows only the alt text for %s', (_kind, content) => {
     const { container } = render(<Markdown content={content} baseDirectory="C:/repo" />)

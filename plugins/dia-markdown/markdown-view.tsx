@@ -137,8 +137,17 @@ function isRemoteImage(url: string): boolean {
   return URL.canParse(url) && ['http:', 'https:'].includes(new URL(url).protocol)
 }
 
+const percentDecoded = (url: string): string => {
+  if (/^file:/i.test(url)) return url
+  try {
+    return decodeURIComponent(url)
+  } catch {
+    return url
+  }
+}
+
 const localImagePath = (directory: string, url: string): string | undefined => {
-  const path = resolveLocalPath(directory, url)
+  const path = resolveLocalPath(directory, percentDecoded(url))
   return path !== undefined && isImagePath(path) ? path : undefined
 }
 
@@ -171,7 +180,7 @@ function RemoteImage({ src, alt, title }: MarkdownComponentProps<'img'>): React.
 function MarkdownImage(props: MarkdownComponentProps<'img'>): React.JSX.Element {
   const src = String(props.src ?? '')
   if (isRemoteImage(src)) return <RemoteImage {...props} />
-  return <LocalImage path={src} alt={props.alt} size="inline" />
+  return <LocalImage key={src} path={src} alt={props.alt} size="inline" />
 }
 
 const components = {

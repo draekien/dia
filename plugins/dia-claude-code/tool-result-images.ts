@@ -1,4 +1,4 @@
-import { isImagePath } from '@dia/plugin'
+import { isAbsolutePath, isImagePath } from '@dia/plugin'
 import { Predicate } from 'effect'
 
 type ToolResultContent =
@@ -17,10 +17,12 @@ const namedSources = (
       : []
   )
 
+const isShownImage = (path: string): boolean => isAbsolutePath(path) && isImagePath(path)
+
 /**
  * The paths of the image files a tool result showed; empty when it showed none or does not name
- * them. Only paths that `isImagePath` accepts are returned, each once. Pass the call's tool name and input and
- * the `tool_result` block's `content`.
+ * them. Only absolute paths that `isImagePath` accepts are returned, each once. Pass the call's
+ * tool name and input and the `tool_result` block's `content`.
  */
 export const toolResultImagePaths = (
   toolName: string,
@@ -30,9 +32,9 @@ export const toolResultImagePaths = (
   if (content === undefined || typeof content === 'string') return []
   if (!content.some((block) => block.type === 'image')) return []
   if (toolName === 'Read') {
-    return Predicate.isString(input.file_path) && isImagePath(input.file_path)
+    return Predicate.isString(input.file_path) && isShownImage(input.file_path)
       ? [input.file_path]
       : []
   }
-  return [...new Set(namedSources(content).filter(isImagePath))]
+  return [...new Set(namedSources(content).filter(isShownImage))]
 }

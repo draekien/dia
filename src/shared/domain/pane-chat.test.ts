@@ -1562,6 +1562,12 @@ describe('tool-call image paths', () => {
     expect(partsOf(state)).toMatchObject([{ toolCallId: 'toolu_read', imagePaths: ['C:/s/a.png'] }])
   })
 
+  it('puts the image paths of a completion that arrives without a start on its part', () => {
+    const state = foldAll(emptyPaneChatState, [agentEvent(readShowingImage)])
+
+    expect(partsOf(state)).toMatchObject([{ toolCallId: 'toolu_read', imagePaths: ['C:/s/a.png'] }])
+  })
+
   it('puts the image paths of a stored tool call on its part', () => {
     const state = paneChatStateFromItems([
       ToolCallItem.make({
