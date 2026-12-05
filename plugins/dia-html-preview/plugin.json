@@ -1,0 +1,8 @@
+{
+  "name": "dia-html-preview",
+  "api": "0.0.49",
+  "category": "feature",
+  "host": "host.ts",
+  "renderer": "renderer.ts",
+  "load": "eager"
+}
