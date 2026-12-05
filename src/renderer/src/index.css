@@ -35,12 +35,6 @@
   --chart-5: oklch(0.52 0.16 320);
 
   --syntax-fg: oklch(0.27 0.02 255);
-  --syntax-comment: oklch(0.55 0.02 255);
-  --syntax-keyword: oklch(0.55 0.18 20);
-  --syntax-title: oklch(0.5 0.18 300);
-  --syntax-entity: oklch(0.48 0.15 255);
-  --syntax-string: oklch(0.38 0.12 260);
-  --syntax-builtin: oklch(0.58 0.16 50);
   --syntax-addition: oklch(0.52 0.14 150);
   --syntax-deletion: oklch(0.5 0.18 25);
 
@@ -81,12 +75,6 @@
   --chart-5: oklch(0.66 0.16 320);
 
   --syntax-fg: oklch(0.85 0.02 255);
-  --syntax-comment: oklch(0.65 0.02 255);
-  --syntax-keyword: oklch(0.72 0.15 25);
-  --syntax-title: oklch(0.75 0.13 300);
-  --syntax-entity: oklch(0.75 0.13 245);
-  --syntax-string: oklch(0.85 0.08 235);
-  --syntax-builtin: oklch(0.78 0.14 60);
   --syntax-addition: oklch(0.87 0.14 150);
   --syntax-deletion: oklch(0.85 0.09 25);
 }
@@ -326,7 +314,7 @@
   background: transparent;
 }
 
-.typeset pre .th-line {
+.dia-code [data-line] {
   display: inline-block;
   position: relative;
   width: 100%;
@@ -335,19 +323,7 @@
   overflow-wrap: anywhere;
 }
 
-.typeset pre .th-line--highlighted {
-  background-color: color-mix(in oklch, var(--ink) 7%, transparent);
-}
-
-.typeset pre .th-line--inserted {
-  background-color: color-mix(in oklch, var(--syntax-addition) 14%, transparent);
-}
-
-.typeset pre .th-line--deleted {
-  background-color: color-mix(in oklch, var(--syntax-deletion) 14%, transparent);
-}
-
-.typeset pre.th-code--line-numbers .th-line::before {
+.dia-code [data-line]::before {
   content: attr(data-line);
   position: absolute;
   left: 0;
@@ -358,6 +334,18 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
   user-select: none;
+}
+
+.dia-code [data-mark='highlighted'] {
+  background-color: color-mix(in oklch, var(--ink) 7%, transparent);
+}
+
+.dia-code [data-mark='added'] {
+  background-color: color-mix(in oklch, var(--syntax-addition) 14%, transparent);
+}
+
+.dia-code [data-mark='removed'] {
+  background-color: color-mix(in oklch, var(--syntax-deletion) 14%, transparent);
 }
 
 .typeset pre::-webkit-scrollbar {
@@ -379,53 +367,24 @@
   scrollbar-gutter: stable both-edges;
 }
 
-/* Theme-aware syntax highlighting: each TanStack Highlight semantic token class
-   maps to a `--syntax-*` role that flips between github-light (:root) and
-   github-dark (.dark) values above. */
-.typeset pre {
+/* Token colours come from Shiki's github-light and github-dark themes, which dia-highlight puts on
+   each token as `--shiki-light*` and `--shiki-dark*` variables, so a theme switch recolours code
+   without highlighting it again. Plain text falls back to `--syntax-fg`. */
+.typeset pre,
+.dia-code {
   color: var(--syntax-fg);
 }
 
-.th-comment,
-.th-meta {
-  color: var(--syntax-comment);
+.dia-code [data-token] {
+  color: var(--shiki-light);
+  font-style: var(--shiki-light-font-style);
+  font-weight: var(--shiki-light-font-weight);
+  text-decoration: var(--shiki-light-text-decoration);
 }
 
-.th-keyword,
-.th-type,
-.th-tag {
-  color: var(--syntax-keyword);
-}
-
-.th-function,
-.th-heading {
-  color: var(--syntax-title);
-}
-
-.th-attr,
-.th-literal,
-.th-number,
-.th-operator,
-.th-property,
-.th-selector,
-.th-variable {
-  color: var(--syntax-entity);
-}
-
-.th-string {
-  color: var(--syntax-string);
-}
-
-.th-command,
-.th-link,
-.th-code-inline {
-  color: var(--syntax-builtin);
-}
-
-.th-inserted {
-  color: var(--syntax-addition);
-}
-
-.th-deleted {
-  color: var(--syntax-deletion);
+.dark .dia-code [data-token] {
+  color: var(--shiki-dark);
+  font-style: var(--shiki-dark-font-style);
+  font-weight: var(--shiki-dark-font-weight);
+  text-decoration: var(--shiki-dark-text-decoration);
 }

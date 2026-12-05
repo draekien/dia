@@ -1,0 +1,23 @@
+import type { PluginServices, PluginSetup } from '@dia/plugin'
+import { Clock, Duration, Effect } from 'effect'
+import { codeBlockFor } from './code-block'
+import { HighlightKey } from './highlight'
+import { createShikiHighlighter } from './shiki-highlighter'
+
+const setup: PluginSetup<PluginServices> = (ctx) =>
+  Effect.gen(function* () {
+    const started = yield* Clock.currentTimeMillis
+    const highlighter = yield* createShikiHighlighter.pipe(
+      Effect.catchCause((cause) =>
+        Effect.logError('Shiki failed to load', cause).pipe(Effect.as(undefined))
+      )
+    )
+    if (highlighter === undefined) return
+    yield* ctx.provide(HighlightKey, { CodeBlock: codeBlockFor(highlighter) })
+    const finished = yield* Clock.currentTimeMillis
+    yield* Effect.logInfo('Shiki loaded', {
+      duration: Duration.format(Duration.millis(finished - started))
+    })
+  })
+
+export default setup

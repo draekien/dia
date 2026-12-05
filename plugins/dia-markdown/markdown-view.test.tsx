@@ -1,33 +1,75 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { codeBlockFor } from '@dia-plugin/dia-highlight/code-block'
+import { HighlightKey } from '@dia-plugin/dia-highlight/highlight'
+import { createShikiHighlighter } from '@dia-plugin/dia-highlight/shiki-highlighter'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Effect } from 'effect'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Markdown } from './markdown-view'
+
+const provided = vi.hoisted(() => ({ highlight: undefined as unknown }))
+
+vi.mock('@dia/renderer-plugin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@dia/renderer-plugin')>()),
+  useProvided: (key: unknown) => (key === HighlightKey ? provided.highlight : undefined)
+}))
+
+beforeAll(async () => {
+  provided.highlight = { CodeBlock: codeBlockFor(await Effect.runPromise(createShikiHighlighter)) }
+})
 
 afterEach(cleanup)
 
+const highlightedTokens = (container: HTMLElement): ReadonlyArray<string> =>
+  [...container.querySelectorAll<HTMLElement>('[data-token]')]
+    .filter((token) => token.style.getPropertyValue('--shiki-light') !== '')
+    .map((token) => token.textContent ?? '')
+
+const lineNumbers = (container: HTMLElement): ReadonlyArray<string | null> =>
+  [...container.querySelectorAll('[data-line]')].map((line) => line.getAttribute('data-line'))
+
 describe('Markdown', () => {
-  it('highlights a registered language and numbers each line', () => {
+  it('highlights a fence in its language and numbers each line', async () => {
     const { container } = render(<Markdown content={'```ts\nconst a = 1\nlet b = 2\n```'} />)
 
-    expect(container.querySelector('pre')?.classList).toContain('th-code--line-numbers')
-    expect(
-      [...container.querySelectorAll('.th-line')].map((line) => line.getAttribute('data-line'))
-    ).toEqual(['1', '2'])
-    expect(
-      [...container.querySelectorAll('.th-keyword')].map((token) => token.textContent)
-    ).toEqual(['const', 'let'])
+    await waitFor(() =>
+      expect(highlightedTokens(container)).toEqual(expect.arrayContaining(['const', 'let']))
+    )
+    expect(lineNumbers(container)).toEqual(['1', '2'])
   })
 
-  it('resolves a language alias to its registered language', () => {
+  it('highlights a fence whose language is written as an alias', async () => {
     const { container } = render(<Markdown content={'```typescript\nconst a = 1\n```'} />)
 
-    expect(container.querySelector('.th-keyword')?.textContent).toBe('const')
+    await waitFor(() => expect(highlightedTokens(container)).toContain('const'))
   })
 
   it('marks the lines named in the fence metadata', () => {
     const { container } = render(<Markdown content={'```ts {2}\nconst a = 1\nlet b = 2\n```'} />)
 
-    expect(container.querySelector('.th-line--highlighted')?.getAttribute('data-line')).toBe('2')
+    expect(container.querySelector('[data-mark="highlighted"]')?.getAttribute('data-line')).toBe(
+      '2'
+    )
+  })
+
+  it('draws a fence as plain code without line numbers while no highlighter is provided', () => {
+    const highlight = provided.highlight
+    provided.highlight = undefined
+    try {
+      const { container } = render(<Markdown content={'```ts\nconst a = 1\n```'} />)
+
+      expect(container.querySelector('pre code')?.textContent).toBe('const a = 1')
+      expect(container.querySelector('[data-line]')).toBeNull()
+    } finally {
+      provided.highlight = highlight
+    }
+  })
+
+  it('draws a pre element from raw HTML that holds no code element as written', () => {
+    const { container } = render(<Markdown content={'<pre>plain block</pre>'} />)
+
+    expect(container.querySelector('pre')?.textContent).toBe('plain block')
+    expect(container.querySelector('[data-line]')).toBeNull()
   })
 
   it('shows markup inside a code fence as text instead of rendering it', () => {
@@ -277,14 +319,14 @@ describe('Markdown footnotes', () => {
 
 describe('Markdown code notation', () => {
   it.each([
-    ['++', 'th-line--inserted'],
-    ['--', 'th-line--deleted']
-  ])('marks a [!code %s] line and removes the marker', (marker, lineClass) => {
+    ['++', 'added'],
+    ['--', 'removed']
+  ])('marks a [!code %s] line and removes the marker', (marker, mark) => {
     const { container } = render(
       <Markdown content={`\`\`\`ts\nconst a = 1\nconst b = 2 // [!code ${marker}]\n\`\`\``} />
     )
 
-    const marked = container.querySelector(`.${lineClass}`)
+    const marked = container.querySelector(`[data-mark="${mark}"]`)
     expect(marked?.getAttribute('data-line')).toBe('2')
     expect(container.querySelector('code')?.textContent).not.toContain('[!code')
   })

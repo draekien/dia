@@ -1,0 +1,53 @@
+import { useProvided } from '@dia/renderer-plugin'
+import { HighlightKey } from '@dia-plugin/dia-highlight/highlight'
+import type { ExtraProps } from 'react-markdown'
+import { fenceMarks } from './fence-marks'
+
+type HastElement = NonNullable<ExtraProps['node']>
+
+const codeChild = (pre: HastElement | undefined): HastElement | undefined =>
+  pre?.children.find(
+    (child): child is HastElement => child.type === 'element' && child.tagName === 'code'
+  )
+
+const textOf = (element: HastElement): string =>
+  element.children.map((child) => (child.type === 'text' ? child.value : '')).join('')
+
+const languageOf = (code: HastElement): string | undefined => {
+  const classNames = code.properties.className
+  if (!Array.isArray(classNames)) return undefined
+  const languageClass = classNames.find(
+    (name): name is string => typeof name === 'string' && name.startsWith('language-')
+  )
+  return languageClass?.slice('language-'.length)
+}
+
+const metaOf = (code: HastElement): string | undefined => {
+  const meta = code.properties.dataMeta
+  return typeof meta === 'string' ? meta : undefined
+}
+
+/**
+ * react-markdown's `pre` component: draws a code fence with the `CodeBlock` that `dia-highlight`
+ * provides, with the fence's language, its `{2}` line highlights and its `[!code ++]` and
+ * `[!code --]` marks, or as plain code while no highlighter is provided. A `<pre>` from raw HTML
+ * that holds no `<code>` is drawn as written.
+ */
+export function MarkdownCodeBlock({
+  node,
+  ...props
+}: React.ComponentProps<'pre'> & ExtraProps): React.JSX.Element {
+  const highlight = useProvided(HighlightKey)
+  const code = codeChild(node)
+  if (code === undefined) return <pre {...props} />
+  const language = languageOf(code)
+  const marked = fenceMarks(textOf(code).replace(/\n$/, ''), metaOf(code))
+  if (highlight === undefined) {
+    return (
+      <pre data-language={language}>
+        <code>{marked.code}</code>
+      </pre>
+    )
+  }
+  return <highlight.CodeBlock code={marked.code} language={language} marks={marked.marks} />
+}

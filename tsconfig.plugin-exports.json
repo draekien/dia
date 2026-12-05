@@ -21,6 +21,7 @@
     "plugins/dia-mcp/draft.ts",
     "plugins/dia-mcp/editor.ts",
     "plugins/dia-markdown/markdown.ts",
+    "plugins/dia-highlight/highlight.ts",
     "plugins/dia-mcp/registry.ts",
     "plugins/dia-agent-definitions/registry.ts",
     "plugins/dia-agent-definitions/run-settings.ts",
