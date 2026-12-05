@@ -397,6 +397,58 @@ describe('makeGit', { timeout: 30_000 }, () => {
     )
   )
 
+  it.live('returns the commit a snapshot points its refs at', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory, write } = yield* committedRepo
+        yield* write('a.txt', 'two\n')
+
+        const commit = yield* git.snapshot(directory, ['refs/dia/test/after'], 'after')
+
+        assert.deepStrictEqual(
+          yield* git.resolveCommit(directory, 'refs/dia/test/after'),
+          Option.some(commit)
+        )
+      })
+    )
+  )
+
+  it.live('reads the commit two branches forked from as their merge base', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory, write } = yield* committedRepo
+        const trunk = Option.getOrElse(yield* git.currentBranch(directory), () => '')
+        const fork = Option.getOrElse(yield* git.resolveCommit(directory, 'HEAD'), () => '')
+        yield* gitIn(directory, ['switch', '--quiet', '-c', 'feature'])
+        yield* write('feature.txt', 'f\n')
+        yield* git.commitAll(directory, { message: 'feature', author: AUTHOR })
+        yield* gitIn(directory, ['switch', '--quiet', trunk])
+        yield* write('trunk.txt', 't\n')
+        yield* git.commitAll(directory, { message: 'trunk', author: AUTHOR })
+
+        const base = yield* git.mergeBase(directory, 'feature', trunk)
+
+        assert.deepStrictEqual(base, Option.some(fork))
+      })
+    )
+  )
+
+  it.live('reads no merge base for two branches with unrelated histories', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory, write } = yield* committedRepo
+        const trunk = Option.getOrElse(yield* git.currentBranch(directory), () => '')
+        yield* gitIn(directory, ['switch', '--quiet', '--orphan', 'unrelated'])
+        yield* write('b.txt', 'b\n')
+        yield* git.commitAll(directory, { message: 'unrelated root', author: AUTHOR })
+
+        const base = yield* git.mergeBase(directory, 'unrelated', trunk)
+
+        assert.isTrue(Option.isNone(base))
+      })
+    )
+  )
+
   it.live('switches to a branch that exists only on the remote, tracking it', () =>
     live(
       Effect.gen(function* () {
