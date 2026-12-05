@@ -7,7 +7,11 @@ import { createShikiHighlighter } from './shiki-highlighter'
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
     const started = yield* Clock.currentTimeMillis
-    const highlighter = yield* createShikiHighlighter.pipe(
+    const highlighter = yield* Effect.acquireRelease(createShikiHighlighter, (loaded) =>
+      Effect.sync(() => loaded.core.dispose()).pipe(
+        Effect.andThen(Effect.logDebug('Shiki disposed'))
+      )
+    ).pipe(
       Effect.catchCause((cause) =>
         Effect.logError('Shiki failed to load', cause).pipe(Effect.as(undefined))
       )

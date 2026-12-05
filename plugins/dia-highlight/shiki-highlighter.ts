@@ -2,7 +2,6 @@ import { Data, Effect } from 'effect'
 import { createHighlighterCore, type HighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import { type BundledLanguage, bundledLanguages } from 'shiki/langs'
-import { bundledThemes } from 'shiki/themes'
 
 /** The language id that draws code as plain text; it never needs loading. */
 export const PLAIN_TEXT = 'text'
@@ -56,14 +55,15 @@ export class ShikiLoadFailed extends Data.TaggedError('ShikiLoadFailed')<{
 /**
  * Loads Shiki with the JavaScript regular-expression engine (no WebAssembly) and dia's light and dark
  * themes, and no language; {@link ShikiHighlighter.ensureLanguage} loads each language on first use.
- * Run it once and share the result.
+ * Run it once and share the result, and call `core.dispose()` once nothing uses it: Shiki does not
+ * release a highlighter on garbage collection.
  */
 export const createShikiHighlighter: Effect.Effect<ShikiHighlighter, ShikiLoadFailed> =
   Effect.tryPromise({
     try: () =>
       createHighlighterCore({
         engine: createJavaScriptRegexEngine({ forgiving: true }),
-        themes: [bundledThemes[THEMES.light], bundledThemes[THEMES.dark]]
+        themes: [import('@shikijs/themes/github-light'), import('@shikijs/themes/github-dark')]
       }),
     catch: (cause) => new ShikiLoadFailed({ cause })
   }).pipe(Effect.map((core) => ({ core, ensureLanguage: ensureLanguageIn(core) })))

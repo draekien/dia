@@ -32,7 +32,8 @@ Chosen option: "Shiki with `ShikiStreamTokenizer` in `dia-highlight`", because i
 
 * `dia-highlight` provides `HighlightKey` (`plugins/dia-highlight/highlight.ts`): a `CodeBlock` component taking `code`, `language` and `marks`. A reader that finds nothing provided draws plain code.
 * Themes are `github-light` and `github-dark` with `defaultColor: false`. Each token carries `--shiki-light` and `--shiki-dark` (and font variables) in its inline style, and `src/renderer/src/index.css` picks one by the `.dark` class. This supersedes the `--syntax-*` token roles of `docs/reasoning/2026-07-18-light-dark-system-theming.md`: only `--syntax-fg`, `--syntax-addition` and `--syntax-deletion` remain.
-* Languages load on first use from `shiki/langs`; an unknown language draws plain text.
+* The setup follows Shiki's best-performance guide (https://shiki.style/guide/best-performance): one highlighter, disposed when the plugin's scope closes; fine-grained imports (`shiki/core`, `shiki/engine/javascript`, and the two themes from `@shikijs/themes/<name>`); the JavaScript engine; languages loaded on first use from `shiki/langs`, with an unknown language drawn as plain text. Pre-compiled languages are not used, because Shiki's regex-engines guide says they are not yet supported.
+* Tokenizing runs on the renderer's main thread for code fences. The File panel (#336, PR 2) moves it into a Web Worker, as the guide recommends, because it tokenizes files of up to 50 MB.
 * Fence syntax stays in `dia-markdown`: `{2}` and `[!code ++/--]` become line marks there (`fence-marks.ts`), so a file opened in the File panel shows such a comment as written.
 * This amends ADR-0094's highlighter choice. Its Markdown pipeline (react-markdown, `rehype-raw`, `rehype-sanitize`) is unchanged; fences reach the highlighter through a `pre` component instead of a remark plugin.
 
@@ -41,7 +42,7 @@ Chosen option: "Shiki with `ShikiStreamTokenizer` in `dia-highlight`", because i
 * Good, because a streamed fence tokenizes only its unfinished last line and the new lines on each update.
 * Good, because a theme switch recolours code through CSS alone.
 * Good, because the File panel (#336) can reuse `LineTokenizer` and `HighlightedLine`.
-* Bad, because the build has 309 language and theme chunks, 12.2 MB unpacked, in `out/renderer/assets`. Each loads only when used.
+* Bad, because the build has 244 language chunks, 10.7 MB unpacked, in `out/renderer/assets`. Each loads only when used.
 * Bad, because code is plain until Shiki and the fence's language have loaded.
 * Bad, because the JavaScript engine fails on a few grammars' regular expressions; `forgiving: true` skips those patterns, so such a language highlights less.
 

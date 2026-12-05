@@ -68,7 +68,7 @@ plugins/dia-highlight/
   plugin.json             mirrors dia-markdown's: name dia-highlight, the same api, category feature,
                           renderer renderer.ts, load eager, exports [highlight.ts]
   highlight.ts            HighlightKey, Highlight, CodeBlockProps, LineMark (react imported with `import type`)
-  shiki-highlighter.ts    createShikiHighlighter(): Promise<ShikiHighlighter>
+  shiki-highlighter.ts    createShikiHighlighter: Effect<ShikiHighlighter, ShikiLoadFailed>
   line-tokenizer.ts       LineTokenizer, Token, Line, Tokenized
   highlighted-line.tsx    HighlightedLine
   code-block.tsx          codeBlockFor(highlighter): ComponentType<CodeBlockProps>
@@ -91,7 +91,7 @@ export interface ShikiHighlighter {
 }
 ```
 
-- `createShikiHighlighter()` calls `createHighlighterCore` from `shiki/core` with `engine: createJavaScriptRegexEngine({ forgiving: true })` from `shiki/engine/javascript` (no WASM, no CSP change; `forgiving` skips a pattern the engine cannot convert instead of throwing, per `docs/guide/regex-engines.md`), and `themes: [bundledThemes['github-light'], bundledThemes['github-dark']]` from `shiki/themes`. No language is loaded up front.
+- `createShikiHighlighter()` calls `createHighlighterCore` from `shiki/core` with `engine: createJavaScriptRegexEngine({ forgiving: true })` from `shiki/engine/javascript` (no WASM, no CSP change; `forgiving` skips a pattern the engine cannot convert instead of throwing, per `docs/guide/regex-engines.md`), and `themes: [import('@shikijs/themes/github-light'), import('@shikijs/themes/github-dark')]`: Shiki's best-performance guide (https://shiki.style/guide/best-performance) asks for fine-grained imports, and `bundledThemes` would emit a chunk for every bundled theme. No language is loaded up front. Pre-compiled languages are not used: Shiki's regex-engines guide says they are not yet supported.
 - `ensureLanguage` looks the id up in `bundledLanguages` from `shiki/langs`, whose keys include aliases (`ts`, `sh`, `bash`, `md`), so no alias map is needed. An absent or unknown id returns `'text'` without logging; `'text'` needs no loading. A known id is loaded with `core.loadLanguage(bundledLanguages[id])` once. A failed import is logged with `Effect.logWarning` and returns `'text'`.
 - Each language's dynamic import becomes its own Vite chunk; the chunk count and the installer size are checked during implementation.
 
@@ -149,17 +149,21 @@ On render, if `code` starts with `state.covered` and `state.language` equals the
 ```ts
 Effect.gen(function* () {
   const started = yield* Clock.currentTimeMillis
-  const highlighter = yield* Effect.tryPromise(createShikiHighlighter).pipe(
+  const highlighter = yield* Effect.acquireRelease(createShikiHighlighter, (loaded) =>
+    Effect.sync(() => loaded.core.dispose())
+  ).pipe(
     Effect.catchCause((cause) => Effect.logError('Shiki failed to load', cause).pipe(Effect.as(undefined)))
   )
   if (highlighter === undefined) return
   yield* ctx.provide(HighlightKey, { CodeBlock: codeBlockFor(highlighter) })
   const finished = yield* Clock.currentTimeMillis
   yield* Effect.logInfo('Shiki loaded', { duration: Duration.format(Duration.millis(finished - started)) })
-})
+}).pipe(Effect.forkScoped, Effect.asVoid)
 ```
 
-If Shiki fails to load, the error is logged and nothing is provided, so dia-markdown keeps its plain fallback.
+If Shiki fails to load, the error is logged and nothing is provided, so dia-markdown keeps its plain fallback. The load runs in a fiber forked into the plugin's scope, so plugin setup does not wait for it. Closing the scope removes the provided value and then calls `dispose()`, which Shiki requires because a highlighter is not released on garbage collection.
+
+Tokenizing runs on the renderer's main thread in this PR: a streamed fence tokenizes only its unfinished last line and new lines on each update. PR 2 moves `LineTokenizer`'s work into a Web Worker, as the best-performance guide recommends, because the File panel tokenizes files of up to 50 MB.
 
 ## Changes in dia-markdown
 
@@ -239,7 +243,7 @@ The gutter rule keeps the declarations of today's `pre.th-code--line-numbers .th
 | Information hiding: `code` prop described tokenizer mechanics | major | Applied: prop doc rewritten |
 | m1 `dataMeta` wording; `language-*` already allowed | minor | Applied |
 | m2 instance identity under react-markdown keys | minor | No change needed (confirms the design) |
-| m3 `isHighlight`, tsconfig, package.json, themes import, `.dia-code` markup, ellipsis CSS, `data-token` | minor | Applied (`bundledThemes` from `shiki/themes`) |
+| m3 `isHighlight`, tsconfig, package.json, themes import, `.dia-code` markup, ellipsis CSS, `data-token` | minor | Applied (themes later imported from `@shikijs/themes/<name>` per Shiki's best-performance guide) |
 | m4 spread of a very large chunk can throw `RangeError` | minor | Deferred to PR 2, which chooses the chunk size |
 | m5 logging in a component; Clock/Duration | minor | Applied |
 | m6 comment in CSS sample | minor | Applied |

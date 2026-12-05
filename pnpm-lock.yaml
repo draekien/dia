@@ -53,6 +53,9 @@ importers:
       '@shikijs/stream':
         specifier: 4.6.0
         version: 4.6.0(react@19.3.1)
+      '@shikijs/themes':
+        specifier: 4.6.0
+        version: 4.6.0
       '@tanstack/react-form':
         specifier: 1.33.5
         version: 1.33.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
