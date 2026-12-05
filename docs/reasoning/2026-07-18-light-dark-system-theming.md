@@ -18,13 +18,14 @@ choices here are non-obvious and were deliberate.
   `prefers-color-scheme` unless you add `@custom-variant dark (&:is(.dark *))`.
   This matters because the prose bodies use `dark:prose-invert` — without the
   custom variant, prose text wouldn't follow the class toggle.
-- **Syntax highlighting is hand-authored `--syntax-*` role vars, not a packaged
-  theme.** TanStack Highlight emits theme-independent semantic classes
-  (`.th-keyword`, `.th-string`, ...). `index.css` maps those classes to ~9
-  `--syntax-*` role vars that flip between github-light and github-dark values in
-  the `:root`/`.dark` blocks. `createThemeCss` from `@tanstack/highlight/theme` is
-  not used: its themes are hex palettes outside dia's oklch tokens, and it would
-  need a runtime `<style>` injection.
+- **Syntax token colours come from Shiki's github-light and github-dark themes
+  (ADR-0095).** `dia-highlight` tokenizes with both themes and `defaultColor:
+  false`, so each token's inline style holds `--shiki-light` and `--shiki-dark`
+  and no `color`. `index.css` sets `color: var(--shiki-light)` on
+  `.dia-code [data-token]` and `var(--shiki-dark)` under `.dark`, so a theme
+  switch recolours code without tokenizing again. Only `--syntax-fg` (plain code
+  text), `--syntax-addition` and `--syntax-deletion` (diff line backgrounds) remain
+  as dia-owned role vars in the `:root`/`.dark` blocks.
 - **No-flash is an accepted tradeoff, not solved.** The preference persists in the
   main-process `SettingsStore` (per the user's choice) and is read over async IPC,
   so it isn't known at first paint. `index.html` hard-codes `class="dark"` as the
@@ -43,8 +44,10 @@ choices here are non-obvious and were deliberate.
 
 ## Implication
 
-When adding a themed asset that ships its own colours (a syntax theme, a
-third-party widget's CSS), prefer mapping it onto `--*` role vars that live in the
-`:root`/`.dark` blocks over importing a mode-specific stylesheet you can't scope.
+When adding a themed asset that ships its own colours (a third-party widget's
+CSS), prefer mapping it onto `--*` role vars that live in the `:root`/`.dark`
+blocks over importing a mode-specific stylesheet you can't scope. Code is the
+exception: its colours are the two Shiki themes' values, carried per token as
+CSS variables and chosen by the `.dark` class.
 If the startup theme flash becomes annoying, the `additionalArguments` +
 inline-script path above is the fix.

@@ -1,12 +1,12 @@
 import { cn } from '@dia/renderer-plugin'
-import { remarkHighlightCodeBlocks } from '@tanstack/highlight/remark'
 import { memo, useMemo } from 'react'
 import ReactMarkdown, { type Components, type ExtraProps, type Options } from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
-import { highlighter } from './highlighter'
+import { MarkdownCodeBlock } from './markdown-code-block'
 import { MarkdownImage, urlTransformFor } from './markdown-images'
+import { remarkFenceMeta } from './remark-fence-meta'
 import { remarkTrimStreamingPlaceholder } from './remark-trim-streaming-placeholder'
 import { sanitizeSchema } from './sanitize-schema'
 
@@ -15,7 +15,7 @@ const typesetClassName = 'typeset typeset-docs max-w-[75ch]'
 const remarkPlugins: Options['remarkPlugins'] = [
   remarkGfm,
   remarkTrimStreamingPlaceholder,
-  [remarkHighlightCodeBlocks, { highlighter, lineNumbers: true }]
+  remarkFenceMeta
 ]
 
 const clobberPrefix = sanitizeSchema.clobberPrefix ?? ''
@@ -31,7 +31,7 @@ function MarkdownLink({
   return <a {...props} href={href} target="_blank" rel="noreferrer" />
 }
 
-const components: Components = { a: MarkdownLink, img: MarkdownImage }
+const components: Components = { a: MarkdownLink, img: MarkdownImage, pre: MarkdownCodeBlock }
 
 /**
  * Renders a string of Markdown as dia's standard prose block: the shared

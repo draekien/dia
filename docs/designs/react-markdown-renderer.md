@@ -2,6 +2,8 @@
 
 **Scope:** module — `plugins/dia-markdown/markdown-view.tsx` and the files it splits into.
 
+**Highlighting has since moved:** the TanStack Highlight parts of this spec (`highlighter.ts`, `remarkHighlightCodeBlocks`, the `th-*` sanitize allowances and CSS) are replaced by `docs/designs/dia-highlight.md` (ADR-0095).
+
 ## Name and Purpose
 
 `Markdown` (the component `dia-markdown` provides under `MarkdownKey`) renders a string of untrusted, possibly partially streamed Markdown, with sanitised inline HTML, as dia's typeset prose block.
