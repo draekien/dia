@@ -5,6 +5,7 @@ import {
   PanelsSlot,
   RailCardsSlot,
   RequestCardKey,
+  ThreadsSettingsSectionsSlot,
   ThreadTargetsSlot,
   ToolCallViewsSlot,
   TurnFootersSlot
@@ -24,6 +25,7 @@ import { ThreadsSettingsPage } from './threads-settings'
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
     yield* declareList(ctx, RailCardsSlot)
+    yield* declareList(ctx, ThreadsSettingsSectionsSlot)
     yield* declareList(ctx, PanelsSlot)
     yield* declareList(ctx, BottomPanelsSlot)
     yield* declareList(ctx, TurnFootersSlot)

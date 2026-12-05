@@ -93,7 +93,7 @@ function SettingField({
 }) {
   const labelId = useId()
   return (
-    <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] sm:gap-6">
+    <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,auto)] sm:gap-6">
       <div className="flex min-w-0 flex-col gap-0.5">
         <span id={labelId} className="text-sm text-ink">
           {label}
@@ -241,7 +241,7 @@ function Loading() {
 }
 
 /**
- * The "New threads" section of Settings › Worktrees: dia's default workspace for a new thread (the
+ * The "New threads" section of Settings › Threads: dia's default workspace for a new thread (the
  * checkout or a worktree) and the branch a new worktree starts from, saved as they change.
  * `settingsAtom` comes from {@link makeWorkspaceSettingsAtom}.
  */
@@ -391,8 +391,7 @@ export function ProjectWorkspaceSection({
           New threads
         </SettingsSectionHeading>
         <p className="text-xs text-ink-muted">
-          Where a new thread in {project.displayName} works. dia default follows Settings ›
-          Worktrees.
+          Where a new thread in {project.displayName} works. dia default follows Settings › Threads.
         </p>
       </div>
       {settings === undefined ? (

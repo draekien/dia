@@ -1,6 +1,6 @@
 # New-thread workspace defaults
 
-Scope: module (three plugins touched: `dia-worktrees` owns the settings, `dia-threads` gains a per-project settings page, `dia-chat` reads the defaults on the new-thread page).
+Scope: module (three plugins touched: `dia-worktrees` owns the settings, `dia-threads` gains a per-project settings page, `dia-chat` reads the defaults on the new-thread page and hosts dia's default on its Settings › Threads page). Stacked on PR #358, which adds Settings › Threads.
 
 `dia-worktrees` keeps the user's default workspace for a new thread (the checkout or a worktree, and the branch a worktree starts from) for dia as a whole and for each project, and resolves the default for one project.
 
@@ -15,7 +15,7 @@ Scope: module (three plugins touched: `dia-worktrees` owns the settings, `dia-th
 
 ## User journey
 
-1. Settings › Worktrees: a "New threads" section above the worktree list shows **Workspace** (Checkout | Worktree) and **Worktree base** (Repository default (origin/HEAD) | Branch name… with a text field). Choosing Checkout/Worktree or Repository default saves at once. The Branch name field saves on blur or Enter when its trimmed value is non-empty; an empty value on blur and Escape both revert to the saved value.
+1. Settings › Threads: a "New threads" section below Session details shows **Workspace** (Checkout | Worktree) and **Worktree base** (Repository default (origin/HEAD) | Branch name… with a text field). Choosing Checkout/Worktree or Repository default saves at once. The Branch name field saves on blur or Enter when its trimmed value is non-empty; an empty value on blur and Escape both revert to the saved value.
 2. Settings › Projects: each row is now a button. Clicking `skills` shows the project page, breadcrumb `Settings › Projects › skills`, with a "← Projects" button, the directory, and every entry of `ProjectSettingsSlot`. dia-worktrees' entry "New threads" shows the same two rows, each with a first option "Use dia default (<current dia value>)", so the user sees what the project inherits. The base picker lists "Use dia default (…)", "Repository default (origin/HEAD)" and the project's branches (dia-git `ReadBranches`, ordered by `baseChoices`). While branches load, or when `ReadBranches` fails, it lists the saved choice only, with the failure reason under it. A saved name the project lacks stays listed, marked "not in this project". The "New threads" section is not shown for a project with `isGitRepo` false.
 3. New thread in `skills`: the composer's workspace control shows the resolved default: the checkout branch, or `Worktree from <base>`.
 
@@ -96,7 +96,17 @@ export const ProjectSettingsSlot = ListSlot.make<ProjectSettingsSection>('thread
 
 ### `plugins/dia-worktrees/renderer.ts`
 
-Renders `WorkspaceDefaultsSection` above `WorktreesSettings` on the Worktrees page, and `ProjectWorkspaceSection` to `ProjectSettingsSlot`.
+Adds `WorkspaceDefaultsSection` to `ThreadsSettingsSectionsSlot`, and `ProjectWorkspaceSection` to `ProjectSettingsSlot`.
+
+### `plugins/dia-chat/slots.ts`
+
+```ts
+/** A section of the Settings › Threads page, below Session details. */
+export interface ThreadsSettingsSection { readonly id: string; readonly order: number; readonly component: ComponentType }
+export const ThreadsSettingsSectionsSlot = ListSlot.make<ThreadsSettingsSection>('chat.threadsSettingsSections')
+```
+
+`ThreadsSettingsPage` draws each entry inside a `PluginBoundary`, after Session details.
 
 ### Draft (`src/renderer/src/lib/drafts.ts`)
 

@@ -1,10 +1,11 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
 import { addEntry } from '@dia/renderer-plugin'
+import { ThreadsSettingsSectionsSlot } from '@dia-plugin/dia-chat/slots'
 import { SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
 import { ProjectSettingsSlot } from '@dia-plugin/dia-threads/slots'
 import { Effect } from 'effect'
 import { GitBranchIcon } from 'lucide-react'
-import { createElement, Fragment } from 'react'
+import { createElement } from 'react'
 import {
   makeWorkspaceSettingsAtom,
   ProjectWorkspaceSection,
@@ -21,17 +22,12 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       order: 46,
       label: 'Worktrees',
       icon: GitBranchIcon,
-      component: () =>
-        createElement(
-          Fragment,
-          null,
-          createElement(
-            'div',
-            { className: 'mx-auto w-full max-w-2xl px-4 pt-6' },
-            createElement(WorkspaceDefaultsSection, { settingsAtom })
-          ),
-          createElement(WorktreesSettings, { ctx, worktreesAtom })
-        )
+      component: () => createElement(WorktreesSettings, { ctx, worktreesAtom })
+    })
+    yield* addEntry(ctx, ThreadsSettingsSectionsSlot, {
+      id: 'new-threads',
+      order: 10,
+      component: () => createElement(WorkspaceDefaultsSection, { settingsAtom })
     })
     yield* addEntry(ctx, ProjectSettingsSlot, {
       id: 'new-threads',
