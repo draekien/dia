@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { RegistryContext } from '@effect/atom-react'
+import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { BOTTOM_PANEL_DEFAULT_HEIGHT, TRANSCRIPT_MIN_HEIGHT } from '../lib/bottom-panel'
@@ -53,7 +54,7 @@ const showTab = (paneId: string, panels: ReadonlyArray<RightPanelView>, columnHe
 const toggle = () => screen.queryByRole('button', { name: 'Bottom panel' })
 const region = (name: string) => screen.queryByRole('region', { name })
 const resizeHandle = () => screen.getByRole('separator', { name: 'Resize bottom panel' })
-const pressCtrlJ = (target: Element | Window = window) =>
+const pressCtrlJ = (target: Element | Document = document) =>
   fireEvent.keyDown(target, { key: 'j', code: 'KeyJ', ctrlKey: true })
 
 beforeAll(() => {
@@ -64,6 +65,7 @@ beforeAll(() => {
 beforeEach(() => appRegistry.reset())
 afterEach(() => {
   cleanup()
+  HotkeyManager.resetInstance()
   appRegistry.reset()
 })
 
@@ -107,7 +109,7 @@ describe('BottomPanelToggle', () => {
 
   it('does not open the region on Ctrl Shift J', () => {
     showTab(PANE_A, [TERMINALS])
-    fireEvent.keyDown(window, { key: 'J', code: 'KeyJ', ctrlKey: true, shiftKey: true })
+    fireEvent.keyDown(document, { key: 'J', code: 'KeyJ', ctrlKey: true, shiftKey: true })
     expect(region('Terminals')).toBeNull()
   })
 

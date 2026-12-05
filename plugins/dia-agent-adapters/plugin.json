@@ -1,6 +1,6 @@
 {
   "name": "dia-agent-adapters",
-  "api": "0.0.52",
+  "api": "0.0.53",
   "category": "feature",
   "host": "host.ts",
   "renderer": "renderer.ts",

@@ -54,6 +54,7 @@ import type { PaneId } from '@shared/domain/pane'
 import { ProjectId, type Workspace } from '@shared/domain/project'
 import { tabOf, userProjects } from '@shared/domain/workspace'
 import type { ListEntry } from '@shared/plugin/list-slot'
+import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { Option, Result, Schema } from 'effect'
 import { Atom } from 'effect/reactivity'
 import { FolderPlusIcon, PlusIcon, SearchIcon, SquarePenIcon } from 'lucide-react'
@@ -130,25 +131,8 @@ const orderGroups = (
         (a, b) => order.indexOf(a.project.projectId) - order.indexOf(b.project.projectId)
       )
 
-/** The shortcuts the overview answers anywhere in the window: Ctrl P searches, Ctrl N starts a new thread. */
-const useWindowShortcuts = (onSearch: () => void): void => {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
-      const key = event.key.toLowerCase()
-      if (key === 'p') {
-        event.preventDefault()
-        onSearch()
-      }
-      if (key === 'n') {
-        event.preventDefault()
-        actions.newThread()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onSearch])
-}
+const SEARCH_THREADS = 'Mod+P'
+const NEW_THREAD = 'Mod+N'
 
 function Kbd({ children }: { readonly children: React.ReactNode }) {
   return (
@@ -398,7 +382,7 @@ function NoMatches({
  * The threads sidebar: search, filters and add-project in its header, the Meta group, the pages and
  * the sidebar sections, then every user project as a collapsible, reorderable group of thread rows.
  * The Meta group lists the open tabs of each `MetaThreadSourcesSlot` source's owner as thread rows,
- * with a hover `+` per source. Render it inside a `SidebarProvider`. `Ctrl P` expands the sidebar
+ * with a hover `+` per source. Render it inside a `SidebarProvider`. Cmd/Ctrl+P expands the sidebar
  * and focuses the search; while the sidebar is collapsed it shows Meta and one status dot per
  * thread.
  */
@@ -432,7 +416,9 @@ export function ThreadsSidebar() {
     setOpen(true)
     requestAnimationFrame(() => searchRef.current?.focus())
   }
-  useWindowShortcuts(focusSearch)
+  useHotkey(SEARCH_THREADS, focusSearch)
+  useHotkey(NEW_THREAD, () => actions.newThread())
+  const format = useFormatForDisplay()
 
   const activeFilters = iconMode ? NO_FILTERS : filters
   const narrowing = filtersApply(activeFilters)
@@ -628,7 +614,7 @@ export function ThreadsSidebar() {
                     className="pr-12 pl-7 text-sm [&::-webkit-search-cancel-button]:hidden"
                   />
                   <span className="absolute top-1/2 right-2 -translate-y-1/2">
-                    <Kbd>Ctrl P</Kbd>
+                    <Kbd>{format(SEARCH_THREADS)}</Kbd>
                   </span>
                 </div>
                 <FilterPopover
@@ -665,7 +651,7 @@ export function ThreadsSidebar() {
                     }
                   />
                   <TooltipContent>
-                    New thread <Kbd>Ctrl N</Kbd>
+                    New thread <Kbd>{format(NEW_THREAD)}</Kbd>
                   </TooltipContent>
                 </Tooltip>
               </div>

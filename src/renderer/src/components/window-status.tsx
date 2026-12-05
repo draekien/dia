@@ -1,7 +1,8 @@
 import type { UpdateStatus } from '@shared/domain/update'
+import { useFormatForDisplay } from '@tanstack/react-hotkeys'
 import { Loader2Icon, RotateCwIcon } from 'lucide-react'
 import { useUpdateStatus } from '../hooks/use-update-status'
-import { openCommandPalette } from './open-command-palette'
+import { COMMAND_PALETTE_HOTKEY, openCommandPalette } from './open-command-palette'
 import { PluginLoadIndicator } from './plugin-load-indicator'
 import { Button } from './ui/button'
 
@@ -33,10 +34,8 @@ function UpdateIndicator({ status }: { readonly status: UpdateStatus }) {
   return null
 }
 
-const isMac =
-  typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
-
 function CommandPaletteHint() {
+  const format = useFormatForDisplay()
   return (
     <Button
       size="xs"
@@ -46,8 +45,9 @@ function CommandPaletteHint() {
     >
       <span>Commands</span>
       <kbd className="flex items-center gap-0.5 font-mono text-[0.6875rem] leading-none tracking-tight">
-        <span>{isMac ? '⌘' : 'Ctrl'}</span>
-        <span>K</span>
+        {format(COMMAND_PALETTE_HOTKEY, { parts: true }).map((part) => (
+          <span key={part}>{part}</span>
+        ))}
       </kbd>
     </Button>
   )

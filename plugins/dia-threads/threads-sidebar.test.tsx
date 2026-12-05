@@ -11,6 +11,7 @@ import {
   StatusWorking,
   ToolUse
 } from '@shared/domain/run-summary'
+import { HotkeyManager, HotkeysProvider } from '@tanstack/react-hotkeys'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Atom } from 'effect/reactivity'
 import { useState } from 'react'
@@ -109,6 +110,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  HotkeyManager.resetInstance()
   vi.unstubAllGlobals()
 })
 
@@ -118,6 +120,9 @@ function Harness({ initialOpen }: { readonly initialOpen: boolean }) {
     <TooltipProvider>
       <SidebarProvider open={open} onOpenChange={setOpen}>
         <ThreadsSidebar />
+        <button type="button" onClick={() => setOpen(false)}>
+          Collapse
+        </button>
       </SidebarProvider>
     </TooltipProvider>
   )
@@ -429,7 +434,7 @@ describe('ThreadsSidebar collapsed', () => {
     })
     expect(rowNames()).toHaveLength(1)
 
-    fireEvent.keyDown(window, { key: 'b', ctrlKey: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
 
     expect(rowNames()).toHaveLength(3)
   })
@@ -438,9 +443,40 @@ describe('ThreadsSidebar collapsed', () => {
     render(<Harness initialOpen={false} />)
     const sidebar = () => document.querySelector<HTMLElement>('[data-slot="sidebar"]')
 
-    fireEvent.keyDown(window, { key: 'p', ctrlKey: true })
+    fireEvent.keyDown(document, { key: 'p', ctrlKey: true })
 
     expect(sidebar()?.dataset.state).toBe('expanded')
+  })
+
+  it('stays collapsed on Ctrl+Shift+P', () => {
+    render(<Harness initialOpen={false} />)
+    const sidebar = () => document.querySelector<HTMLElement>('[data-slot="sidebar"]')
+
+    fireEvent.keyDown(document, { key: 'P', ctrlKey: true, shiftKey: true })
+
+    expect(sidebar()?.dataset.state).toBe('collapsed')
+  })
+
+  it('starts a thread on Ctrl N', () => {
+    const newThread = vi.spyOn(actions, 'newThread').mockImplementation(() => undefined)
+    render(<Harness initialOpen />)
+
+    fireEvent.keyDown(document, { key: 'n', ctrlKey: true })
+
+    expect(newThread.mock.calls).toEqual([[]])
+  })
+
+  it.each([
+    ['mac', '⌘ P'],
+    ['windows', 'Ctrl+P']
+  ] as const)('labels the search shortcut for %s as %s', (platform, label) => {
+    render(
+      <HotkeysProvider defaultOptions={{ platform }}>
+        <Harness initialOpen />
+      </HotkeysProvider>
+    )
+
+    expect(screen.getByText(label).tagName).toBe('KBD')
   })
 })
 

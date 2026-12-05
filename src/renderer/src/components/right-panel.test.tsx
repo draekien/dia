@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { RegistryContext } from '@effect/atom-react'
+import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
@@ -58,7 +59,7 @@ const toggle = () => screen.queryByRole('button', { name: 'Right panel' })
 const region = (name: string) => screen.queryByRole('complementary', { name })
 const resizeHandle = () => screen.getByRole('separator', { name: 'Resize panel' })
 const pressCtrlAltB = () =>
-  fireEvent.keyDown(window, { key: 'b', code: 'KeyB', ctrlKey: true, altKey: true })
+  fireEvent.keyDown(document, { key: 'b', code: 'KeyB', ctrlKey: true, altKey: true })
 
 beforeAll(() => {
   window.HTMLElement.prototype.scrollIntoView = () => {}
@@ -68,6 +69,7 @@ beforeAll(() => {
 beforeEach(() => appRegistry.reset())
 afterEach(() => {
   cleanup()
+  HotkeyManager.resetInstance()
   appRegistry.reset()
 })
 
@@ -104,7 +106,7 @@ describe('RightPanelToggle', () => {
 
   it('does not open the region on Ctrl Shift B, the session rail shortcut', () => {
     showTab(PANE_A, [FILES])
-    fireEvent.keyDown(window, { key: 'B', code: 'KeyB', ctrlKey: true, shiftKey: true })
+    fireEvent.keyDown(document, { key: 'B', code: 'KeyB', ctrlKey: true, shiftKey: true })
     expect(region('Files')).toBeNull()
   })
 
