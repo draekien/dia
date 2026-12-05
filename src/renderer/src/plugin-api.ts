@@ -253,6 +253,7 @@ export {
   permissionModeLabel
 } from './lib/permission-modes'
 export { pluginStatusLabel } from './lib/plugin-status-label'
+export { projectsFolderAtom } from './lib/projects-folder-atom'
 export { sendModeAtom, sendModeForEnter } from './lib/send-mode-atom'
 export { fitThinkingLevel, thinkingLevelLabel, thinkingLevelsFor } from './lib/thinking-levels'
 export { formatElapsed, type TurnActivity, turnActivity } from './lib/turn-activity'
