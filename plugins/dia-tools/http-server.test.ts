@@ -1,4 +1,4 @@
-import { type DiaTool, diaTool, type ToolScope } from '@dia/plugin'
+import { type DiaTool, diaTool, type ToolScope, toolError, toolImage, toolText } from '@dia/plugin'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import { assert, describe, it } from '@effect/vitest'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -43,7 +43,7 @@ const echoTool = (received: Array<unknown>): DiaTool =>
     run: (input, scope) =>
       Effect.sync(() => {
         received.push(scope.context)
-        return { text: `echo: ${input.text}`, isError: false }
+        return toolText(`echo: ${input.text}`)
       })
   })
 
@@ -144,6 +144,63 @@ describe('the dia tools MCP endpoint', () => {
 
       assert.isTrue(result.isError)
       assert.deepStrictEqual(received, [])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect(
+    'returns a text block then an image block to the agent in the order the tool gave',
+    () =>
+      Effect.gen(function* () {
+        const env = yield* serve
+        const pngSignature = Uint8Array.of(0x89, 0x50, 0x4e, 0x47)
+        yield* env.registry.register(
+          diaTool({
+            name: 'snapshot',
+            description: 'Return a caption and an image.',
+            input: Schema.Struct({}),
+            run: () =>
+              Effect.succeed({
+                content: [
+                  { type: 'text', text: 'Rendered 720×612 px.' },
+                  toolImage(pngSignature, 'image/png')
+                ],
+                isError: false
+              })
+          }),
+          { when: isIssueRun }
+        )
+        const { token } = yield* env.grantNew(ISSUE_RUN)
+        const client = yield* connect(env.url, token)
+
+        const result = yield* Effect.promise(() => client.callTool({ name: 'snapshot' }))
+
+        assert.deepStrictEqual(result.content, [
+          { type: 'text', text: 'Rendered 720×612 px.' },
+          { type: 'image', mimeType: 'image/png', data: 'iVBORw==' }
+        ])
+        assert.isUndefined(result.isError)
+      }).pipe(Effect.scoped)
+  )
+
+  it.effect('marks a toolError result as an error and keeps its text', () =>
+    Effect.gen(function* () {
+      const env = yield* serve
+      yield* env.registry.register(
+        diaTool({
+          name: 'fail',
+          description: 'Always fail.',
+          input: Schema.Struct({}),
+          run: () => Effect.succeed(toolError('Nothing to do.'))
+        }),
+        { when: isIssueRun }
+      )
+      const { token } = yield* env.grantNew(ISSUE_RUN)
+      const client = yield* connect(env.url, token)
+
+      const result = yield* Effect.promise(() => client.callTool({ name: 'fail' }))
+
+      assert.deepStrictEqual(result.content, [{ type: 'text', text: 'Nothing to do.' }])
+      assert.isTrue(result.isError)
     }).pipe(Effect.scoped)
   )
 
@@ -275,7 +332,7 @@ const approvalTool = (approvals: Approvals): DiaTool =>
     run: (_, scope) =>
       approvals
         .request(scope, { title: 'Change it', before: 'a', after: 'b' })
-        .pipe(Effect.map((answer) => ({ text: answer, isError: false })))
+        .pipe(Effect.map((answer) => toolText(answer)))
   })
 
 const servingApprovals = Effect.gen(function* () {

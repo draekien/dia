@@ -1,6 +1,6 @@
 {
   "name": "dia-claude-code",
-  "api": "0.0.47",
+  "api": "0.0.48",
   "category": "adapter",
   "host": "host.ts",
   "load": "eager",

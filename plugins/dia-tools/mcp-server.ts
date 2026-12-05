@@ -1,4 +1,4 @@
-import type { DiaTool, DiaToolResult, ToolScope } from '@dia/plugin'
+import { type DiaTool, type DiaToolResult, type ToolScope, toolError } from '@dia/plugin'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
   CallToolRequestSchema,
@@ -13,7 +13,7 @@ import { DIA_SERVER_NAME } from './tools'
 const SERVER_VERSION = '1.0.0'
 
 const toMcpResult = (result: DiaToolResult): CallToolResult => ({
-  content: [{ type: 'text', text: result.text }],
+  content: [...result.content],
   ...(result.isError ? { isError: true } : {})
 })
 
@@ -33,8 +33,6 @@ const describe = (tool: DiaTool): Tool => ({
   inputSchema: inputSchemaOf(tool)
 })
 
-const refused = (text: string): DiaToolResult => ({ text, isError: true })
-
 /**
  * Runs the call of tool `name` with `args` for `scope`: a tool `scope` does not list, or `args`
  * its input schema does not decode, is refused with a reason; a tool that dies returns a failure.
@@ -51,14 +49,14 @@ export const callTool = Effect.fn('DiaTools.call')(function* (
       tool: name,
       runId: scope.runId
     })
-    return refused(`Unknown tool: ${name}`)
+    return toolError(`Unknown tool: ${name}`)
   }
   const input = yield* Schema.decodeUnknownEffect(Schema.toCodecJson(tool.input))(args ?? {}).pipe(
     Effect.result
   )
   if (input._tag === 'Failure') {
     yield* Effect.logInfo('Refused a dia tool call with invalid input', { tool: name })
-    return refused(`Invalid input: ${input.failure.message}`)
+    return toolError(`Invalid input: ${input.failure.message}`)
   }
   yield* Effect.logInfo('Dia tool call', { tool: name, runId: scope.runId })
   const result = yield* tool
@@ -66,11 +64,15 @@ export const callTool = Effect.fn('DiaTools.call')(function* (
     .pipe(
       Effect.catchDefect((defect) =>
         Effect.logError('A dia tool died', { tool: name, defect }).pipe(
-          Effect.as(refused(`The ${name} tool failed.`))
+          Effect.as(toolError(`The ${name} tool failed.`))
         )
       )
     )
-  yield* Effect.logInfo('Dia tool call returned', { tool: name, isError: result.isError })
+  yield* Effect.logInfo('Dia tool call returned', {
+    tool: name,
+    isError: result.isError,
+    blocks: result.content.map((block) => block.type)
+  })
   return result
 })
 

@@ -11,7 +11,8 @@ import {
   type Runs,
   type StartRunOptions,
   type StoredEvent,
-  type ToolScope
+  type ToolScope,
+  toolText
 } from '@dia/plugin'
 import { assert, describe, it } from '@effect/vitest'
 import { Duration, Effect, Fiber, Option, PubSub, Queue, Ref, Stream } from 'effect'
@@ -260,10 +261,10 @@ describe('run_wait', () => {
 
       yield* world.publish(RUN_B, [reply('All green.'), completed(RUN_B)])
 
-      assert.deepStrictEqual(yield* Fiber.join(call), {
-        text: `Run ${RUN_B} completed. Its last reply:\n\nAll green.`,
-        isError: false
-      })
+      assert.deepStrictEqual(
+        yield* Fiber.join(call),
+        toolText(`Run ${RUN_B} completed. Its last reply:\n\nAll green.`)
+      )
     }).pipe(Effect.scoped)
   )
 
@@ -274,10 +275,10 @@ describe('run_wait', () => {
 
       const result = yield* world.call('run_wait', { runId: RUN_B })
 
-      assert.deepStrictEqual(result, {
-        text: `Run ${RUN_B} is idle. Its last reply:\n\nEarlier answer`,
-        isError: false
-      })
+      assert.deepStrictEqual(
+        result,
+        toolText(`Run ${RUN_B} is idle. Its last reply:\n\nEarlier answer`)
+      )
     }).pipe(Effect.scoped)
   )
 
@@ -294,10 +295,7 @@ describe('run_wait', () => {
       assert.deepStrictEqual(
         { result, seeded: world.seeded },
         {
-          result: {
-            text: `Run ${STOPPED} is not running. Its last reply:\n\nStored answer`,
-            isError: false
-          },
+          result: toolText(`Run ${STOPPED} is not running. Its last reply:\n\nStored answer`),
           seeded: [STOPPED]
         }
       )
@@ -323,9 +321,9 @@ describe('run_wait', () => {
         completed(RUN_B)
       ])
 
-      assert.strictEqual(
-        (yield* Fiber.join(call)).text,
-        `Run ${RUN_B} completed. Its last reply:\n\nsecond`
+      assert.deepStrictEqual(
+        yield* Fiber.join(call),
+        toolText(`Run ${RUN_B} completed. Its last reply:\n\nsecond`)
       )
     }).pipe(Effect.scoped)
   )
@@ -345,7 +343,8 @@ describe('run_wait', () => {
         queueChanged(RUN_B, ['later'], true)
       ])
 
-      assert.isTrue((yield* Fiber.join(call)).text.startsWith(`Run ${RUN_B} errored.`))
+      const [block] = (yield* Fiber.join(call)).content
+      assert.isTrue(block.type === 'text' && block.text.startsWith(`Run ${RUN_B} errored.`))
     }).pipe(Effect.scoped)
   )
 
@@ -360,10 +359,10 @@ describe('run_wait', () => {
 
       yield* TestClock.adjust(Duration.seconds(10))
 
-      assert.deepStrictEqual(yield* Fiber.join(call), {
-        text: `Run ${RUN_B} is still working; call run_wait again.`,
-        isError: false
-      })
+      assert.deepStrictEqual(
+        yield* Fiber.join(call),
+        toolText(`Run ${RUN_B} is still working; call run_wait again.`)
+      )
     }).pipe(Effect.scoped)
   )
 
@@ -385,9 +384,9 @@ describe('run_wait', () => {
 
       yield* TestClock.adjust(Duration.seconds(10))
 
-      assert.strictEqual(
-        (yield* Fiber.join(call)).text,
-        `Run ${RUN_B} waits for the user to answer a request.`
+      assert.deepStrictEqual(
+        yield* Fiber.join(call),
+        toolText(`Run ${RUN_B} waits for the user to answer a request.`)
       )
     }).pipe(Effect.scoped)
   )
@@ -416,7 +415,7 @@ Rebase onto main`)
       assert.deepStrictEqual(
         { result, sent: world.sent },
         {
-          result: { text: `Sent to run ${RUN_B}.`, isError: false },
+          result: toolText(`Sent to run ${RUN_B}.`),
           sent: [
             {
               runId: RUN_B,
@@ -445,9 +444,9 @@ Rebase onto main`
 
       yield* TestClock.adjust(Duration.seconds(30))
 
-      assert.strictEqual(
-        (yield* Fiber.join(call)).text,
-        `Sent to run ${RUN_B}; it has not shown the message yet.`
+      assert.deepStrictEqual(
+        yield* Fiber.join(call),
+        toolText(`Sent to run ${RUN_B}; it has not shown the message yet.`)
       )
     }).pipe(Effect.scoped)
   )

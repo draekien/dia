@@ -1,5 +1,6 @@
 import type { PluginInfo, PluginOverrideResult } from '@shared/plugin/manifest'
 import { Effect, Fiber, Schema } from 'effect'
+import { Base64 } from 'effect/encoding'
 
 /**
  * Who a dia tool call comes from. A run that dia started has `runId` and `project` (the run's
@@ -21,11 +22,69 @@ export const isRunScope = (scope: ToolScope): boolean => scope.runId !== undefin
 /** The input schema a {@link DiaTool} may declare: a struct that decodes with no services. */
 export type ToolInput = Schema.Top & { readonly DecodingServices: never }
 
-/** What a {@link DiaTool} call returns to the agent. `isError` tells the agent the call did not do what it asked. */
-export interface DiaToolResult {
+/** A text block of a tool result. Build a one-block result with {@link toolText} or {@link toolError}. */
+export interface ToolText {
+  readonly type: 'text'
   readonly text: string
+}
+
+/** The image formats a {@link ToolImage} may hold. */
+export type ToolImageType = 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'
+
+/**
+ * An image block of a tool result; the agent sees the image. Build it with {@link toolImage}
+ * from the image's bytes rather than as a literal: `toolImage` base64-encodes them into `data`.
+ */
+export interface ToolImage {
+  readonly type: 'image'
+  readonly mimeType: ToolImageType
+  readonly data: string
+}
+
+/**
+ * A link to a resource the agent can read by `uri`; `name` labels it, `mimeType` and
+ * `description` tell the agent what it holds. What the model receives for a link is unverified.
+ * The fields are not validated.
+ */
+export interface ToolResourceLink {
+  readonly type: 'resource_link'
+  readonly uri: string
+  readonly name: string
+  readonly mimeType?: string
+  readonly description?: string
+}
+
+/** One block of a {@link DiaToolResult}. Branch on `type`. */
+export type ToolContent = ToolText | ToolImage | ToolResourceLink
+
+/**
+ * What a {@link DiaTool} call returns to the agent: at least one content block, in the order the
+ * agent reads them. `isError` tells the agent the call did not do what it asked. Build a one-block
+ * result with {@link toolText} or {@link toolError}, and an image block with {@link toolImage}.
+ */
+export interface DiaToolResult {
+  readonly content: readonly [ToolContent, ...ReadonlyArray<ToolContent>]
   readonly isError: boolean
 }
+
+/** A successful result holding one text block with `text`. */
+export const toolText = (text: string): DiaToolResult => ({
+  content: [{ type: 'text', text }],
+  isError: false
+})
+
+/** A failed result holding one text block with `text`, which tells the agent why. */
+export const toolError = (text: string): DiaToolResult => ({
+  content: [{ type: 'text', text }],
+  isError: true
+})
+
+/** An image block holding `bytes` as base64, for a result's `content`. */
+export const toolImage = (bytes: Uint8Array, mimeType: ToolImageType): ToolImage => ({
+  type: 'image',
+  mimeType,
+  data: Base64.encode(bytes)
+})
 
 /**
  * A tool dia offers agents. `name` is unqualified (`plugin_reload`); agents see it as
@@ -54,31 +113,27 @@ export interface PluginToolHost {
   readonly clearOverride: (name: string) => Effect.Effect<void>
 }
 
-const text = (value: string, isError = false): DiaToolResult => ({ text: value, isError })
-
 const report = (info: PluginInfo): DiaToolResult => {
   const { status } = info
   switch (status._tag) {
     case 'Loaded':
       return status.reloadError === undefined
-        ? text(`Plugin "${info.name}" is loaded.`)
-        : text(
-            `Plugin "${info.name}" kept running its previous version; the reload failed: ${status.reloadError}`,
-            true
+        ? toolText(`Plugin "${info.name}" is loaded.`)
+        : toolError(
+            `Plugin "${info.name}" kept running its previous version; the reload failed: ${status.reloadError}`
           )
     case 'Failed':
-      return text(`Plugin "${info.name}" failed to load: ${status.message}`, true)
+      return toolError(`Plugin "${info.name}" failed to load: ${status.message}`)
     case 'RestartRequired':
-      return text(`Plugin "${info.name}" cannot reload until dia restarts: ${status.message}`, true)
+      return toolError(`Plugin "${info.name}" cannot reload until dia restarts: ${status.message}`)
     case 'Waiting':
-      return text(
-        `Plugin "${info.name}" is waiting for ${status.missing.join(', ')} to be provided.`,
-        true
+      return toolError(
+        `Plugin "${info.name}" is waiting for ${status.missing.join(', ')} to be provided.`
       )
     case 'Unloaded':
-      return text(`Plugin "${info.name}" is not loaded.`)
+      return toolText(`Plugin "${info.name}" is not loaded.`)
     case 'Loading':
-      return text(`Plugin "${info.name}" is still loading.`)
+      return toolText(`Plugin "${info.name}" is still loading.`)
   }
 }
 
@@ -128,7 +183,7 @@ export const makePluginTools = (
             Effect.andThen(host.reload(name)),
             Effect.forkDetach,
             Effect.as(
-              text(`Plugin "${name}" runs this session, so it reloads when this turn ends.`)
+              toolText(`Plugin "${name}" runs this session, so it reloads when this turn ends.`)
             )
           )
       : host.reload(name).pipe(Effect.forkDetach, Effect.flatMap(Fiber.join), Effect.map(report))
@@ -140,7 +195,7 @@ export const makePluginTools = (
       input: PluginOverrideInput,
       run: Effect.fn('PluginTools.override')(function* (input, scope) {
         const result = yield* host.setOverride(input.name, input.directory)
-        if (result._tag === 'Rejected') return text(`Override refused: ${result.message}`, true)
+        if (result._tag === 'Rejected') return toolError(`Override refused: ${result.message}`)
         return yield* reload(input.name, scope)
       })
     }),

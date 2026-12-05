@@ -1,11 +1,9 @@
-import { type DiaToolResult, diaTool } from '@dia/plugin'
+import { diaTool, toolError, toolText } from '@dia/plugin'
 import { Effect, Result, Schema } from 'effect'
 import { PullRequestUrl, pullRequestLabel } from './pull-request-url'
 import type { PullRequests } from './pull-requests'
 
 const decodeUrl = Schema.decodeUnknownResult(PullRequestUrl)
-
-const result = (text: string, isError = false): DiaToolResult => ({ text, isError })
 
 /** The `link_pull_request` dia tool over `pullRequests`; register it with `when: isRunScope`. */
 export const linkPullRequestTool = (pullRequests: PullRequests) =>
@@ -19,18 +17,17 @@ export const linkPullRequestTool = (pullRequests: PullRequests) =>
       })
     }),
     run: Effect.fn('LinkPullRequest.run')(function* (input, scope) {
-      if (scope.runId === undefined) return result('link_pull_request needs a dia run.', true)
+      if (scope.runId === undefined) return toolError('link_pull_request needs a dia run.')
       const decoded = decodeUrl(input.url)
       if (Result.isFailure(decoded)) {
-        return result(
-          `Not a GitHub pull request URL: ${input.url}. Pass https://github.com/<owner>/<repo>/pull/<number>.`,
-          true
+        return toolError(
+          `Not a GitHub pull request URL: ${input.url}. Pass https://github.com/<owner>/<repo>/pull/<number>.`
         )
       }
       const url = decoded.success
       const added = yield* pullRequests.link(scope.runId, url)
       yield* Effect.logInfo('link_pull_request called', { runId: scope.runId, url, added })
-      return result(
+      return toolText(
         added ? `Linked ${pullRequestLabel(url)}.` : `${pullRequestLabel(url)} is already linked.`
       )
     })

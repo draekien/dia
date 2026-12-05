@@ -1,4 +1,4 @@
-import type { ToolScope } from '@dia/plugin'
+import { type ToolScope, toolError, toolText } from '@dia/plugin'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Ref, Schema } from 'effect'
 import { PullRequestUrl } from './pull-request-url'
@@ -33,7 +33,7 @@ describe('link_pull_request', () => {
         { url: 'https://github.com/draekien/dia/pull/295/files' },
         RUN_SCOPE
       )
-      assert.deepStrictEqual(result, { text: 'Linked draekien/dia#295.', isError: false })
+      assert.deepStrictEqual(result, toolText('Linked draekien/dia#295.'))
       assert.deepStrictEqual(yield* linked, [
         ['run-1', Schema.decodeSync(PullRequestUrl)('https://github.com/draekien/dia/pull/295')]
       ])
@@ -45,10 +45,7 @@ describe('link_pull_request', () => {
       const { tool } = yield* recordingPullRequests
       yield* tool.run({ url: 'https://github.com/draekien/dia/pull/295' }, RUN_SCOPE)
       const result = yield* tool.run({ url: 'https://github.com/draekien/dia/pull/295' }, RUN_SCOPE)
-      assert.deepStrictEqual(result, {
-        text: 'draekien/dia#295 is already linked.',
-        isError: false
-      })
+      assert.deepStrictEqual(result, toolText('draekien/dia#295 is already linked.'))
     })
   )
 
@@ -61,10 +58,12 @@ describe('link_pull_request', () => {
           { url: 'https://gitlab.com/x/y/-/merge_requests/1' },
           RUN_SCOPE
         )
-        assert.deepStrictEqual(result, {
-          text: 'Not a GitHub pull request URL: https://gitlab.com/x/y/-/merge_requests/1. Pass https://github.com/<owner>/<repo>/pull/<number>.',
-          isError: true
-        })
+        assert.deepStrictEqual(
+          result,
+          toolError(
+            'Not a GitHub pull request URL: https://gitlab.com/x/y/-/merge_requests/1. Pass https://github.com/<owner>/<repo>/pull/<number>.'
+          )
+        )
         assert.deepStrictEqual(yield* linked, [])
       })
   )

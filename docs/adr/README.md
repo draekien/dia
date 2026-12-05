@@ -29,7 +29,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0018](0018-transcript-anchored-file-checkpointing-with-conversation-fork.md) | Transcript-anchored file checkpointing that forks the conversation on rewind | accepted; its rewind-control sentence superseded by ADR-0045 |
 | [0019](0019-thin-plugin-kernel-on-effect.md) | Build dia as a thin plugin kernel on Effect, with every feature as a plugin | accepted, amended by ADR-0029, ADR-0059, ADR-0065, ADR-0069, ADR-0075 and ADR-0087; kernel row 1 superseded by ADR-0074 |
 | [0020](0020-plugin-source-loading-and-hot-reload.md) | Load first-party plugins from source in the dia repo, with per-plugin worktree overrides and hot reload | accepted, amended by ADR-0059 |
-| [0021](0021-single-host-process-for-all-panes.md) | Run every pane's agent session and all non-UI plugins in one Host process | accepted |
+| [0021](0021-single-host-process-for-all-panes.md) | Run every pane's agent session and all non-UI plugins in one Host process | accepted, amended by ADR-0092 |
 | [0022](0022-renderer-to-host-over-local-websocket.md) | Connect the renderer to the Host over an authenticated localhost WebSocket | accepted, amended by ADR-0051, ADR-0052 and ADR-0074 |
 | [0023](0023-agents-as-tabs-within-registered-projects.md) | Organise agents as tabs within registered projects, replacing the split-pane layout | accepted, amended by ADR-0046 and ADR-0053 |
 | [0024](0024-background-agents-run-in-tabs-not-on-screen.md) | Run background agents in tabs that are not on screen; closing the window still quits dia | accepted |
@@ -82,7 +82,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0072](0072-org-composes-capability-plugins.md) | Split the org plugin into capability plugins that own registries, and make the org compose them | accepted, amended by ADR-0073, ADR-0076 and ADR-0091 |
 | [0073](0073-worktree-ledger-and-issue-worktrees.md) | The worktrees plugin keeps a ledger of every worktree, and org issues run in their own worktree when a project opts in | accepted, amended by ADR-0091 |
 | [0074](0074-dia-runs-plugin-owns-every-agent-session.md) | A `dia-runs` plugin owns every agent session and a `dia-run-events` plugin owns their event log, and tabs, org and the inbox are views or drivers of runs | accepted, amended by ADR-0086 |
-| [0075](0075-dia-tools-plugin-serves-dia-tools-over-mcp.md) | A `dia-tools` plugin holds the registry of dia tools and serves it over stdio, HTTP, SSE and the in-process SDK transport | accepted, amended by ADR-0085 |
+| [0075](0075-dia-tools-plugin-serves-dia-tools-over-mcp.md) | A `dia-tools` plugin holds the registry of dia tools and serves it over stdio, HTTP, SSE and the in-process SDK transport | accepted, amended by ADR-0085 and ADR-0092 |
 | [0076](0076-build-the-foundation-before-org.md) | Build ten foundation capabilities as plugins before more org work, freeze the org plugin, then rewrite it on them | superseded by ADR-0091 |
 | [0077](0077-first-party-plugins-are-named-dia.md) | Name every first-party plugin `dia-<name>`, and move each renamed plugin's data with a plugin data migration | accepted |
 | [0078](0078-plugin-data-migrations-and-paths-moved.md) | A plugin declares data migrations that move its data, and the Host records each move so every owner of a path reference rewrites it | accepted |
@@ -99,6 +99,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0089](0089-startup-progress-through-main.md) | Report startup progress to the renderer through main before `HostReady`, and show it as an event stream | accepted |
 | [0090](0090-status-bar-list-slot.md) | Draw a full-width status bar from `layout.statusBar`, a list slot `dia-layout` owns; dia's own entries come from `dia-status-bar` | accepted |
 | [0091](0091-remove-org-and-issues-plugins.md) | Remove the org and issues plugins, and build threads next | accepted |
+| [0092](0092-html-capture-in-main-and-content-block-tool-results.md) | Electron main renders agent HTML in a hidden window and returns a screenshot, and a dia tool result is a list of MCP content blocks | accepted |
 
 ## Adding a new ADR
 
