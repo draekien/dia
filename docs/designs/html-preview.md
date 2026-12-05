@@ -330,7 +330,7 @@ yield* addEntry(ctx, ToolCallViewsSlot, {
 | A subframe navigation to `https://example.com` is refused; `about:srcdoc`, `about:blank` and any main-frame navigation are not | `subframe-navigation.test.ts` |
 | `html_preview` registers with `when: isRunScope` | proof only (a thread run lists the tool) |
 | A matching view replaces the row; a throwing view falls back to the row; no match keeps the row | `transcript-parts.test.tsx` (new) |
-| A restored turn (no `startedAt`) with a matching call draws the view | `pane.test.tsx` |
+| A restored turn (no `startedAt`) with a matching call draws the view; a live turn lays it outside the steps section | `transcript-parts.test.tsx`, through `MessageView` |
 | `isShownPreview` is false for another tool, missing or undecodable input, and `isError: true` | `preview-card.test.tsx` |
 | The card renders the sandboxed iframe with the document; a height message sizes it, clamped to 480; a message from another window is ignored; Expand opens the dialog | `preview-card.test.tsx` |
 

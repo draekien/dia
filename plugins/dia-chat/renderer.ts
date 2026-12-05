@@ -6,6 +6,7 @@ import {
   RailCardsSlot,
   RequestCardKey,
   ThreadTargetsSlot,
+  ToolCallViewsSlot,
   TurnFootersSlot
 } from '@dia-plugin/dia-chat/slots'
 import { Effect } from 'effect'
@@ -23,6 +24,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
     yield* declareList(ctx, PanelsSlot)
     yield* declareList(ctx, BottomPanelsSlot)
     yield* declareList(ctx, TurnFootersSlot)
+    yield* declareList(ctx, ToolCallViewsSlot)
     yield* declareList(ctx, ThreadTargetsSlot)
     yield* fillSlot(ctx, MAIN_TAB, Chat)
     yield* ctx.provide(RequestCardKey, RequestCard)
