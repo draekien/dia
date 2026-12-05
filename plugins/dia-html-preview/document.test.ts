@@ -46,6 +46,22 @@ describe('previewDocument', () => {
     expect(document).toContain(`--dia-chart-3: ${PREVIEW_TOKENS.dark['chart-3']};`)
   })
 
+  it.each(['light', 'dark'] as const)(
+    'fixes the %s tokens and colour scheme when given that theme',
+    (theme) => {
+      const other = theme === 'light' ? 'dark' : 'light'
+      const document = previewDocument('', theme)
+      expect(document).toContain(`color-scheme: ${theme};`)
+      expect(document).toContain(`--dia-ink: ${PREVIEW_TOKENS[theme].ink};`)
+      expect(document).not.toContain(`--dia-ink: ${PREVIEW_TOKENS[other].ink};`)
+      expect(document).not.toContain('prefers-color-scheme')
+    }
+  )
+
+  it('switches tokens on prefers-color-scheme when given no theme', () => {
+    expect(previewDocument('')).toContain('@media (prefers-color-scheme: dark)')
+  })
+
   it('reports its height to the parent window', () => {
     expect(previewDocument('')).toContain('parent.postMessage({ diaPreviewHeight')
   })

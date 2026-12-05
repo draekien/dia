@@ -113,13 +113,13 @@ agent's screenshot shows what the user sees. It imports nothing from the DOM or 
 lists `plugins/dia-pull-requests/summary.ts`, because a renderer `.tsx` imports it.
 
 ```ts
-/** The complete, sandbox-safe document for an agent's `html`. Use it as the iframe's `srcDoc` and as
- *  the `captureHtml` request's `html`, so the screenshot shows the same document as the preview.
- *  Its colours follow `prefers-color-scheme`: dia's theme in the iframe, the OS setting in a capture. */
-export const previewDocument = (html: string): string
+/** The complete, sandbox-safe document for an agent's `html`. Pass `theme` to fix the `--dia-*`
+ *  tokens to dia's light or dark theme, as the inline preview does; omit it for a `captureHtml`
+ *  request, whose tokens then follow the OS light or dark setting. */
+export const previewDocument = (html: string, theme?: 'light' | 'dark'): string
 ```
 
-Output, in order:
+Output with no `theme`, in order:
 
 ```html
 <!doctype html><html><head><meta charset="utf-8">
@@ -137,6 +137,8 @@ body { margin: 12px; }
 </body></html>
 ```
 
+- With a `theme`, the `<style>` block's first two rules are replaced by one:
+  `:root { color-scheme: <theme>; --dia-background: <theme value>; … }`, with no media query.
 - The CSP `<meta>` comes before the agent's markup. CSP3 §3.3: "policies in meta elements are not
   applied to content which precedes them". A later policy cannot loosen it: "Adding additional
   policies can only further restrict the capabilities of the protected resource" (MDN,
@@ -145,12 +147,15 @@ body { margin: 12px; }
 - Tokens: `PREVIEW_TOKENS`, a `{ light, dark }` table of the `index.css` values of `--background`,
   `--surface`, `--ink`, `--ink-muted`, `--border`, `--primary` and `--chart-1` to `--chart-5`,
   emitted as `--dia-<name>`. The font is `system-ui`: Geist is loaded in neither context.
-- Theme: chosen by `prefers-color-scheme`. The inline iframe sets CSS `color-scheme` to dia's
-  resolved theme; CSS Color Adjustment 1 §2.1: "the embedding element's element color scheme is
-  used as the embedded document's preferred color scheme". The capture window follows the OS
-  (`nativeTheme.themeSource` is never set, so it is `system`). They differ only when the user pins
-  dia to the theme opposite to the OS (user decision). Chromium's support is not confirmed by a
-  Chromium document; the light and dark proof screenshots confirm it.
+- Theme: the renderer passes dia's resolved theme, so the iframe's tokens are fixed in the
+  document. The capture passes none, so its tokens follow `prefers-color-scheme`, which in the
+  capture window is the OS setting (`nativeTheme.themeSource` is never set, so it is `system`).
+  They differ only when the user pins dia to the theme opposite to the OS (user decision).
+  An earlier design relied on the iframe's CSS `color-scheme` to set the embedded document's
+  `prefers-color-scheme` (CSS Color Adjustment 1 §2.1). The proof run showed that Chromium does
+  not apply it reliably before the document's scripts run: a canvas script that read
+  `getComputedStyle(document.documentElement).getPropertyValue('--dia-chart-1')` at load drew
+  with the light values while dia and the CSS-styled table were dark.
 - Height reporter: `parent.postMessage({ diaPreviewHeight: Math.ceil(document.documentElement.getBoundingClientRect().height) }, '*')`
   on `load` and from a `ResizeObserver` on `<html>`. `<html>` has auto height, so this is the
   content height even when it is below the iframe's height (`scrollHeight` is at least the
@@ -277,7 +282,9 @@ yield* addEntry(ctx, ToolCallViewsSlot, {
   outline `Item` card, as a subagent card is. Header row: `PanelTop` icon, the title in medium
   weight, and a ghost `xs` `Expand` button (`Maximize2`) at the right. Body: the iframe, full card
   width.
-- The iframe: `srcDoc={previewDocument(html)}`, `sandbox="allow-scripts"` (no
+- The iframe: `srcDoc={previewDocument(html, theme)}`, where `theme` is dia's resolved theme; a
+  theme change rebuilds the document, which reloads the iframe so its scripts run again in the new
+  colours; `sandbox="allow-scripts"` (no
   `allow-same-origin`, `allow-popups`, `allow-forms` or `allow-top-navigation`),
   `referrerPolicy="no-referrer"`, `allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'; fullscreen 'none'"`,
   `title={title}`, style `color-scheme: light | dark` from dia's resolved theme. Height: the last
@@ -326,6 +333,8 @@ yield* addEntry(ctx, ToolCallViewsSlot, {
 | Out-of-range `title`, `html`, `screenshotWidth` are rejected by `HtmlPreviewInput` | `tool.test.ts` |
 | `previewDocument` of a `PREVIEW_HTML_MAX`-length `html` decodes with `HtmlCaptureRequest` | `document.test.ts` |
 | The CSP meta precedes the agent's html; tokens and reporter are present | `document.test.ts` |
+| A `theme` fixes that theme's tokens and `color-scheme` with no media query; no `theme` keeps the `prefers-color-scheme` rule | `document.test.ts` |
+| The card's document uses the dark theme while `<html>` has the `dark` class, and is rebuilt light when the class is removed | `preview-card.test.tsx` |
 | `PREVIEW_TOKENS` equal the values in `src/renderer/src/index.css` | `document.test.ts` reads the CSS file |
 | `turnBlocks` makes a `standsAlone` call its own block; without the predicate the layout is as before | `turn-steps.test.ts` |
 | `liveSection` is `undefined` when a standalone call ends the running turn | `turn-steps.test.ts` |

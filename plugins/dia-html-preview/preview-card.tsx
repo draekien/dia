@@ -44,17 +44,18 @@ export const isShownPreview = (part: ToolCallPart): boolean =>
 function PreviewFrame({
   frame,
   title,
-  srcDoc,
+  html,
   className,
   height
 }: {
   readonly frame?: RefObject<HTMLIFrameElement | null>
   readonly title: string
-  readonly srcDoc: string
+  readonly html: string
   readonly className: string
   readonly height?: number
 }): React.JSX.Element {
-  const dark = useDarkTheme()
+  const theme = useDarkTheme() ? 'dark' : 'light'
+  const srcDoc = useMemo(() => previewDocument(html, theme), [html, theme])
   return (
     <iframe
       ref={frame}
@@ -64,17 +65,17 @@ function PreviewFrame({
       referrerPolicy="no-referrer"
       allow={DENIED_FEATURES}
       className={className}
-      style={{ colorScheme: dark ? 'dark' : 'light', height }}
+      style={{ colorScheme: theme, height }}
     />
   )
 }
 
 function InlineFrame({
   title,
-  srcDoc
+  html
 }: {
   readonly title: string
-  readonly srcDoc: string
+  readonly html: string
 }): React.JSX.Element {
   const frame = useRef<HTMLIFrameElement>(null)
   const reported = useReportedHeight(frame)
@@ -82,7 +83,7 @@ function InlineFrame({
     <PreviewFrame
       frame={frame}
       title={title}
-      srcDoc={srcDoc}
+      html={html}
       className="block w-full basis-full rounded-md border-0"
       height={Math.min(reported ?? INITIAL_HEIGHT, INLINE_MAX_HEIGHT)}
     />
@@ -97,13 +98,9 @@ function InlineFrame({
  */
 export function PreviewCard({ part }: { readonly part: ToolCallPart }): React.JSX.Element | null {
   const [expanded, setExpanded] = useState(false)
-  const preview = useMemo(
-    () =>
-      Option.map(previewOf(part), ({ title, html }) => ({ title, srcDoc: previewDocument(html) })),
-    [part]
-  )
+  const preview = useMemo(() => previewOf(part), [part])
   if (Option.isNone(preview)) return null
-  const { title, srcDoc } = preview.value
+  const { title, html } = preview.value
   return (
     <Item variant="outline" size="sm" className="items-center">
       <ItemMedia variant="icon">
@@ -122,7 +119,7 @@ export function PreviewCard({ part }: { readonly part: ToolCallPart }): React.JS
           Expand
         </Button>
       </ItemActions>
-      <InlineFrame title={title} srcDoc={srcDoc} />
+      <InlineFrame title={title} html={html} />
       <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogContent className="flex h-[90vh] flex-col gap-3 sm:max-w-[min(96vw,1400px)]">
           <DialogHeader>
@@ -131,7 +128,7 @@ export function PreviewCard({ part }: { readonly part: ToolCallPart }): React.JS
           {expanded && (
             <PreviewFrame
               title={title}
-              srcDoc={srcDoc}
+              html={html}
               className="block min-h-0 w-full flex-1 rounded-md border-0"
             />
           )}

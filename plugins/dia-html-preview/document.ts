@@ -34,6 +34,9 @@ const DARK: Readonly<Record<TokenName, string>> = {
  */
 export const PREVIEW_TOKENS = { light: LIGHT, dark: DARK } as const
 
+/** A dia theme a preview document can be fixed to; see {@link previewDocument}. */
+export type PreviewTheme = keyof typeof PREVIEW_TOKENS
+
 const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
   "script-src 'unsafe-inline'",
@@ -53,12 +56,21 @@ const declarations = (tokens: Readonly<Record<TokenName, string>>): string =>
     .map(([name, value]) => `--dia-${name}: ${value};`)
     .join(' ')
 
-const STYLE = [
-  `:root { color-scheme: light dark; ${declarations(PREVIEW_TOKENS.light)} }`,
-  `@media (prefers-color-scheme: dark) { :root { ${declarations(PREVIEW_TOKENS.dark)} } }`,
+const BASE_STYLE = [
   'html { background: var(--dia-background); color: var(--dia-ink); font: 14px/1.43 system-ui, sans-serif; }',
   'body { margin: 12px; }'
+]
+
+const SYSTEM_STYLE = [
+  `:root { color-scheme: light dark; ${declarations(PREVIEW_TOKENS.light)} }`,
+  `@media (prefers-color-scheme: dark) { :root { ${declarations(PREVIEW_TOKENS.dark)} } }`,
+  ...BASE_STYLE
 ].join('\n')
+
+const themeStyle = (theme: PreviewTheme): string =>
+  [`:root { color-scheme: ${theme}; ${declarations(PREVIEW_TOKENS[theme])} }`, ...BASE_STYLE].join(
+    '\n'
+  )
 
 const HEIGHT_REPORTER = `(() => {
   const report = () => parent.postMessage({ diaPreviewHeight: Math.ceil(document.documentElement.getBoundingClientRect().height) }, '*')
@@ -66,20 +78,28 @@ const HEIGHT_REPORTER = `(() => {
   new ResizeObserver(report).observe(document.documentElement)
 })()`
 
-const HEAD = [
-  '<!doctype html><html><head><meta charset="utf-8">',
-  `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">`,
-  '<meta name="referrer" content="no-referrer">',
-  `<style>\n${STYLE}\n</style>`,
-  `<script>${HEIGHT_REPORTER}</script>`,
-  '</head><body>'
-].join('\n')
+const head = (style: string): string =>
+  [
+    '<!doctype html><html><head><meta charset="utf-8">',
+    `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">`,
+    '<meta name="referrer" content="no-referrer">',
+    `<style>\n${style}\n</style>`,
+    `<script>${HEIGHT_REPORTER}</script>`,
+    '</head><body>'
+  ].join('\n')
+
+const HEADS = {
+  system: head(SYSTEM_STYLE),
+  light: head(themeStyle('light')),
+  dark: head(themeStyle('dark'))
+}
 
 /**
- * The complete, sandbox-safe document for an agent's `html`. Use it as the iframe's `srcDoc` and
- * as the `captureHtml` request's `html`, so the screenshot shows the same document as the preview.
- * Its colours follow `prefers-color-scheme`: dia's theme in the iframe, the OS setting in a capture. The document posts
+ * The complete, sandbox-safe document for an agent's `html`. Pass `theme` to fix the `--dia-*`
+ * tokens to dia's light or dark theme, as the inline preview does; omit it for a `captureHtml`
+ * request, whose tokens then follow the OS light or dark setting. The document posts
  * `{ diaPreviewHeight }`, its content height in CSS pixels, to its parent when it loads and
  * whenever that height changes.
  */
-export const previewDocument = (html: string): string => `${HEAD}\n${html}\n</body></html>`
+export const previewDocument = (html: string, theme?: PreviewTheme): string =>
+  `${HEADS[theme ?? 'system']}\n${html}\n</body></html>`

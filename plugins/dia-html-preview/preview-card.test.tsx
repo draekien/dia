@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { previewDocument } from './document'
 import { isShownPreview, PreviewCard } from './preview-card'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  document.documentElement.classList.remove('dark')
+})
 
 const TABLE = '<table><tr><td>42</td></tr></table>'
 
@@ -63,8 +66,27 @@ describe('PreviewCard', () => {
 
     const frame = inlineFrame()
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
-    expect(frame.getAttribute('srcdoc')).toBe(previewDocument(TABLE))
+    expect(frame.getAttribute('srcdoc')).toBe(previewDocument(TABLE, 'light'))
     expect(screen.getByText('Totals').tagName).toBe('SPAN')
+  })
+
+  it('fixes the document to the dark theme while dia shows the dark theme', () => {
+    document.documentElement.classList.add('dark')
+
+    render(<PreviewCard part={call()} />)
+
+    expect(inlineFrame().getAttribute('srcdoc')).toBe(previewDocument(TABLE, 'dark'))
+  })
+
+  it('rebuilds the document in the light theme when dia leaves the dark theme', async () => {
+    document.documentElement.classList.add('dark')
+    render(<PreviewCard part={call()} />)
+
+    await act(async () => {
+      document.documentElement.classList.remove('dark')
+    })
+
+    expect(inlineFrame().getAttribute('srcdoc')).toBe(previewDocument(TABLE, 'light'))
   })
 
   it('is 160 px tall before the document reports its height', () => {
@@ -104,6 +126,6 @@ describe('PreviewCard', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Totals' })
     const frame = dialog.querySelector('iframe')
-    expect(frame?.getAttribute('srcdoc')).toBe(previewDocument(TABLE))
+    expect(frame?.getAttribute('srcdoc')).toBe(previewDocument(TABLE, 'light'))
   })
 })
