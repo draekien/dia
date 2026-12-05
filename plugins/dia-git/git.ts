@@ -214,6 +214,7 @@ export const makeGit = Effect.gen(function* () {
         yield* Effect.forEach(refs, (ref) => runOk(cwd, ['update-ref', ref, commit]), {
           discard: true
         })
+        return commit
       })
     )
 
@@ -321,6 +322,7 @@ export const makeGit = Effect.gen(function* () {
     repairWorktrees: (repo, paths) =>
       runOk(repo, ['worktree', 'repair', ...paths]).pipe(Effect.asVoid),
     stopFsmonitor: (cwd) => run(cwd, ['fsmonitor--daemon', 'stop']).pipe(Effect.asVoid),
+    mergeBase: (cwd, a, b) => runOptional(cwd, ['merge-base', a, b], 1),
     snapshot,
     refs: (cwd, prefix) =>
       runOk(cwd, ['for-each-ref', '--format=%(refname)%00%(objectname)%00%(subject)', prefix]).pipe(

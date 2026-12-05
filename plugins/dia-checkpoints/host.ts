@@ -4,11 +4,16 @@ import { Effect, Option, PubSub, Stream, SubscriptionRef } from 'effect'
 import { type Boundary, boundaryOf } from './boundaries'
 import {
   ChangesUnavailable,
+  type Comparison,
   FollowRunChanges,
+  FollowWorkingTreeView,
   GetFileDiff,
   NotARepository,
   type RunChanges,
-  RunTurns
+  RunTurns,
+  ViewUnavailable,
+  type WorkingTreeChanges,
+  type WorkingTreeView
 } from './calls'
 import { type Checkpoints, makeCheckpoints } from './checkpoints'
 
@@ -72,35 +77,74 @@ const changesOf = (services: Services, runId: string) =>
     })
   )
 
-const followTurns = (
-  provided: Option.Option<Services>,
-  recorded: PubSub.PubSub<string>,
-  runId: string
-) =>
-  Option.match(provided, {
-    onNone: () => Stream.make(NO_TURNS),
-    onSome: (services) =>
-      Stream.unwrap(
-        Effect.map(PubSub.subscribe(recorded), (subscription) =>
-          Stream.concat(
-            Stream.make(runId),
-            Stream.fromSubscription(subscription).pipe(Stream.filter((id) => id === runId))
-          )
-        )
-      ).pipe(Stream.mapEffect(() => changesOf(services, runId)))
-  })
+const VIEW_UNAVAILABLE = ViewUnavailable.make({})
 
-const fileDiff = (provided: Option.Option<Services>, runId: string, turn: number, path: string) =>
+const workingTreeOf = (services: Services, runId: string, view: WorkingTreeView) =>
+  Effect.gen(function* () {
+    const cwd = yield* cwdOf(services.runs, runId)
+    if (Option.isNone(cwd)) {
+      yield* Effect.logWarning('No working-tree view for an unknown run', { runId })
+      return VIEW_UNAVAILABLE
+    }
+    return yield* Effect.uninterruptible(services.checkpoints.viewFiles(runId, cwd.value, view))
+  }).pipe(
+    Effect.catchTag('GitError', (error): Effect.Effect<WorkingTreeChanges> => {
+      if (isNotARepository(error)) return Effect.succeed(NotARepository.make({}))
+      return Effect.as(
+        Effect.logWarning('Could not read a working-tree view', {
+          runId,
+          view: view._tag,
+          error: error.message
+        }),
+        VIEW_UNAVAILABLE
+      )
+    })
+  )
+
+const followRun = <A>(
+  services: SubscriptionRef.SubscriptionRef<Option.Option<Services>>,
+  recorded: PubSub.PubSub<string>,
+  runId: string,
+  whenMissing: A,
+  read: (services: Services) => Effect.Effect<A>
+) =>
+  SubscriptionRef.changes(services).pipe(
+    Stream.switchMap(
+      Option.match({
+        onNone: () => Stream.make(whenMissing),
+        onSome: (current) =>
+          Stream.unwrap(
+            Effect.map(PubSub.subscribe(recorded), (subscription) =>
+              Stream.concat(
+                Stream.make(runId),
+                Stream.fromSubscription(subscription).pipe(Stream.filter((id) => id === runId))
+              )
+            )
+          ).pipe(Stream.mapEffect(() => read(current)))
+      })
+    )
+  )
+
+const fileDiff = (
+  provided: Option.Option<Services>,
+  runId: string,
+  comparison: Comparison,
+  path: string
+) =>
   Effect.gen(function* () {
     if (Option.isNone(provided)) return yield* new ChangesUnavailable({ runId })
     const { runs, checkpoints } = provided.value
     const cwd = yield* cwdOf(runs, runId)
     if (Option.isNone(cwd)) return yield* new ChangesUnavailable({ runId })
-    return yield* checkpoints.fileDiff(runId, cwd.value, turn, path)
+    return yield* checkpoints.fileDiff(runId, cwd.value, comparison, path)
   }).pipe(
     Effect.catchTag('GitError', (error) =>
       Effect.andThen(
-        Effect.logWarning('Could not read a file diff', { runId, turn, error: error.message }),
+        Effect.logWarning('Could not read a file diff', {
+          runId,
+          comparison: comparison._tag,
+          error: error.message
+        }),
         Effect.fail(new ChangesUnavailable({ runId }))
       )
     )
@@ -122,13 +166,16 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
       })
     )
     yield* ctx.serve(FollowRunChanges, ({ runId }) =>
-      SubscriptionRef.changes(services).pipe(
-        Stream.switchMap((provided) => followTurns(provided, recorded, runId))
+      followRun(services, recorded, runId, NO_TURNS, (current) => changesOf(current, runId))
+    )
+    yield* ctx.serve(FollowWorkingTreeView, ({ runId, view }) =>
+      followRun(services, recorded, runId, VIEW_UNAVAILABLE, (current) =>
+        workingTreeOf(current, runId, view)
       )
     )
-    yield* ctx.serve(GetFileDiff, ({ runId, turn, path }) =>
+    yield* ctx.serve(GetFileDiff, ({ runId, comparison, path }) =>
       Effect.flatMap(SubscriptionRef.get(services), (provided) =>
-        fileDiff(provided, runId, turn, path)
+        fileDiff(provided, runId, comparison, path)
       )
     )
     yield* Effect.logInfo('Run changes served', { plugin: ctx.name })

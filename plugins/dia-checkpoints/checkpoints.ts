@@ -1,6 +1,17 @@
 import type { Git, GitError, GitFileChange, GitRef } from '@dia/plugin'
-import { Effect } from 'effect'
-import { ChangesUnavailable, type TurnChanges, TurnFinished, TurnOpen } from './calls'
+import { Effect, Option } from 'effect'
+import {
+  ChangesUnavailable,
+  type Comparison,
+  NoBaseBranch,
+  NoCommits,
+  NoTurns,
+  type TurnChanges,
+  TurnFinished,
+  TurnOpen,
+  ViewFiles,
+  type WorkingTreeView
+} from './calls'
 
 const REF_ROOT = 'refs/dia/checkpoints'
 
@@ -16,6 +27,12 @@ interface TurnRecord {
 const runFolder = (runId: string) => `${REF_ROOT}/${runId}/`
 
 const refOf = (runId: string, turn: number, edge: Edge) => `${runFolder(runId)}${turn}/${edge}`
+
+const workingTreeRef = (runId: string) => `${runFolder(runId)}working-tree`
+
+const LOCAL_BASE_BRANCHES = ['main', 'master'] as const
+
+type MissingBase = NoTurns | NoBaseBranch | NoCommits
 
 const recordsOf = (runId: string, refs: ReadonlyArray<GitRef>): ReadonlyArray<TurnRecord> => {
   const byTurn = new Map<number, { prompt?: string; start?: string; end?: string }>()
@@ -40,7 +57,8 @@ const recordsOf = (runId: string, refs: ReadonlyArray<GitRef>): ReadonlyArray<Tu
 
 /**
  * The turn snapshots of runs, kept as refs in each run's repository. Call `beginTurn` and
- * `endTurn` as a run's turns start and end, and read them back with `turns` and `fileDiff`. Every
+ * `endTurn` as a run's turns start and end, and read them back with `turns` and `fileDiff`; read
+ * the working tree against a base with `viewFiles`. Every
  * method takes the run's id and its working directory, and fails with `GitError` when git does
  * (for example when the directory is not in a repository).
  */
@@ -58,13 +76,26 @@ export interface Checkpoints {
     cwd: string
   ) => Effect.Effect<ReadonlyArray<TurnChanges>, GitError>
   /**
-   * The patch of `path` in finished turn `turn` of run `runId`. Fails with {@link ChangesUnavailable}
-   * when that turn is not recorded or has no end.
+   * Reads `view` of run `runId` now: resolves the view's base, records `cwd`'s working tree as the
+   * run's latest snapshot, and returns the files that differ between them with the reading that
+   * names both. Reports {@link NoTurns}, {@link NoBaseBranch} or {@link NoCommits}, without
+   * recording a snapshot, when the base does not exist. Leaves the index, `HEAD` and the working
+   * tree unchanged.
+   */
+  readonly viewFiles: (
+    runId: string,
+    cwd: string,
+    view: WorkingTreeView
+  ) => Effect.Effect<ViewFiles | MissingBase, GitError>
+  /**
+   * The patch of `path` in `comparison` of run `runId`: a finished turn's start against its end,
+   * or a reading's base against its snapshot. Fails with {@link ChangesUnavailable} when the turn
+   * is not recorded or has no end.
    */
   readonly fileDiff: (
     runId: string,
     cwd: string,
-    turn: number,
+    comparison: Comparison,
     path: string
   ) => Effect.Effect<string, GitError | ChangesUnavailable>
 }
@@ -83,6 +114,45 @@ export const makeCheckpoints = (git: Git): Checkpoints => {
     const files = yield* git.changedFiles(cwd, start, end)
     fileLists.set(key, files)
     return files
+  })
+
+  const baseBranch = Effect.fnUntraced(function* (cwd: string) {
+    const remote = yield* git.remoteHead(cwd, 'origin')
+    if (Option.isSome(remote) && Option.isSome(yield* git.resolveCommit(cwd, remote.value))) {
+      return remote
+    }
+    for (const branch of LOCAL_BASE_BRANCHES) {
+      if (yield* git.branchExists(cwd, branch)) return Option.some(branch)
+    }
+    return Option.none<string>()
+  })
+
+  const baseOf = Effect.fnUntraced(function* (
+    runId: string,
+    cwd: string,
+    view: WorkingTreeView
+  ): Effect.fn.Return<string | MissingBase, GitError> {
+    switch (view._tag) {
+      case 'Uncommitted':
+        return Option.getOrElse(yield* git.resolveCommit(cwd, 'HEAD'), () => NoCommits.make({}))
+      case 'SinceSessionStart': {
+        const first = (yield* records(runId, cwd)).at(0)
+        return first?.start ?? NoTurns.make({})
+      }
+      case 'BranchVsBase': {
+        const branch = yield* baseBranch(cwd)
+        const head = yield* git.resolveCommit(cwd, 'HEAD')
+        if (Option.isNone(branch) || Option.isNone(head)) return NoBaseBranch.make({})
+        const base = yield* git.mergeBase(cwd, 'HEAD', branch.value)
+        return Option.getOrElse(base, () => NoBaseBranch.make({}))
+      }
+    }
+  })
+
+  const turnRevisions = Effect.fnUntraced(function* (runId: string, cwd: string, turn: number) {
+    const record = (yield* records(runId, cwd)).find((candidate) => candidate.turn === turn)
+    if (record?.end === undefined) return yield* new ChangesUnavailable({ runId })
+    return [record.start, record.end]
   })
 
   return {
@@ -117,13 +187,31 @@ export const makeCheckpoints = (git: Git): Checkpoints => {
         { concurrency: 4 }
       )
     }),
-    fileDiff: Effect.fnUntraced(function* (runId, cwd, turn, path) {
-      const record = (yield* records(runId, cwd)).find((candidate) => candidate.turn === turn)
-      if (record?.end === undefined) return yield* new ChangesUnavailable({ runId })
-      return yield* git.diff(cwd, {
-        revisions: [record.start, record.end],
-        paths: [`:(top,literal)${path}`]
+    viewFiles: Effect.fnUntraced(function* (runId, cwd, view) {
+      const base = yield* baseOf(runId, cwd, view)
+      if (typeof base !== 'string') {
+        yield* Effect.logDebug('No base for a working-tree view', {
+          runId,
+          view: view._tag,
+          result: base._tag
+        })
+        return base
+      }
+      const snapshot = yield* git.snapshot(cwd, [workingTreeRef(runId)], 'Working tree')
+      const files = yield* git.changedFiles(cwd, base, snapshot)
+      yield* Effect.logDebug('Read a working-tree view', {
+        runId,
+        view: view._tag,
+        files: files.length
       })
+      return ViewFiles.make({ files, reading: `${base}..${snapshot}` })
+    }),
+    fileDiff: Effect.fnUntraced(function* (runId, cwd, comparison, path) {
+      const revisions =
+        comparison._tag === 'ViewComparison'
+          ? comparison.reading.split('..')
+          : yield* turnRevisions(runId, cwd, comparison.turn)
+      return yield* git.diff(cwd, { revisions, paths: [`:(top,literal)${path}`] })
     })
   }
 }
