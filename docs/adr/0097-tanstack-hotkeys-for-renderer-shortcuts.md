@@ -27,9 +27,9 @@ The renderer's window-wide shortcuts were hand-written `keydown` listeners on `w
 Chosen option: "TanStack Hotkeys", because `useHotkey` matches modifiers exactly, an exclusive `HotkeysProvider` scope suspends every other scope (including `global`) while it is mounted, and `useFormatForDisplay` writes a hotkey as `⌘ K` on macOS and `Ctrl+K` elsewhere.
 
 * Every window shortcut is registered with `useHotkey` in the component that owns its action. The vendored `ui/sidebar.tsx` no longer listens for `Ctrl B`; `dia-layout` registers `Mod+B` once.
-* `DialogContent` and `AlertDialogContent` wrap their children in `<HotkeysProvider scope="dialog" exclusive>`.
+* `DialogContent` and `AlertDialogContent` wrap their children in an exclusive `HotkeysProvider` whose scope name is unique to the dialog instance (`dialog-${useId()}`).
 * Every label of a registered shortcut is drawn by `useFormatForDisplay` from the same string constant as its registration.
-* Versions are pinned exactly (`@tanstack/hotkeys` `0.43.0`, `@tanstack/react-hotkeys` `0.31.0`).
+* Only the adapter, `@tanstack/react-hotkeys`, is a direct dependency, pinned exactly at `0.31.0`; it re-exports `@tanstack/hotkeys`, and a second installed copy of the core would have its own manager.
 * Plugins import `@tanstack/react-hotkeys` directly. Built-in plugin renderer entries are bundled into the renderer through `import.meta.glob`, so they share the module-scoped `HotkeyManager`.
 
 The design is in `docs/designs/hotkeys.md`.
@@ -48,7 +48,7 @@ The design is in `docs/designs/hotkeys.md`.
 
 * Good, because modifier matching, scopes, held-key state (`useKeyHold`) and display formatting come from one manager.
 * Good, because its defaults call `preventDefault` and `stopPropagation`, and skip single keys while a text field has focus while still firing Ctrl and Meta chords.
-* Bad, because it adds two dependencies in beta.
+* Bad, because it adds a dependency in beta.
 
 ### Hand-written listeners with a shared modifier helper
 
