@@ -1,4 +1,4 @@
-import { WorktreeInfo, WorktreeOwner } from '@dia/plugin'
+import { ProjectId, WorktreeInfo, WorktreeOwner } from '@dia/plugin'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -60,4 +60,69 @@ export const DiscardWorktree = Rpc.make('DiscardWorktree', {
 export const KeepWorktree = Rpc.make('KeepWorktree', {
   payload: { path: Schema.String },
   error: LedgerStateChanged
+})
+
+/** The id of this plugin, the `plugin` argument of `callHost` and `followHost` for its RPCs. */
+export const WORKTREES_PLUGIN = 'dia-worktrees'
+
+/** Start a new worktree from the repository's default base: `origin/HEAD`, else the checked-out branch. */
+export const RepositoryDefaultBase = Schema.TaggedStruct('RepositoryDefaultBase', {})
+export type RepositoryDefaultBase = typeof RepositoryDefaultBase.Type
+
+/** Start a new worktree from branch `name`; a project without that branch uses the repository default. */
+export const NamedBase = Schema.TaggedStruct('NamedBase', {
+  name: Schema.Trimmed.check(Schema.isNonEmpty())
+})
+export type NamedBase = typeof NamedBase.Type
+
+/** The branch a new worktree starts from by default. */
+export const WorktreeBaseSetting = Schema.Union([RepositoryDefaultBase, NamedBase])
+export type WorktreeBaseSetting = typeof WorktreeBaseSetting.Type
+
+/** Where a new thread works by default: in the project's checkout, or in a new worktree. */
+export const NewThreadWorkspace = Schema.Literals(['Checkout', 'Worktree'])
+export type NewThreadWorkspace = typeof NewThreadWorkspace.Type
+
+/** dia's default workspace for a new thread in any project. */
+export const WorkspaceDefaults = Schema.Struct({
+  workspace: NewThreadWorkspace,
+  base: WorktreeBaseSetting
+})
+export type WorkspaceDefaults = typeof WorkspaceDefaults.Type
+
+/** One project's override of {@link WorkspaceDefaults}; a null field uses dia's default for that field. */
+export const ProjectWorkspaceOverride = Schema.Struct({
+  workspace: Schema.NullOr(NewThreadWorkspace),
+  base: Schema.NullOr(WorktreeBaseSetting)
+})
+export type ProjectWorkspaceOverride = typeof ProjectWorkspaceOverride.Type
+
+/** Every saved new-thread workspace default: dia's, and the override of each project that has one. */
+export const WorkspaceSettings = Schema.Struct({
+  defaults: WorkspaceDefaults,
+  projects: Schema.Record(ProjectId, ProjectWorkspaceOverride)
+})
+export type WorkspaceSettings = typeof WorkspaceSettings.Type
+
+/** The settings while none are saved: every new thread works in the checkout. */
+export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
+  defaults: { workspace: 'Checkout', base: RepositoryDefaultBase.make({}) },
+  projects: {}
+}
+
+/** Streams the saved {@link WorkspaceSettings}: the current settings, then the settings after each change. */
+export const FollowWorkspaceSettings = Rpc.make('FollowWorkspaceSettings', {
+  payload: {},
+  success: WorkspaceSettings,
+  stream: true
+})
+
+/** Saves dia's default workspace for new threads. */
+export const SetWorkspaceDefaults = Rpc.make('SetWorkspaceDefaults', {
+  payload: { defaults: WorkspaceDefaults }
+})
+
+/** Saves project `projectId`'s override; an override whose fields are both null removes it. */
+export const SetProjectWorkspaceOverride = Rpc.make('SetProjectWorkspaceOverride', {
+  payload: { projectId: ProjectId, override: ProjectWorkspaceOverride }
 })
