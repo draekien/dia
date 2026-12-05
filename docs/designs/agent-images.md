@@ -69,7 +69,8 @@ export const localImagePathOf = (url: string): string | undefined
 
 - `localImagePathOf` returns a path only when `isAbsolutePath` and `isImagePath` both hold for it.
 - Both directions of the URL format, and the extension-to-MIME table, live in this one module.
-- Shipped plugins cannot import `src/` at runtime. `src/host/plugin-api.ts` re-exports `isImagePath` for `dia-claude-code` (`@dia/plugin`); `src/renderer/src/plugin-api.ts` re-exports `resolveLocalPath` for `dia-markdown` (`@dia/renderer-plugin`). `plugin-modules.test.ts` covers the host export.
+- Shipped plugins cannot import `src/` at runtime. `src/host/plugin-api.ts` re-exports `isImagePath` for `dia-claude-code` (`@dia/plugin`); `src/renderer/src/plugin-api.ts` re-exports `isImagePath` and `resolveLocalPath` for `dia-markdown` (`@dia/renderer-plugin`). `plugin-modules.test.ts` covers the loader's resolve hook for every `@dia/plugin` export; no test names this one.
+- The module parses `file:` and `dia-image:` URLs with regular expressions, not the `URL` global: `tsconfig.shared.json` compiles `src/shared` with `lib: ["ES2022"]` and no DOM or Node types, where `URL` is undeclared. A malformed `%` escape gives `undefined`.
 
 ## Main: `src/main/local-image-protocol.ts`
 
@@ -79,18 +80,16 @@ export const LOCAL_IMAGE_SCHEME = 'dia-image'
 
 /**
  * Answers a `dia-image:` request with the file's bytes and the `Content-Type` of its extension;
- * 404 when the file is missing or unreadable; 403 when the URL names no absolute image path or the
- * request's `initiatorOrigin` is not one of `rendererOrigins`. `log` runs each refusal's log
- * effect. Pass the result to `protocol.handle`.
+ * 404 when the file is missing or unreadable; 403, logged as a warning, when the URL names no
+ * absolute image path or the request's `initiatorOrigin` is not one of `rendererOrigins`. Run the
+ * returned effect with a `FileSystem` from the handler passed to `protocol.handle`.
  */
-export const serveLocalImage = (
-  rendererOrigins: ReadonlyArray<string>,
-  log: (effect: Effect.Effect<void>) => void
-) => (request: Request) => Promise<Response>
+export const serveLocalImage = (rendererOrigins: ReadonlyArray<string>) =>
+  (request: LocalImageRequest): Effect.Effect<Response, never, FileSystem.FileSystem>
 ```
 
-- `index.ts` adds `{ scheme: 'dia-image', privileges: { standard: true, secure: true } }` to the existing single `registerSchemesAsPrivileged` call (Electron allows one call: https://www.electronjs.org/docs/latest/api/protocol, `protocol.registerSchemesAsPrivileged`; the installed `electron.d.ts` does not repeat it), and after `ready` calls `protocol.handle(LOCAL_IMAGE_SCHEME, serveLocalImage(allowedOrigins, runLog))` next to `serveRenderer`. `allowedOrigins` is the existing list at `src/main/index.ts:97-100`.
-- The handler reads the file with `net.fetch(pathToFileURL(path).toString())`, as `serveRenderer` does (`index.ts:92`). A rejected fetch or a non-OK response maps to 404. It returns `new Response(body, { status: 200, headers: { 'Content-Type': <by extension>, 'Cache-Control': 'no-store' } })`, so a changed file shows its current content. The `Content-Type` is `imageMimeType(path)`.
+- `index.ts` adds `{ scheme: 'dia-image', privileges: { standard: true, secure: true } }` to the existing single `registerSchemesAsPrivileged` call (Electron allows one call: https://www.electronjs.org/docs/latest/api/protocol, `protocol.registerSchemesAsPrivileged`; the installed `electron.d.ts` does not repeat it), and after `ready` calls `protocol.handle(LOCAL_IMAGE_SCHEME, (request) => runFileRequest(serveImage(request)))` next to `serveRenderer`. `runFileRequest` provides `NodeFileSystem.layer` and, like `runLog`, switches to the logger runtime once it starts. `allowedOrigins` is the existing list at `src/main/index.ts:97-100`.
+- The handler reads the file with Effect's `FileSystem.readFile`, so main's Effect diagnostics (`nodeBuiltinImport`, `asyncFunction`) pass. A failed read maps to 404. It returns `new Response(body, { status: 200, headers: { 'Content-Type': <by extension>, 'Cache-Control': 'no-store' } })`, so a changed file shows its current content. The `Content-Type` is `imageMimeType(path)`.
 - Each 403 logs `Effect.logWarning('Refused a local image request', { url, reason })`; a 404 logs at debug.
 - SVG is drawn only by `<img>`, which runs no script in it.
 - Unverified, checked by the dev and packaged proof runs, because the Electron docs state neither:
@@ -145,10 +144,10 @@ export function LocalImage(props: { path: string; alt?: string; size: 'thumbnail
 
 ## dia-chat
 
-- `plugins/dia-chat/pane-directory.ts` exports `PaneDirectoryContext`, JSDoc: "The working directory of the pane whose transcript renders below, `''` outside a pane. Read it to resolve a relative path an agent named." The `Pane` component (its `cwd` prop, `pane.tsx:133`) provides it around the transcript, including subagent cards and the subagent panel.
+- `plugins/dia-chat/pane-directory.ts` exports `PaneDirectoryContext`, JSDoc: "The working directory of the pane whose transcript renders below, `''` outside a pane. Read it to resolve a relative path an agent named." `MessageView` provides its `cwd` prop around each turn, so a live pane, an archived transcript and the subagent cards in a turn read it. The Subagents panel is a separate right-panel slot: `SubagentsPanel` finds its pane's `cwd` in the workspace with `tabOf` and provides it around the subagent's detail.
 - dia-chat's `Markdown` (`plugins/dia-chat/markdown.tsx`) reads it and passes it as `baseDirectory`.
-- `ToolCallRow`: a done part with `imagePaths` shows one `LocalImage size="thumbnail"` per path under the row, outside the output disclosure, so it is visible when the steps are expanded without opening the output.
-- `StepsSection`: a row of `LocalImage size="thumbnail"` for every `imagePaths` entry of the section's parts, in order, rendered in the wrapper `div` after the `details` (a closed `details` hides every child except its `summary`). The wrapper gets `group/steps-wrap` and the strip gets `group-has-[>details[open]]/steps-wrap:hidden`, which matches only the wrapper's direct `details` child, not a tool-output `details` inside the section (`transcript-parts.tsx:56`, `:70`). Tailwind's parse of nested brackets in this arbitrary value is unverified; a test asserts the class and the proof run checks the strip after opening and closing a nested output, so the strip shows only while the section is closed and no React state is kept. Each row shows its own thumbnails while the section is open.
+- `ToolCallRow`: a done part with `imagePaths` shows one `LocalImage size="thumbnail"` per distinct path under the row, outside the output disclosure, so it is visible when the steps are expanded without opening the output.
+- `StepsSection`: a row of `LocalImage size="thumbnail"` for every distinct `imagePaths` entry of the section's finished tool calls, in order, rendered in the wrapper `div` after the `details` (a closed `details` hides every child except its `summary`). The wrapper gets `group/steps-wrap` and the strip gets `group-has-[>details[open]]/steps-wrap:hidden`, which matches only the wrapper's direct `details` child, not a tool-output `details` inside the section (`transcript-parts.tsx:56`, `:70`). Tailwind's parse of nested brackets in this arbitrary value is unverified; a test asserts the class and the proof run checks the strip after opening and closing a nested output, so the strip shows only while the section is closed and no React state is kept. Each row shows its own thumbnails while the section is open.
 - The strip shows at most 8 thumbnails, then the plain text `+N` (not clickable).
 - At turn level, a call that a `ToolCallViewsSlot` view draws (`html_preview`) stands outside the steps and is drawn by its view, so it gets neither a strip entry nor a row thumbnail. Inside a subagent's steps, every call is a row, so a subagent's `html_preview` row shows its screenshot as a thumbnail.
 
@@ -180,7 +179,7 @@ export function LocalImage(props: { path: string; alt?: string; size: 'thumbnail
 | Live and transcript-import completions carry `imagePaths` | `reducer.test.ts`, `transcript.test.ts` |
 | `imagePaths` survives store → item → part, via `partOfItem` and via `completedCall` | `store.test.ts`, `pane-chat.test.ts` |
 | Strip while collapsed, row thumbnails while open, none for a view-drawn call | `steps-section.test.tsx`, `transcript-parts.test.tsx` |
-| Relative (with `baseDirectory`), absolute, `<…>` with spaces and `file:` local images render `LocalImage`; `.txt` renders alt text only; relative image in a subagent card resolves against the pane `cwd` | `markdown-view.test.tsx`, dia-chat subagent card test |
+| Relative (with `baseDirectory`), absolute, `<…>` with spaces and `file:` local images render `LocalImage`; `.txt` renders alt text only; a relative image in a reply or in the Subagents panel resolves against the pane `cwd` | `markdown-view.test.tsx`, `transcript-parts.test.tsx`, `subagents-panel.test.tsx` |
 | Load error shows the message; click opens the dialog titled with the path | `local-image.test.tsx` |
 | Dev and packaged `<img>` loading, `initiatorOrigin`, restart, deleted file | proof run |
 
