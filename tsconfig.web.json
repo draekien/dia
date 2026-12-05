@@ -100,7 +100,8 @@
     "plugins/dia-chat/use-composer-attachments.ts",
     "plugins/dia-chat/use-pane-chat.ts",
     "plugins/dia-chat/subagents.ts",
-    "plugins/dia-chat/use-elapsed-clock.ts"
+    "plugins/dia-chat/use-elapsed-clock.ts",
+    "plugins/dia-chat/pane-directory.ts"
   ],
   "exclude": [
     "src/**/*.test.ts",

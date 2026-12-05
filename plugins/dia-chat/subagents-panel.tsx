@@ -10,13 +10,17 @@ import {
   ListRowSubject,
   Status,
   StatusMedia,
-  StatusName
+  StatusName,
+  useWorkspace
 } from '@dia/renderer-plugin'
 import type { PaneId } from '@shared/domain/pane'
+import { tabOf } from '@shared/domain/workspace'
+import { Result } from 'effect'
 import { ChevronLeft } from 'lucide-react'
 import { useId } from 'react'
 import { useShownSubagent } from './hooks/use-shown-subagent'
 import { Markdown } from './markdown'
+import { PaneDirectoryContext } from './pane-directory'
 import {
   anySubagentRunning,
   SUBAGENT_STATUS_NAME,
@@ -166,7 +170,8 @@ function SubagentDetail({
 /**
  * The Subagents panel body for pane `paneId`: the list of the thread's subagents, or the one
  * {@link useShownSubagent} names. A shown id that is no longer in the thread, as after a rewind,
- * shows the list.
+ * shows the list. A relative image path in the subagent's Markdown resolves against the pane's
+ * working directory.
  */
 export function SubagentsPanel({ paneId }: { readonly paneId: PaneId }): React.JSX.Element {
   const state = usePaneChat(paneId)
@@ -174,6 +179,13 @@ export function SubagentsPanel({ paneId }: { readonly paneId: PaneId }): React.J
   const { shown, show, showList } = useShownSubagent(paneId)
   const subagents = subagentsIn(state, nowMs)
   const subagent = subagents.find((candidate) => candidate.toolCallId === shown)
+  const workspace = useWorkspace()
+  const found = workspace === undefined ? undefined : tabOf(workspace, paneId)
+  const cwd = found !== undefined && Result.isSuccess(found) ? found.success.tab.config.cwd : ''
   if (subagent === undefined) return <SubagentList subagents={subagents} onShow={show} />
-  return <SubagentDetail subagent={subagent} onBack={showList} />
+  return (
+    <PaneDirectoryContext value={cwd}>
+      <SubagentDetail subagent={subagent} onBack={showList} />
+    </PaneDirectoryContext>
+  )
 }
