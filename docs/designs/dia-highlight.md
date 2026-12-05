@@ -13,6 +13,8 @@ Highlight code with Shiki in one plugin, `dia-highlight`, so that:
 
 **Non-goals (PR 2):** a tokenizer fed by file chunks and a line component for the File panel. PR 2 adds `openDocument(language)` and `Line` to `Highlight`, built on `LineTokenizer` and `HighlightedLine` from this PR.
 
+PR 2 (`docs/designs/dia-files.md`) named the line component `CodeLine`, because `Line` is the token-array type, added `openDocument(path)`, and replaced `CodeBlock`'s local `LineTokenizer` with a client of the tokenizer Web Worker (ADR-0096).
+
 ## Success criteria (from Understand)
 
 | # | Criterion | Test |
