@@ -141,7 +141,8 @@ export const makeCheckpoints = (git: Git): Checkpoints => {
       }
       case 'BranchVsBase': {
         const branch = yield* baseBranch(cwd)
-        if (Option.isNone(branch)) return NoBaseBranch.make({})
+        const head = yield* git.resolveCommit(cwd, 'HEAD')
+        if (Option.isNone(branch) || Option.isNone(head)) return NoBaseBranch.make({})
         const base = yield* git.mergeBase(cwd, 'HEAD', branch.value)
         return Option.getOrElse(base, () => NoBaseBranch.make({}))
       }

@@ -289,6 +289,20 @@ describe('makeCheckpoints', { timeout: 30_000 }, () => {
     )
   )
 
+  it.live('reports no base branch on a branch with no commit yet beside main', () =>
+    live(
+      Effect.gen(function* () {
+        const { directory, checkpoints } = yield* committedRepo
+        yield* gitIn(directory, ['branch', '--quiet', '-m', 'main'])
+        yield* gitIn(directory, ['switch', '--quiet', '--orphan', 'fresh'])
+
+        const result = yield* checkpoints.viewFiles(RUN, directory, BranchVsBase.make({}))
+
+        assert.deepStrictEqual(result, NoBaseBranch.make({}))
+      })
+    )
+  )
+
   it.live(
     'lists the branch commits and working tree edits against the fork point with main, not later main commits',
     () =>

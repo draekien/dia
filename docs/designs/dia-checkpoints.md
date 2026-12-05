@@ -98,7 +98,7 @@ Issue: draekien/dia#140, part of #72. Scope: module (`plugins/dia-checkpoints`),
 
 1. Uncommitted lists a modified tracked file and a new untracked file with their line counts, and the repo's index, `HEAD` and `git status --porcelain` output are unchanged. (Test: `checkpoints.test.ts` over a real repo. App: edit a tracked file and add an untracked one in the fixture; the view lists both.)
 2. Since session start lists every file that differs between turn 1's start snapshot and the working tree; a run with no turns reports `NoTurns`, shown as `No changes yet`. (Test: `checkpoints.test.ts`.)
-3. Branch vs base lists the files that differ between `git merge-base HEAD <base>` and the working tree, where `<base>` is `origin/HEAD`'s branch when it resolves to a commit, else local `main`, else local `master`; with none of them, or no merge-base, it reports `NoBaseBranch`, shown as `No base branch`. (Test: `checkpoints.test.ts` with a branch off `main` and one uncommitted change; a repo with only branch `trunk`.)
+3. Branch vs base lists the files that differ between `git merge-base HEAD <base>` and the working tree, where `<base>` is `origin/HEAD`'s branch when it resolves to a commit, else local `main`, else local `master`; with none of them, no merge-base, or no commit on `HEAD`, it reports `NoBaseBranch`, shown as `No base branch`. (Test: `checkpoints.test.ts` with a branch off `main` and one uncommitted change; a repo with only branch `trunk`; an orphan branch with no commit next to `main`.)
 4. Opening a file row in any view shows that file's patch between that view's base and the snapshot the list came from. (Test: `fileDiff` with each comparison returns the patch of that file only, and a second snapshot taken after a further edit does not change the patch of the first. App: open a row in `Uncommitted`.)
 5. A run outside a git repository reports `NotARepository` in every view, shown as `Not a git repository`. (Test: `host.test.ts` follows each view for a run in a plain temporary directory.)
 6. `Uncommitted` in a repository with no commit reports `NoCommits`, shown as `No commits yet`. (Test: `checkpoints.test.ts` over `git init` with one untracked file.)
@@ -221,11 +221,11 @@ Base of each view:
 
 - The snapshot is `git.snapshot(cwd, ['refs/dia/checkpoints/<runId>/working-tree'], 'Working tree')`, and the reading is `<base>..<snapshot>` from the ids `viewFiles` resolved and `snapshot` returned. The ref keeps the latest snapshot reachable; an earlier snapshot is unreachable once the ref moves and stays readable until `git gc` prunes unreachable objects (`gc.pruneExpire`, two weeks by default; unverified), after which `fileDiff` fails with `GitError`, reported as `ChangesUnavailable`. `recordsOf` skips the ref, because its first segment is not an integer and its edge is not `start` or `end` (`checkpoints.ts:20-26`).
 - File lists use `Git.changedFiles(cwd, base, snapshot)` with the two ids `viewFiles` resolved, which reports a rename as a deletion and an addition, and are not cached. Patches split the reading at `..` and use `Git.diff` with `revisions: [base, snapshot]` and `paths: [':(top,literal)<path>']`, as turn patches do.
-- `viewFiles` logs `Effect.logDebug('Read a working-tree view', { runId, view: view._tag, result: result._tag })`.
+- `viewFiles` logs `Effect.logDebug('Read a working-tree view', { runId, view: view._tag, files: files.length })` after a read, and `Effect.logDebug('No base for a working-tree view', { runId, view: view._tag, result: base._tag })` when the base is missing.
 
 #### Host (`plugins/dia-checkpoints/host.ts`)
 
-- `ctx.serve(FollowWorkingTreeView, …)`: the `FollowRunChanges` pattern. On subscribe and after each publish of `runId` to `recorded`, it calls `viewFiles(runId, cwd, view)`. A `GitError` whose stderr contains `not a git repository` reports `NotARepository`; any other `GitError`, no services or an unknown run reports `ViewUnavailable`, logged with `Effect.logWarning`.
+- `ctx.serve(FollowWorkingTreeView, …)`: the `FollowRunChanges` pattern. On subscribe and after each publish of `runId` to `recorded`, it calls `viewFiles(runId, cwd, view)`. A `GitError` whose stderr contains `not a git repository` reports `NotARepository`; any other `GitError` or an unknown run reports `ViewUnavailable`, logged with `Effect.logWarning`. While git, runs or run events are not provided it reports `ViewUnavailable` without a log, as `FollowRunChanges` reports no turns: that is the state before the plugins load. The read runs uninterruptibly, so a Refresh or a view switch that ends the subscription does not stop git while it holds the `working-tree` ref's lock file.
 - `GetFileDiff` passes `comparison` through to `checkpoints.fileDiff`. A `reading` that does not match `Reading` fails payload decoding before the handler runs, so no renderer string reaches git's revision arguments unchecked; the renderer receives `PluginCallInvalid` (`src/host/plugins/plugin-messages.ts:176`).
 
 #### Panel (`plugins/dia-checkpoints/changes-panel.tsx`)
@@ -234,8 +234,8 @@ Before editing it, invoke the `shadcn` and `impeccable` skills, as `src/renderer
 
 ```
 Changes
-[ Turns | Uncommitted | All ]                         (ToggleGroup, from @dia/renderer-plugin)
-[ Since session start | Branch vs base ]   [↻]        (second ToggleGroup only under All; Refresh button under Uncommitted and All)
+[ Turns | Uncommitted | All ]              [↻]        (ToggleGroup, from @dia/renderer-plugin; Refresh button under Uncommitted and All)
+[ Since session start | Branch vs base ]              (second ToggleGroup only under All)
 3 files +40 −7
   rpc.ts        src/host     +9 −2
   notes.md                   +31 −0

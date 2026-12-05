@@ -70,6 +70,8 @@ export type WorkingTreeView = typeof WorkingTreeView.Type
 export const Reading = Schema.String.check(
   Schema.isPattern(/^(?:[0-9a-f]{40}|[0-9a-f]{64})\.\.(?:[0-9a-f]{40}|[0-9a-f]{64})$/)
 )
+/** A working-tree view's reading; see {@link Reading}. */
+export type Reading = typeof Reading.Type
 
 /** Finished turn `turn` of a run: its start snapshot against its end snapshot. */
 export const TurnComparison = Schema.TaggedStruct('TurnComparison', { turn: Schema.Int })
@@ -104,8 +106,8 @@ export const NoTurns = Schema.TaggedStruct('NoTurns', {})
 export type NoTurns = typeof NoTurns.Type
 
 /**
- * {@link BranchVsBase} in a repository with no resolvable `origin/HEAD`, `main` or `master`, or
- * none that shares history with `HEAD`.
+ * {@link BranchVsBase} in a repository with no resolvable `origin/HEAD`, `main` or `master`, none
+ * that shares history with `HEAD`, or no commit on `HEAD` yet.
  */
 export const NoBaseBranch = Schema.TaggedStruct('NoBaseBranch', {})
 /** A repository with no base branch; see {@link NoBaseBranch}. */

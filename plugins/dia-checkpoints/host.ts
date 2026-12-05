@@ -86,7 +86,7 @@ const workingTreeOf = (services: Services, runId: string, view: WorkingTreeView)
       yield* Effect.logWarning('No working-tree view for an unknown run', { runId })
       return VIEW_UNAVAILABLE
     }
-    return yield* services.checkpoints.viewFiles(runId, cwd.value, view)
+    return yield* Effect.uninterruptible(services.checkpoints.viewFiles(runId, cwd.value, view))
   }).pipe(
     Effect.catchTag('GitError', (error): Effect.Effect<WorkingTreeChanges> => {
       if (isNotARepository(error)) return Effect.succeed(NotARepository.make({}))
