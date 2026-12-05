@@ -181,7 +181,7 @@ export function SessionRail({
 
 /**
  * The content header's rail button, pressed while the cards are on screen, with the shortcut
- * Ctrl/⌘ Shift B. While the cards fit it turns the rail on or off; otherwise it shows the cards
+ * Ctrl+Shift+B (⇧ ⌘ B on macOS). While the cards fit it turns the rail on or off; otherwise it shows the cards
  * over the transcript until focus returns to it. Render it in the header of a tab.
  */
 export function RailToggle(): React.JSX.Element {

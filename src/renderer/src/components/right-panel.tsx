@@ -217,7 +217,7 @@ export function RightPanel({
 
 /**
  * The content header's right panel button for the tab showing `paneId`, pressed while that tab's
- * panel is open, with the shortcut Ctrl Alt B (⌘ ⌥ B on macOS). Renders nothing while the visible
+ * panel is open, with the shortcut Ctrl+Alt+B (⌥ ⌘ B on macOS). Renders nothing while the visible
  * tab has no panel. Render it in the header of a tab.
  */
 export function RightPanelToggle({

@@ -12,7 +12,7 @@ In scope: the window and document `keydown` listeners below, the labels that nam
 | --- | --- | --- | --- |
 | `Mod+K` | open the command palette | `CommandPalette` (`plugins/dia-command-palette/command-palette.tsx`) | `document` listener, Shift and Alt not excluded |
 | `Mod+K` | close the command palette | `PaletteCloseHotkey`, rendered inside the palette's `CommandDialog` | the same listener's toggle |
-| `Mod+B` | toggle the main sidebar | `SidebarHotkey`, rendered inside `dia-layout`'s `SidebarProvider` (`plugins/dia-layout/layout.tsx`) | the `window` listener in vendored `ui/sidebar.tsx`, which every `SidebarProvider` (layout and Settings) added |
+| `Mod+B` | toggle the main sidebar | `Layout` (`plugins/dia-layout/layout.tsx`), beside the `open` state it passes to `SidebarProvider` | the `window` listener in vendored `ui/sidebar.tsx`, which every `SidebarProvider` (layout and Settings) added |
 | `Mod+Shift+B` | toggle the session rail | `RailToggle` (`session-rail.tsx`) | `window` listener |
 | `Mod+Alt+B` | toggle the right panel | `RightPanelToggle` (`right-panel.tsx`) | `window` listener |
 | `Mod+J` | toggle the bottom panel | `BottomPanelToggle` (`bottom-panel.tsx`), `capture: true` | `window` capture listener |
@@ -75,7 +75,7 @@ The hotkey callbacks call existing actions (`toggleBottomPanel`, `toggleRail`, `
 
 D1. **Pin exact versions.** The docs call the library beta and say its API may change; a caret range would take a breaking `0.x` minor on install.
 
-D2. **Remove the vendored sidebar listener instead of scoping it.** `SidebarProvider` adds a `window` listener per instance, and Settings mounts a second instance, so `Ctrl B` toggled both. Registering `Mod+B` once, next to the layout's provider, removes the duplicate; the dialog scope then covers the remaining case.
+D2. **Remove the vendored sidebar listener instead of scoping it.** `SidebarProvider` adds a `window` listener per instance, and Settings mounts a second instance, so `Ctrl B` toggled both. Registering `Mod+B` once, in `Layout`, which owns the sidebar's `open` state, removes the duplicate; the dialog scope then covers the remaining case.
 
 D3. **Suspend in the shared dialog components, not per dialog.** Every dialog in dia uses `DialogContent` or `AlertDialogContent`; putting the scope there covers each current and future dialog with one change.
 
@@ -106,3 +106,4 @@ Implementation (the library's `hotkeys-core` and `react-hotkeys` skills, shipped
 | 7 | "Each open exclusive scope needs its own name": one name for every dialog makes nested dialogs share a scope. | Applied: `dialog-${useId()}`. |
 | 8 | "The same hotkey in two scopes is not a duplicate, so there's no conflict warning." | Applied: `conflictBehavior: 'allow'` removed from `PaletteCloseHotkey`. |
 | 9 | "Chords repeat while held. Set `requireReset: true` on toggles." | Applied to every toggle. |
+| 10 | `SidebarHotkey` would read `useSidebar()` only to call `toggleSidebar`, which flips the `open` state `Layout` already holds. | Applied: `Layout` registers `Mod+B` and calls its own `saveOpen(!open)`. |

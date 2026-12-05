@@ -65,7 +65,7 @@ The header toggle (`RailToggle`) is kernel UI in `TabHeader` and is not exported
 - Card frame: a hairline border, `bg-card` (the surface token, one step lighter than the pane), no shadow; a caption-size title row with a `⋯` icon button. The `⋯` popover lists every registered card with a checkbox; unchecking one hides it.
 - When every card is hidden, one small card reads `All cards hidden` with a `Show cards` button that clears the hidden list.
 - While `peek` is on, `RailToggle` (mounted for every tab, so also in an empty session where the rail is not rendered) listens: a `focusin` or `pointerdown` outside every element marked `data-session-rail` (the cards, their `⋯` popovers and the header toggle), or `Escape`, turns it off.
-- `RailToggle` (in `TabHeader`, shown for a tab): an icon button (`GalleryVerticalEnd`), `aria-pressed` = `railShown`, with the shortcut `Ctrl Shift B` (`⌘ Shift B` on macOS). When the cards fit it flips `railOpen`; otherwise it flips `peek`.
+- `RailToggle` (in `TabHeader`, shown for a tab): an icon button (`GalleryVerticalEnd`), `aria-pressed` = `railShown`, with the shortcut `Ctrl+Shift+B` (`⇧ ⌘ B` on macOS). When the cards fit it flips `railOpen`; otherwise it flips `peek`.
 
 ### Chat plugin
 
@@ -96,7 +96,7 @@ The header toggle (`RailToggle`) is kernel UI in `TabHeader` and is not exported
 | The visibility checklist lives in each card's `⋯` popover | The rail has no panel or header of its own to hold a menu. |
 | The column slides left instead of the cards covering text when there is room for both | Cards then need `column + 320px` instead of `column + 640px` (Default: 1088px instead of 1408px), so they are auto-hidden far less often. |
 | Temporary cards also close on focus in the composer | The composer is in the transcript column; typing is the moment the cards are in the way. |
-| `Ctrl Shift B` | `Ctrl B` toggles the sidebar and checks `!shiftKey`, so the two never both fire. |
+| `Ctrl+Shift+B` | `Mod+B` toggles the sidebar, and `useHotkey` matches modifiers exactly, so the two never both fire. |
 | Context caption at 75% | The amber threshold of `contextColor`: below it the hidden card holds nothing that needs the user. |
 | Only `Full access mode` is emphasised | The user said `Auto mode` is the safest mode; `bypassPermissions` skips every approval. |
 | `PLUGIN_API_VERSION` 0.0.15 → 0.0.16 | The plugin context gains `addRailCard` and the rail exports, per the rule in `src/shared/plugin/manifest.ts`. |
