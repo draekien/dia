@@ -251,8 +251,11 @@ export const removeProject = (
   return window.dia.removeProject(projectId, force, onProgress)
 }
 
+/** Shows the file or directory at `path`, selected, in the system file manager; does nothing when it does not exist. */
+export const revealPath = (path: string): Promise<void> => window.dia.revealPath(path)
+
 /** Shows the project directory `directory` in the system file manager. */
-export const revealProject = (directory: string): Promise<void> => window.dia.revealPath(directory)
+export const revealProject = (directory: string): Promise<void> => revealPath(directory)
 
 /** Opens the Settings dialog on its Plugins page. */
 export const openPluginsPage = (): void => openSettings({ plugin: 'dia-settings', id: 'plugins' })

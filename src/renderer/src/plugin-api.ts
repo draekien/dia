@@ -21,6 +21,7 @@ import {
   removeProject,
   renameTab,
   resumeParkedAgent,
+  revealPath,
   revealProject,
   saveDraft,
   selectTab,
@@ -119,6 +120,7 @@ export const actions = {
   unarchiveTab,
   resumeParkedAgent,
   removeProject,
+  revealPath,
   revealProject,
   openPluginsPage
 } as const
