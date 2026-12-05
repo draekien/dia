@@ -117,7 +117,7 @@ No logging: these are pure synchronous render functions. CLAUDE.md's logging rul
 
 ## Known limits
 
-- `clobberPrefix`: sanitize prefixes `id`/`name` with `user-content-`. `MarkdownLink` renders an in-page `#` link with the same prefix and no `target`, so GFM footnote links resolve (found in `/code-review`).
+- `clobberPrefix`: sanitize prefixes `id`/`name` with `user-content-`. `MarkdownLink` renders an in-page `#` link with the same prefix and no `target`, so GFM footnote links resolve within one message (found in `/code-review`). Footnote ids are not unique across messages: in a thread where two messages both have `[^1]`, each reference points at `#user-content-user-content-fn-1`, and the browser scrolls to the first element with that id (observed in the packaged app).
 - Every update re-parses the whole document (same as today). Not measured.
 
 ## Refinement Record
