@@ -41,6 +41,17 @@ describe('toolResultImagePaths', () => {
     ])
   })
 
+  it('names a source an MCP image result states twice once', () => {
+    const content = [
+      image,
+      text('[Image: source: C:/Temp/one.png]'),
+      image,
+      text('[Image: source: C:/Temp/one.png]')
+    ]
+
+    expect(toolResultImagePaths('mcp__shots__take', {}, content)).toEqual(['C:/Temp/one.png'])
+  })
+
   it('names nothing for an MCP image result that states no source', () => {
     expect(toolResultImagePaths('mcp__shots__take', {}, [image, text('done')])).toEqual([])
   })

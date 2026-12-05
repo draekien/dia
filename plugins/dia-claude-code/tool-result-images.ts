@@ -19,7 +19,7 @@ const namedSources = (
 
 /**
  * The paths of the image files a tool result showed; empty when it showed none or does not name
- * them. Only paths that `isImagePath` accepts are returned. Pass the call's tool name and input and
+ * them. Only paths that `isImagePath` accepts are returned, each once. Pass the call's tool name and input and
  * the `tool_result` block's `content`.
  */
 export const toolResultImagePaths = (
@@ -29,11 +29,10 @@ export const toolResultImagePaths = (
 ): ReadonlyArray<string> => {
   if (content === undefined || typeof content === 'string') return []
   if (!content.some((block) => block.type === 'image')) return []
-  const paths =
-    toolName === 'Read'
-      ? Predicate.isString(input.file_path)
-        ? [input.file_path]
-        : []
-      : namedSources(content)
-  return paths.filter(isImagePath)
+  if (toolName === 'Read') {
+    return Predicate.isString(input.file_path) && isImagePath(input.file_path)
+      ? [input.file_path]
+      : []
+  }
+  return [...new Set(namedSources(content).filter(isImagePath))]
 }

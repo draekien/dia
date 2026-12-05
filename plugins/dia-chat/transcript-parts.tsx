@@ -29,10 +29,10 @@ const toolCallStatus = (part: ToolCallPart): ToolCallStatus => {
 /**
  * A tool call as a status row: a check, an `X` when it failed, or a spinner while running, then its
  * label and detail. A call with output is a disclosure that shows the output. A finished call that
- * showed image files has a thumbnail of each distinct file under the row.
+ * showed image files has a thumbnail of each file under the row.
  */
 export function ToolCallRow({ part }: { part: ToolCallPart }): React.JSX.Element {
-  const imagePaths = part.state === 'running' ? [] : [...new Set(part.imagePaths)]
+  const imagePaths = part.state === 'running' ? [] : (part.imagePaths ?? [])
   const disclosure = <ToolCallDisclosure part={part} />
   if (imagePaths.length === 0) return disclosure
   return (

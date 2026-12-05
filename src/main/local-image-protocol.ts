@@ -1,9 +1,6 @@
 import { imageMimeType, localImagePathOf } from '@shared/local-image'
 import { Effect, FileSystem } from 'effect'
 
-/** The scheme `localImageUrl` builds; register it with `protocol.registerSchemesAsPrivileged` before `ready`. */
-export const LOCAL_IMAGE_SCHEME = 'dia-image'
-
 /** A request `protocol.handle` passes to a handler: Electron sets `initiatorOrigin` on it. */
 export type LocalImageRequest = Request & { readonly initiatorOrigin?: string }
 

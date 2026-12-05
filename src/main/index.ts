@@ -3,6 +3,7 @@ import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import { HostInit, ShowAgent, WindowAttention } from '@shared/ipc/host-process'
+import { LOCAL_IMAGE_SCHEME } from '@shared/local-image'
 import { Config, Effect, type FileSystem, Layer, Option, References } from 'effect'
 import {
   app,
@@ -31,7 +32,7 @@ import {
   wireToggleDevTools,
   wireUpdaterCommands
 } from './ipc/window-ipc'
-import { LOCAL_IMAGE_SCHEME, serveLocalImage } from './local-image-protocol'
+import { serveLocalImage } from './local-image-protocol'
 import { DEFAULT_LOG_RETENTION, makeLoggerLive, pruneOldLogEntries } from './logger'
 import { makeStartupRecorder } from './services/startup-recorder'
 import { makeUpdaterBridge, type UpdaterSignal } from './services/updater'

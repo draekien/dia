@@ -7,9 +7,10 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
   svg: 'image/svg+xml'
 }
 
-const SCHEME = 'dia-image'
+/** The scheme of a {@link localImageUrl} URL; main registers and serves it. */
+export const LOCAL_IMAGE_SCHEME = 'dia-image'
 const HOST = 'file'
-const LOCAL_IMAGE_URL = new RegExp(`^${SCHEME}://${HOST}/\\?path=([^&#]*)$`, 'i')
+const LOCAL_IMAGE_URL = new RegExp(`^${LOCAL_IMAGE_SCHEME}://${HOST}/\\?path=([^&#]*)$`, 'i')
 
 const extensionOf = (path: string): string => {
   const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
@@ -21,8 +22,10 @@ const extensionOf = (path: string): string => {
  * The MIME type dia serves the image file at `path` as, chosen by its extension case-insensitively;
  * `undefined` when the extension is not an image dia shows (png, jpg, jpeg, gif, webp, svg).
  */
-export const imageMimeType = (path: string): string | undefined =>
-  Object.hasOwn(MIME_TYPES, extensionOf(path)) ? MIME_TYPES[extensionOf(path)] : undefined
+export const imageMimeType = (path: string): string | undefined => {
+  const extension = extensionOf(path)
+  return Object.hasOwn(MIME_TYPES, extension) ? MIME_TYPES[extension] : undefined
+}
 
 /** True when dia shows the file at `path` as an image: `imageMimeType(path) !== undefined`. */
 export const isImagePath = (path: string): boolean => imageMimeType(path) !== undefined
@@ -77,7 +80,7 @@ export const resolveLocalPath = (directory: string, reference: string): string |
 
 /** The URL the renderer's `<img>` loads `path` from; {@link localImagePathOf} is its inverse. */
 export const localImageUrl = (path: string): string =>
-  `${SCHEME}://${HOST}/?path=${encodeURIComponent(path)}`
+  `${LOCAL_IMAGE_SCHEME}://${HOST}/?path=${encodeURIComponent(path)}`
 
 /** The absolute image path a {@link localImageUrl} URL names; `undefined` for any other URL. */
 export const localImagePathOf = (url: string): string | undefined => {
