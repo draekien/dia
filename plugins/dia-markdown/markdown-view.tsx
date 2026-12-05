@@ -34,27 +34,32 @@ interface FileOpener {
 
 const FileOpenerContext = createContext<FileOpener>({ baseDirectory: '', onOpenFile: undefined })
 
-const useFileReference = (node: ExtraProps['node']): FileReference | undefined => {
+interface FileTarget {
+  readonly reference: FileReference
+  readonly onOpenFile: OpenFile
+}
+
+const useFileTarget = (node: ExtraProps['node']): FileTarget | undefined => {
   const { baseDirectory, onOpenFile } = useContext(FileOpenerContext)
-  const reference = node?.properties.dataFileReference
-  if (onOpenFile === undefined || typeof reference !== 'string') return undefined
-  return fileReferenceOf(reference, baseDirectory)
+  const written = node?.properties.dataFileReference
+  if (onOpenFile === undefined || typeof written !== 'string') return undefined
+  const reference = fileReferenceOf(written, baseDirectory)
+  return reference === undefined ? undefined : { reference, onOpenFile }
 }
 
 function FileLink({
-  reference,
+  target: { reference, onOpenFile },
   children
 }: {
-  readonly reference: FileReference
+  readonly target: FileTarget
   readonly children: React.ReactNode
 }): React.JSX.Element {
-  const { onOpenFile } = useContext(FileOpenerContext)
   return (
     <button
       type="button"
       data-file-link=""
       title={`Open ${reference.path} in the File panel`}
-      onClick={() => onOpenFile?.(reference.path, reference.line)}
+      onClick={() => onOpenFile(reference.path, reference.line)}
     >
       {children}
     </button>
@@ -66,25 +71,19 @@ function MarkdownLink({
   href,
   ...props
 }: React.ComponentProps<'a'> & ExtraProps): React.JSX.Element {
-  const { 'data-file-reference': _reference, ...linkProps } = props as typeof props & {
-    readonly 'data-file-reference'?: string
-  }
-  const reference = useFileReference(node)
-  if (reference !== undefined) return <FileLink reference={reference}>{props.children}</FileLink>
-  if (href?.startsWith('#')) return <a {...linkProps} href={`#${clobberPrefix}${href.slice(1)}`} />
-  return <a {...linkProps} href={href} target="_blank" rel="noreferrer" />
+  const target = useFileTarget(node)
+  if (target !== undefined) return <FileLink target={target}>{props.children}</FileLink>
+  if (href?.startsWith('#')) return <a {...props} href={`#${clobberPrefix}${href.slice(1)}`} />
+  return <a {...props} href={href} target="_blank" rel="noreferrer" />
 }
 
 function MarkdownInlineCode({
   node,
   ...props
 }: React.ComponentProps<'code'> & ExtraProps): React.JSX.Element {
-  const { 'data-file-reference': _reference, ...codeProps } = props as typeof props & {
-    readonly 'data-file-reference'?: string
-  }
-  const reference = useFileReference(node)
-  const code = <code {...codeProps} />
-  return reference === undefined ? code : <FileLink reference={reference}>{code}</FileLink>
+  const target = useFileTarget(node)
+  const code = <code {...props} />
+  return target === undefined ? code : <FileLink target={target}>{code}</FileLink>
 }
 
 const components: Components = {
