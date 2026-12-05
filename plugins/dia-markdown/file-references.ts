@@ -76,7 +76,7 @@ const COUNTRY_TLDS = new Set([
 ])
 
 const isHostname = (segment: string, hasPosition: boolean): boolean => {
-  const lowered = segment.toLowerCase()
+  const lowered = (segment.replace(/^[^@]*@/, '').split(':')[0] ?? '').toLowerCase()
   if (lowered === 'localhost' || DOTTED_NUMBER.test(lowered)) return true
   const labels = lowered.split('.')
   const last = labels.at(-1) ?? ''
