@@ -1,0 +1,92 @@
+import { Button, isImagePath, LocalImage, resolveLocalPath } from '@dia/renderer-plugin'
+import { ImageIcon } from 'lucide-react'
+import { useState } from 'react'
+import { defaultUrlTransform, type ExtraProps, type UrlTransform } from 'react-markdown'
+import type { Options as SanitizeSchema } from 'rehype-sanitize'
+
+type ImageProps = React.ComponentProps<'img'> & ExtraProps
+
+function isRemoteImage(url: string): boolean {
+  return URL.canParse(url) && ['http:', 'https:'].includes(new URL(url).protocol)
+}
+
+const percentDecoded = (url: string): string => {
+  if (/^file:/i.test(url)) return url
+  try {
+    return decodeURIComponent(url)
+  } catch {
+    return url
+  }
+}
+
+const localImagePath = (directory: string, url: string): string | undefined => {
+  const path = resolveLocalPath(directory, percentDecoded(url))
+  return path !== undefined && isImagePath(path) ? path : undefined
+}
+
+/**
+ * Applies dia's image policy to a sanitize schema: returns `schema` with no protocol check on `src`,
+ * so a local image path such as `C:/out/chart.png` reaches {@link urlTransformFor}, which decides
+ * what an image may load, and without `picture` and `source`, whose `srcset` that transform never
+ * sees. Pass the result to `rehype-sanitize`.
+ */
+export function withImagePolicy(schema: SanitizeSchema): SanitizeSchema {
+  const { src: _src, ...protocols } = schema.protocols ?? {}
+  return {
+    ...schema,
+    protocols,
+    tagNames: (schema.tagNames ?? []).filter((name) => name !== 'picture' && name !== 'source')
+  }
+}
+
+/**
+ * Returns react-markdown's `urlTransform` for Markdown rendered in `directory`. An image source is
+ * kept when it is an absolute `http(s)` URL, becomes an absolute path when it names an image file
+ * on the user's disk (resolved against `directory` when relative), and is removed otherwise. Every
+ * other URL goes through react-markdown's `defaultUrlTransform`.
+ */
+export const urlTransformFor =
+  (directory: string): UrlTransform =>
+  (url, key, node) => {
+    if (node.tagName !== 'img' || key !== 'src') return defaultUrlTransform(url)
+    if (isRemoteImage(url)) return url
+    return localImagePath(directory, url) ?? null
+  }
+
+function RemoteImage({
+  src,
+  alt,
+  title
+}: {
+  src: string
+  alt?: string
+  title?: string
+}): React.JSX.Element {
+  const [loaded, setLoaded] = useState(false)
+  if (loaded) return <img src={src} alt={alt} title={title} />
+  return (
+    <Button
+      variant="outline"
+      size="xs"
+      title={src}
+      onClick={(event) => {
+        event.preventDefault()
+        setLoaded(true)
+      }}
+    >
+      <ImageIcon data-icon="inline-start" />
+      Load image from {new URL(src).host}
+    </Button>
+  )
+}
+
+/**
+ * react-markdown's `img` component for a source {@link urlTransformFor} has already checked: a
+ * remote image waits for a click before it loads, a local image file is drawn inline, and an image
+ * whose source was removed shows its alt text.
+ */
+export function MarkdownImage({ src, alt, title }: ImageProps): React.JSX.Element {
+  if (typeof src !== 'string' || src === '') return <>{alt}</>
+  if (isRemoteImage(src)) return <RemoteImage src={src} alt={alt} title={title} />
+  return <LocalImage key={src} path={src} alt={alt} size="inline" />
+}

@@ -347,7 +347,7 @@
   background-color: color-mix(in oklch, var(--syntax-deletion) 14%, transparent);
 }
 
-.typeset pre.tm-code--line-numbers .th-line::before {
+.typeset pre.th-code--line-numbers .th-line::before {
   content: attr(data-line);
   position: absolute;
   left: 0;
