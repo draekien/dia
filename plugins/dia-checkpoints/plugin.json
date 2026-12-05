@@ -1,6 +1,6 @@
 {
   "name": "dia-checkpoints",
-  "api": "0.0.50",
+  "api": "0.0.51",
   "category": "feature",
   "host": "host.ts",
   "renderer": "renderer.ts",

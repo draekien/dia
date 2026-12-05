@@ -43,6 +43,9 @@
     "plugins/dia-chat/use-composer-attachments.ts",
     "plugins/dia-chat/use-pane-chat.ts",
     "plugins/dia-chat/subagents.ts",
-    "plugins/dia-markdown/sanitize-schema.ts"
+    "plugins/dia-markdown/sanitize-schema.ts",
+    "plugins/dia-highlight/tokenizer-client.ts",
+    "plugins/dia-highlight/tokenizer-worker.ts",
+    "plugins/dia-highlight/highlight-document.ts"
   ]
 }

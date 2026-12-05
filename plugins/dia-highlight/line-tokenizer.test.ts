@@ -2,8 +2,10 @@ import { assert, describe, it } from '@effect/vitest'
 import { ShikiStreamTokenizer } from '@shikijs/stream'
 import { Effect, Fiber } from 'effect'
 import { afterEach, vi } from 'vitest'
-import { type Line, LineTokenizer, type Tokenized } from './line-tokenizer'
+import type { Tokenized } from './drawn-lines'
+import { LineTokenizer } from './line-tokenizer'
 import { createShikiHighlighter } from './shiki-highlighter'
+import type { Line } from './tokens'
 
 afterEach(() => {
   vi.restoreAllMocks()

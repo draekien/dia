@@ -10,7 +10,8 @@ const frame = cva(
     variants: {
       size: {
         thumbnail: 'h-16 w-fit max-w-40 shrink-0',
-        inline: 'my-2 w-fit max-w-full'
+        inline: 'my-2 w-fit max-w-full',
+        panel: 'w-fit max-w-full'
       }
     }
   }
@@ -20,7 +21,8 @@ const picture = cva('block', {
   variants: {
     size: {
       thumbnail: 'h-16 w-auto max-w-40 object-cover',
-      inline: 'h-auto max-h-80 w-auto max-w-[min(100%,480px)] object-contain'
+      inline: 'h-auto max-h-80 w-auto max-w-[min(100%,480px)] object-contain',
+      panel: 'h-auto w-auto max-w-full object-contain'
     }
   }
 })
@@ -31,12 +33,13 @@ const fileNameOf = (path: string): string => path.split(/[\\/]/).at(-1) ?? path
 export interface LocalImageProps {
   readonly path: string
   readonly alt?: string
-  readonly size: 'thumbnail' | 'inline'
+  readonly size: 'thumbnail' | 'inline' | 'panel'
 }
 
 /**
- * An image file on the user's disk at the absolute `path`. `size` is `thumbnail` (64 px tall) or
- * `inline` (at most 480 px wide and 320 px tall). Clicking it opens a dialog titled with `path`
+ * An image file on the user's disk at the absolute `path`. `size` is `thumbnail` (64 px tall),
+ * `inline` (at most 480 px wide and 320 px tall) or `panel` (at most the width of its container, at
+ * its natural size below that). Clicking it opens a dialog titled with `path`
  * that shows the image at fit size. When the image cannot be loaded, for any reason, it shows
  * "Image no longer at <path>" instead.
  */

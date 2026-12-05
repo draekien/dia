@@ -86,7 +86,12 @@
       }
     },
     {
-      "includes": ["src/host/**", "src/preload/**", "plugins/dia-claude-code/**"],
+      "includes": [
+        "src/host/**",
+        "src/preload/**",
+        "plugins/dia-claude-code/**",
+        "plugins/dia-highlight/tokenizer-handlers.ts"
+      ],
       "linter": {
         "rules": {
           "correctness": {

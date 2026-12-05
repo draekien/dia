@@ -213,7 +213,7 @@ A migrated file always yields a valid `Workspace`. A file that decodes as neithe
 
 `RegisterProjectError` is `Schema.Union([ProjectAlreadyRegisteredError, DirectoryNotFoundError])`. With `stream: true`, `RemoveProject`'s `error` is the stream's error schema (`effect/unstable/rpc/Rpc.ts:983-986`). `CommandDeduper.accept(scopeId, commandId)` takes a `scopeId`: the `paneId` for pane commands, the `projectId` for project commands, `'app'` for app settings. No wrapper field reuses a payload field name; each new command gets a test that its payload reaches the handler unchanged. `PaneCreateFailed` stays for `CreateTab`.
 
-Main gains `CHANNEL.revealPath` (`shell.showItemInFolder`); the handler reveals the path only after `fs.stat` confirms it is a directory.
+Main gains `CHANNEL.revealPath` (`shell.showItemInFolder`); the handler reveals the path only after `fs.stat` confirms it exists (a file or a directory; `dia-files` reveals files).
 
 ### Preload and `DiaApi`
 

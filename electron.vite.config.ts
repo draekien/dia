@@ -52,6 +52,9 @@ export default defineConfig({
         presets: [reactCompilerPreset()]
       }),
       tailwindcss()
-    ]
+    ],
+    worker: {
+      format: 'es'
+    }
   }
 })

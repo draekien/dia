@@ -51,8 +51,8 @@ import type { PaneEventFrame } from './rpc'
  * or file picker given a default path; `setTitleBarOverlay` recolours the native window-control glyphs when the
  * theme changes; `getAppVersion`/`getUpdateStatus`/`checkForUpdates`/`installUpdate` read the
  * running version and drive the self-updater; `toggleDevTools` opens or closes the renderer's
- * DevTools (dia's custom title bar has no native menu to do so); `revealPath` shows a directory
- * in the system file manager.
+ * DevTools (dia's custom title bar has no native menu to do so); `revealPath` shows a file or
+ * directory in the system file manager.
  */
 export const CHANNEL = {
   event: 'dia:event',
@@ -952,8 +952,8 @@ export interface DiaApi {
   getRunSummaries(): Promise<ReadonlyArray<RunSummary>>
   getTranscriptWidth(): Promise<TranscriptWidth>
   setTranscriptWidth(width: TranscriptWidth): void
-  /** Shows `directory` in the system file manager; does nothing when it is not a directory. */
-  revealPath(directory: string): Promise<void>
+  /** Shows the file or directory at `path`, selected, in the system file manager; does nothing when it does not exist. */
+  revealPath(path: string): Promise<void>
   /**
    * The Host's chat state for pane `paneId` and the sequence number of the last event in it.
    * Fold only events from {@link DiaApi.onPaneEvent} with a higher `seq` onto it.

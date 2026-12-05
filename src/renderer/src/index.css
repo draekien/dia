@@ -336,6 +336,24 @@
   user-select: none;
 }
 
+.dia-code[data-nowrap] {
+  line-height: 20px;
+}
+
+.dia-code[data-nowrap] [data-line] {
+  display: block;
+  padding-left: calc(var(--line-digits, 2) * 1ch + 2.5rem);
+  white-space: pre;
+  overflow-wrap: normal;
+  width: max-content;
+  min-width: 100%;
+  min-height: 20px;
+}
+
+.dia-code[data-nowrap] [data-line]::before {
+  width: calc(var(--line-digits, 2) * 1ch + 1.5rem);
+}
+
 .dia-code [data-mark='highlighted'] {
   background-color: color-mix(in oklch, var(--ink) 7%, transparent);
 }

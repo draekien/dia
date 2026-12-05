@@ -12,7 +12,11 @@ export const LOCAL_IMAGE_SCHEME = 'dia-image'
 const HOST = 'file'
 const LOCAL_IMAGE_URL = new RegExp(`^${LOCAL_IMAGE_SCHEME}://${HOST}/\\?path=([^&#]*)$`, 'i')
 
-const extensionOf = (path: string): string => {
+/**
+ * The extension of the file name at the end of `path`, lowercased and without the dot, split on `/`
+ * or `\`; `''` when the name has no dot or starts with its only dot (`.gitignore`).
+ */
+export const extensionOf = (path: string): string => {
   const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
   const dot = name.lastIndexOf('.')
   return dot <= 0 ? '' : name.slice(dot + 1).toLowerCase()

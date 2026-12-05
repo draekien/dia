@@ -1,8 +1,9 @@
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import * as NodePath from '@effect/platform-node/NodePath'
 import { StartupLog } from '@shared/domain/startup'
 import { UpdateStatus } from '@shared/domain/update'
 import { CHANNEL, HostConnection, TitleBarOverlayColors } from '@shared/ipc/contract'
-import { Effect, FileSystem, Option, Result, Schema } from 'effect'
+import { Effect, FileSystem, Layer, Option, Path, Result, Schema } from 'effect'
 import { type BrowserWindow, dialog, ipcMain, shell } from 'electron'
 
 /** The fixed, fully transparent overlay background (alpha byte `00`; `#00000000` misbehaves on Linux). */
@@ -72,23 +73,24 @@ export function wireChooseDirectory(ownerWindow: BrowserWindow): void {
 }
 
 /**
- * Registers the IPC handler that shows a directory in the system file manager. The handler does
- * nothing when the path the renderer sends is not an existing directory. Call once during
+ * Registers the IPC handler that shows a file or directory, selected, in the system file manager.
+ * The handler does nothing when the path the renderer sends does not exist. Call once during
  * main-process startup.
  */
 export function wireRevealPath(): void {
-  ipcMain.handle(CHANNEL.revealPath, (_event, directory: unknown) =>
+  ipcMain.handle(CHANNEL.revealPath, (_event, path: unknown) =>
     Effect.runPromise(
       Effect.gen(function* () {
-        if (typeof directory !== 'string') return
+        if (typeof path !== 'string') return
         const fs = yield* FileSystem.FileSystem
-        const info = yield* fs.stat(directory).pipe(Effect.option)
-        if (Option.isNone(info) || info.value.type !== 'Directory') {
-          yield* Effect.logWarning('Did not reveal a path that is not a directory', { directory })
+        const info = yield* fs.stat(path).pipe(Effect.option)
+        if (Option.isNone(info)) {
+          yield* Effect.logWarning('Did not reveal a path that does not exist', { path })
           return
         }
-        shell.showItemInFolder(directory)
-      }).pipe(Effect.provide(NodeFileSystem.layer))
+        const paths = yield* Path.Path
+        shell.showItemInFolder(paths.resolve(path))
+      }).pipe(Effect.provide(Layer.merge(NodeFileSystem.layer, NodePath.layer)))
     )
   )
 }

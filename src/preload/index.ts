@@ -105,8 +105,8 @@ const api: DiaApi = {
   toggleDevTools() {
     ipcRenderer.send(CHANNEL.toggleDevTools)
   },
-  revealPath(directory) {
-    return ipcRenderer.invoke(CHANNEL.revealPath, directory).then(() => undefined)
+  revealPath(path) {
+    return ipcRenderer.invoke(CHANNEL.revealPath, path).then(() => undefined)
   },
   onUpdateStatusChanged(listener) {
     updateListeners.add(listener)
