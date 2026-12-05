@@ -88,6 +88,34 @@ describe('turnBlocks with subagent calls', () => {
   })
 })
 
+const preview = (toolCallId: string): ToolCallPart => ({
+  type: 'tool-call',
+  toolCallId,
+  name: 'mcp__dia__html_preview',
+  state: 'done'
+})
+const previewsStandAlone = (part: ToolCallPart): boolean => part.name === 'mcp__dia__html_preview'
+
+describe('turnBlocks with calls that stand alone', () => {
+  it('lays out a call that stands alone as its own block between the sections around it', () => {
+    const read = tool('t1')
+    const chart = preview('p1')
+    const edit = tool('t2')
+    expect(turnBlocks([read, chart, edit], previewsStandAlone)).toEqual([
+      { type: 'steps', parts: [read] },
+      chart,
+      { type: 'steps', parts: [edit] }
+    ])
+  })
+
+  it('keeps the call inside its section when no predicate is given', () => {
+    const read = tool('t1')
+    const chart = preview('p1')
+    const edit = tool('t2')
+    expect(turnBlocks([read, chart, edit])).toEqual([{ type: 'steps', parts: [read, chart, edit] }])
+  })
+})
+
 describe('liveSection', () => {
   it('is the last section when nothing but text follows it', () => {
     const blocks = turnBlocks([tool('t1'), text('Next.'), tool('t2'), text('Almost.')])
@@ -103,6 +131,10 @@ describe('liveSection', () => {
       type: 'steps',
       parts: [tool('t2')]
     })
+  })
+
+  it('is undefined when a call that stands alone ends the running turn', () => {
+    expect(liveSection(turnBlocks([tool('t1'), preview('p1')], previewsStandAlone))).toBeUndefined()
   })
 
   it('is undefined for a turn with no section', () => {

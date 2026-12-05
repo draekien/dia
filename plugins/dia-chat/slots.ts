@@ -1,4 +1,11 @@
-import { type Attention, ListSlot, type PaneId, type RunAnswer, ServiceKey } from '@dia/plugin'
+import {
+  type Attention,
+  ListSlot,
+  type PaneChat,
+  type PaneId,
+  type RunAnswer,
+  ServiceKey
+} from '@dia/plugin'
 import type { Effect } from 'effect'
 import type { ComponentType } from 'react'
 
@@ -104,3 +111,21 @@ export const targetEntryOf = <
   target: { readonly plugin: string; readonly id: string }
 ): E | undefined =>
   entries.find((entry) => entry.key.plugin === target.plugin && entry.key.id === target.id)
+
+/**
+ * A view that draws a matching tool call in a turn in place of the default row, outside steps
+ * sections. `matches` is called for every tool call on every render, so keep it cheap;
+ * `component` receives only parts for which it returned true.
+ */
+export interface ToolCallView {
+  readonly id: string
+  readonly order: number
+  readonly matches: (part: PaneChat.ToolCallPart) => boolean
+  readonly component: ComponentType<{ readonly part: PaneChat.ToolCallPart }>
+}
+
+/**
+ * The transcript's tool-call views, declared by the chat plugin. Add one with
+ * `addEntry(ctx, ToolCallViewsSlot, view)`; the first view by order that matches a call draws it.
+ */
+export const ToolCallViewsSlot = ListSlot.make<ToolCallView>('chat.toolCallViews')

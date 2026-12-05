@@ -5,10 +5,13 @@ import {
   MarkerContent,
   MarkerIcon,
   type MessagePart,
+  PluginBoundary,
   StepStatusIcon,
   type ToolCallPart
 } from '@dia/renderer-plugin'
+import { ToolCallViewsSlot } from '@dia-plugin/dia-chat/slots'
 import { Brain } from 'lucide-react'
+import { useToolCallViews } from './hooks/use-tool-call-views'
 import { Markdown } from './markdown'
 import { summaryFocus } from './steps-section'
 import { SubagentCard } from './subagent-card'
@@ -95,8 +98,8 @@ export interface SubagentCardsProps {
 
 /**
  * Renders one part of an agent turn: text as Markdown, thinking as a disclosure, a tool call as a
- * row, and a call that started a subagent as a {@link SubagentCard}. Blank text and thinking render
- * nothing.
+ * row or with the plugin view that matches it (the row again if that view throws), and a call that
+ * started a subagent as a {@link SubagentCard}. Blank text and thinking render nothing.
  */
 export function PartView({
   part,
@@ -105,6 +108,7 @@ export function PartView({
   readonly part: MessagePart
   readonly subagents?: SubagentCardsProps
 }): React.ReactNode {
+  const views = useToolCallViews()
   const subagent = subagentOf(part, subagents?.nowMs)
   if (subagent !== undefined) {
     return (
@@ -115,7 +119,20 @@ export function PartView({
       />
     )
   }
-  if (part.type === 'tool-call') return <ToolCallRow part={part} />
+  if (part.type === 'tool-call') {
+    const view = views.viewFor(part)
+    if (view === undefined) return <ToolCallRow part={part} />
+    return (
+      <PluginBoundary
+        plugin={view.plugin}
+        at={ToolCallViewsSlot.name}
+        resetKey={view.component}
+        fallback={() => <ToolCallRow part={part} />}
+      >
+        <view.component part={part} />
+      </PluginBoundary>
+    )
+  }
   if (part.content.trim() === '') return null
   if (part.type === 'thinking') return <ThinkingDisclosure content={part.content} />
   return <Markdown content={part.content} />

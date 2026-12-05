@@ -82,6 +82,8 @@
     "plugins/dia-pull-requests/summary.ts",
     "plugins/dia-threads/background-retirement.ts",
     "plugins/dia-chat/slots.ts",
+    "plugins/dia-html-preview/document.ts",
+    "plugins/dia-html-preview/input.ts",
     "plugins/dia-agent-adapters/slots.ts",
     "plugins/dia-command-palette/slots.ts",
     "plugins/dia-layout/slots.ts",

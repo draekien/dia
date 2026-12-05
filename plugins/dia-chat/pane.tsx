@@ -108,6 +108,7 @@ import { PermissionModeSelect, ThinkingLevelSelect } from './composer-setting-se
 import { CONTEXT_CARD_ID } from './context-card'
 import { contextColor, contextNeedsAttention, contextPercent } from './context-meter'
 import { SUBAGENTS_PANEL, useShownSubagent } from './hooks/use-shown-subagent'
+import { useToolCallViews } from './hooks/use-tool-call-views'
 import { Markdown } from './markdown'
 import { ModelPicker } from './model-picker'
 import { PermissionRequestCard } from './permission-request-card'
@@ -200,7 +201,8 @@ function TurnBlocksView({
   nowMs: number | undefined
   subagents: SubagentCardsProps | undefined
 }): React.JSX.Element {
-  const blocks = turnBlocks(message.parts)
+  const views = useToolCallViews()
+  const blocks = turnBlocks(message.parts, views.standsAlone)
   const shownLive = liveSection(blocks)
   return (
     <>
@@ -602,10 +604,11 @@ function PaneChat({
         onInterruptAndRetry: interruptAndRetry
       }
     : undefined
+  const toolCallViews = useToolCallViews()
   const activityInSteps =
     runningTurn !== undefined &&
     isLiveTurn(runningTurn) &&
-    liveSection(turnBlocks(runningTurn.parts)) !== undefined
+    liveSection(turnBlocks(runningTurn.parts, toolCallViews.standsAlone)) !== undefined
   const { shown: shownSubagent, show: showSubagent } = useShownSubagent(paneId)
   const subagentPanelShows = useRightPanelShows(paneId, SUBAGENTS_PANEL)
   const subagentRunning = useMemo(() => anySubagentRunning(chat), [chat])
