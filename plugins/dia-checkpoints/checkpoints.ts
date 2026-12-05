@@ -34,6 +34,11 @@ const LOCAL_BASE_BRANCHES = ['main', 'master'] as const
 
 type MissingBase = NoTurns | NoBaseBranch | NoCommits
 
+interface Base {
+  readonly commit: string
+  readonly branch?: string
+}
+
 const recordsOf = (runId: string, refs: ReadonlyArray<GitRef>): ReadonlyArray<TurnRecord> => {
   const byTurn = new Map<number, { prompt?: string; start?: string; end?: string }>()
   for (const ref of refs) {
@@ -131,20 +136,24 @@ export const makeCheckpoints = (git: Git): Checkpoints => {
     runId: string,
     cwd: string,
     view: WorkingTreeView
-  ): Effect.fn.Return<string | MissingBase, GitError> {
+  ): Effect.fn.Return<Base | MissingBase, GitError> {
     switch (view._tag) {
-      case 'Uncommitted':
-        return Option.getOrElse(yield* git.resolveCommit(cwd, 'HEAD'), () => NoCommits.make({}))
+      case 'Uncommitted': {
+        const head = yield* git.resolveCommit(cwd, 'HEAD')
+        return Option.isSome(head) ? { commit: head.value } : NoCommits.make({})
+      }
       case 'SinceSessionStart': {
         const first = (yield* records(runId, cwd)).at(0)
-        return first?.start ?? NoTurns.make({})
+        return first === undefined ? NoTurns.make({}) : { commit: first.start }
       }
       case 'BranchVsBase': {
         const branch = yield* baseBranch(cwd)
         const head = yield* git.resolveCommit(cwd, 'HEAD')
         if (Option.isNone(branch) || Option.isNone(head)) return NoBaseBranch.make({})
         const base = yield* git.mergeBase(cwd, 'HEAD', branch.value)
-        return Option.getOrElse(base, () => NoBaseBranch.make({}))
+        return Option.isSome(base)
+          ? { commit: base.value, branch: branch.value }
+          : NoBaseBranch.make({})
       }
     }
   })
@@ -189,7 +198,7 @@ export const makeCheckpoints = (git: Git): Checkpoints => {
     }),
     viewFiles: Effect.fnUntraced(function* (runId, cwd, view) {
       const base = yield* baseOf(runId, cwd, view)
-      if (typeof base !== 'string') {
+      if ('_tag' in base) {
         yield* Effect.logDebug('No base for a working-tree view', {
           runId,
           view: view._tag,
@@ -198,13 +207,16 @@ export const makeCheckpoints = (git: Git): Checkpoints => {
         return base
       }
       const snapshot = yield* git.snapshot(cwd, [workingTreeRef(runId)], 'Working tree')
-      const files = yield* git.changedFiles(cwd, base, snapshot)
+      const files = yield* git.changedFiles(cwd, base.commit, snapshot)
       yield* Effect.logDebug('Read a working-tree view', {
         runId,
         view: view._tag,
         files: files.length
       })
-      return ViewFiles.make({ files, reading: `${base}..${snapshot}` })
+      const reading = `${base.commit}..${snapshot}`
+      return ViewFiles.make(
+        base.branch === undefined ? { files, reading } : { files, reading, baseBranch: base.branch }
+      )
     }),
     fileDiff: Effect.fnUntraced(function* (runId, cwd, comparison, path) {
       const revisions =

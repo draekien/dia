@@ -91,11 +91,14 @@ export type Comparison = typeof Comparison.Type
 /**
  * The files one reading of a working-tree view found changed. `reading` is an opaque identifier:
  * pass it back unchanged in a {@link ViewComparison}, and do not interpret it. Two reads in
- * different seconds have different readings even when no file changed.
+ * different seconds have different readings even when no file changed. `baseBranch` names the
+ * branch a {@link BranchVsBase} reading compared against, such as `origin/main`; the other views
+ * leave it out.
  */
 export const ViewFiles = Schema.TaggedStruct('ViewFiles', {
   files: Schema.Array(GitFileChange),
-  reading: Reading
+  reading: Reading,
+  baseBranch: Schema.optionalKey(Schema.String)
 })
 /** A working-tree view's changed files; see {@link ViewFiles}. */
 export type ViewFiles = typeof ViewFiles.Type

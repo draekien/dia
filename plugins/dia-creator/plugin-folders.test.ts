@@ -13,7 +13,13 @@ const plugin = (name: string, root: string, origin: PluginInfo['origin']): Plugi
   provides: []
 })
 
-const change = (path: string) => ({ path, added: 1, deleted: 0, binary: false })
+const change = (path: string) => ({
+  path,
+  status: 'modified' as const,
+  added: 1,
+  deleted: 0,
+  binary: false
+})
 
 describe('relativeInside', () => {
   it('gives the forward-slash path of a folder inside, ignoring separators and case', () => {

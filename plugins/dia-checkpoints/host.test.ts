@@ -222,7 +222,7 @@ describe('dia-checkpoints host entry', { timeout: 30_000 }, () => {
         TurnFinished.make({
           turn: 1,
           prompt: 'Edit a',
-          files: [{ path: 'a.txt', added: 1, deleted: 0, binary: false }]
+          files: [{ path: 'a.txt', status: 'modified', added: 1, deleted: 0, binary: false }]
         })
       ])
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
@@ -290,7 +290,7 @@ describe('dia-checkpoints host entry', { timeout: 30_000 }, () => {
       assert.deepStrictEqual(before._tag === 'ViewFiles' ? before.files : before, [])
       const after = yield* Queue.take(seen)
       assert.deepStrictEqual(after._tag === 'ViewFiles' ? after.files : after, [
-        { path: 'a.txt', added: 1, deleted: 0, binary: false }
+        { path: 'a.txt', status: 'modified', added: 1, deleted: 0, binary: false }
       ])
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   )

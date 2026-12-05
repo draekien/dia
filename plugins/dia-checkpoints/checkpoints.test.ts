@@ -76,8 +76,8 @@ describe('makeCheckpoints', { timeout: 30_000 }, () => {
             turn: 1,
             prompt: 'Edit a',
             files: [
-              { path: 'a.txt', added: 1, deleted: 0, binary: false },
-              { path: 'new.txt', added: 1, deleted: 0, binary: false }
+              { path: 'a.txt', status: 'modified', added: 1, deleted: 0, binary: false },
+              { path: 'new.txt', status: 'added', added: 1, deleted: 0, binary: false }
             ]
           })
         ])
@@ -114,7 +114,7 @@ describe('makeCheckpoints', { timeout: 30_000 }, () => {
           TurnFinished.make({
             turn: 1,
             prompt: 'First',
-            files: [{ path: 'a.txt', added: 1, deleted: 1, binary: false }]
+            files: [{ path: 'a.txt', status: 'modified', added: 1, deleted: 1, binary: false }]
           }),
           TurnOpen.make({ turn: 2, prompt: 'Second' })
         ])
@@ -218,8 +218,8 @@ describe('makeCheckpoints', { timeout: 30_000 }, () => {
           const view = filesOf(yield* checkpoints.viewFiles(RUN, directory, Uncommitted.make({})))
 
           assert.deepStrictEqual(view.files, [
-            { path: 'a.txt', added: 1, deleted: 0, binary: false },
-            { path: 'new.txt', added: 2, deleted: 0, binary: false }
+            { path: 'a.txt', status: 'modified', added: 1, deleted: 0, binary: false },
+            { path: 'new.txt', status: 'added', added: 2, deleted: 0, binary: false }
           ])
           assert.deepStrictEqual(yield* git.status(directory), statusBefore)
           assert.deepStrictEqual(yield* git.resolveCommit(directory, 'HEAD'), headBefore)
@@ -327,6 +327,32 @@ describe('makeCheckpoints', { timeout: 30_000 }, () => {
           )
         })
       )
+  )
+
+  it.live('names the base branch a branch-vs-base reading compared against', () =>
+    live(
+      Effect.gen(function* () {
+        const { directory, checkpoints } = yield* committedRepo
+        yield* gitIn(directory, ['branch', '--quiet', '-m', 'main'])
+        yield* gitIn(directory, ['switch', '--quiet', '-c', 'feature'])
+
+        const view = filesOf(yield* checkpoints.viewFiles(RUN, directory, BranchVsBase.make({})))
+
+        assert.strictEqual(view.baseBranch, 'main')
+      })
+    )
+  )
+
+  it.live('names no base branch for an uncommitted reading', () =>
+    live(
+      Effect.gen(function* () {
+        const { directory, checkpoints } = yield* committedRepo
+
+        const view = filesOf(yield* checkpoints.viewFiles(RUN, directory, Uncommitted.make({})))
+
+        assert.isFalse('baseBranch' in view)
+      })
+    )
   )
 
   it.live('does not list the working tree snapshot of a view as a turn', () =>

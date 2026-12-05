@@ -32,6 +32,7 @@ describe('patchLines', () => {
 
 const change = (path: string, added: number, deleted: number, binary = false) => ({
   path,
+  status: 'modified' as const,
   added,
   deleted,
   binary

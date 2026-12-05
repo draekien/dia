@@ -32,11 +32,13 @@ export interface GitRef {
 }
 
 /**
- * A file that differs between two commits, as {@link Git.changedFiles} reports it: `added` and
- * `deleted` are line counts, both 0 when `binary`.
+ * A file that differs between two commits, as {@link Git.changedFiles} reports it: `status` says
+ * whether the second commit added, modified or deleted it; `added` and `deleted` are line counts,
+ * both 0 when `binary`.
  */
 export const GitFileChange = Schema.Struct({
   path: Schema.String,
+  status: Schema.Literals(['added', 'modified', 'deleted']),
   added: Schema.Int,
   deleted: Schema.Int,
   binary: Schema.Boolean

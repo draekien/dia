@@ -294,8 +294,8 @@ describe('makeGit', { timeout: 30_000 }, () => {
         yield* git.snapshot(directory, ['refs/dia/test/after'], 'after')
 
         assert.deepStrictEqual(yield* git.changedFiles(directory, 'HEAD', 'refs/dia/test/after'), [
-          { path: 'a.txt', added: 1, deleted: 0, binary: false },
-          { path: 'new.txt', added: 2, deleted: 0, binary: false }
+          { path: 'a.txt', status: 'modified', added: 1, deleted: 0, binary: false },
+          { path: 'new.txt', status: 'added', added: 2, deleted: 0, binary: false }
         ])
         assert.deepStrictEqual(yield* git.status(directory), statusBefore)
         assert.deepStrictEqual(yield* git.resolveCommit(directory, 'HEAD'), headBefore)
@@ -332,7 +332,7 @@ describe('makeGit', { timeout: 30_000 }, () => {
 
         assert.deepStrictEqual(
           yield* git.changedFiles(directory, 'refs/dia/test/before', 'refs/dia/test/after'),
-          [{ path: 'a.txt', added: 1, deleted: 1, binary: false }]
+          [{ path: 'a.txt', status: 'modified', added: 1, deleted: 1, binary: false }]
         )
       })
     )
@@ -347,7 +347,22 @@ describe('makeGit', { timeout: 30_000 }, () => {
         yield* git.snapshot(directory, ['refs/dia/test/after'], 'after')
 
         assert.deepStrictEqual(yield* git.changedFiles(directory, 'HEAD', 'refs/dia/test/after'), [
-          { path: 'image.bin', added: 0, deleted: 0, binary: true }
+          { path: 'image.bin', status: 'added', added: 0, deleted: 0, binary: true }
+        ])
+      })
+    )
+  )
+
+  it.live('reports a file the working tree no longer has as deleted', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory, fs, path } = yield* committedRepo
+        yield* fs.remove(path.join(directory, 'a.txt'))
+
+        yield* git.snapshot(directory, ['refs/dia/test/after'], 'after')
+
+        assert.deepStrictEqual(yield* git.changedFiles(directory, 'HEAD', 'refs/dia/test/after'), [
+          { path: 'a.txt', status: 'deleted', added: 0, deleted: 1, binary: false }
         ])
       })
     )
