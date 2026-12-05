@@ -18,16 +18,21 @@ import {
   ListRowLink,
   ListRowName,
   ListRowSubject,
+  PluginBoundary,
+  PluginFailed,
   REGISTER_PROJECT_REFUSAL_TEXT,
   SettingsSectionHeading,
+  useList,
   userProjects,
   useWorkspace
 } from '@dia/renderer-plugin'
-import type { ProjectEntry, ProjectId } from '@shared/domain/project'
+import type { SettingsPageProps } from '@dia-plugin/dia-settings/slots'
+import type { Project, ProjectEntry, ProjectId } from '@shared/domain/project'
 import { Effect } from 'effect'
-import { EllipsisIcon, FolderPlusIcon } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { ChevronLeftIcon, EllipsisIcon, FolderPlusIcon } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { RemoveProjectDialog } from './remove-project-dialog'
+import { ProjectSettingsSlot } from './slots'
 
 function NoProjects() {
   const [refusal, setRefusal] = useState<string | null>(null)
@@ -54,16 +59,23 @@ function NoProjects() {
 
 function ProjectRow({
   entry,
+  onOpen,
   onRemove
 }: {
   readonly entry: ProjectEntry
+  readonly onOpen: () => void
   readonly onRemove: (trigger: HTMLElement | null) => void
 }) {
   const { project } = entry
   const trigger = useRef<HTMLButtonElement>(null)
   return (
     <ListRow value={project.projectId}>
-      <ListRowLink render={<div />} title={project.directory}>
+      <ListRowLink
+        render={<button type="button" />}
+        className="text-left"
+        title={project.directory}
+        onClick={onOpen}
+      >
         <ListRowSubject>
           <ListRowName>{project.displayName}</ListRowName>
           <ListRowDescription className="font-mono text-xs">{project.directory}</ListRowDescription>
@@ -102,24 +114,91 @@ function ProjectRow({
   )
 }
 
+function ProjectPage({
+  project,
+  onBack
+}: {
+  readonly project: Project
+  readonly onBack: () => void
+}) {
+  const sections = useList(ProjectSettingsSlot)
+  return (
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6">
+      <div className="flex flex-col items-start gap-2">
+        <Button size="xs" variant="ghost" className="-ml-2 text-ink-muted" onClick={onBack}>
+          <ChevronLeftIcon data-icon="inline-start" />
+          Projects
+        </Button>
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="text-base font-medium text-ink">{project.displayName}</h2>
+          <p className="truncate font-mono text-xs text-ink-muted" title={project.directory}>
+            {project.directory}
+          </p>
+        </div>
+      </div>
+      {sections.length === 0 ? (
+        <p className="text-sm text-ink-muted">No plugin adds settings for a project.</p>
+      ) : (
+        sections.map((section) => (
+          <PluginBoundary
+            key={`${section.key.plugin}/${section.id}`}
+            plugin={section.key.plugin}
+            at={ProjectSettingsSlot.name}
+            resetKey={section.component}
+            fallback={(error, retry) => (
+              <PluginFailed plugin={section.key.plugin} error={error} onRetry={retry} />
+            )}
+          >
+            <section.component project={project} />
+          </PluginBoundary>
+        ))
+      )}
+    </div>
+  )
+}
+
 /**
  * The Projects page of the Settings dialog: every project the user added, in the user's order, with
- * its name, directory and a menu to reveal it in the file manager or remove it. Remove project
+ * its name, directory and a menu to reveal it in the file manager or remove it. Clicking a project
+ * shows its page, the sections other plugins add to `ProjectSettingsSlot`, as the page's section
+ * (`requestedSection` is its project id); a section naming no project shows the list. Remove project
  * opens {@link RemoveProjectDialog}. With no project it offers Add project. Renders nothing until the
  * workspace has loaded. Render it inside a scrolling container.
  */
-export function ProjectsSettings() {
+export function ProjectsSettings({
+  requestedSection,
+  lastSection,
+  onSectionShown
+}: SettingsPageProps) {
   const workspace = useWorkspace()
   const [removing, setRemoving] = useState<{
     readonly projectId: ProjectId
     readonly trigger: HTMLElement | null
   } | null>(null)
-  if (workspace === undefined) return null
-  const projects = userProjects(workspace)
+  const projects = workspace === undefined ? undefined : userProjects(workspace)
+  const shown = projects?.find((entry) => entry.project.projectId === requestedSection)?.project
+
+  useEffect(() => {
+    if (projects === undefined || shown?.projectId === lastSection) return
+    onSectionShown(
+      shown === undefined ? undefined : { id: shown.projectId, label: shown.displayName }
+    )
+  })
+
+  if (projects === undefined) return null
+  if (shown !== undefined) {
+    return <ProjectPage project={shown} onBack={() => onSectionShown(undefined)} />
+  }
   const removingEntry = projects.find((entry) => entry.project.projectId === removing?.projectId)
   const remove = (projectId: ProjectId, trigger: HTMLElement | null) => {
     Effect.runFork(Effect.logDebug('Confirming removal of a project from Settings', { projectId }))
     setRemoving({ projectId, trigger })
+  }
+  const open = (project: Project) => {
+    Effect.runFork(
+      Effect.logDebug('Showing a project in Settings', { projectId: project.projectId })
+    )
+    onSectionShown({ id: project.projectId, label: project.displayName })
   }
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-6">
@@ -132,6 +211,7 @@ export function ProjectsSettings() {
             <ProjectRow
               key={entry.project.projectId}
               entry={entry}
+              onOpen={() => open(entry.project)}
               onRemove={(trigger) => remove(entry.project.projectId, trigger)}
             />
           ))}

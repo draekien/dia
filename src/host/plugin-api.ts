@@ -81,6 +81,7 @@ export { ParkCause, RESUME_TEXT, SignedOut, UsageLimit } from '../shared/domain/
 export {
   AGENT_NAME_MAX_LENGTH,
   AgentName,
+  Project,
   ProjectId,
   TabNotFoundError
 } from '../shared/domain/project'
