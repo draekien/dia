@@ -9,7 +9,9 @@ import {
   ToolCallViewsSlot,
   TurnFootersSlot
 } from '@dia-plugin/dia-chat/slots'
+import { SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
 import { Effect } from 'effect'
+import { MessagesSquareIcon } from 'lucide-react'
 import { BackgroundTasksCard } from './background-tasks'
 import { Chat } from './chat'
 import { CONTEXT_CARD_ID, ContextCard } from './context-card'
@@ -17,6 +19,7 @@ import { SUBAGENTS_PANEL } from './hooks/use-shown-subagent'
 import { RequestCard } from './request-card'
 import { SubagentsPanel } from './subagents-panel'
 import { TaskListCard } from './task-list-card'
+import { ThreadsSettingsPage } from './threads-settings'
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
@@ -46,6 +49,13 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       order: 30,
       title: 'Task list',
       component: TaskListCard
+    })
+    yield* addEntry(ctx, SettingsPagesSlot, {
+      id: 'threads',
+      order: 17,
+      label: 'Threads',
+      icon: MessagesSquareIcon,
+      component: ThreadsSettingsPage
     })
     yield* addEntry(ctx, PanelsSlot, {
       id: SUBAGENTS_PANEL.id,

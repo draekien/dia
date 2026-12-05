@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type RailCardView, toggleRail, useRailLayout } from '../lib/session-rail'
 import { appRegistry } from '../lib/workspace-atoms'
-import { RailToggle, SessionRail } from './session-rail'
+import { RailCardChecklist, RailToggle, SessionRail } from './session-rail'
 import { TooltipProvider } from './ui/tooltip'
 
 const COLUMN = 768
@@ -65,7 +65,7 @@ describe('SessionRail', () => {
     expect(screen.getByText('Context body for pane-1')).toBeTruthy()
   })
 
-  it('leaves the body of a card with nothing to show empty, so the card is hidden', () => {
+  it('leaves the body wrapper of a card with nothing to show empty', () => {
     fitCards(true)
     render(
       <RegistryContext.Provider value={appRegistry}>
@@ -84,13 +84,10 @@ describe('SessionRail', () => {
     expect(body('Context')?.textContent).toBe('Context body for pane-1')
   })
 
-  it('hides a card unchecked in a card menu', () => {
+  it('shows no card menu on a card', () => {
     fitCards(true)
     showRail()
-    fireEvent.click(screen.getByRole('button', { name: 'Task list card options' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Context' }))
-    expect(screen.queryByText('Context body for pane-1')).toBeNull()
-    expect(screen.getByText('Task list body for pane-1')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /card options/ })).toBeNull()
   })
 
   it('offers to show every card once all are hidden', () => {
@@ -118,22 +115,49 @@ describe('SessionRail', () => {
     expect(screen.queryByRole('complementary', { name: 'Session details' })).toBeNull()
   })
 
-  it('keeps temporarily shown cards open while the user works in a card menu', () => {
-    fitCards(false)
-    toggleRail()
-    showRail()
-    fireEvent.click(screen.getByRole('button', { name: 'Context card options' }))
-
-    fireEvent.pointerDown(screen.getByRole('checkbox', { name: 'Task list' }))
-
-    expect(screen.getByRole('complementary', { name: 'Session details' })).toBeTruthy()
-  })
-
   it('closes temporarily shown cards on Escape', () => {
     fitCards(false)
     toggleRail()
     showRail()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('complementary', { name: 'Session details' })).toBeNull()
+  })
+})
+
+describe('RailCardChecklist', () => {
+  const showRailWithChecklist = () =>
+    render(
+      <RegistryContext.Provider value={appRegistry}>
+        <TooltipProvider>
+          <RailCardChecklist cards={CARDS} />
+          <SessionRail paneId="pane-1" cards={CARDS} />
+        </TooltipProvider>
+      </RegistryContext.Provider>
+    )
+
+  it('checks every card the rail shows', () => {
+    localStorage.setItem('dia.rail.hidden', JSON.stringify(['chat.task-list']))
+    fitCards(true)
+    showRailWithChecklist()
+    expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false'
+    ])
+  })
+
+  it('hides an unchecked card on the rail', () => {
+    fitCards(true)
+    showRailWithChecklist()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Context' }))
+    expect(screen.queryByText('Context body for pane-1')).toBeNull()
+    expect(screen.getByText('Task list body for pane-1')).toBeTruthy()
+  })
+
+  it('shows a checked card on the rail again', () => {
+    localStorage.setItem('dia.rail.hidden', JSON.stringify(['chat.context']))
+    fitCards(true)
+    showRailWithChecklist()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Context' }))
+    expect(screen.getByText('Context body for pane-1')).toBeTruthy()
   })
 })

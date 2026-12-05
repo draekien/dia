@@ -1,5 +1,7 @@
 # Session rail and centred composer
 
+> Superseded in part by PR `feat/hide-empty-rail-cards`: a card whose body renders nothing is hidden instead of showing an empty-state line, and the card visibility checklist moved from each card's `⋯` popover to Settings › Threads › Session details (`RailCardChecklist`).
+>
 > Superseded in part by `docs/designs/right-panel.md` (issue #137): the rail toggle's icon is `GalleryVerticalEnd`, not `PanelRight`, which the right panel toggle now uses. The rail cards measure their fit on the transcript area beside the right panel.
 >
 > Superseded in part by `docs/designs/list-slots.md` (ADR-0061): `addRailCard`, `railCardsAtom`, `visibleRailCardsAtom` and `RailCard` are removed; a plugin adds a card with `addEntry(ctx, RailCardsSlot, card)`, cards are ordered by `order`, and the chat plugin passes them to `SessionRail` as `cards`.
