@@ -21,6 +21,10 @@ export const projectsFolderAtom = Atom.writable(
     ),
   (ctx, folder: string | null) => {
     ctx.set(chosenProjectsFolderAtom, Option.some(folder))
-    void (folder === null ? window.dia.clearProjectsFolder() : window.dia.setProjectsFolder(folder))
+    void (
+      folder === null ? window.dia.clearProjectsFolder() : window.dia.setProjectsFolder(folder)
+    ).catch((cause: unknown) =>
+      Effect.runSync(Effect.logWarning('Could not store the projects folder', { folder, cause }))
+    )
   }
 ).pipe(Atom.keepAlive)

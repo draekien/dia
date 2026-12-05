@@ -63,9 +63,14 @@ function ProjectsFolder() {
   const projectsFolder = useAtomValue(projectsFolderAtom)
   const setProjectsFolder = useAtomSet(projectsFolderAtom)
   const choose = () =>
-    void window.dia.pickDirectory(projectsFolder).then((folder) => {
-      if (folder !== null) setProjectsFolder(folder)
-    })
+    void window.dia
+      .pickDirectory(projectsFolder)
+      .then((folder) => {
+        if (folder !== null) setProjectsFolder(folder)
+      })
+      .catch((cause: unknown) =>
+        Effect.runSync(Effect.logWarning('Could not open the projects folder picker', { cause }))
+      )
   return (
     <section className="flex flex-col gap-3" aria-labelledby="projects-folder-heading">
       <div className="flex flex-col gap-1">

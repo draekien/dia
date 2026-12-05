@@ -177,6 +177,10 @@ export const closePage = (key: PageKey): void => {
 export const registerProject = (): Promise<RegisterProjectRefusal | null | undefined> =>
   window.dia
     .getProjectsFolder()
+    .catch((cause: unknown) => {
+      log('Could not read the projects folder', { cause })
+      return null
+    })
     .then((projectsFolder) => {
       log('Opening the Add project picker', { projectsFolder })
       return window.dia.pickDirectory(projectsFolder)

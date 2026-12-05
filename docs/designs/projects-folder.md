@@ -111,9 +111,10 @@ Its JSDoc becomes "Opens the directory picker in the projects folder, when one i
 At the top of the list view of `ProjectsSettings` (the view shown when `requestedSection` names no project), above the Projects heading, in both the empty and the populated state of the list. A single project's page (`ProjectPage`, filled from `ProjectSettingsSlot`) does not show it, because the projects folder applies to adding any project, not to one project:
 
 ```
-Projects folder                                    [Choose…] [Clear]
-Add project opens the folder picker here.
-F:\Dev                                       (font-mono text-xs; "Not set" when null)
+Projects folder                                    (section heading)
+Add project opens the folder picker here.         (text-xs, muted)
+F:\Dev                                             [Choose…] [Clear]
+(path: font-mono text-xs; "Not set" in sans text-sm, muted, when null)
 ```
 
 - Choose… calls `window.dia.pickDirectory(projectsFolder)` and, on a chosen path, sets `projectsFolderAtom` to it. Cancel changes nothing.

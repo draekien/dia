@@ -43,6 +43,15 @@ describe('registerProject', () => {
     expect(register).toHaveBeenCalledWith(expect.any(String), 'F:/Dev/dia')
   })
 
+  it('opens the picker with no start folder when the projects folder cannot be read', async () => {
+    const { pickDirectory } = stubDia(null, null)
+    window.dia.getProjectsFolder = () => Promise.reject(new Error('Host unavailable'))
+
+    await registerProject()
+
+    expect(pickDirectory).toHaveBeenCalledWith(null)
+  })
+
   it('registers nothing when the user cancels the picker', async () => {
     const { register } = stubDia('F:/Dev', null)
 
