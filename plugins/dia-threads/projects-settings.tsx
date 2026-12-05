@@ -20,6 +20,7 @@ import {
   ListRowSubject,
   PluginBoundary,
   PluginFailed,
+  projectsFolderAtom,
   REGISTER_PROJECT_REFUSAL_TEXT,
   SettingsSectionHeading,
   useList,
@@ -27,6 +28,7 @@ import {
   useWorkspace
 } from '@dia/renderer-plugin'
 import type { SettingsPageProps } from '@dia-plugin/dia-settings/slots'
+import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import type { Project, ProjectEntry, ProjectId } from '@shared/domain/project'
 import { Effect } from 'effect'
 import { ChevronLeftIcon, EllipsisIcon, FolderPlusIcon } from 'lucide-react'
@@ -54,6 +56,47 @@ function NoProjects() {
       </Button>
       {refusal === null ? null : <p className="text-sm text-error">{refusal}</p>}
     </Empty>
+  )
+}
+
+function ProjectsFolder() {
+  const projectsFolder = useAtomValue(projectsFolderAtom)
+  const setProjectsFolder = useAtomSet(projectsFolderAtom)
+  const choose = () =>
+    void window.dia.pickDirectory(projectsFolder).then((folder) => {
+      if (folder !== null) setProjectsFolder(folder)
+    })
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="projects-folder-heading">
+      <div className="flex flex-col gap-1">
+        <SettingsSectionHeading id="projects-folder-heading">
+          Projects folder
+        </SettingsSectionHeading>
+        <p className="text-xs text-ink-muted">Add project opens the folder picker here.</p>
+      </div>
+      <div className="flex items-center justify-between gap-4">
+        {projectsFolder === null ? (
+          <span className="text-sm text-ink-muted">Not set</span>
+        ) : (
+          <span className="min-w-0 truncate font-mono text-xs text-ink" title={projectsFolder}>
+            {projectsFolder}
+          </span>
+        )}
+        <div className="flex shrink-0 gap-2">
+          <Button size="sm" variant="outline" onClick={choose}>
+            Choose…
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={projectsFolder === null}
+            onClick={() => setProjectsFolder(null)}
+          >
+            Clear
+          </Button>
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -158,7 +201,8 @@ function ProjectPage({
 }
 
 /**
- * The Projects page of the Settings dialog: every project the user added, in the user's order, with
+ * The Projects page of the Settings dialog: the projects folder Add project opens the picker in,
+ * with Choose… and Clear, then every project the user added, in the user's order, with
  * its name, directory and a menu to reveal it in the file manager or remove it. Clicking a project
  * shows its page, the sections other plugins add to `ProjectSettingsSlot`, as the page's section
  * (`requestedSection` is its project id); a section naming no project shows the list. Remove project
@@ -201,22 +245,25 @@ export function ProjectsSettings({
     onSectionShown({ id: project.projectId, label: project.displayName })
   }
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-6">
-      <SettingsSectionHeading id="projects-heading">Projects</SettingsSectionHeading>
-      {projects.length === 0 ? (
-        <NoProjects />
-      ) : (
-        <List aria-labelledby="projects-heading">
-          {projects.map((entry) => (
-            <ProjectRow
-              key={entry.project.projectId}
-              entry={entry}
-              onOpen={() => open(entry.project)}
-              onRemove={(trigger) => remove(entry.project.projectId, trigger)}
-            />
-          ))}
-        </List>
-      )}
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-6">
+      <ProjectsFolder />
+      <section className="flex flex-col gap-4" aria-labelledby="projects-heading">
+        <SettingsSectionHeading id="projects-heading">Projects</SettingsSectionHeading>
+        {projects.length === 0 ? (
+          <NoProjects />
+        ) : (
+          <List aria-labelledby="projects-heading">
+            {projects.map((entry) => (
+              <ProjectRow
+                key={entry.project.projectId}
+                entry={entry}
+                onOpen={() => open(entry.project)}
+                onRemove={(trigger) => remove(entry.project.projectId, trigger)}
+              />
+            ))}
+          </List>
+        )}
+      </section>
       {removingEntry === undefined ? null : (
         <RemoveProjectDialog
           key={removingEntry.project.projectId}
