@@ -13,12 +13,12 @@ const workspaceSettingsAtom = Atom.make(followHost(WORKTREES_PLUGIN, FollowWorks
 
 /**
  * The saved new-thread workspace settings of dia-worktrees, following each change. Returns
- * `DEFAULT_WORKSPACE_SETTINGS` (every new thread in the checkout) until the Host answers and while
- * dia-worktrees is not serving.
+ * `undefined` until the Host answers, and `DEFAULT_WORKSPACE_SETTINGS` (every new thread in the
+ * checkout) while dia-worktrees is not serving.
  */
-export function useWorkspaceSettings(): WorkspaceSettings {
+export function useWorkspaceSettings(): WorkspaceSettings | undefined {
   const result = useAtomValue(workspaceSettingsAtom)
   return AsyncResult.isSuccess(result)
     ? Option.getOrElse(result.value, () => DEFAULT_WORKSPACE_SETTINGS)
-    : DEFAULT_WORKSPACE_SETTINGS
+    : undefined
 }

@@ -36,13 +36,17 @@ const BRANCHES: BranchList = {
 
 const git = vi.hoisted(() => ({
   settings: undefined as unknown,
-  worktreesLoaded: false
+  worktreesLoaded: false,
+  branchesLoading: false
 }))
 
 vi.mock('./hooks/use-workspace-settings', () => ({ useWorkspaceSettings: () => git.settings }))
-vi.mock('./hooks/use-branches', () => ({
+vi.mock('./hooks/use-branches', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./hooks/use-branches')>()),
   useBranches: (directory: string | null) => [
-    directory === null ? { _tag: 'Loading' } : { _tag: 'Loaded', list: BRANCHES },
+    directory === null || git.branchesLoading
+      ? { _tag: 'Loading' }
+      : { _tag: 'Loaded', list: BRANCHES },
     () => {}
   ]
 }))
@@ -153,6 +157,7 @@ beforeEach(() => {
   state.workspace = workspaceWith(false)
   git.settings = DEFAULT_WORKSPACE_SETTINGS
   git.worktreesLoaded = false
+  git.branchesLoading = false
   state.preferences = EMPTY_MODEL_PREFERENCES
   state.drafts = []
   state.entries = []
@@ -437,6 +442,36 @@ describe('NewThreadPage workspace defaults', () => {
   it('works in the project directory of a project that is not a git repo', () => {
     state.workspace = workspaceWith(false)
     state.drafts = [projectDraft()]
+    render(<NewThreadPage draftId={DRAFT} />)
+
+    fireEvent.click(sendButton())
+
+    expect(sentWorktree()).toBeNull()
+  })
+
+  it('holds Send until the workspace settings arrive', () => {
+    git.settings = undefined
+    state.drafts = [projectDraft()]
+    render(<NewThreadPage draftId={DRAFT} />)
+
+    fireEvent.click(sendButton())
+
+    expect(createTab).not.toHaveBeenCalled()
+  })
+
+  it("holds Send for a worktree until the project's branches load", () => {
+    git.branchesLoading = true
+    state.drafts = [projectDraft()]
+    render(<NewThreadPage draftId={DRAFT} />)
+
+    fireEvent.click(sendButton())
+
+    expect(createTab).not.toHaveBeenCalled()
+  })
+
+  it('sends a draft that chose the checkout while the branches still load', () => {
+    git.branchesLoading = true
+    state.drafts = [projectDraft({ workspace: { _tag: 'ChosenWorkspace', worktree: null } })]
     render(<NewThreadPage draftId={DRAFT} />)
 
     fireEvent.click(sendButton())

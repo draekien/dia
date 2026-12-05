@@ -138,22 +138,28 @@ function WorkspaceToggle({
 
 /**
  * A text field for a branch name: it saves the trimmed text on blur or Enter when it is not empty,
- * and puts back `saved` on Escape or when left empty.
+ * and puts back `saved` and calls `onCancel` on Escape or when left empty or unchanged.
  */
 function BranchNameInput({
   labelId,
   saved,
-  onSave
+  onSave,
+  onCancel
 }: {
   readonly labelId: string
   readonly saved: string
   readonly onSave: (name: string) => void
+  readonly onCancel: () => void
 }) {
   const [text, setText] = useState(saved)
+  const cancel = () => {
+    setText(saved)
+    onCancel()
+  }
   const commit = () => {
     const name = text.trim()
     if (name === '' || name === saved) {
-      setText(saved)
+      cancel()
       return
     }
     onSave(name)
@@ -171,7 +177,7 @@ function BranchNameInput({
         if (event.key === 'Enter') commit()
         if (event.key === 'Escape') {
           event.stopPropagation()
-          setText(saved)
+          cancel()
         }
       }}
     />
@@ -222,6 +228,7 @@ function DefaultBaseField({
             setNaming(false)
             onChange(NamedBase.make({ name }))
           }}
+          onCancel={() => setNaming(false)}
         />
       ) : null}
     </>

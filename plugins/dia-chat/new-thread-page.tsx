@@ -51,6 +51,7 @@ import {
   ThreadTargetsSlot,
   targetEntryOf
 } from '@dia-plugin/dia-chat/slots'
+import { DEFAULT_WORKSPACE_SETTINGS } from '@dia-plugin/dia-worktrees/calls'
 import { configuredBase, defaultWorktree } from '@dia-plugin/dia-worktrees/workspace-defaults'
 import { useAtomValue } from '@effect/atom-react'
 import {
@@ -317,6 +318,7 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
   const permissionMode = disabledPermissionModes.includes(chosenMode) ? 'default' : chosenMode
   const showsWorkspace = project?.isGitRepo === true && worktreesAvailable
   const workspaceSettings = useWorkspaceSettings()
+  const settings = workspaceSettings ?? DEFAULT_WORKSPACE_SETTINGS
   const [branches, setBranches] = useBranches(showsWorkspace ? (project?.directory ?? null) : null)
   const branchList = branches._tag === 'Loaded' ? branches.list : undefined
   const worktree: WorktreeStart | null =
@@ -324,12 +326,17 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
       ? null
       : draft.workspace._tag === 'ChosenWorkspace'
         ? draft.workspace.worktree
-        : defaultWorktree(workspaceSettings, project.projectId)
+        : defaultWorktree(settings, project.projectId)
+  const workspacePending =
+    showsWorkspace &&
+    ((draft.workspace._tag === 'DefaultWorkspace' && workspaceSettings === undefined) ||
+      (worktree !== null && branches._tag === 'Loading'))
   const sending = state.step === 'sending'
   const text = draft.text
   const hasContent = text.trim() !== '' || attachments.ready.length > 0
   const blocked =
     resolved === null ||
+    workspacePending ||
     (resolved._tag === 'Project' &&
       (selection === undefined || installProblem(adapterStatus) !== undefined))
 
@@ -577,7 +584,7 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
                   }
                   branches={branches}
                   onBranchesChanged={setBranches}
-                  configuredBase={configuredBase(workspaceSettings, project.projectId)}
+                  configuredBase={configuredBase(settings, project.projectId)}
                   busyThread={busyThreadIn(
                     workspace,
                     project.directory,
