@@ -17,9 +17,26 @@ import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
 import { PLUGIN_API_VERSION, type PluginManifest } from '@shared/plugin/manifest'
 import { makePluginRegistry } from '@shared/plugin/plugin-registry'
-import { Effect, FileSystem, Option, Path, PubSub, Queue, Schema, Stream } from 'effect'
-import { servePluginCall, subscribePlugin } from '../../src/host/plugins/plugin-messages'
-import { NotARepository, RunChanges, type TurnChanges, TurnFinished } from './calls'
+import { Effect, FileSystem, Option, Path, PubSub, Queue, Result, Schema, Stream } from 'effect'
+import {
+  callPlugin,
+  servePluginCall,
+  subscribePlugin
+} from '../../src/host/plugins/plugin-messages'
+import {
+  BranchVsBase,
+  NotARepository,
+  RunChanges,
+  SinceSessionStart,
+  type TurnChanges,
+  TurnFinished,
+  Uncommitted,
+  ViewComparison,
+  type ViewFiles,
+  ViewUnavailable,
+  WorkingTreeChanges,
+  WorkingTreeView
+} from './calls'
 import setup from './host'
 
 const CHECKPOINTS = 'dia-checkpoints'
@@ -91,6 +108,10 @@ const manifestOf = (name: string): PluginManifest => ({
 
 const decodeChanges = Schema.decodeUnknownSync(RunChanges)
 
+const decodeView = Schema.decodeUnknownSync(WorkingTreeChanges)
+
+const encodeView = Schema.encodeSync(WorkingTreeView)
+
 const startPlugin = Effect.fnUntraced(function* (options: { readonly repository: boolean }) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -147,7 +168,20 @@ const startPlugin = Effect.fnUntraced(function* (options: { readonly repository:
   })
   const write = (file: string, content: string) =>
     fs.writeFileString(path.join(directory, file), content)
-  return { updates, publish, write }
+  const followView = (view: WorkingTreeView, runId = RUN) =>
+    subscribePlugin(registry, {
+      plugin: CHECKPOINTS,
+      tag: 'FollowWorkingTreeView',
+      payload: { runId, view: encodeView(view) }
+    }).pipe(Effect.map(Stream.map((value) => decodeView(value))))
+  const fileDiff = (comparison: unknown, path: string) =>
+    callPlugin(registry, {
+      plugin: CHECKPOINTS,
+      tag: 'GetFileDiff',
+      payload: { runId: RUN, comparison, path },
+      call: { id: `diff-${path}`, resent: false }
+    })
+  return { updates, publish, write, followView, fileDiff }
 })
 
 describe('dia-checkpoints host entry', { timeout: 30_000 }, () => {
@@ -188,7 +222,7 @@ describe('dia-checkpoints host entry', { timeout: 30_000 }, () => {
         TurnFinished.make({
           turn: 1,
           prompt: 'Edit a',
-          files: [{ path: 'a.txt', added: 1, deleted: 0, binary: false }]
+          files: [{ path: 'a.txt', status: 'modified', added: 1, deleted: 0, binary: false }]
         })
       ])
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
@@ -201,6 +235,94 @@ describe('dia-checkpoints host entry', { timeout: 30_000 }, () => {
       const first = yield* Stream.runHead(Stream.map(updates, (value) => decodeChanges(value)))
 
       assert.deepStrictEqual(first, Option.some(NotARepository.make({})))
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live(
+    'reports a run outside a git repository as not a repository in every working-tree view',
+    () =>
+      Effect.gen(function* () {
+        const { followView } = yield* startPlugin({ repository: false })
+        const views = [Uncommitted.make({}), SinceSessionStart.make({}), BranchVsBase.make({})]
+
+        const firsts = yield* Effect.forEach(views, (view) =>
+          Effect.flatMap(followView(view), Stream.runHead)
+        )
+
+        assert.deepStrictEqual(firsts, [
+          Option.some(NotARepository.make({})),
+          Option.some(NotARepository.make({})),
+          Option.some(NotARepository.make({}))
+        ])
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live('reports a working-tree view of an unknown run as unavailable', () =>
+    Effect.gen(function* () {
+      const { followView } = yield* startPlugin({ repository: true })
+
+      const first = yield* Effect.flatMap(
+        followView(Uncommitted.make({}), 'bbbbbbbb-0000-4000-8000-000000000002'),
+        Stream.runHead
+      )
+
+      assert.deepStrictEqual(first, Option.some(ViewUnavailable.make({})))
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live('reads a working-tree view again after a turn snapshot of the run', () =>
+    Effect.gen(function* () {
+      const { publish, write, followView } = yield* startPlugin({ repository: true })
+      const seen = yield* Queue.unbounded<WorkingTreeChanges>()
+      yield* Effect.flatMap(followView(Uncommitted.make({})), (stream) =>
+        Stream.runForEach(stream, (changes) => Queue.offer(seen, changes))
+      ).pipe(Effect.forkScoped({ startImmediately: true }))
+      const before = yield* Queue.take(seen)
+      yield* write('a.txt', 'one\ntwo\n')
+
+      yield* publish(
+        PaneEvents.PaneUserMessagesSent.make({
+          paneId: RUN,
+          messages: [{ id: 'm1', text: 'Edit a' }]
+        })
+      )
+
+      assert.deepStrictEqual(before._tag === 'ViewFiles' ? before.files : before, [])
+      const after = yield* Queue.take(seen)
+      assert.deepStrictEqual(after._tag === 'ViewFiles' ? after.files : after, [
+        { path: 'a.txt', status: 'modified', added: 1, deleted: 0, binary: false }
+      ])
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live('returns the patch of a file in a reading the view reported', () =>
+    Effect.gen(function* () {
+      const { write, followView, fileDiff } = yield* startPlugin({ repository: true })
+      yield* write('a.txt', 'one\ntwo\n')
+      const view = yield* Effect.flatMap(followView(Uncommitted.make({})), Stream.runHead)
+      const reading = Option.getOrThrow(view)
+      assert.strictEqual(reading._tag, 'ViewFiles')
+
+      const patch = yield* fileDiff(
+        Schema.encodeSync(ViewComparison)(
+          ViewComparison.make({ reading: (reading as ViewFiles).reading })
+        ),
+        'a.txt'
+      )
+
+      assert.include(patch as string, '+two\n')
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live('rejects a patch request whose reading is not one the view reported', () =>
+    Effect.gen(function* () {
+      const { fileDiff } = yield* startPlugin({ repository: true })
+
+      const result = yield* Effect.result(
+        fileDiff({ _tag: 'ViewComparison', reading: 'HEAD..--output=x' }, 'a.txt')
+      )
+
+      assert.isTrue(Result.isFailure(result) && result.failure._tag === 'PluginCallInvalid')
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   )
 })

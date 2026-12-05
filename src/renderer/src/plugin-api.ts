@@ -212,6 +212,7 @@ export { type AdapterStatusJson, useAdapterStatus } from './hooks/use-adapter-st
 export { useAdapters } from './hooks/use-adapters'
 export { useAppVersion } from './hooks/use-app-version'
 export { useAttachmentTypes } from './hooks/use-attachment-types'
+export { useDelayElapsed } from './hooks/use-delay-elapsed'
 export { useDisabledPermissionModes } from './hooks/use-disabled-permission-modes'
 export { type ModelCatalog, useModelCatalog } from './hooks/use-model-catalog'
 export { type ModelCatalogStateJson, useModelCatalogs } from './hooks/use-model-catalogs'

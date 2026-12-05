@@ -92,6 +92,8 @@ export interface Git {
   readonly repairWorktrees: (repo: string, paths: ReadonlyArray<string>) => Effect.Effect<void, GitError>
   /** Stops the `git fsmonitor--daemon` watching `cwd`; succeeds when none runs. Never fails. */
   readonly stopFsmonitor: (cwd: string) => Effect.Effect<void>
+  /** The best common ancestor commit of `a` and `b` in `cwd`, or `None` when they share no history (`git merge-base` exits 1). Added for #140; `snapshot`, `refs` and `changedFiles` are specified in `docs/designs/dia-checkpoints.md`, where `snapshot` now returns the commit id it records. */
+  readonly mergeBase: (cwd: string, a: string, b: string) => Effect.Effect<Option.Option<string>, GitError>
 }
 
 /** The key `dia-git` provides {@link Git} under: `git`. A value counts when every member is a function. */

@@ -8,13 +8,14 @@ import {
   ToggleGroup,
   ToggleGroupItem,
   tabOf,
+  useDelayElapsed,
   useProvided,
   useWorkspace
 } from '@dia/renderer-plugin'
 import { MarkdownKey } from '@dia-plugin/dia-markdown/markdown'
 import { Duration, Result } from 'effect'
 import { FolderOpenIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { type FileUnavailable, MAX_FILE_SIZE } from './calls'
 import { FileTextView } from './file-text-view'
 import { type FileState, useFile } from './hooks/use-file'
@@ -47,13 +48,7 @@ function Message({ children }: { readonly children: React.ReactNode }): React.JS
 }
 
 function Loading(): React.JSX.Element | null {
-  const [shown, setShown] = useState(false)
-  useEffect(() => {
-    // @effect-diagnostics-next-line globalTimers:off -- a React effect delays the loading message; no Effect runtime runs it.
-    const timer = setTimeout(() => setShown(true), Duration.toMillis(LOADING_DELAY))
-    return () => clearTimeout(timer)
-  }, [])
-  return shown ? <Message>Loading…</Message> : null
+  return useDelayElapsed(LOADING_DELAY) ? <Message>Loading…</Message> : null
 }
 
 function RenderedMarkdown({

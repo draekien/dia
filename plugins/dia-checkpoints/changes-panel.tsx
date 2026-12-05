@@ -1,11 +1,44 @@
 import type { GitFileChange, PluginServices } from '@dia/plugin'
-import { callHost, cn, followHost } from '@dia/renderer-plugin'
-import { useAtomValue } from '@effect/atom-react'
-import { Option } from 'effect'
+import {
+  Button,
+  callHost,
+  cn,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+  followHost,
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  useDelayElapsed
+} from '@dia/renderer-plugin'
+import { useAtom, useAtomRefresh, useAtomValue } from '@effect/atom-react'
+import { Duration, Option } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
-import { ChevronRightIcon } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { FollowRunChanges, GetFileDiff, type TurnChanges } from './calls'
+import { ChevronRightIcon, RefreshCwIcon } from 'lucide-react'
+import { type CSSProperties, useId, useMemo, useState } from 'react'
+import {
+  BranchVsBase,
+  type Comparison,
+  FollowRunChanges,
+  FollowWorkingTreeView,
+  GetFileDiff,
+  SinceSessionStart,
+  type TurnChanges,
+  TurnComparison,
+  Uncommitted,
+  ViewComparison,
+  type ViewFiles,
+  type WorkingTreeView
+} from './calls'
 
 const PLUGIN = 'dia-checkpoints'
 
@@ -16,119 +49,289 @@ export const makeChangesAtoms = (ctx: Pick<PluginServices, 'name'>) =>
 /** The atom family {@link makeChangesAtoms} makes; {@link ChangesPanel} reads one of its atoms. */
 export type ChangesAtoms = ReturnType<typeof makeChangesAtoms>
 
-type LineKind = 'added' | 'deleted' | 'hunk' | 'context'
+type LineKind = 'added' | 'deleted' | 'hunk' | 'context' | 'note'
 
 const kindOf = (line: string): LineKind => {
   if (line.startsWith('@@')) return 'hunk'
   if (line.startsWith('+')) return 'added'
   if (line.startsWith('-')) return 'deleted'
+  if (line.startsWith('\\')) return 'note'
   return 'context'
 }
 
-/** The lines of `patch` from its first hunk on, each with its kind; file headers are dropped. */
-export const patchLines = (patch: string): ReadonlyArray<{ text: string; kind: LineKind }> => {
-  const lines = patch.replace(/\n$/, '').split('\n')
-  const firstHunk = lines.findIndex((line) => line.startsWith('@@'))
-  if (firstHunk === -1) return []
-  return lines.slice(firstHunk).map((text) => ({ text, kind: kindOf(text) }))
+const HUNK_START = /^@@ -\d+(?:,\d+)? \+(\d+)/
+
+/** One line of a patch; see {@link patchLines}. */
+export interface PatchLine {
+  readonly text: string
+  readonly kind: LineKind
+  readonly number?: number
 }
 
 /**
- * The summary a turn header shows for the files a turn changed: the file count and the added and
- * deleted line totals, for example `2 files +14 −3`. Binary files count as files with no lines.
+ * The lines of `patch` from its first hunk on, each with its kind; file headers are dropped. An
+ * added or context line carries its `number` in the new version of the file; a deleted line, a
+ * hunk header and a `\ No newline at end of file` note carry none.
  */
-export const turnSummary = (files: ReadonlyArray<GitFileChange>): string => {
-  const added = files.reduce((sum, file) => sum + file.added, 0)
-  const deleted = files.reduce((sum, file) => sum + file.deleted, 0)
-  const count = files.length === 1 ? '1 file' : `${files.length} files`
-  return `${count} +${added} −${deleted}`
+export const patchLines = (patch: string): ReadonlyArray<PatchLine> => {
+  const lines = patch.replace(/\n$/, '').split('\n')
+  const firstHunk = lines.findIndex((line) => line.startsWith('@@'))
+  if (firstHunk === -1) return []
+  let next = 0
+  return lines.slice(firstHunk).map((text): PatchLine => {
+    const kind = kindOf(text)
+    if (kind === 'hunk') next = Number(HUNK_START.exec(text)?.[1] ?? 0)
+    if (kind !== 'added' && kind !== 'context') return { text, kind }
+    next += 1
+    return { text, kind, number: next - 1 }
+  })
 }
 
-const lineClass: Record<LineKind, string> = {
-  added: 'bg-primary/10 text-foreground',
-  deleted: 'bg-muted text-muted-foreground',
-  hunk: 'text-muted-foreground',
-  context: 'text-foreground'
+/** `1 file` or `n files`, for a count of changed files. */
+export const fileCount = (count: number): string => (count === 1 ? '1 file' : `${count} files`)
+
+/** The added and deleted line totals of `files`; a binary file adds no lines. */
+export const lineTotals = (
+  files: ReadonlyArray<GitFileChange>
+): { readonly added: number; readonly deleted: number } => ({
+  added: files.reduce((sum, file) => sum + file.added, 0),
+  deleted: files.reduce((sum, file) => sum + file.deleted, 0)
+})
+
+function LineCounts({
+  added,
+  deleted
+}: {
+  readonly added: number
+  readonly deleted: number
+}): React.JSX.Element | null {
+  if (added === 0 && deleted === 0) return null
+  return (
+    <span className="flex shrink-0 gap-1.5 text-xs tabular-nums">
+      <span aria-hidden="true" className="contents">
+        {added > 0 && <span className="text-(--syntax-addition)">+{added}</span>}
+        {deleted > 0 && <span className="text-(--syntax-deletion)">−{deleted}</span>}
+      </span>
+      <span className="sr-only">
+        {added} lines added, {deleted} removed
+      </span>
+    </span>
+  )
+}
+
+const LOADING_DELAY = Duration.millis(150)
+
+function Loading({
+  id,
+  children
+}: {
+  readonly id?: string
+  readonly children: React.ReactNode
+}): React.JSX.Element | null {
+  return useDelayElapsed(LOADING_DELAY) ? (
+    <p id={id} role="status" className="text-muted-foreground text-xs">
+      {children}
+    </p>
+  ) : null
+}
+
+function State({
+  title,
+  children,
+  action
+}: {
+  readonly title: string
+  readonly children: React.ReactNode
+  readonly action?: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <Empty role="status" className="gap-3 px-2 py-8">
+      <EmptyHeader>
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription>{children}</EmptyDescription>
+      </EmptyHeader>
+      {action !== undefined && <EmptyContent>{action}</EmptyContent>}
+    </Empty>
+  )
+}
+
+function CouldNotRead({ onRetry }: { readonly onRetry: () => void }): React.JSX.Element {
+  return (
+    <State
+      title="Could not read the changes"
+      action={
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          Try again
+        </Button>
+      }
+    >
+      dia could not read this run's changes.
+    </State>
+  )
+}
+
+function NotARepository(): React.JSX.Element {
+  return (
+    <State title="Not a git repository">
+      This run's folder is not in a git repository, so it has no changes to show.
+    </State>
+  )
+}
+
+const markOf: Partial<Record<LineKind, 'added' | 'removed'>> = {
+  added: 'added',
+  deleted: 'removed'
 }
 
 function Patch({
+  id,
   runId,
-  turn,
+  comparison,
   path
 }: {
+  readonly id: string
   readonly runId: string
-  readonly turn: number
+  readonly comparison: Comparison
   readonly path: string
 }): React.JSX.Element {
   const diffAtom = useMemo(
-    () => Atom.make(callHost(PLUGIN, GetFileDiff, { runId, turn, path })),
-    [runId, turn, path]
+    () => Atom.make(callHost(PLUGIN, GetFileDiff, { runId, comparison, path })),
+    [runId, comparison, path]
   )
   const result = useAtomValue(diffAtom)
-  return AsyncResult.match(result, {
-    onInitial: () => <p className="pl-5 text-muted-foreground text-xs">Loading the diff…</p>,
-    onFailure: () => (
-      <p className="pl-5 text-muted-foreground text-xs">This diff is not available.</p>
-    ),
-    onSuccess: ({ value }) => {
-      const lines = patchLines(value)
-      if (lines.length === 0) {
-        return <p className="pl-5 text-muted-foreground text-xs">No text changes</p>
-      }
-      return (
-        <pre className="overflow-x-auto rounded-md border py-1 font-mono text-[11px] leading-4">
-          {lines.map((line, index) => (
-            <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: patch lines repeat and carry no id
-              key={index}
-              className={cn('w-max min-w-full px-2 whitespace-pre', lineClass[line.kind])}
-            >
-              {line.text}
-            </div>
-          ))}
-        </pre>
-      )
-    }
-  })
+  const patch = AsyncResult.isSuccess(result) ? result.value : undefined
+  const { lines, digits } = useMemo(() => {
+    const lines = patch === undefined ? [] : patchLines(patch)
+    const widest = lines.reduce((max, line) => Math.max(max, line.number ?? 0), 0)
+    return { lines, digits: String(widest).length }
+  }, [patch])
+  if (AsyncResult.isInitial(result)) {
+    return <Loading id={id}>Reading the diff…</Loading>
+  }
+  if (AsyncResult.isFailure(result)) {
+    return (
+      <p id={id} role="status" className="text-muted-foreground text-xs">
+        Could not read the diff of this file.
+      </p>
+    )
+  }
+  if (lines.length === 0) {
+    return (
+      <p id={id} className="text-muted-foreground text-xs">
+        No text changes
+      </p>
+    )
+  }
+  return (
+    <pre
+      id={id}
+      className="dia-code m-0 overflow-x-auto rounded-md border py-1 font-mono text-xs"
+      data-nowrap=""
+      style={{ '--line-digits': digits } as CSSProperties}
+    >
+      {lines.map((line, index) => (
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: patch lines repeat and carry no id
+          key={index}
+          data-line={line.number ?? ''}
+          data-mark={markOf[line.kind]}
+          className={cn((line.kind === 'hunk' || line.kind === 'note') && 'text-muted-foreground')}
+        >
+          {line.text}
+        </span>
+      ))}
+    </pre>
+  )
 }
 
 const fileName = (path: string) => path.split('/').at(-1) ?? path
 
 const folderOf = (path: string) => path.split('/').slice(0, -1).join('/')
 
+const statusWord: Record<GitFileChange['status'], string | undefined> = {
+  added: 'new',
+  deleted: 'deleted',
+  modified: undefined
+}
+
 function FileRow({
   runId,
-  turn,
-  file
+  comparison,
+  file,
+  open,
+  onToggle
 }: {
   readonly runId: string
-  readonly turn: number
+  readonly comparison: Comparison
   readonly file: GitFileChange
+  readonly open: boolean
+  readonly onToggle: () => void
 }): React.JSX.Element {
-  const [open, setOpen] = useState(false)
+  const patchId = useId()
+  const status = statusWord[file.status]
   return (
-    <li className="flex flex-col gap-1.5">
+    <li className="flex flex-col gap-1">
       <button
         type="button"
         aria-expanded={open}
+        aria-controls={open ? patchId : undefined}
         title={file.path}
-        onClick={() => setOpen((value) => !value)}
-        className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-sm px-1 py-0.5 text-left hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        onClick={onToggle}
+        className="-mx-1.5 flex min-h-7 min-w-0 items-center gap-1.5 rounded-floor px-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <ChevronRightIcon
           aria-hidden="true"
           className={cn('size-3.5 shrink-0 text-muted-foreground', open && 'rotate-90')}
         />
-        <span className="min-w-0 truncate font-mono text-xs">{fileName(file.path)}</span>
+        <span className="min-w-0 max-w-[70%] shrink-0 truncate font-medium font-mono text-xs">
+          {fileName(file.path)}
+        </span>
         <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground text-xs">
           {folderOf(file.path)}
         </span>
-        <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-          {file.binary ? 'Binary' : `+${file.added} −${file.deleted}`}
-        </span>
+        {status !== undefined && (
+          <span className="shrink-0 text-muted-foreground text-xs">{status}</span>
+        )}
+        {file.binary ? (
+          <span className="shrink-0 text-muted-foreground text-xs">binary</span>
+        ) : (
+          <LineCounts added={file.added} deleted={file.deleted} />
+        )}
       </button>
-      {open && <Patch runId={runId} turn={turn} path={file.path} />}
+      {open && <Patch id={patchId} runId={runId} comparison={comparison} path={file.path} />}
     </li>
+  )
+}
+
+function FileList({
+  runId,
+  comparison,
+  files
+}: {
+  readonly runId: string
+  readonly comparison: Comparison
+  readonly files: ReadonlyArray<GitFileChange>
+}): React.JSX.Element {
+  const [openPaths, setOpenPaths] = useState<ReadonlySet<string>>(new Set())
+  const toggle = (path: string) =>
+    setOpenPaths((current) => {
+      const next = new Set(current)
+      if (!next.delete(path)) next.add(path)
+      return next
+    })
+  return (
+    <ul className="flex flex-col">
+      {files.map((file) => (
+        <FileRow
+          key={file.path}
+          runId={runId}
+          comparison={comparison}
+          file={file}
+          open={openPaths.has(file.path)}
+          onToggle={() => toggle(file.path)}
+        />
+      ))}
+    </ul>
   )
 }
 
@@ -139,19 +342,14 @@ function TurnFiles({
   readonly runId: string
   readonly changes: TurnChanges
 }): React.JSX.Element {
+  const comparison = useMemo(() => TurnComparison.make({ turn: changes.turn }), [changes.turn])
   if (changes._tag === 'TurnOpen') {
     return <p className="text-muted-foreground text-xs">Changes show when this turn ends</p>
   }
   if (changes.files.length === 0) {
     return <p className="text-muted-foreground text-xs">No file changes</p>
   }
-  return (
-    <ul className="flex flex-col gap-1">
-      {changes.files.map((file) => (
-        <FileRow key={file.path} runId={runId} turn={changes.turn} file={file} />
-      ))}
-    </ul>
-  )
+  return <FileList runId={runId} comparison={comparison} files={changes.files} />
 }
 
 function Turn({
@@ -162,27 +360,253 @@ function Turn({
   readonly changes: TurnChanges
 }): React.JSX.Element {
   return (
-    <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+    <section className="flex flex-col gap-2">
       <h3 className="flex min-w-0 items-baseline gap-2 text-xs">
         <span className="shrink-0 text-muted-foreground">Turn {changes.turn}</span>
         <span className="min-w-0 flex-1 truncate font-medium" title={changes.prompt}>
           {changes.prompt}
         </span>
         {changes._tag === 'TurnFinished' && changes.files.length > 0 && (
-          <span className="shrink-0 text-muted-foreground tabular-nums">
-            {turnSummary(changes.files)}
-          </span>
+          <>
+            <span className="shrink-0 text-muted-foreground">
+              {fileCount(changes.files.length)}
+            </span>
+            <LineCounts {...lineTotals(changes.files)} />
+          </>
         )}
       </h3>
       <TurnFiles runId={runId} changes={changes} />
-    </li>
+    </section>
+  )
+}
+
+function TurnList({
+  runId,
+  changesAtoms
+}: {
+  readonly runId: string
+  readonly changesAtoms: ChangesAtoms
+}): React.JSX.Element {
+  const atom = changesAtoms(runId)
+  const result = useAtomValue(atom)
+  const retry = useAtomRefresh(atom)
+  if (AsyncResult.isFailure(result)) return <CouldNotRead onRetry={retry} />
+  const changes = AsyncResult.isSuccess(result) ? Option.getOrUndefined(result.value) : undefined
+  if (changes === undefined) return <Loading>Reading turns…</Loading>
+  if (changes._tag === 'NotARepository') return <NotARepository />
+  if (changes.turns.length === 0) {
+    return <State title="No changes yet">Each turn's changes show here when the turn ends.</State>
+  }
+  return (
+    <div className="flex flex-col gap-6">
+      {[...changes.turns].reverse().map((turn) => (
+        <Turn key={turn.turn} runId={runId} changes={turn} />
+      ))}
+    </div>
+  )
+}
+
+type View = 'SinceSessionStart' | 'Uncommitted' | 'BranchVsBase' | 'Turns'
+
+const VIEW_LABELS: Record<View, string> = {
+  SinceSessionStart: 'Since session start',
+  Uncommitted: 'Uncommitted',
+  BranchVsBase: 'Branch vs base',
+  Turns: 'Each turn'
+}
+
+const chosenViews = Atom.family((_runId: string) =>
+  Atom.make<View>('SinceSessionStart').pipe(Atom.keepAlive)
+)
+
+const WORKING_TREE_VIEWS: Record<WorkingTreeView['_tag'], WorkingTreeView> = {
+  Uncommitted: Uncommitted.make({}),
+  SinceSessionStart: SinceSessionStart.make({}),
+  BranchVsBase: BranchVsBase.make({})
+}
+
+const followView = (runId: string, view: WorkingTreeView['_tag']) =>
+  Atom.make(followHost(PLUGIN, FollowWorkingTreeView, { runId, view: WORKING_TREE_VIEWS[view] }))
+
+type ViewAtom = ReturnType<typeof followView>
+
+const changedSince = (view: WorkingTreeView['_tag'], files: ViewFiles): string => {
+  switch (view) {
+    case 'Uncommitted':
+      return 'changed since the last commit'
+    case 'SinceSessionStart':
+      return 'changed since the session started'
+    case 'BranchVsBase':
+      return `changed since branching from ${files.baseBranch ?? 'the base branch'}`
+  }
+}
+
+function NoFiles({
+  view,
+  files
+}: {
+  readonly view: WorkingTreeView['_tag']
+  readonly files: ViewFiles
+}): React.JSX.Element {
+  switch (view) {
+    case 'Uncommitted':
+      return <State title="No uncommitted changes">The working tree matches the last commit.</State>
+    case 'SinceSessionStart':
+      return (
+        <State title="No changes since the session started">
+          The working tree matches how it was when the first turn started.
+        </State>
+      )
+    case 'BranchVsBase':
+      return (
+        <State title={`No changes against ${files.baseBranch ?? 'the base branch'}`}>
+          This branch has no commits or edits since it left its base branch.
+        </State>
+      )
+  }
+}
+
+function WorkingTreeFiles({
+  runId,
+  view,
+  viewAtom,
+  onChoose
+}: {
+  readonly runId: string
+  readonly view: WorkingTreeView['_tag']
+  readonly viewAtom: ViewAtom
+  readonly onChoose: (view: View) => void
+}): React.JSX.Element {
+  const result = useAtomValue(viewAtom)
+  const retry = useAtomRefresh(viewAtom)
+  const changes = AsyncResult.isSuccess(result) ? Option.getOrUndefined(result.value) : undefined
+  if (AsyncResult.isFailure(result) || changes?._tag === 'ViewUnavailable') {
+    return <CouldNotRead onRetry={retry} />
+  }
+  if (changes === undefined) return <Loading>Reading the working tree…</Loading>
+  switch (changes._tag) {
+    case 'NotARepository':
+      return <NotARepository />
+    case 'NoTurns':
+      return (
+        <State title="No changes yet">
+          This view lists what changed after the run's first turn started.
+        </State>
+      )
+    case 'NoCommits':
+      return (
+        <State
+          title="No commits yet"
+          action={
+            <Button variant="outline" size="sm" onClick={() => onChoose('SinceSessionStart')}>
+              Show since session start
+            </Button>
+          }
+        >
+          This repository has no commit to compare the working tree against.
+        </State>
+      )
+    case 'NoBaseBranch':
+      return (
+        <State title="No base branch">
+          dia looked for origin/HEAD, main and master, and found none that shares history with this
+          branch.
+        </State>
+      )
+    case 'ViewFiles':
+      if (changes.files.length === 0) return <NoFiles view={view} files={changes} />
+      return (
+        <section className="flex flex-col gap-2">
+          <h3 className="flex flex-wrap items-baseline gap-x-2 text-muted-foreground text-xs">
+            <span>
+              <span className="font-medium text-foreground">{fileCount(changes.files.length)}</span>{' '}
+              {changedSince(view, changes)}
+            </span>
+            <LineCounts {...lineTotals(changes.files)} />
+          </h3>
+          <FileList
+            runId={runId}
+            comparison={ViewComparison.make({ reading: changes.reading })}
+            files={changes.files}
+          />
+        </section>
+      )
+  }
+}
+
+function RefreshButton({ viewAtom }: { readonly viewAtom: ViewAtom }): React.JSX.Element {
+  const refresh = useAtomRefresh(viewAtom)
+  const result = useAtomValue(viewAtom)
+  const value = AsyncResult.isSuccess(result) ? result.value : undefined
+  const [refreshedFrom, setRefreshedFrom] = useState<{ readonly value: typeof value }>()
+  const reading =
+    AsyncResult.isInitial(result) ||
+    (refreshedFrom !== undefined && refreshedFrom.value === value && !AsyncResult.isFailure(result))
+  const readAgain = () => {
+    setRefreshedFrom({ value })
+    refresh()
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Refresh"
+            className="ml-auto"
+            onClick={readAgain}
+          >
+            <RefreshCwIcon className={cn(reading && 'motion-safe:animate-spin')} />
+          </Button>
+        }
+      />
+      <TooltipContent>Read the working tree again</TooltipContent>
+    </Tooltip>
+  )
+}
+
+function ViewSelect({
+  view,
+  onChoose
+}: {
+  readonly view: View
+  readonly onChoose: (view: View) => void
+}): React.JSX.Element {
+  return (
+    <Select
+      value={view}
+      onValueChange={(next) => {
+        if (next !== null) onChoose(next)
+      }}
+    >
+      <SelectTrigger
+        size="sm"
+        aria-label="Compare"
+        className="-ml-2 h-7 min-w-0 max-w-full border-transparent px-2 font-medium text-xs shadow-none dark:bg-transparent"
+      >
+        <SelectValue>{VIEW_LABELS[view]}</SelectValue>
+      </SelectTrigger>
+      <SelectContent align="start">
+        <SelectGroup>
+          {Object.entries<string>(VIEW_LABELS).map(([value, label]) => (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   )
 }
 
 /**
- * The right panel's Changes body for run `runId`: its turns, newest first, each headed by its
- * prompt, file count and line totals, with the files it changed; a file opens to its diff. It
- * follows `changesAtoms(runId)` and says so when the run is not in a git repository.
+ * The right panel's Changes body for run `runId`. A `Compare` menu in its header chooses what the
+ * panel lists: `Since session start` (the default: the working tree against the run's first turn
+ * start), `Uncommitted` (against `HEAD`), `Branch vs base` (against the branch's merge-base with
+ * its base branch) or `Each turn` (the run's turns, newest first, following `changesAtoms(runId)`).
+ * The choice is kept per run while dia runs. Every view lists files that open to their patch; the
+ * working-tree views have a Refresh button that reads the working tree again.
  */
 export function ChangesPanel({
   runId,
@@ -191,20 +615,31 @@ export function ChangesPanel({
   readonly runId: string
   readonly changesAtoms: ChangesAtoms
 }): React.JSX.Element {
-  const result = useAtomValue(changesAtoms(runId))
-  const changes = AsyncResult.isSuccess(result) ? Option.getOrUndefined(result.value) : undefined
-  if (changes?._tag === 'NotARepository') {
-    return <p className="p-3 text-muted-foreground text-sm">Not a git repository</p>
-  }
-  const turns = changes?._tag === 'RunTurns' ? changes.turns : []
-  if (turns.length === 0) {
-    return <p className="p-3 text-muted-foreground text-sm">No changes yet</p>
-  }
+  const [view, setView] = useAtom(chosenViews(runId))
+  const workingTreeView = view === 'Turns' ? undefined : view
+  const viewAtom = useMemo(
+    () => (workingTreeView === undefined ? undefined : followView(runId, workingTreeView)),
+    [runId, workingTreeView]
+  )
   return (
-    <ul className="flex flex-col divide-y divide-border p-3">
-      {[...turns].reverse().map((turn) => (
-        <Turn key={turn.turn} runId={runId} changes={turn} />
-      ))}
-    </ul>
+    <div className="flex h-full flex-col">
+      <header className="flex min-h-11 items-center gap-2 border-b px-3">
+        <ViewSelect view={view} onChoose={setView} />
+        {viewAtom !== undefined && <RefreshButton viewAtom={viewAtom} />}
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        {workingTreeView === undefined || viewAtom === undefined ? (
+          <TurnList runId={runId} changesAtoms={changesAtoms} />
+        ) : (
+          <WorkingTreeFiles
+            key={`${runId}/${workingTreeView}`}
+            runId={runId}
+            view={workingTreeView}
+            viewAtom={viewAtom}
+            onChoose={setView}
+          />
+        )}
+      </div>
+    </div>
   )
 }

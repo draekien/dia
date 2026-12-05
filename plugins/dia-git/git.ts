@@ -48,17 +48,37 @@ const SNAPSHOT_IDENTITY = {
 
 const SNAPSHOT_INDEX_CONFIG = ['-c', 'core.splitIndex=false', '-c', 'core.fsmonitor=false']
 
-const parseNumstat = (output: string): ReadonlyArray<GitFileChange> =>
-  splitNul(output).map((line) => {
-    const [added = '', deleted = '', ...path] = line.split('\t')
+const statusOf = (rawRecord: string): GitFileChange['status'] => {
+  const letter = rawRecord.split(' ').at(-1)
+  if (letter === 'A') return 'added'
+  if (letter === 'D') return 'deleted'
+  return 'modified'
+}
+
+const parseRawNumstat = (output: string): ReadonlyArray<GitFileChange> => {
+  const items = splitNul(output)
+  const statuses = new Map<string, GitFileChange['status']>()
+  const files: Array<GitFileChange> = []
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index] ?? ''
+    if (item.startsWith(':')) {
+      index++
+      statuses.set(items[index] ?? '', statusOf(item))
+      continue
+    }
+    const [added = '', deleted = '', ...rest] = item.split('\t')
     const binary = added === '-'
-    return {
-      path: path.join('\t'),
+    const path = rest.join('\t')
+    files.push({
+      path,
+      status: statuses.get(path) ?? 'modified',
       added: binary ? 0 : Number(added),
       deleted: binary ? 0 : Number(deleted),
       binary
-    }
-  })
+    })
+  }
+  return files
+}
 
 const subcommand = (args: ReadonlyArray<string>): string | undefined => {
   let index = 0
@@ -214,6 +234,7 @@ export const makeGit = Effect.gen(function* () {
         yield* Effect.forEach(refs, (ref) => runOk(cwd, ['update-ref', ref, commit]), {
           discard: true
         })
+        return commit
       })
     )
 
@@ -321,6 +342,7 @@ export const makeGit = Effect.gen(function* () {
     repairWorktrees: (repo, paths) =>
       runOk(repo, ['worktree', 'repair', ...paths]).pipe(Effect.asVoid),
     stopFsmonitor: (cwd) => run(cwd, ['fsmonitor--daemon', 'stop']).pipe(Effect.asVoid),
+    mergeBase: (cwd, a, b) => runOptional(cwd, ['merge-base', a, b], 1),
     snapshot,
     refs: (cwd, prefix) =>
       runOk(cwd, ['for-each-ref', '--format=%(refname)%00%(objectname)%00%(subject)', prefix]).pipe(
@@ -335,8 +357,8 @@ export const makeGit = Effect.gen(function* () {
         )
       ),
     changedFiles: (cwd, from, to) =>
-      runOk(cwd, ['diff', '--numstat', '-z', '--no-renames', from, to]).pipe(
-        Effect.map(parseNumstat)
+      runOk(cwd, ['diff', '--raw', '--numstat', '-z', '--no-renames', from, to]).pipe(
+        Effect.map(parseRawNumstat)
       ),
     revert: Effect.fnUntraced(function* (cwd, commits, { message, author }) {
       const args = ['revert', '--no-commit', ...commits]
