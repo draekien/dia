@@ -16,8 +16,8 @@ In scope: the window and document `keydown` listeners below, the labels that nam
 | `Mod+Shift+B` | toggle the session rail | `RailToggle` (`session-rail.tsx`) | `window` listener |
 | `Mod+Alt+B` | toggle the right panel | `RightPanelToggle` (`right-panel.tsx`) | `window` listener |
 | `Mod+J` | toggle the bottom panel | `BottomPanelToggle` (`bottom-panel.tsx`), `capture: true` | `window` capture listener |
-| `Mod+P` | focus the threads search | `useWindowShortcuts` (`plugins/dia-threads/threads-sidebar.tsx`) | `window` listener |
-| `Mod+N` | new thread | `useWindowShortcuts` | `window` listener |
+| `Mod+P` | focus the threads search | `ThreadsSidebar` (`plugins/dia-threads/threads-sidebar.tsx`) | `window` listener |
+| `Mod+N` | new thread | `ThreadsSidebar` | `window` listener |
 | `Escape` | end the session rail peek | `useEndPeekOnOutsideFocus` (`session-rail.tsx`), `enabled` while peeking | `document` listener |
 
 Out of scope: shortcuts while a popover, select or menu is open (they are not dialogs and behave as today), the composer's Enter and held-modifier handling (`send-mode-atom.ts`, `pane.tsx`, #85), element-level `onKeyDown` handlers (lists, tables, menus, completion), the `Ctrl+click` hint in `pull-requests-card.tsx`, `defineAppHotkeys`, and user rebinding.
@@ -53,7 +53,7 @@ const format = useFormatForDisplay()
 
 `useHotkey` matches modifiers exactly, so `Mod+K` does not fire on `Ctrl+Shift+K` or `Ctrl+Alt+K` (criterion 3), and `Mod+B`, `Mod+Shift+B` and `Mod+Alt+B` never fire together. `Mod` is Meta on macOS and Control elsewhere, which keeps the bottom panel's current rule that `Ctrl J` on macOS stays with the focused element. AltGr never matches a `Control+Alt` hotkey, as the right panel's `!getModifierState('AltGraph')` check does today.
 
-Every toggle (`Mod+K`, `Mod+B`, `Mod+Shift+B`, `Mod+Alt+B`, `Mod+J`) sets `requireReset: true`: a held chord repeats `keydown`, and without it holding the keys toggles the panel on and off.
+Every toggle (`Mod+B`, `Mod+Shift+B`, `Mod+Alt+B`, `Mod+J`) sets `requireReset: true`: a held chord repeats `keydown`, and without it holding the keys toggles the panel on and off. The palette's two `Mod+K` registrations ignore every `keydown` with `event.repeat` instead: `requireReset` tracks each registration separately, and the close registration mounts with the dialog, so the first repeat of the press that opened the palette would fire it.
 
 `ignoreInputs` stays `'auto'`: Ctrl and Meta chords and `Escape` still fire while a text field or xterm's textarea has focus, as the current listeners do. `Mod+J` keeps `capture: true` so it reaches the manager before xterm's textarea handles the key (criterion 5).
 
@@ -65,7 +65,7 @@ The command palette's `Mod+K` opens it from the `global` scope. Inside the open 
 
 ### Labels
 
-Every label that names a shortcut in the table calls `useFormatForDisplay()` with the shortcut's constant: the right panel, rail and bottom panel tooltips, `WindowStatus`'s `Ctrl K` hint (`parts: true`, one `<kbd>` per part), and the threads sidebar's `Kbd` for `Mod+P` and `Mod+N`. The `IS_MAC` and `isMac` constants that only chose a label are removed. The formatter writes `Ctrl+J` where the hand-written label wrote `Ctrl J`; design docs quote the formatter's output.
+Every label that names a shortcut in the table calls `useFormatForDisplay()` with the shortcut's constant: the right panel, rail and bottom panel tooltips, `WindowStatus`'s `Ctrl K` hint (`parts: true`, one `<span>` per part inside one `<kbd>`), and the threads sidebar's `Kbd` for `Mod+P` and `Mod+N`. The `IS_MAC` and `isMac` constants that only chose a label are removed. The formatter writes `Ctrl+J` where the hand-written label wrote `Ctrl J`; design docs quote the formatter's output.
 
 ### Logging
 

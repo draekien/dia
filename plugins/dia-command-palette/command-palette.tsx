@@ -44,9 +44,15 @@ const runCommand = (command: Command) => {
 }
 
 function PaletteCloseHotkey({ onClose }: { onClose: () => void }) {
-  useHotkey(COMMAND_PALETTE_HOTKEY, onClose, { requireReset: true })
+  useHotkey(COMMAND_PALETTE_HOTKEY, unlessRepeat(onClose))
   return null
 }
+
+const unlessRepeat =
+  (action: () => void) =>
+  (event: KeyboardEvent): void => {
+    if (!event.repeat) action()
+  }
 
 /**
  * The command palette, opened with Cmd/Ctrl+K or `openCommandPalette`. Lists the commands in
@@ -58,7 +64,10 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
 
-  useHotkey(COMMAND_PALETTE_HOTKEY, () => setOpen(true), { requireReset: true })
+  useHotkey(
+    COMMAND_PALETTE_HOTKEY,
+    unlessRepeat(() => setOpen(true))
+  )
 
   useEffect(() => {
     const onOpen = () => setOpen(true)

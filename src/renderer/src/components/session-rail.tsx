@@ -27,7 +27,11 @@ const insideRail = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest('[data-session-rail]') !== null
 
 function useEndPeekOnOutsideFocus(peeking: boolean): void {
-  useHotkey('Escape', endRailPeek, { enabled: peeking })
+  useHotkey('Escape', endRailPeek, {
+    enabled: peeking,
+    preventDefault: false,
+    stopPropagation: false
+  })
   useEffect(() => {
     if (!peeking) return
     const onOutside = (event: Event): void => {

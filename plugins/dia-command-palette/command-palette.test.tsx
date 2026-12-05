@@ -142,6 +142,27 @@ describe('CommandPalette', () => {
     expect(screen.queryByRole('combobox')).toBeNull()
   })
 
+  it('stays open while Ctrl+K is held after opening it', async () => {
+    await act(() => startRendererRegistry(PLUGINS))
+    render(<CommandPalette />)
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true, repeat: true })
+
+    expect(screen.queryByRole('combobox')).not.toBeNull()
+  })
+
+  it('stays closed while Ctrl+K is held after closing it', async () => {
+    await openPalette()
+    fireEvent.keyUp(document, { key: 'k', ctrlKey: true })
+    fireEvent.keyUp(document, { key: 'Control' })
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true, repeat: true })
+
+    expect(screen.queryByRole('combobox')).toBeNull()
+  })
+
   it('clears the query when the palette closes', async () => {
     const { input } = await openPalette()
     search(input, 'plug')
