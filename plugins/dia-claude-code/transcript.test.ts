@@ -381,6 +381,43 @@ const toolResultAfterListFiles = (block: Record<string, unknown>, uuid: string) 
 ]
 
 describe('transcriptEntriesAfter', () => {
+  it('names the image file a Read returned on its completion', () => {
+    const transcript = [
+      sessionMessage(
+        'assistant',
+        {
+          role: 'assistant',
+          content: [
+            { type: 'tool_use', id: 'toolu_r', name: 'Read', input: { file_path: 'C:/s/a.png' } }
+          ]
+        },
+        'a1'
+      ),
+      sessionMessage(
+        'user',
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: 'toolu_r',
+              content: [{ type: 'image', source: { type: 'base64', data: 'AAAA' } }]
+            }
+          ]
+        },
+        'u1'
+      )
+    ]
+
+    const completion = transcriptEntriesAfter(transcript, Option.none())
+      .map((entry) => entry.event)
+      .find((event) => event._tag === 'ToolCallCompleted')
+
+    assert.deepStrictEqual(completion?._tag === 'ToolCallCompleted' && completion.imagePaths, [
+      'C:/s/a.png'
+    ])
+  })
+
   it('maps every message to events in transcript order when there is no cursor', () => {
     assert.deepStrictEqual(
       transcriptEntriesAfter(listFilesTranscript, Option.none()),

@@ -1,6 +1,7 @@
 import {
   cn,
   formatElapsed,
+  LocalImage,
   Marker,
   MarkerContent,
   MarkerIcon,
@@ -27,9 +28,26 @@ const toolCallStatus = (part: ToolCallPart): ToolCallStatus => {
 
 /**
  * A tool call as a status row: a check, an `X` when it failed, or a spinner while running, then its
- * label and detail. A call with output is a disclosure that shows the output.
+ * label and detail. A call with output is a disclosure that shows the output. A finished call that
+ * showed image files has a thumbnail of each file under the row.
  */
 export function ToolCallRow({ part }: { part: ToolCallPart }): React.JSX.Element {
+  const imagePaths = part.state === 'running' ? [] : (part.imagePaths ?? [])
+  const disclosure = <ToolCallDisclosure part={part} />
+  if (imagePaths.length === 0) return disclosure
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      {disclosure}
+      <div className="flex flex-wrap gap-1.5 pl-6">
+        {imagePaths.map((path) => (
+          <LocalImage key={path} path={path} size="thumbnail" />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ToolCallDisclosure({ part }: { part: ToolCallPart }): React.JSX.Element {
   const status = toolCallStatus(part)
   const output = formatToolOutput(part.output)
   const row = (

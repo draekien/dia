@@ -73,6 +73,7 @@ const toolCallFields = {
   inputBytes: Schema.optional(InputBytes),
   output: Schema.optional(Schema.String),
   isError: Schema.optional(Schema.Boolean),
+  imagePaths: Schema.optional(Schema.Array(Schema.String)),
   elapsedSeconds: Schema.optional(Schema.Number),
   detail: Schema.optional(Schema.String),
   startedAt: Schema.optional(Schema.Number),
@@ -89,7 +90,8 @@ export type SubagentStep = typeof SubagentStep.Type
 
 /**
  * One tool invocation in an assistant turn. `running` while in flight; `done`
- * once resolved, at which point `output`/`isError` are populated. `input` is set once it has
+ * once resolved, at which point `output`/`isError` are populated, and `imagePaths` names the image
+ * files its result showed, when it showed any. `input` is set once it has
  * streamed in, which is before the call runs. `inputBytes` is how many UTF-8 bytes of the input had
  * arrived when the session last reported it while the input streamed. Read it only while `state` is
  * `running`. Subagent steps never carry it.
@@ -315,7 +317,8 @@ const partOfItem = (item: AgentItem): SubagentStep => {
         state: 'done',
         ...(item.input !== undefined ? { input: item.input } : {}),
         ...(item.output !== undefined ? { output: item.output } : {}),
-        ...(item.isError !== undefined ? { isError: item.isError } : {})
+        ...(item.isError !== undefined ? { isError: item.isError } : {}),
+        ...(item.imagePaths !== undefined ? { imagePaths: item.imagePaths } : {})
       }
   }
 }
@@ -561,6 +564,7 @@ const completedCall = <Call extends SubagentToolCallPart>(
   input: event.input,
   output: event.output,
   isError: event.isError,
+  ...(event.imagePaths !== undefined ? { imagePaths: event.imagePaths } : {}),
   ...(now === undefined ? {} : { endedAt: now })
 })
 
@@ -715,6 +719,7 @@ const foldAgentEvent = (
             input: event.input,
             output: event.output,
             isError: event.isError,
+            ...(event.imagePaths !== undefined ? { imagePaths: event.imagePaths } : {}),
             ...(now === undefined ? {} : { endedAt: now })
           },
           false

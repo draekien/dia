@@ -1,5 +1,6 @@
 import {
   formatElapsed,
+  LocalImage,
   Marker,
   MarkerContent,
   MarkerIcon,
@@ -33,6 +34,29 @@ export const summaryFocus =
 
 const separator = ', '
 
+const STRIP_LIMIT = 8
+
+const sectionImagePaths = (section: StepsSectionBlock): ReadonlyArray<string> => [
+  ...new Set(
+    section.parts.flatMap((part) =>
+      part.type === 'tool-call' && part.state !== 'running' ? (part.imagePaths ?? []) : []
+    )
+  )
+]
+
+function ImageStrip({ paths }: { paths: ReadonlyArray<string> }): React.JSX.Element {
+  const shown = paths.slice(0, STRIP_LIMIT)
+  const hidden = paths.length - shown.length
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 pl-6 group-has-[>details[open]]/steps-wrap:hidden">
+      {shown.map((path) => (
+        <LocalImage key={path} path={path} size="thumbnail" />
+      ))}
+      {hidden > 0 && <span className="text-muted-foreground text-xs tabular-nums">+{hidden}</span>}
+    </div>
+  )
+}
+
 function StepsSummary({ section }: { section: StepsSectionBlock }): React.JSX.Element {
   const steps = section.parts
   const failed = steps.filter(
@@ -65,11 +89,14 @@ function StepsSummary({ section }: { section: StepsSectionBlock }): React.JSX.El
  * failed tool call (or counts them, when more than one failed) and shows the section's duration.
  * Pass `live` while the turn is still adding to this section; the summary then shows the turn's
  * activity (`live.label` and elapsed time) in place of the count, and the stall actions show
- * under it. Collapsed until the user opens it.
+ * under it. Collapsed until the user opens it. While collapsed, a strip under the summary shows a
+ * thumbnail of each distinct image file the section's finished tool calls showed, at most eight, then the
+ * count of the rest.
  */
 export function StepsSection({ section, live, children }: StepsSectionProps): React.JSX.Element {
+  const imagePaths = sectionImagePaths(section)
   return (
-    <div className="flex min-w-0 flex-col gap-1">
+    <div className="group/steps-wrap flex min-w-0 flex-col gap-1">
       <details className="group/steps min-w-0">
         <summary
           className={`w-fit cursor-pointer list-none hover:*:text-foreground ${summaryFocus}`}
@@ -87,6 +114,7 @@ export function StepsSection({ section, live, children }: StepsSectionProps): Re
         </summary>
         <div className="mt-2.5 flex min-w-0 flex-col gap-2.5 pl-6">{children}</div>
       </details>
+      {imagePaths.length > 0 && <ImageStrip paths={imagePaths} />}
       {live?.activity.stalled === true && (
         <StallActions
           className="pl-6"

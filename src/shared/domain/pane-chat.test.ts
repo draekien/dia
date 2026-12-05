@@ -1540,3 +1540,48 @@ describe('reducePaneChat: turn start', () => {
     expect(reducePaneChat(running, unknownCall, LATER)).toBe(running)
   })
 })
+
+describe('tool-call image paths', () => {
+  const readShowingImage = ToolCallCompleted.make({
+    toolCallId: 'toolu_read',
+    toolName: 'Read',
+    input: { file_path: 'C:/s/a.png' },
+    output: '[image]',
+    isError: false,
+    imagePaths: ['C:/s/a.png']
+  })
+
+  const partsOf = (state: PaneChatState) => state.messages.flatMap((message) => message.parts)
+
+  it('puts the image paths of a live completion on its part', () => {
+    const state = foldAll(emptyPaneChatState, [
+      toolStarted('toolu_read', 'Read'),
+      agentEvent(readShowingImage)
+    ])
+
+    expect(partsOf(state)).toMatchObject([{ toolCallId: 'toolu_read', imagePaths: ['C:/s/a.png'] }])
+  })
+
+  it('puts the image paths of a completion that arrives without a start on its part', () => {
+    const state = foldAll(emptyPaneChatState, [agentEvent(readShowingImage)])
+
+    expect(partsOf(state)).toMatchObject([{ toolCallId: 'toolu_read', imagePaths: ['C:/s/a.png'] }])
+  })
+
+  it('puts the image paths of a stored tool call on its part', () => {
+    const state = paneChatStateFromItems([
+      ToolCallItem.make({
+        itemId: 'toolu_read',
+        position: 0,
+        running: false,
+        toolName: 'Read',
+        input: { file_path: 'C:/s/a.png' },
+        output: '[image]',
+        isError: false,
+        imagePaths: ['C:/s/a.png']
+      })
+    ])
+
+    expect(partsOf(state)).toMatchObject([{ toolCallId: 'toolu_read', imagePaths: ['C:/s/a.png'] }])
+  })
+})

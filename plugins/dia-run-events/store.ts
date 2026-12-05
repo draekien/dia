@@ -200,6 +200,7 @@ const itemWriteOf = (event: StoredEvent): ItemWrite | null => {
           input: event.input,
           output: event.output,
           isError: event.isError,
+          ...(event.imagePaths !== undefined ? { imagePaths: event.imagePaths } : {}),
           ...parentOf(event)
         },
         keepExisting: false

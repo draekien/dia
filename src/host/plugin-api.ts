@@ -91,6 +91,7 @@ export { Uuid } from '../shared/domain/uuid'
 export { tabOf, userProjects } from '../shared/domain/workspace'
 export * as PaneEvents from '../shared/ipc/contract'
 export { PaneAgentEvent } from '../shared/ipc/contract'
+export { isAbsolutePath, isImagePath } from '../shared/local-image'
 export * from '../shared/plugin/api'
 export * from '../shared/plugin/list-slot'
 export {

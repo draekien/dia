@@ -31,13 +31,14 @@ export const ToolCallStarted = Schema.TaggedStruct('ToolCallStarted', {
   toolName: Schema.String,
   parentToolCallId: Schema.optional(Schema.String)
 })
-/** Emitted by a pane's agent session once a tool invocation has finished, including the input it was called with, the `output` it produced (flattened to text; empty when the turn ended before a result arrived), and `isError` flagging a failed/denied result. `sourceId` is the id of the provider transcript message that carried the result; absent for a call completed without a result. `parentToolCallId` as on {@link ToolCallStarted}. */
+/** Emitted by a pane's agent session once a tool invocation has finished, including the input it was called with, the `output` it produced (flattened to text; empty when the turn ended before a result arrived), and `isError` flagging a failed/denied result. `imagePaths` names the image files the result showed; absent when it showed none. `sourceId` is the id of the provider transcript message that carried the result; absent for a call completed without a result. `parentToolCallId` as on {@link ToolCallStarted}. */
 export const ToolCallCompleted = Schema.TaggedStruct('ToolCallCompleted', {
   toolCallId: Schema.String,
   toolName: Schema.String,
   input: JsonRecord,
   output: Schema.String,
   isError: Schema.Boolean,
+  imagePaths: Schema.optional(Schema.Array(Schema.String)),
   sourceId: Schema.optional(Schema.String),
   parentToolCallId: Schema.optional(Schema.String)
 })

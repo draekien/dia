@@ -7,9 +7,10 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { Effect, Option, Scope } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setPluginRegistry } from '../../src/renderer/src/lib/slots'
+import markdownSetup from '../dia-markdown/renderer'
 import { MessageView } from './pane'
 import { ToolCallViewsSlot } from './slots'
-import { PartView } from './transcript-parts'
+import { PartView, ToolCallRow } from './transcript-parts'
 
 afterEach(cleanup)
 
@@ -141,5 +142,50 @@ describe('MessageView with tool-call views', () => {
     render(<MessageView message={live} />)
 
     expect(screen.getByText('chart view of p1').closest('details')).toBeNull()
+  })
+})
+
+describe('ToolCallRow image thumbnails', () => {
+  const readShot: ToolCallPart = {
+    type: 'tool-call',
+    toolCallId: 'r1',
+    name: 'Read',
+    state: 'done',
+    output: 'image',
+    imagePaths: ['C:/shots/a.png', 'C:/shots/b.png']
+  }
+
+  it('shows a thumbnail of each image under the row, outside its output disclosure', () => {
+    render(<ToolCallRow part={readShot} />)
+
+    const thumbnails = screen.getAllByRole('button', { name: /^Open / })
+    expect(thumbnails.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Open a.png',
+      'Open b.png'
+    ])
+    expect(thumbnails.every((button) => button.closest('details') === null)).toBe(true)
+  })
+
+  it('shows no thumbnail while the call is still running', () => {
+    const { container } = render(<ToolCallRow part={{ ...readShot, state: 'running' }} />)
+
+    expect(container.querySelector('img')).toBeNull()
+  })
+})
+
+describe('MessageView local images', () => {
+  it('draws a relative image path in a reply from the pane directory', async () => {
+    await startPlugins({ chat: declaresViews, markdown: markdownSetup })
+    const reply: PaneMessage = {
+      id: 'a3',
+      role: 'assistant',
+      parts: [{ type: 'text', content: '![chart](out/chart.png)' }]
+    }
+
+    render(<MessageView message={reply} cwd="/repo" />)
+
+    expect(screen.getByRole('img', { name: 'chart' }).getAttribute('src')).toBe(
+      `dia-image://file/?path=${encodeURIComponent('/repo/out/chart.png')}`
+    )
   })
 })

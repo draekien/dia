@@ -138,6 +138,7 @@ export {
 export { statusRank } from '@shared/domain/run-summary'
 export { userProjects } from '@shared/domain/workspace'
 export { formatResetTime } from '@shared/format-reset-time'
+export { isImagePath, resolveLocalPath } from '@shared/local-image'
 export { AboutDialog } from './components/about-dialog'
 /**
  * Kernel UI, state, hooks and helpers a renderer plugin renders from, so that a plugin file imports
@@ -151,6 +152,7 @@ export * from './components/entity'
 export * from './components/figure'
 export { InstallNotice, installProblem } from './components/install-notice'
 export * from './components/list'
+export { LocalImage, type LocalImageProps } from './components/local-image'
 export * from './components/meter'
 export {
   OPEN_COMMAND_PALETTE_EVENT,

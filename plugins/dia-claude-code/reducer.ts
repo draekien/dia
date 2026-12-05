@@ -29,6 +29,7 @@ import {
 import type { ConversationMessage } from '@shared/domain/pane'
 import type { SlashCommandInfo } from '@shared/domain/slash-command'
 import { Option, Predicate } from 'effect'
+import { toolResultImagePaths } from './tool-result-images'
 
 /**
  * Converts an Agent SDK `SlashCommand` (from `supportedCommands()` or a
@@ -260,6 +261,7 @@ interface ToolCallResult {
   readonly output: string
   readonly isError: boolean
   readonly sourceId: string | undefined
+  readonly imagePaths?: ReadonlyArray<string>
 }
 
 interface PendingToolCall {
@@ -323,6 +325,9 @@ export const makeSessionEventReducer = (
       output: result?.output ?? '',
       isError: result?.isError ?? false,
       ...(result?.sourceId !== undefined ? { sourceId: result.sourceId } : {}),
+      ...(result?.imagePaths !== undefined && result.imagePaths.length > 0
+        ? { imagePaths: result.imagePaths }
+        : {}),
       ...parented(pending.parentToolCallId)
     })
   }
@@ -661,7 +666,10 @@ export const makeSessionEventReducer = (
         const completion = completeToolCall(block.tool_use_id, {
           output: flattenToolResultContent(block.content),
           isError,
-          sourceId: message.uuid
+          sourceId: message.uuid,
+          ...(pending !== undefined
+            ? { imagePaths: toolResultImagePaths(pending.name, pending.input, block.content) }
+            : {})
         })
         if (completion) completed.push(completion)
       }

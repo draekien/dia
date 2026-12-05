@@ -5,7 +5,9 @@ import {
   type ToolCallPart,
   TooltipProvider
 } from '@dia/renderer-plugin'
+import { MarkdownKey, type MarkdownProps } from '@dia-plugin/dia-markdown/markdown'
 import { RegistryContext } from '@effect/atom-react'
+import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { appRegistry } from '../../src/renderer/src/lib/workspace-atoms'
@@ -14,11 +16,25 @@ import { SubagentCard } from './subagent-card'
 import { subagentOf } from './subagents'
 import { SubagentsPanel } from './subagents-panel'
 
-const chat = vi.hoisted(() => ({ state: undefined as PaneChatState | undefined }))
+const chat = vi.hoisted(() => ({
+  state: undefined as PaneChatState | undefined,
+  workspace: undefined as Workspace | undefined
+}))
 
 vi.mock('./use-pane-chat', () => ({
   usePaneChat: () => chat.state
 }))
+
+vi.mock('@dia/renderer-plugin', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
+  const { Markdown } = await import('../dia-markdown/markdown-view')
+  const ProvidedMarkdown = (props: MarkdownProps) => <Markdown {...props} />
+  return {
+    ...original,
+    useWorkspace: () => chat.workspace,
+    useProvided: (key: unknown) => (key === MarkdownKey ? ProvidedMarkdown : undefined)
+  }
+})
 
 afterEach(cleanup)
 
@@ -66,9 +82,39 @@ function ShowById({
   )
 }
 
-const showPanel = (state: PaneChatState, showById?: string) => {
+const workspaceWith = (paneId: string, cwd: string): Workspace => ({
+  projects: [
+    {
+      project: {
+        projectId: ProjectId.make('00000000-0000-4000-8000-000000000001'),
+        directory: '/repo',
+        directoryKey: '/repo',
+        displayName: 'repo',
+        isGitRepo: true
+      },
+      tabs: [
+        {
+          name: AgentName.make('old-heron'),
+          config: {
+            paneId,
+            cwd,
+            model: 'm',
+            backend: 'dia-claude-code',
+            thinkingLevel: 'adaptive',
+            permissionMode: 'default'
+          },
+          archived: false
+        }
+      ]
+    }
+  ],
+  visibleTab: paneId
+})
+
+const showPanel = (state: PaneChatState, showById?: string, cwd?: string) => {
   chat.state = state
   const paneId = `pane-${nextPane++}`
+  chat.workspace = cwd === undefined ? undefined : workspaceWith(paneId, cwd)
   const parts = state.messages.flatMap((message) => message.parts)
   render(
     <RegistryContext.Provider value={appRegistry}>
@@ -170,5 +216,19 @@ describe('SubagentsPanel', () => {
     fireEvent.keyDown(link, { key: ' ' })
 
     expect(row.hasAttribute('data-peeked')).toBe(false)
+  })
+
+  it('draws a relative image path in a subagent’s result from the pane directory', () => {
+    showPanel(
+      withSubagents(agentCall('a', { output: '![plot](out/plot.png)' })),
+      undefined,
+      '/repo'
+    )
+
+    openCard(/Subagent a/)
+
+    expect(within(panel()).getByRole('img', { name: 'plot' }).getAttribute('src')).toBe(
+      `dia-image://file/?path=${encodeURIComponent('/repo/out/plot.png')}`
+    )
   })
 })

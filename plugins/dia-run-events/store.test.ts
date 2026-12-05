@@ -263,6 +263,30 @@ describe('RunEventStore.append', () => {
     )
   )
 
+  it.effect('reads back the image paths a completed tool call showed', () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        yield* store.append(AGENT_A, [
+          { event: ToolCallStarted.make({ toolCallId: 't1', toolName: 'Read' }) },
+          {
+            event: ToolCallCompleted.make({
+              toolCallId: 't1',
+              toolName: 'Read',
+              input: { file_path: 'C:/s/a.png' },
+              output: '[image]',
+              isError: false,
+              imagePaths: ['C:/s/a.png']
+            })
+          }
+        ])
+
+        const [item] = (yield* store.readHistory(AGENT_A)).items
+
+        assert.deepStrictEqual(item._tag === 'ToolCallItem' && item.imagePaths, ['C:/s/a.png'])
+      })
+    )
+  )
+
   it.effect('leaves a completed tool call done when its start arrives later', () =>
     withStore((store) =>
       Effect.gen(function* () {

@@ -111,6 +111,7 @@ import { SUBAGENTS_PANEL, useShownSubagent } from './hooks/use-shown-subagent'
 import { useToolCallViews } from './hooks/use-tool-call-views'
 import { Markdown } from './markdown'
 import { ModelPicker } from './model-picker'
+import { PaneDirectoryContext } from './pane-directory'
 import { PermissionRequestCard } from './permission-request-card'
 import { PlanReviewCard } from './plan-review-card'
 import { QueuedMessages } from './queued-messages'
@@ -271,7 +272,8 @@ function TokenCount({ count }: { count: number }): React.JSX.Element {
  * its activity on its last section's summary line; `nowMs` (epoch milliseconds) times
  * that section from its first part.
  * Pass a message from a pane's chat state ({@link paneChatAtom}). A user turn's attachments show
- * as read-only chips under its text, with paths relative to `cwd`.
+ * as read-only chips under its text, with paths relative to `cwd`; a relative image path in the
+ * turn's Markdown resolves against `cwd`.
  * A call that started a subagent shows as a card outside any section; pass `subagents` to time
  * running cards and to make them open the Subagents panel.
  */
@@ -345,28 +347,30 @@ export function MessageView({
   }
   const isUser = message.role === 'user'
   return (
-    <div className={rewind !== undefined ? 'group/turn' : undefined}>
-      <Message align={isUser ? 'end' : 'start'}>
-        <MessageContent>
-          {isLiveTurn(message) ? (
-            <TurnBlocksView message={message} live={live} nowMs={nowMs} subagents={subagents} />
-          ) : (
-            message.parts.map((part, index) => {
-              const key = `${message.id}:${index}`
-              return isUser ? (
-                <UserPartView key={key} part={part} />
-              ) : (
-                <PartView key={key} part={part} subagents={subagents} />
-              )
-            })
-          )}
-          {isUser && message.attachments !== undefined && (
-            <SentAttachments attachments={message.attachments} cwd={cwd} />
-          )}
-        </MessageContent>
-      </Message>
-      {rewind !== undefined && <RewindAction {...rewind} />}
-    </div>
+    <PaneDirectoryContext value={cwd}>
+      <div className={rewind !== undefined ? 'group/turn' : undefined}>
+        <Message align={isUser ? 'end' : 'start'}>
+          <MessageContent>
+            {isLiveTurn(message) ? (
+              <TurnBlocksView message={message} live={live} nowMs={nowMs} subagents={subagents} />
+            ) : (
+              message.parts.map((part, index) => {
+                const key = `${message.id}:${index}`
+                return isUser ? (
+                  <UserPartView key={key} part={part} />
+                ) : (
+                  <PartView key={key} part={part} subagents={subagents} />
+                )
+              })
+            )}
+            {isUser && message.attachments !== undefined && (
+              <SentAttachments attachments={message.attachments} cwd={cwd} />
+            )}
+          </MessageContent>
+        </Message>
+        {rewind !== undefined && <RewindAction {...rewind} />}
+      </div>
+    </PaneDirectoryContext>
   )
 }
 
@@ -707,7 +711,9 @@ function PaneChat({
             />
           )}
           {pendingPlanReview !== null && (
-            <PlanReviewCard request={pendingPlanReview} onResolve={respondToPlanReview} />
+            <PaneDirectoryContext value={cwd}>
+              <PlanReviewCard request={pendingPlanReview} onResolve={respondToPlanReview} />
+            </PaneDirectoryContext>
           )}
           <InstallNotice status={adapterStatus} />
           <form
