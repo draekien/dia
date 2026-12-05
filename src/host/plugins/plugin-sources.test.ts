@@ -18,6 +18,9 @@ const memorySettings = (initial: Record<string, string> = {}) => {
     setTranscriptWidth: () => Effect.void,
     getUsageLimitResume: () => Effect.succeed(Option.none()),
     setUsageLimitResume: () => Effect.void,
+    getProjectsFolder: () => Effect.succeed(Option.none()),
+    setProjectsFolder: () => Effect.void,
+    clearProjectsFolder: () => Effect.void,
     getPluginOverrides: () => Effect.sync(() => overrides),
     setPluginOverride: (name, path) =>
       Effect.sync(() => {

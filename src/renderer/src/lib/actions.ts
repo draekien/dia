@@ -170,17 +170,27 @@ export const closePage = (key: PageKey): void => {
 }
 
 /**
- * Opens the directory picker and registers the chosen directory as a project. Resolves
- * `undefined` when the user cancels the picker, `null` once the project is registered, or the
- * {@link RegisterProjectRefusal} when the Host refused the directory.
+ * Opens the directory picker in the projects folder, when one is set, and registers the chosen
+ * directory as a project. Resolves `undefined` when the user cancels the picker, `null` once the
+ * project is registered, or the {@link RegisterProjectRefusal} when the Host refused the directory.
  */
 export const registerProject = (): Promise<RegisterProjectRefusal | null | undefined> =>
-  window.dia.pickDirectory().then((directory) => {
-    if (directory === null) return undefined
-    log('Registering a project', { directory })
-    // @effect-diagnostics-next-line cryptoRandomUUID:off -- a React action outside any Effect; the id only has to be unique.
-    return window.dia.registerProject(ProjectId.make(crypto.randomUUID()), directory)
-  })
+  window.dia
+    .getProjectsFolder()
+    .catch((cause: unknown) => {
+      log('Could not read the projects folder', { cause })
+      return null
+    })
+    .then((projectsFolder) => {
+      log('Opening the Add project picker', { projectsFolder })
+      return window.dia.pickDirectory(projectsFolder)
+    })
+    .then((directory) => {
+      if (directory === null) return undefined
+      log('Registering a project', { directory })
+      // @effect-diagnostics-next-line cryptoRandomUUID:off -- a React action outside any Effect; the id only has to be unique.
+      return window.dia.registerProject(ProjectId.make(crypto.randomUUID()), directory)
+    })
 
 /** The sentence to show the user for each way the Host refuses a directory in {@link registerProject}. */
 export const REGISTER_PROJECT_REFUSAL_TEXT: Record<RegisterProjectRefusal['_tag'], string> = {

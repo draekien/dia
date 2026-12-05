@@ -14,6 +14,7 @@ const Settings = Schema.Struct({
   sendMode: Schema.optional(SendMode),
   transcriptWidth: Schema.optional(TranscriptWidth),
   usageLimitResume: Schema.optional(UsageLimitResume),
+  projectsFolder: Schema.optional(Schema.String),
   pluginOverrides: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   adapters: Schema.optional(Schema.Record(Schema.String, LegacyModelPreferences))
 })
@@ -62,7 +63,8 @@ const encodeSettings = Schema.encodeSync(Schema.fromJsonString(Settings, { space
 /**
  * Effect Context.Service for the app's persisted settings store.
  * Depend on this to read or update the user's colour-theme choice, default send mode, transcript
- * width, what dia does when a usage limit resets, per-plugin source overrides (plugin name to source directory) and per-adapter model
+ * width, what dia does when a usage limit resets, the folder the Add project picker opens in
+ * (`None` when unset), per-plugin source overrides (plugin name to source directory) and per-adapter model
  * preferences (adapter plugin name to {@link ModelPreferences}; empty when never set). Provide it via
  * {@link makeSettingsStoreLive}.
  */
@@ -77,6 +79,9 @@ export class SettingsStore extends Context.Service<
     readonly setTranscriptWidth: (width: TranscriptWidth) => Effect.Effect<void>
     readonly getUsageLimitResume: () => Effect.Effect<Option.Option<UsageLimitResume>>
     readonly setUsageLimitResume: (mode: UsageLimitResume) => Effect.Effect<void>
+    readonly getProjectsFolder: () => Effect.Effect<Option.Option<string>>
+    readonly setProjectsFolder: (folder: string) => Effect.Effect<void>
+    readonly clearProjectsFolder: () => Effect.Effect<void>
     readonly getPluginOverrides: () => Effect.Effect<Readonly<Record<string, string>>>
     readonly setPluginOverride: (name: string, path: string) => Effect.Effect<void>
     readonly clearPluginOverride: (name: string) => Effect.Effect<void>
@@ -160,6 +165,23 @@ export const makeSettingsStoreLive = (userDataPath: string) =>
       const setUsageLimitResume = (usageLimitResume: UsageLimitResume) =>
         update((settings) => ({ ...settings, usageLimitResume }))
 
+      const getProjectsFolder = () =>
+        read().pipe(
+          Effect.map((settings) =>
+            Option.filter(Option.fromNullishOr(settings.projectsFolder), (folder) => folder !== '')
+          )
+        )
+
+      const setProjectsFolder = (projectsFolder: string) =>
+        update((settings) => ({ ...settings, projectsFolder })).pipe(
+          Effect.tap(Effect.logInfo('Stored the projects folder', { folder: projectsFolder }))
+        )
+
+      const clearProjectsFolder = () =>
+        update(({ projectsFolder: _removed, ...settings }) => settings).pipe(
+          Effect.tap(Effect.logInfo('Cleared the projects folder'))
+        )
+
       const getPluginOverrides = () =>
         read().pipe(Effect.map((settings) => settings.pluginOverrides ?? {}))
 
@@ -210,6 +232,9 @@ export const makeSettingsStoreLive = (userDataPath: string) =>
         setTranscriptWidth,
         getUsageLimitResume,
         setUsageLimitResume,
+        getProjectsFolder,
+        setProjectsFolder,
+        clearProjectsFolder,
         getPluginOverrides,
         setPluginOverride,
         clearPluginOverride,

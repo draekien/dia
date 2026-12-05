@@ -44,7 +44,7 @@ import {
  * {@link CLOSE_PROTOCOL_MISMATCH} unless the client offers exactly this version. Bump it whenever
  * {@link DiaRpcs} changes shape; while dia is in development, increment the patch version.
  */
-export const PROTOCOL_VERSION = '0.0.39'
+export const PROTOCOL_VERSION = '0.0.40'
 
 /** Prefix of the WebSocket subprotocol that carries the Host's token: `dia.token.<hex>`. */
 export const TOKEN_SUBPROTOCOL_PREFIX = 'dia.token.'
@@ -154,6 +154,9 @@ export const DiaRpcs = RpcGroup.make(
   Rpc.make('SetTheme', { payload: { theme: ThemePreference } }),
   Rpc.make('GetSendMode', { success: SendMode }),
   Rpc.make('SetSendMode', { payload: { mode: SendMode } }),
+  Rpc.make('GetProjectsFolder', { success: Schema.NullOr(Schema.String) }),
+  Rpc.make('SetProjectsFolder', { payload: { folder: Schema.NonEmptyString } }),
+  Rpc.make('ClearProjectsFolder'),
   Rpc.make('ListPlugins', { success: Schema.Array(PluginInfo) }),
   Rpc.make('LoadPlugin', { payload: { name: PluginName }, success: PluginInfo }),
   Rpc.make('UnloadPlugin', { payload: { name: PluginName }, success: PluginInfo }),

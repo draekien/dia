@@ -29,7 +29,10 @@ const settings = Layer.succeed(SettingsStore)({
   getTranscriptWidth: () => Effect.succeed(Option.none()),
   setTranscriptWidth: () => Effect.void,
   getUsageLimitResume: () => Effect.succeed(Option.none()),
-  setUsageLimitResume: () => Effect.void
+  setUsageLimitResume: () => Effect.void,
+  getProjectsFolder: () => Effect.succeed(Option.none()),
+  setProjectsFolder: () => Effect.void,
+  clearProjectsFolder: () => Effect.void
 })
 
 const platform = Layer.merge(NodeFileSystem.layer, NodePath.layer)

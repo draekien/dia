@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
+import { RegistryProvider } from '@effect/atom-react'
 import type { ProjectEntry, Workspace } from '@shared/domain/project'
 import { AgentName, ProjectId } from '@shared/domain/project'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProjectsSettings as Page } from './projects-settings'
@@ -31,11 +32,13 @@ function ProjectsSettings({ initialSection }: { readonly initialSection?: string
     initialSection === undefined ? undefined : { id: initialSection, label: initialSection }
   )
   return (
-    <Page
-      requestedSection={section?.id}
-      lastSection={initialSection === undefined ? section?.id : undefined}
-      onSectionShown={setSection}
-    />
+    <RegistryProvider>
+      <Page
+        requestedSection={section?.id}
+        lastSection={initialSection === undefined ? section?.id : undefined}
+        onSectionShown={setSection}
+      />
+    </RegistryProvider>
   )
 }
 
@@ -74,6 +77,19 @@ const entry = (n: number, displayName: string, withThread: boolean): ProjectEntr
     : []
 })
 
+const stubDia = (stored: string | null, picked: string | null = null) => {
+  const dia = {
+    getProjectsFolder: vi.fn(async () => stored),
+    setProjectsFolder: vi.fn(async (_folder: string) => {}),
+    clearProjectsFolder: vi.fn(async () => {}),
+    pickDirectory: vi.fn(async (_startIn?: string | null) => picked)
+  }
+  Object.assign(window, { dia })
+  return dia
+}
+
+const folderSection = () => screen.getByRole('region', { name: 'Projects folder' })
+
 beforeEach(() => {
   vi.stubGlobal(
     'ResizeObserver',
@@ -85,6 +101,7 @@ beforeEach(() => {
   )
   state.revealProject = vi.fn()
   state.sections = [projectNameSection]
+  stubDia(null)
   state.workspace = {
     projects: [entry(1, 'dia', true), entry(2, 'skills', false)],
     visibleTab: null
@@ -138,6 +155,7 @@ describe('ProjectsSettings', () => {
     state.workspace = { projects: [], visibleTab: null }
     Object.assign(window, {
       dia: {
+        getProjectsFolder: async () => null,
         pickDirectory: vi.fn(async () => 'F:/Dev/dia'),
         registerProject: vi.fn(async () => ({ _tag: 'ProjectAlreadyRegisteredError' }))
       }
@@ -176,5 +194,79 @@ describe('ProjectsSettings', () => {
 
     expect(screen.getByText('F:/Dev/skills')).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+  })
+})
+
+describe('ProjectsSettings projects folder', () => {
+  it('shows Not set when no projects folder is stored', async () => {
+    render(<ProjectsSettings />)
+
+    expect(await within(folderSection()).findByText('Not set')).toBeTruthy()
+  })
+
+  it('disables Clear when no projects folder is stored', async () => {
+    render(<ProjectsSettings />)
+    await within(folderSection()).findByText('Not set')
+
+    const clear = within(folderSection()).getByRole<HTMLButtonElement>('button', { name: 'Clear' })
+    expect(clear.disabled).toBe(true)
+  })
+
+  it('shows the stored projects folder', async () => {
+    stubDia('F:/Dev')
+
+    render(<ProjectsSettings />)
+
+    expect(await within(folderSection()).findByText('F:/Dev')).toBeTruthy()
+  })
+
+  it('shows the projects folder in the empty state too', async () => {
+    stubDia('F:/Dev')
+    state.workspace = { projects: [], visibleTab: null }
+
+    render(<ProjectsSettings />)
+
+    expect(await within(folderSection()).findByText('F:/Dev')).toBeTruthy()
+  })
+
+  it('stores and shows the folder chosen with Choose…', async () => {
+    const dia = stubDia(null, 'F:/Dev')
+    render(<ProjectsSettings />)
+
+    fireEvent.click(within(folderSection()).getByRole('button', { name: 'Choose…' }))
+
+    expect(await within(folderSection()).findByText('F:/Dev')).toBeTruthy()
+    expect(dia.setProjectsFolder.mock.calls).toEqual([['F:/Dev']])
+  })
+
+  it('opens the Choose… picker in the stored projects folder', async () => {
+    const dia = stubDia('F:/Dev')
+    render(<ProjectsSettings />)
+    await within(folderSection()).findByText('F:/Dev')
+
+    fireEvent.click(within(folderSection()).getByRole('button', { name: 'Choose…' }))
+
+    expect(dia.pickDirectory.mock.calls).toEqual([['F:/Dev']])
+  })
+
+  it('stores nothing when the Choose… picker is cancelled', async () => {
+    const dia = stubDia(null, null)
+    render(<ProjectsSettings />)
+
+    fireEvent.click(within(folderSection()).getByRole('button', { name: 'Choose…' }))
+    await vi.waitFor(() => expect(dia.pickDirectory).toHaveBeenCalled())
+
+    expect(dia.setProjectsFolder).not.toHaveBeenCalled()
+  })
+
+  it('clears the stored projects folder and shows Not set', async () => {
+    const dia = stubDia('F:/Dev')
+    render(<ProjectsSettings />)
+    await within(folderSection()).findByText('F:/Dev')
+
+    fireEvent.click(within(folderSection()).getByRole('button', { name: 'Clear' }))
+
+    expect(await within(folderSection()).findByText('Not set')).toBeTruthy()
+    expect(dia.clearProjectsFolder).toHaveBeenCalledTimes(1)
   })
 })

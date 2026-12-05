@@ -259,6 +259,60 @@ describe('SettingsStore plugin overrides', () => {
   )
 })
 
+describe('SettingsStore projects folder', () => {
+  const withStore = <A>(
+    setup: ReturnType<typeof makeTestSetup>,
+    use: (store: SettingsStore['Service']) => Effect.Effect<A>
+  ) =>
+    Effect.gen(function* () {
+      return yield* use(yield* SettingsStore)
+    }).pipe(Effect.provide(setup.testLayer), Effect.provide(setup.loggerLayer))
+
+  it.effect('returns None when no projects folder was stored', () =>
+    Effect.gen(function* () {
+      const folder = yield* withStore(makeTestSetup(undefined), (store) =>
+        store.getProjectsFolder()
+      )
+
+      assert.deepStrictEqual(folder, Option.none())
+    })
+  )
+
+  it.effect('returns the stored projects folder from a store opened on the same file', () =>
+    Effect.gen(function* () {
+      const first = makeTestSetup(JSON.stringify({ theme: 'dark' }))
+      yield* withStore(first, (store) => store.setProjectsFolder('F:/Dev'))
+
+      const folder = yield* withStore(makeTestSetup(first.stored()), (store) =>
+        store.getProjectsFolder()
+      )
+
+      assert.deepStrictEqual(folder, Option.some('F:/Dev'))
+    })
+  )
+
+  it.effect('removes the projects folder key and keeps the other settings', () =>
+    Effect.gen(function* () {
+      const setup = makeTestSetup(JSON.stringify({ theme: 'dark', projectsFolder: 'F:/Dev' }))
+
+      yield* withStore(setup, (store) => store.clearProjectsFolder())
+
+      assert.deepStrictEqual(JSON.parse(setup.stored() ?? '{}'), { theme: 'dark' })
+    })
+  )
+
+  it.effect('reads an empty stored projects folder as None and keeps the other settings', () =>
+    Effect.gen(function* () {
+      const result = yield* withStore(
+        makeTestSetup(JSON.stringify({ theme: 'dark', projectsFolder: '' })),
+        (store) => Effect.all([store.getProjectsFolder(), store.getTheme()])
+      )
+
+      assert.deepStrictEqual(result, [Option.none(), Option.some('dark' as const)])
+    })
+  )
+})
+
 describe('SettingsStore plugin renames', () => {
   const build = (initial: string) => {
     const setup = makeTestSetup(initial)

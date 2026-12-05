@@ -959,14 +959,23 @@ export interface DiaApi {
    * Fold only events from {@link DiaApi.onPaneEvent} with a higher `seq` onto it.
    */
   getPaneChat(paneId: string): Promise<PaneChatSnapshot>
-  /** Opens the native folder picker and resolves the chosen path, or `null` when the user cancels. */
-  pickDirectory(): Promise<string | null>
+  /**
+   * Opens the native folder picker, in `startIn` when it is given and names an existing directory,
+   * and resolves the chosen path, or `null` when the user cancels.
+   */
+  pickDirectory(startIn?: string | null): Promise<string | null>
   /** Opens the native file picker and resolves the chosen path, or `null` when the user cancels. */
   pickFile(): Promise<string | null>
   getTheme(): Promise<ThemePreference>
   setTheme(theme: ThemePreference): Promise<void>
   getSendMode(): Promise<SendMode>
   setSendMode(mode: SendMode): Promise<void>
+  /** Resolves the folder the Add project picker opens in, or `null` when none is set. */
+  getProjectsFolder(): Promise<string | null>
+  /** Stores the folder the Add project picker opens in. */
+  setProjectsFolder(folder: string): Promise<void>
+  /** Removes the stored projects folder, so the Add project picker opens where the operating system chooses. */
+  clearProjectsFolder(): Promise<void>
   /** What dia does when a usage limit resets: `automatic` sends `continue` itself, `manual` waits for the user. */
   getUsageLimitResume(): Promise<UsageLimitResume>
   /** Stores what dia does when a usage limit resets and applies it to every parked agent. */
