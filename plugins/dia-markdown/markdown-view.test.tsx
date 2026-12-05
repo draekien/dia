@@ -72,6 +72,12 @@ describe('Markdown', () => {
     expect(container.querySelector('[data-line]')).toBeNull()
   })
 
+  it('keeps the text of elements nested in a code element from raw HTML', () => {
+    const { container } = render(<Markdown content={'<pre><code>let <b>x</b> = 1</code></pre>'} />)
+
+    expect(container.querySelector('pre code')?.textContent).toBe('let x = 1')
+  })
+
   it('shows markup inside a code fence as text instead of rendering it', () => {
     const { container } = render(
       <Markdown content={'```html\n<img src=x onerror=alert(1)>\n```'} />

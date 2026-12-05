@@ -299,7 +299,7 @@
    exist: (1) typeset maps inline code and `pre` onto `--color-muted`, which in
    this project resolves to `--surface` -- the same color as the message bubble
    -- so both need a distinct tint to stay legible; (2) typeset has no concept
-   of the TanStack Highlight line-number gutter this pane renders. */
+   of the dia-highlight line-number gutter this pane renders. */
 .typeset :not(pre) > code {
   background-color: color-mix(in oklch, var(--ink) 9%, transparent);
 }

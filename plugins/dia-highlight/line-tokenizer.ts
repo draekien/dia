@@ -35,18 +35,31 @@ export const EMPTY_TOKENIZED: Tokenized = { covered: '', language: undefined, li
 
 const plainLine = (text: string): Line => (text === '' ? [] : [{ content: text, style: {} }])
 
+const withoutTail = (held: Tokenized): Tokenized => ({
+  ...held,
+  covered: held.covered.slice(0, held.covered.lastIndexOf('\n') + 1),
+  tail: []
+})
+
+const reusablePart = (held: Tokenized, code: string): Tokenized => {
+  if (code.startsWith(held.covered)) return held
+  const finished = withoutTail(held)
+  return code.startsWith(finished.covered) ? finished : EMPTY_TOKENIZED
+}
+
 /**
  * The lines to draw for `code` in `language`, given the latest result `held` of a
- * {@link LineTokenizer}: its tokenized lines while `code` extends what it covered in the same
- * language, followed by the rest of `code` as plain text. The last line of the result is the
- * unfinished one; finished lines keep their identity between calls.
+ * {@link LineTokenizer}: its tokenized lines while `code` keeps the lines it finished in the same
+ * language (and its last line too while `code` extends it), followed by the rest of `code` as plain
+ * text. The last line of the result is the unfinished one; finished lines keep their identity
+ * between calls.
  */
 export const linesToDraw = (
   held: Tokenized,
   code: string,
   language: string | undefined
 ): ReadonlyArray<Line> => {
-  const base = held.language === language && code.startsWith(held.covered) ? held : EMPTY_TOKENIZED
+  const base = held.language === language ? reusablePart(held, code) : EMPTY_TOKENIZED
   const [first = '', ...rest] = code.slice(base.covered.length).split('\n')
   const tail = first === '' ? base.tail : [...base.tail, ...plainLine(first)]
   return [...base.lines, tail, ...rest.map(plainLine)]
@@ -90,8 +103,8 @@ export class LineTokenizer {
   /**
    * Makes the tokenizer cover exactly `code` in `language` and returns what it then holds. Command
    * and query in one call by design: the result reflects exactly this call's code. Calls run one at a
-   * time in call order. When `code` extends the covered code in the same language, only the new text
-   * is tokenized; otherwise the tokenizer starts again. It never fails: code it cannot tokenize comes
+   * time in call order. When `code` keeps the covered code's finished lines in the same language,
+   * only its last line and any new lines are tokenized; otherwise the tokenizer starts again. It never fails: code it cannot tokenize comes
    * back with nothing covered, for the caller to draw plain.
    */
   sync(code: string, language: string | undefined): Effect.Effect<Tokenized> {
@@ -105,18 +118,22 @@ export class LineTokenizer {
   ) {
     const resolved = yield* this.#highlighter.ensureLanguage(language)
     const current = this.#stream
+    const finished = withoutTail(this.#held)
     const continues =
-      current !== undefined && resolved === this.#language && code.startsWith(this.#held.covered)
-    if (continues && code.length === this.#held.covered.length) {
+      current !== undefined && resolved === this.#language && code.startsWith(finished.covered)
+    if (continues && code === this.#held.covered) {
       if (this.#held.language !== language) this.#held = { ...this.#held, language }
       return this.#held
     }
     if (!continues && this.#held.covered !== '')
       yield* Effect.logDebug('Restarted a code tokenizer', { language: resolved })
     const stream = continues ? current : this.#restart(resolved)
-    const before: Tokenized = continues ? this.#held : EMPTY_TOKENIZED
+    const before: Tokenized = continues ? finished : EMPTY_TOKENIZED
     return yield* Effect.tryPromise({
-      try: () => stream.enqueue(code.slice(before.covered.length)),
+      try: () => {
+        stream.lastUnstableCodeChunk = ''
+        return stream.enqueue(code.slice(before.covered.length))
+      },
       catch: (cause) => new TokenizeFailed({ cause })
     }).pipe(
       Effect.map((result) => {

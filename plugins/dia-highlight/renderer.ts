@@ -12,8 +12,8 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
         Effect.andThen(Effect.logDebug('Shiki disposed'))
       )
     ).pipe(
-      Effect.catchCause((cause) =>
-        Effect.logError('Shiki failed to load', cause).pipe(Effect.as(undefined))
+      Effect.catch((error) =>
+        Effect.logError('Shiki failed to load', error.cause).pipe(Effect.as(undefined))
       )
     )
     if (highlighter === undefined) return

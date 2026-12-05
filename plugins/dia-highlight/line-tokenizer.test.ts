@@ -77,6 +77,29 @@ describe('LineTokenizer', () => {
     })
   )
 
+  it.effect(
+    'tokenizes only the last line when it changes without extending, as when a marker is removed',
+    () =>
+      Effect.gen(function* () {
+        const highlighter = yield* createShikiHighlighter
+        const tokenizer = new LineTokenizer(highlighter)
+        const first = yield* tokenizer.sync('const finished = 1\nlet b = 2 // [!code', 'ts')
+        const codeToTokens = vi.spyOn(highlighter.core, 'codeToTokens')
+
+        const second = yield* tokenizer.sync('const finished = 1\nlet b = 2', 'ts')
+
+        assert.deepStrictEqual(
+          codeToTokens.mock.calls.map(([text]) => text),
+          ['let b = 2']
+        )
+        assert.strictEqual(second.lines[0], first.lines[0])
+        assert.deepStrictEqual(
+          tokenizedLines(second),
+          tokenizedLines(yield* tokenizeAtOnce('const finished = 1\nlet b = 2', 'ts'))
+        )
+      })
+  )
+
   it.effect('returns the same object for a finished line in every later result', () =>
     Effect.gen(function* () {
       const tokenizer = new LineTokenizer(yield* createShikiHighlighter)

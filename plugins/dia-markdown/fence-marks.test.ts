@@ -47,22 +47,31 @@ describe('fenceMarks', () => {
     expect(fenceMarks('x // [!code\ny', undefined).code).toBe('x // [!code\ny')
   })
 
-  it('returns visible code that only grows while a marker line streams in one character at a time', () => {
+  it.each([
+    ['a C comment', 'int a;\n/* note */'],
+    ['a trailing slash', 'cp a dest/'],
+    ['an empty comment', 'x = 1 #'],
+    ['an HTML tag start', '<div>\n<']
+  ])('keeps the last line of a fence that ends in %s', (_, code) => {
+    expect(fenceMarks(code, undefined).code).toBe(code)
+  })
+
+  it('changes only the last line while a marker line streams in one character at a time', () => {
     const fence = 'const a = 1\nconst b = 2 // [!code ++]\nconst c = 3'
     const visible = Array.from(
       { length: fence.length + 1 },
       (_, end) => fenceMarks(fence.slice(0, end), undefined).code
     )
 
-    const shrinks = visible.filter(
-      (code, index) => index > 0 && !code.startsWith(visible[index - 1] ?? '')
+    const finishedLines = (code: string) => code.slice(0, code.lastIndexOf('\n') + 1)
+    const rewritten = visible.filter(
+      (code, index) => index > 0 && !code.startsWith(finishedLines(visible[index - 1] ?? ''))
     )
-    expect(shrinks).toEqual([])
+    expect(rewritten).toEqual([])
     expect(visible.at(-1)).toBe('const a = 1\nconst b = 2\nconst c = 3')
   })
 
-  it('shows the start of a comment again once it can no longer become a marker', () => {
-    expect(fenceMarks('x // [!cod', undefined).code).toBe('x')
-    expect(fenceMarks('x // [!cods', undefined).code).toBe('x // [!cods')
+  it('marks only the fence lines that exist when the range in braces runs past the last line', () => {
+    expect(markEntries('a\nb', '{2-999999999}')).toEqual([[2, 'highlighted']])
   })
 })

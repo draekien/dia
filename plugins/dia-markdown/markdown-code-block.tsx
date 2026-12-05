@@ -12,7 +12,13 @@ const codeChild = (pre: HastElement | undefined): HastElement | undefined =>
   )
 
 const textOf = (element: HastElement): string =>
-  element.children.map((child) => (child.type === 'text' ? child.value : '')).join('')
+  element.children
+    .map((child) => {
+      if (child.type === 'text') return child.value
+      if (child.type === 'element') return textOf(child)
+      return ''
+    })
+    .join('')
 
 const languageOf = (code: HastElement): string | undefined => {
   const classNames = code.properties.className
