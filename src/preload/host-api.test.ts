@@ -811,4 +811,63 @@ describe('pickDirectory', () => {
 
     expect(await api.pickDirectory()).toBeNull()
   })
+
+  it('opens the picker in the start folder it is given', async () => {
+    const { api, pickDirectory } = apiPicking(null)
+
+    await api.pickDirectory('F:/Dev')
+
+    expect(pickDirectory).toHaveBeenCalledWith('F:/Dev')
+  })
+
+  it('opens the picker with no start folder when none is given', async () => {
+    const { api, pickDirectory } = apiPicking(null)
+
+    await api.pickDirectory()
+
+    expect(pickDirectory).toHaveBeenCalledWith(null)
+  })
+})
+
+describe('projects folder', () => {
+  const apiStoring = (stored: string | null) => {
+    const calls: Array<string> = []
+    let folder = stored
+    const client = {
+      GetProjectsFolder: () => Effect.sync(() => folder),
+      SetProjectsFolder: (payload: { readonly folder: string }) =>
+        Effect.sync(() => {
+          calls.push(`set:${payload.folder}`)
+          folder = payload.folder
+        }),
+      ClearProjectsFolder: () =>
+        Effect.sync(() => {
+          calls.push('clear')
+          folder = null
+        })
+    } as unknown as DiaRpcClient
+    return { api: makeApi(client).api, calls }
+  }
+
+  it('resolves the projects folder the Host reports', async () => {
+    const { api } = apiStoring('F:/Dev')
+
+    expect(await api.getProjectsFolder()).toBe('F:/Dev')
+  })
+
+  it('sends the chosen folder to the Host', async () => {
+    const { api, calls } = apiStoring(null)
+
+    await api.setProjectsFolder('F:/Dev')
+
+    expect(calls).toEqual(['set:F:/Dev'])
+  })
+
+  it('asks the Host to clear the projects folder', async () => {
+    const { api, calls } = apiStoring('F:/Dev')
+
+    await api.clearProjectsFolder()
+
+    expect(calls).toEqual(['clear'])
+  })
 })

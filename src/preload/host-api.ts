@@ -548,11 +548,14 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
             )
           )
       ),
-    pickDirectory: () => deps.pickDirectory(null),
+    pickDirectory: (startIn) => deps.pickDirectory(startIn ?? null),
     getTheme: () => query((client) => client.GetTheme()),
     setTheme: (theme) => query((client) => client.SetTheme({ theme })),
     getSendMode: () => query((client) => client.GetSendMode()),
     setSendMode: (mode) => query((client) => client.SetSendMode({ mode })),
+    getProjectsFolder: () => query((client) => client.GetProjectsFolder()),
+    setProjectsFolder: (folder) => query((client) => client.SetProjectsFolder({ folder })),
+    clearProjectsFolder: () => query((client) => client.ClearProjectsFolder()),
     getUsageLimitResume: () => runQuery('GetUsageLimitResume'),
     setUsageLimitResume: (mode) => runQuery<void>('SetUsageLimitResume', { mode }),
     onHistoryReloadRequested: (listener) => {
