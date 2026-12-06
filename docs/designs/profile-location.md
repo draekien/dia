@@ -21,8 +21,8 @@ Scope: module (`src/main/profile.ts`), plus one field on `HostInit`, one Host st
 ```ts
 // src/main/profile.ts
 
-/** Where one build of dia keeps its data: `userData`, and the folder an earlier version used for this build (`legacy`), or null. */
-export const Profile = Schema.Struct({ userData: Schema.String, legacy: Schema.NullOr(Schema.String) })
+/** Where one build of dia keeps its data: `userData`, the folder an earlier version used for this build (`legacy`) or null, and the lock directory `<appData>/dia/.profile.lock` every build under `<appData>/dia` holds while settling (`lock`), or null for stable and `--user-data-dir`. */
+export const Profile = Schema.Struct({ userData: Schema.String, legacy: Schema.NullOr(Schema.String), lock: Schema.NullOr(Schema.String) })
 export type Profile = typeof Profile.Type
 
 /** The profile is at `userData`; `move` is the move the Host records once, or null when this build has no earlier folder. */
@@ -56,16 +56,16 @@ export const profileOf = (build: {
 /**
  * Puts the profile in place and returns what it decided. Synchronous and never throws, so it can
  * run at module top level before `app.setPath('userData', …)`.
- * Unless `profile.legacy` is null and `userData` came from `--user-data-dir`, the whole procedure
- * holds the lock directory `%APPDATA%/dia/.profile.lock` (outside every profile), created with
- * `mkdirSync`. EEXIST means another launch holds it: wait in 100 ms steps up to 10 s; a lock
+ * When `profile.lock` is null it returns ProfileInPlace with move null and touches nothing.
+ * Otherwise the whole procedure holds the lock directory `profile.lock` (outside every profile),
+ * created with `mkdirSync`. EEXIST means another launch holds it: wait in 100 ms steps up to 10 s; a lock
  * older than 60 s is stale and removed. On timeout nothing is moved: ProfileMoveFailed when
  * legacy exists, otherwise ProfileInPlace. While holding the lock, a build whose legacy is null
  * creates its `userData` recursively, so a worktree build never creates `dia/dev/profiles/<x>`
  * during another launch's swap.
  * First, when `<userData>.profiles-moving` exists and `<userData>/profiles` does not, creates
  * `userData` recursively and renames it to `<userData>/profiles` (a swap that stopped after its
- * rename of legacy). When both exist, it logs a warning naming the aside folder and leaves it.
+ * rename of legacy). When both exist, the aside folder is left alone.
  * Then, with "occupied" meaning userData exists and holds an entry other than `profiles`, and an
  * error from an existence check or a directory listing counting as present/occupied:
  * - legacy null → ProfileInPlace with move null.
@@ -79,10 +79,9 @@ export const profileOf = (build: {
  *     the main checkout started, or an empty folder): swap — (a) rename `<userData>/profiles` to
  *     `<userData>.profiles-moving` (skipped when `profiles` is absent), (b) remove the empty
  *     userData, (c) rename legacy to userData, (d) rename `<userData>.profiles-moving` to
- *     `<userData>/profiles`. A failure at (b) or (c) undoes the earlier steps; a failed undo is
- *     logged as a warning and leaves the aside folder for the next launch's first step. A failure
- *     at (d) is logged as a warning, leaves the aside folder for the next launch's first step, and
- *     the result is still ProfileMoved.
+ *     `<userData>/profiles`. A failure at (b) or (c) undoes the earlier steps; a failed undo leaves
+ *     the aside folder for the next launch's first step. A failure at (d) leaves the aside folder
+ *     for the next launch's first step, and the result is still ProfileMoved.
  *   Success → ProfileMoved. A failure (mkdir, rename, or undone swap) after which legacy is gone
  *   → ProfileInPlace with the move. A failure with legacy still present → ProfileMoveFailed.
  */
@@ -90,6 +89,9 @@ export const settleProfile = (profile: Profile): ProfileSettled
 
 /** The move the Host records for `settled`: null for ProfileMoveFailed, otherwise `settled.move`. */
 export const profileMoveOf = (settled: ProfileSettled): PathsMoved | null
+
+/** Logs `settled`: info for ProfileInPlace and ProfileMoved, a warning for the other two. */
+export const logProfileSettled = (settled: ProfileSettled): Effect.Effect<void>
 ```
 
 `src/main/index.ts`, at module top level, replacing lines 49-52 and before `requestSingleInstanceLock`:
@@ -108,7 +110,7 @@ const profile = settleProfile(profileOf({
 app.setPath('userData', profile.userData)
 ```
 
-In `whenReady`, once `runLog` uses the file logger, main logs `profile` with `Effect.logInfo` (`ProfileInPlace`, `ProfileMoved`) or `Effect.logWarning` (`ProfileMoveFailed`, `ProfileLegacyIgnored`), and sends `profileMove: profileMoveOf(profile)` in `HostInit`. This is the only log in the module that waits for the logger: no Effect runtime with the file logger exists at module top level, and the module does not use `console`.
+In `whenReady`, once `runLog` uses the file logger, main runs `logProfileSettled(profile)`, and sends `profileMove: profileMoveOf(profile)` in `HostInit`. This is the only log in the module that waits for the logger: no Effect runtime with the file logger exists at module top level, and the module does not use `console`.
 
 `src/shared/ipc/host-process.ts`: `HostInit` gains `profileMove: Schema.NullOr(PathsMoved)`, and its JSDoc gains: "`profileMove` is the move of an earlier profile folder that the Host records once; null when this build has no earlier folder or this launch uses it." `HostInit` is not part of `DiaRpcs`, so `PROTOCOL_VERSION` does not change.
 
@@ -124,9 +126,12 @@ Host, `src/host/services/profile-move.ts`:
  * retried.
  */
 export const recordProfileMove: (move: PathsMoved | null) => Effect.Effect<void, never, PathMoves>
+
+/** A layer that runs recordProfileMove for `move` when it is built. */
+export const recordProfileMoveLive: (move: PathsMoved | null) => Layer.Layer<never, never, PathMoves>
 ```
 
-`host-main.ts` builds `Layer.effectDiscard(recordProfileMove(init.profileMove))` provided with the same `pathMoves` layer constant the other layers use (one memoised `PathMoves`, one owner map), and merges it into `state`. It therefore runs while the Host layer is built (`host-main.ts:241`), before `HostPlugins.start()` runs any plugin data migration (`host-main.ts:258`). The order is required: `1_dia_prefix` builds its `from` under the new `userData` (`data-migrations.ts:79-85`), which matches stored paths only after the profile move has rewritten them. `data_migrations.plugin` and `migration_id` are free `TEXT` (`kernel-migrations.ts:106-111`) and `recordMove` checks no format (`path-moves.ts:109-123`). Every subscriber (`host:workspace` at `pane-workspace.ts:281`, `dia-worktrees` at `plugins/dia-worktrees/host.ts:45`, `dia-claude-code` at `plugins/dia-claude-code/host.ts:21`) receives the move on subscribe or on record, whichever is later (`path-moves.ts:36-41`).
+`host-main.ts` builds `recordProfileMoveLive(init.profileMove)` provided with the same `pathMoves` layer constant the other layers use (one memoised `PathMoves`, one owner map), and merges it into `state`. It therefore runs while the Host layer is built (`host-main.ts:241`), before `HostPlugins.start()` runs any plugin data migration (`host-main.ts:258`). The order is required: `1_dia_prefix` builds its `from` under the new `userData` (`data-migrations.ts:79-85`), which matches stored paths only after the profile move has rewritten them. `data_migrations.plugin` and `migration_id` are free `TEXT` (`kernel-migrations.ts:106-111`) and `recordMove` checks no format (`path-moves.ts:109-123`). Every subscriber (`host:workspace` at `pane-workspace.ts:281`, `dia-worktrees` at `plugins/dia-worktrees/host.ts:45`, `dia-claude-code` at `plugins/dia-claude-code/host.ts:21`) receives the move on subscribe or on record, whichever is later (`path-moves.ts:36-41`).
 
 ## Design Rationale
 
@@ -235,3 +240,7 @@ export const recordProfileMove: (move: PathsMoved | null) => Effect.Effect<void,
 - Verify safety — the lock check no longer moves the user's real dev profile; it uses a probe app.
 - Design — `execFileSync` for fsmonitor stop has a 5 s timeout.
 - Correctness — what happens when the Host dies on `orDie` is now cited (`host-process.ts:224`, restart).
+
+**Implementation — spec updated**
+- `settleProfile` needs the lock path, and only builds under `<appData>/dia` take the lock; `Profile` gained `lock`, decided by `profileOf`, instead of a second parameter.
+- `settleProfile` is synchronous before any logger exists, so a left-over aside folder and a failed undo are not logged; the aside folder is repaired on the next launch.
