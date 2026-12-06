@@ -3,12 +3,24 @@
 import { RightPanel, TooltipProvider } from '@dia/renderer-plugin'
 import { RegistryContext } from '@effect/atom-react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { appRegistry } from '../../src/renderer/src/lib/workspace-atoms'
 import type { PullRequestAtoms } from './atoms'
 import { PullRequestPanel } from './pull-request-panel'
 import { fakeAtoms, readPullRequest } from './pull-requests.fake'
 import { PullRequestsCard } from './pull-requests-card'
+
+beforeAll(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  )
+})
+afterAll(() => vi.unstubAllGlobals())
 
 afterEach(cleanup)
 

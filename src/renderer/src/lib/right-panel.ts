@@ -23,24 +23,30 @@ const panelKey = (plugin: string, id: string): string => `${plugin}.${id}`
 export const rightPanelKey = (panel: RightPanelView): string =>
   panelKey(panel.key.plugin, panel.key.id)
 
-/** The narrowest the region can be dragged to, in px. */
+/** The narrowest the region draws, in px; it wins over {@link TRANSCRIPT_MIN_WIDTH} in a pane under 640px. */
 export const RIGHT_PANEL_MIN_WIDTH = 240
-/** The region's width in a tab that has not been resized, in px. */
-export const RIGHT_PANEL_DEFAULT_WIDTH = 400
-/** The narrowest the transcript area beside the region can become, in px. */
+/** The narrowest the transcript area beside the region becomes while the pane is at least 640px wide, in px. */
 export const TRANSCRIPT_MIN_WIDTH = 400
+/** The share of the pane's width a tab's region takes until the user resizes it. */
+export const RIGHT_PANEL_DEFAULT_SHARE = 1 / 3
 
-/** One tab's right panel: whether it is open, the key of the panel the user chose, and its width in px. */
+const SAME_WIDTH_TOLERANCE = 0.5
+
+/**
+ * One tab's right panel: whether it is open, the key of the panel the user chose, and the share of
+ * the pane's width it asks for.
+ */
 export interface RightPanelState {
   readonly open: boolean
   readonly selected: string | undefined
-  readonly width: number
+  /** A number in (0, 1]; the region draws at {@link drawnRightPanelWidth} of this share. */
+  readonly share: number
 }
 
 const CLOSED: RightPanelState = {
   open: false,
   selected: undefined,
-  width: RIGHT_PANEL_DEFAULT_WIDTH
+  share: RIGHT_PANEL_DEFAULT_SHARE
 }
 
 const log = (message: string, annotations?: Record<string, unknown>): void =>
@@ -57,7 +63,7 @@ const update = (paneId: PaneId, change: Partial<RightPanelState>): void => {
   appRegistry.set(atom, { ...appRegistry.get(atom), ...change })
 }
 
-/** The right panel state of the tab showing `paneId`; closed at the default width until changed. */
+/** The right panel state of the tab showing `paneId`; closed at the default share until changed. */
 export function useRightPanel(paneId: PaneId): RightPanelState {
   return useAtomValue(rightPanelStateAtom(paneId))
 }
@@ -117,10 +123,29 @@ export const openRightPanel = (
   log('Opened the right panel on a panel', { paneId, selected })
 }
 
-/** Sets the right panel width of the tab showing `paneId` to `width` px. */
-export const resizeRightPanel = (paneId: PaneId, width: number): void => {
-  update(paneId, { width })
-  log('Resized the right panel', { paneId, width })
+/**
+ * Sets the width of the tab showing `paneId` to `width` px in a pane `paneWidth` px wide, fitted by
+ * {@link fitRightPanelWidth}; the tab keeps that share of the pane as the pane resizes. Does nothing
+ * when `paneWidth` is not positive, or when the fitted width is within half a pixel of the width the
+ * region draws now, as when a pane under 640px pins the region at its minimum.
+ */
+export const resizeRightPanel = (paneId: PaneId, width: number, paneWidth: number): void => {
+  if (paneWidth <= 0) {
+    log('Ignored a right panel resize without a pane width', { paneId })
+    return
+  }
+  const fitted = fitRightPanelWidth(width, paneWidth)
+  const drawn = drawnRightPanelWidth(appRegistry.get(rightPanelStateAtom(paneId)).share, paneWidth)
+  if (Math.abs(fitted - drawn) <= SAME_WIDTH_TOLERANCE) return
+  const share = fitted / paneWidth
+  update(paneId, { share })
+  log('Resized the right panel', { paneId, share })
+}
+
+/** Returns the region of the tab showing `paneId` to {@link RIGHT_PANEL_DEFAULT_SHARE} of the pane. */
+export const resetRightPanelWidth = (paneId: PaneId): void => {
+  update(paneId, { share: RIGHT_PANEL_DEFAULT_SHARE })
+  log('Reset the right panel width', { paneId })
 }
 
 /**
@@ -134,9 +159,16 @@ export const shownPanel = (
   panels.find((panel) => rightPanelKey(panel) === selected) ?? panels[0]
 
 /**
- * The width in px to give the region when the user asks for `width` in a pane `paneWidth` px wide:
- * at least {@link RIGHT_PANEL_MIN_WIDTH}, and no wider than leaves the transcript
- * {@link TRANSCRIPT_MIN_WIDTH}.
+ * The width in px to give the region when `width` is asked for in a pane `paneWidth` px wide: no
+ * wider than leaves the transcript {@link TRANSCRIPT_MIN_WIDTH}, and at least
+ * {@link RIGHT_PANEL_MIN_WIDTH}, which wins in a pane under 640px.
  */
 export const fitRightPanelWidth = (width: number, paneWidth: number): number =>
   Math.max(RIGHT_PANEL_MIN_WIDTH, Math.min(width, paneWidth - TRANSCRIPT_MIN_WIDTH))
+
+/**
+ * The width in px the region draws at with `share` in a pane `paneWidth` px wide, unrounded. It
+ * matches the region's CSS width, minimum and maximum, which read the same constants.
+ */
+export const drawnRightPanelWidth = (share: number, paneWidth: number): number =>
+  fitRightPanelWidth(share * paneWidth, paneWidth)
