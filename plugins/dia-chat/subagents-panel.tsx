@@ -44,7 +44,7 @@ import {
   SUBAGENT_STATUS_NAME,
   type Subagent,
   type SubagentStatus,
-  subagentOf,
+  subagentElapsedMs,
   subagentsIn,
   toolNoun
 } from './subagents'
@@ -69,12 +69,6 @@ type PartOf = (toolCallId: string) => ToolCallPart | undefined
 
 const NowContext = createContext<number | undefined>(undefined)
 
-const logDebug = (message: string, fields: Record<string, unknown>): void =>
-  Effect.runSync(Effect.logDebug(message, fields))
-
-const logWarning = (message: string, fields: Record<string, unknown>): void =>
-  Effect.runSync(Effect.logWarning(message, fields))
-
 function SubagentNow({
   running,
   children
@@ -88,7 +82,7 @@ function SubagentNow({
 
 function SubagentElapsed({ part }: { readonly part: ToolCallPart | undefined }): React.ReactNode {
   const nowMs = use(NowContext)
-  const elapsedMs = part === undefined ? undefined : subagentOf(part, nowMs)?.elapsedMs
+  const elapsedMs = part === undefined ? undefined : subagentElapsedMs(part, nowMs)
   return elapsedMs === undefined ? null : formatElapsed(elapsedMs)
 }
 
@@ -126,9 +120,10 @@ function CopyButton({
     navigator.clipboard.writeText(text).then(
       () => {
         setCopied(true)
-        logDebug('Copied subagent text', { label })
+        Effect.runSync(Effect.logDebug('Copied subagent text', { label }))
       },
-      (cause: unknown) => logWarning('Could not copy subagent text', { label, cause })
+      (cause: unknown) =>
+        Effect.runSync(Effect.logWarning('Could not copy subagent text', { label, cause }))
     )
   return (
     <Button variant="ghost" size="icon-xs" aria-label={label} onClick={copy}>

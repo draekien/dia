@@ -67,19 +67,15 @@ const firstLine = (text: string): string | undefined =>
 const outputText = (output: unknown): string | undefined =>
   typeof output === 'string' && output.trim() !== '' ? output : undefined
 
-const HANDBACK_TOOL = 'SubagentHandback'
 const POINTER_PREFIX = "This agent's report was delivered to you as a message from"
 const AGENT_TRAILER =
   /(?:^|\n)agentId: \S+ \(use SendMessage[^\n]*\n?(?:<usage>[\s\S]*<\/usage>)?\s*$/
 
 const reportIn = (step: SubagentStep): string | undefined => {
-  if (step.type !== 'tool-call' || step.name !== HANDBACK_TOOL) return undefined
+  if (step.type !== 'tool-call' || step.name !== 'SubagentHandback') return undefined
   const kind = step.input?.kind
   return kind === undefined || kind === 'report' ? stringInput(step.input, 'message') : undefined
 }
-
-const handedBackReport = (steps: ReadonlyArray<SubagentStep>): string | undefined =>
-  steps.flatMap((step) => reportIn(step) ?? []).at(-1)
 
 const agentOutputReport = (output: unknown): string | undefined => {
   const text = outputText(output)?.replace(AGENT_TRAILER, '').trim()
@@ -93,7 +89,7 @@ const resultOf = (
 ): string | undefined => {
   if (status === 'running') return undefined
   if (status === 'failed') return outputText(output)
-  return handedBackReport(steps) ?? agentOutputReport(output)
+  return steps.flatMap((step) => reportIn(step) ?? []).at(-1) ?? agentOutputReport(output)
 }
 
 const stepLine = (step: SubagentStep | undefined): SubagentLine | undefined => {
@@ -115,6 +111,9 @@ const settledLine = (
   return text === undefined ? undefined : { kind: 'result', text }
 }
 
+const statusOf = (part: ToolCallPart): SubagentStatus =>
+  part.state === 'running' ? 'running' : part.isError === true ? 'failed' : 'done'
+
 const elapsedOf = (
   part: ToolCallPart,
   status: SubagentStatus,
@@ -134,14 +133,23 @@ const elapsedOf = (
 }
 
 /**
+ * How long the subagent that `part` started ran, or has run by `nowMs` (epoch milliseconds) while
+ * running; the same value as {@link subagentOf}'s `elapsedMs`, without building the rest of the
+ * subagent. `undefined` when the times are not known.
+ */
+export const subagentElapsedMs = (
+  part: ToolCallPart,
+  nowMs: number | undefined
+): number | undefined => elapsedOf(part, statusOf(part), nowMs)
+
+/**
  * The subagent that `part` started, with a running one timed against `nowMs` (epoch
  * milliseconds); `undefined` when `part` is not a call that started a subagent.
  */
 export const subagentOf = (part: MessagePart, nowMs: number | undefined): Subagent | undefined => {
   if (!isSubagentCall(part)) return undefined
   const steps = part.subagentSteps ?? []
-  const status: SubagentStatus =
-    part.state === 'running' ? 'running' : part.isError === true ? 'failed' : 'done'
+  const status = statusOf(part)
   const result = resultOf(status, part.output, steps)
   return {
     toolCallId: part.toolCallId,

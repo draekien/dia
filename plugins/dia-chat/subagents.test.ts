@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import {
   anySubagentRunning,
   type Subagent,
+  subagentElapsedMs,
   subagentFacts,
   subagentOf,
   subagentsIn
@@ -321,5 +322,27 @@ describe('subagentsIn', () => {
     expect(anySubagentRunning(stateOf([agentCall({ state: 'done' }), stepCall('Read')]))).toBe(
       false
     )
+  })
+})
+
+describe('subagentElapsedMs', () => {
+  it('times a running subagent from its start to nowMs', () => {
+    expect(subagentElapsedMs(agentCall({ startedAt: STARTED_AT }), STARTED_AT + 42_000)).toBe(
+      42_000
+    )
+  })
+
+  it('times a done subagent from its start to its end, whatever nowMs is', () => {
+    const done = agentCall({ state: 'done', startedAt: STARTED_AT, endedAt: STARTED_AT + 8_000 })
+    expect(subagentElapsedMs(done, STARTED_AT + 60_000)).toBe(8_000)
+  })
+
+  it('shows the time Claude Code reported while running when it exceeds the time since the start', () => {
+    const running = agentCall({ startedAt: STARTED_AT, elapsedSeconds: 90 })
+    expect(subagentElapsedMs(running, STARTED_AT + 5_000)).toBe(90_000)
+  })
+
+  it('has no time when the start is unknown and Claude Code reported none', () => {
+    expect(subagentElapsedMs(agentCall(), STARTED_AT)).toBeUndefined()
   })
 })
