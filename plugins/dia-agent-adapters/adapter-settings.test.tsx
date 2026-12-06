@@ -5,7 +5,7 @@ import { addEntry, openSettings, SidebarProvider, TooltipProvider } from '@dia/r
 import { AdapterPanelsSlot } from '@dia-plugin/dia-agent-adapters/slots'
 import type { SettingsSection } from '@dia-plugin/dia-settings/slots'
 import type { PluginInfo } from '@shared/plugin/manifest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
@@ -121,8 +121,9 @@ describe('AdapterSettings', () => {
 
   it('shows a clicked adapter, and says when an adapter has no settings', async () => {
     await renderPage(Promise.resolve([CLAUDE_CODE, OTHER_ADAPTER]), 'claude-code')
+    await waitFor(() => expect(reported.section?.id).toBe('claude-code'))
 
-    fireEvent.click(await screen.findByRole('button', { name: /other-adapter/ }))
+    fireEvent.click(screen.getByRole('button', { name: /other-adapter/ }))
 
     expect([
       screen.getByText('This adapter has no settings.').textContent,
