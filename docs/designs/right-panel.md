@@ -93,7 +93,7 @@ Replaces the fixed 400px default. Confirmed with the user: the width is a share 
 | Pane below 640px | 560px | 240px (minimum wins) | 320px |
 
 - The width is stored per tab as a **share** of the pane: a number in `(0, 1]`. The default share is `1/3`. The region renders `width: <share × 100>%`, `minWidth: 240px`, `maxWidth: calc(100% - 400px)`. CSS gives `min-width` precedence over `max-width`, so below a 640px pane the region holds 240px and the transcript area goes under 400px.
-- A drag fits its live preview with `fitRightPanelWidth`; a key step passes the unfitted `drawn + delta`. `resizeRightPanel` fits the width again (fitting is idempotent). When the fitted width differs from the drawn width by more than 0.5px, it stores `min(1, fitted / paneWidth)`; otherwise it stores nothing. In a 560px pane the drawn width is pinned at 240px, so `ArrowLeft` stores nothing, and widening the window later does not make the region jump to the 240/560 share.
+- A drag fits its live preview with `fitRightPanelWidth`; a key step passes the unfitted `drawn + delta`. `resizeRightPanel` fits the width again (fitting is idempotent). When the fitted width differs from the drawn width by more than 0.5px, it stores `fitted / paneWidth`; otherwise it stores nothing. In a 560px pane the drawn width is pinned at 240px, so `ArrowLeft` stores nothing, and widening the window later does not make the region jump to the 240/560 share.
 - `Home` and a double-click on the edge store the default share.
 - Keys on the separator: `ArrowLeft` / `ArrowRight` widen / narrow by 16px; with `Shift`, by 64px; `End` widens to the maximum (`paneWidth − 400`, at least 240); `Home` returns to 1/3. `End` stores the share that gives the maximum at the current pane width, and a later pane resize keeps that share, so in a wider pane the region is then below the new maximum.
 - The separator reports `aria-valuenow` = the drawn width in px, rounded to an integer, `aria-valuemin` = 240, `aria-valuemax` = `max(240, paneWidth − 400)`.
@@ -122,10 +122,11 @@ export interface RightPanelState {
 
 /**
  * Sets the width of the tab showing `paneId` to `width` px in a pane `paneWidth` px wide, fitted
- * by {@link fitRightPanelWidth}; stores `min(1, fitted / paneWidth)`. The tab keeps that share of
+ * by {@link fitRightPanelWidth}; stores `fitted / paneWidth`. The tab keeps that share of
  * the pane as the pane resizes. Does nothing when `paneWidth` is not positive, or when the fitted
  * width is within 0.5px of the width the region draws now. Logs `Resized the right panel` with
- * `{ paneId, share }`, or `Ignored a right panel resize without a pane width` with `{ paneId }`.
+ * `{ paneId, share }`, or `Ignored a right panel resize without a pane width` with `{ paneId }`;
+ * `resetRightPanelWidth` logs `Reset the right panel width`.
  */
 export const resizeRightPanel = (paneId: PaneId, width: number, paneWidth: number): void
 
@@ -162,7 +163,7 @@ Removed: `RIGHT_PANEL_DEFAULT_WIDTH`, `RightPanelState.width`.
 
 **Store a share, not pixels.** The user chose that a dragged width keeps its share of the pane when the window resizes. A share rendered as a CSS percentage follows the pane with no listener, and the default (1/3) is the same kind of value as a dragged width, so there is one render path and no `undefined` "not resized" state.
 
-**`resizeRightPanel` takes pixels and the pane width.** Callers (drag, keys) work in pixels because pointer and key steps are pixels. The conversion to a share and the fitting stay inside the module (Information Hiding). A stored share stays in `(0, 1]`: `paneWidth > 0` is checked first, the fitted width is at least 240, and the share is clamped to at most 1 at write time (Define Errors Out of Existence).
+**`resizeRightPanel` takes pixels and the pane width.** Callers (drag, keys) work in pixels because pointer and key steps are pixels. The conversion to a share and the fitting stay inside the module (Information Hiding). A stored share stays in `(0, 1)` without a clamp (Define Errors Out of Existence): `paneWidth > 0` is checked first; in a pane under 640px every fitted width is 240, equal to the drawn width, so nothing is stored; in a wider pane the fitted width is at most `paneWidth − 400`, so the share is under 1.
 
 **Store only when the drawn width changes.** The minimum is a drawing rule, not a choice by the user. Storing a pinned 240px as a share would carry the narrow pane's ratio into a wide one (Principle of Least Astonishment).
 
@@ -194,9 +195,9 @@ Test plumbing: the tests stub `globalThis.ResizeObserver` with a class that keep
 | Dragged share survives a pane resize | drag to 600 in a 1500px pane → share 0.4 → pane resized to 2100px → `aria-valuenow` 840 |
 | A drag that returns to its start width | pointerDown at x=800 (region rect stubbed to the drawn width), pointerMove to x=700, pointerMove back to x=800, pointerUp → `aside.style.width` is a percentage, not px |
 | A click on the edge with no move | pointerDown and pointerUp at x=800 → `aside.style.width` equals the default percentage and `aria-valuenow` is unchanged |
-| Exact share is kept (`right-panel.test.ts`) | `resizeRightPanel` with the drawn width ± 0.3px leaves the atom's share at exactly `1/3` |
-| Share clamped to 1 (`right-panel.test.ts`) | `resizeRightPanel(id, 300, 200)` from a different share stores 1 |
-| No pane width (`right-panel.test.ts`) | `resizeRightPanel(id, 300, 0)` leaves the share unchanged |
+| Exact share is kept (`right-panel.test.tsx`) | `resizeRightPanel` with the drawn width ± 0.3px leaves the atom's share at exactly `1/3` |
+| Pinned pane stores nothing (`right-panel.test.tsx`) | `resizeRightPanel(id, 300, 560)` leaves the share at 1/3 |
+| No pane width (`right-panel.test.tsx`) | `resizeRightPanel(id, 300, 0)` leaves the share unchanged |
 | Pane resize updates the maximum | pane 1200 → 1800 through the stubbed observer → `aria-valuemax` 1400 |
 | A key step in a pinned narrow pane | in a 560px pane `ArrowLeft` → pane resized to 1800px → `aria-valuenow` 600 (still 1/3) |
 | `Home`, double-click reset | after `ArrowLeft`, `Home` → `aria-valuenow` back to `paneWidth / 3`; the same after a double-click |
@@ -249,3 +250,7 @@ Applied
 
 Rejected
 - *Project rules (7)*: naming the required skills in the spec. Rejected: `CLAUDE.md` and `implement-task` already decide when skills are invoked, and a design spec does not restate them.
+
+**Implementation**
+
+- *C5 revisited*: the `min(1, …)` clamp was removed. No write can reach a share of 1 or more: in a pane under 640px the fitted width equals the drawn 240px and nothing is stored, and in a wider pane the fitted width is at most `paneWidth − 400`. The pinned-pane test covers the first case.
