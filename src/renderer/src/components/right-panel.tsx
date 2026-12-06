@@ -56,7 +56,6 @@ interface Drag {
   readonly pointerId: number
   readonly startX: number
   readonly startWidth: number
-  readonly paneWidth: number
   readonly panel: HTMLElement
   width: number
 }
@@ -64,13 +63,14 @@ interface Drag {
 function ResizeHandle({
   paneId,
   share,
-  paneWidth
+  region
 }: {
   readonly paneId: PaneId
   readonly share: number
-  readonly paneWidth: number
+  readonly region: HTMLElement | null
 }): React.JSX.Element {
   const drag = useRef<Drag | null>(null)
+  const paneWidth = usePaneWidth(region)
   const drawn = drawnRightPanelWidth(share, paneWidth)
   const maximum = fitRightPanelWidth(Number.POSITIVE_INFINITY, paneWidth)
 
@@ -84,7 +84,6 @@ function ResizeHandle({
       pointerId: event.pointerId,
       startX: event.clientX,
       startWidth,
-      paneWidth,
       panel,
       width: startWidth
     }
@@ -93,10 +92,7 @@ function ResizeHandle({
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>): void => {
     const active = drag.current
     if (!active || active.pointerId !== event.pointerId) return
-    active.width = fitRightPanelWidth(
-      active.startWidth + active.startX - event.clientX,
-      active.paneWidth
-    )
+    active.width = fitRightPanelWidth(active.startWidth + active.startX - event.clientX, paneWidth)
     active.panel.style.width = `${active.width}px`
   }
 
@@ -106,7 +102,7 @@ function ResizeHandle({
     drag.current = null
     active.panel.style.width = shareToCssWidth(share)
     if (active.width !== active.startWidth) {
-      resizeRightPanel(paneId, active.width, active.paneWidth)
+      resizeRightPanel(paneId, active.width, paneWidth)
     }
   }
 
@@ -198,7 +194,6 @@ export function RightPanel({
 }): React.JSX.Element | null {
   const state = useRightPanel(paneId)
   const [aside, setAside] = useState<HTMLElement | null>(null)
-  const paneWidth = usePaneWidth(aside)
   const available = panels.length > 0
   useEffect(() => recordPanelsAvailable(available), [available])
   useEffect(() => () => recordPanelsAvailable(false), [])
@@ -216,7 +211,7 @@ export function RightPanel({
       }}
       className="relative flex shrink-0 flex-col border-l border-border bg-background"
     >
-      <ResizeHandle paneId={paneId} share={state.share} paneWidth={paneWidth} />
+      <ResizeHandle paneId={paneId} share={state.share} region={aside} />
       <header className="flex h-10 shrink-0 items-center border-b border-border px-3">
         {panels.length > 1 ? (
           <PanelSwitcher
