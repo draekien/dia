@@ -1,13 +1,14 @@
 import type { PaneId } from '@shared/domain/pane'
 import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { PanelRightIcon } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
+  drawnRightPanelWidth,
   fitRightPanelWidth,
-  RIGHT_PANEL_DEFAULT_WIDTH,
   RIGHT_PANEL_MIN_WIDTH,
   type RightPanelView,
   recordPanelsAvailable,
+  resetRightPanelWidth,
   resizeRightPanel,
   rightPanelKey,
   selectRightPanel,
@@ -31,11 +32,25 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 const KEY_STEP = 16
+const SHIFT_KEY_STEP = 64
 
 const TOGGLE_RIGHT_PANEL = 'Mod+Alt+B'
 
-const paneWidthOf = (handle: HTMLElement): number =>
-  handle.parentElement?.parentElement?.clientWidth ?? 0
+const shareToCssWidth = (share: number): string => `${share * 100}%`
+
+function usePaneWidth(aside: HTMLElement | null): number {
+  const [paneWidth, setPaneWidth] = useState(0)
+  useLayoutEffect(() => {
+    const pane = aside?.parentElement
+    if (!pane) return
+    const measure = () => setPaneWidth(pane.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(pane)
+    return () => observer.disconnect()
+  }, [aside])
+  return paneWidth
+}
 
 interface Drag {
   readonly pointerId: number
@@ -48,12 +63,16 @@ interface Drag {
 
 function ResizeHandle({
   paneId,
-  width
+  share,
+  paneWidth
 }: {
   readonly paneId: PaneId
-  readonly width: number
+  readonly share: number
+  readonly paneWidth: number
 }): React.JSX.Element {
   const drag = useRef<Drag | null>(null)
+  const drawn = drawnRightPanelWidth(share, paneWidth)
+  const maximum = fitRightPanelWidth(Number.POSITIVE_INFINITY, paneWidth)
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
     const panel = event.currentTarget.parentElement
@@ -65,7 +84,7 @@ function ResizeHandle({
       pointerId: event.pointerId,
       startX: event.clientX,
       startWidth,
-      paneWidth: paneWidthOf(event.currentTarget),
+      paneWidth,
       panel,
       width: startWidth
     }
@@ -85,16 +104,18 @@ function ResizeHandle({
     const active = drag.current
     if (!active || active.pointerId !== event.pointerId) return
     drag.current = null
-    if (active.width !== width) resizeRightPanel(paneId, active.width)
+    active.panel.style.width = shareToCssWidth(share)
+    if (active.width !== active.startWidth) {
+      resizeRightPanel(paneId, active.width, active.paneWidth)
+    }
   }
 
-  const step = (event: React.KeyboardEvent<HTMLDivElement>, delta: number): void =>
-    resizeRightPanel(paneId, fitRightPanelWidth(width + delta, paneWidthOf(event.currentTarget)))
-
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key === 'ArrowLeft') step(event, KEY_STEP)
-    else if (event.key === 'ArrowRight') step(event, -KEY_STEP)
-    else if (event.key === 'Home') resizeRightPanel(paneId, RIGHT_PANEL_DEFAULT_WIDTH)
+    const stepSize = event.shiftKey ? SHIFT_KEY_STEP : KEY_STEP
+    if (event.key === 'ArrowLeft') resizeRightPanel(paneId, drawn + stepSize, paneWidth)
+    else if (event.key === 'ArrowRight') resizeRightPanel(paneId, drawn - stepSize, paneWidth)
+    else if (event.key === 'End') resizeRightPanel(paneId, maximum, paneWidth)
+    else if (event.key === 'Home') resetRightPanelWidth(paneId)
     else return
     event.preventDefault()
   }
@@ -105,17 +126,18 @@ function ResizeHandle({
       role="separator"
       aria-orientation="vertical"
       aria-label="Resize panel"
-      aria-valuenow={width}
+      aria-valuenow={Math.round(drawn)}
       aria-valuemin={RIGHT_PANEL_MIN_WIDTH}
+      aria-valuemax={Math.round(maximum)}
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
       onLostPointerCapture={endDrag}
-      onDoubleClick={() => resizeRightPanel(paneId, RIGHT_PANEL_DEFAULT_WIDTH)}
+      onDoubleClick={() => resetRightPanelWidth(paneId)}
       onKeyDown={onKeyDown}
-      className="absolute inset-y-0 left-0 z-10 w-3 -translate-x-1/2 touch-none cursor-col-resize outline-hidden after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] after:-translate-x-1/2 hover:after:bg-border focus-visible:after:bg-ring"
+      className="absolute inset-y-0 left-0 z-10 w-3 -translate-x-1/2 touch-none cursor-col-resize outline-hidden after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] after:-translate-x-1/2 hover:after:bg-border focus-visible:after:w-[3px] focus-visible:after:bg-ring"
     />
   )
 }
@@ -175,6 +197,8 @@ export function RightPanel({
   readonly panels: ReadonlyArray<RightPanelView>
 }): React.JSX.Element | null {
   const state = useRightPanel(paneId)
+  const [aside, setAside] = useState<HTMLElement | null>(null)
+  const paneWidth = usePaneWidth(aside)
   const available = panels.length > 0
   useEffect(() => recordPanelsAvailable(available), [available])
   useEffect(() => () => recordPanelsAvailable(false), [])
@@ -183,11 +207,16 @@ export function RightPanel({
   const Body = shown.component
   return (
     <aside
+      ref={setAside}
       aria-label={shown.title}
-      style={{ width: state.width, maxWidth: `calc(100% - ${TRANSCRIPT_MIN_WIDTH}px)` }}
+      style={{
+        width: shareToCssWidth(state.share),
+        minWidth: RIGHT_PANEL_MIN_WIDTH,
+        maxWidth: `calc(100% - ${TRANSCRIPT_MIN_WIDTH}px)`
+      }}
       className="relative flex shrink-0 flex-col border-l border-border bg-background"
     >
-      <ResizeHandle paneId={paneId} width={state.width} />
+      <ResizeHandle paneId={paneId} share={state.share} paneWidth={paneWidth} />
       <header className="flex h-10 shrink-0 items-center border-b border-border px-3">
         {panels.length > 1 ? (
           <PanelSwitcher
