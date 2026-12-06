@@ -110,16 +110,16 @@ function CopyButton({
   readonly label: string
   readonly text: string
 }): React.JSX.Element {
-  const [copied, setCopied] = useState(false)
+  const [copies, setCopies] = useState(0)
   useEffect(() => {
-    if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), COPIED_MS)
+    if (copies === 0) return
+    const timer = window.setTimeout(() => setCopies(0), COPIED_MS)
     return () => window.clearTimeout(timer)
-  }, [copied])
+  }, [copies])
   const copy = () =>
     navigator.clipboard.writeText(text).then(
       () => {
-        setCopied(true)
+        setCopies((count) => count + 1)
         Effect.runSync(Effect.logDebug('Copied subagent text', { label }))
       },
       (cause: unknown) =>
@@ -127,7 +127,7 @@ function CopyButton({
     )
   return (
     <Button variant="ghost" size="icon-xs" aria-label={label} onClick={copy}>
-      {copied ? <Check /> : <Copy />}
+      {copies > 0 ? <Check /> : <Copy />}
     </Button>
   )
 }
@@ -297,17 +297,21 @@ function SubagentDetail({
   subagent,
   part,
   focusTitle,
+  onTitleFocused,
   onBack
 }: {
   readonly subagent: Subagent
   readonly part: ToolCallPart | undefined
   readonly focusTitle: boolean
+  readonly onTitleFocused: () => void
   readonly onBack: () => void
 }): React.JSX.Element {
   const title = useRef<HTMLHeadingElement>(null)
   useLayoutEffect(() => {
-    if (focusTitle) title.current?.focus()
-  }, [focusTitle])
+    if (!focusTitle) return
+    title.current?.focus()
+    onTitleFocused()
+  }, [focusTitle, onTitleFocused])
   const running = subagent.status === 'running'
   const prompt = subagent.prompt !== undefined && (
     <Section
@@ -395,6 +399,7 @@ export function SubagentsPanel({ paneId }: { readonly paneId: PaneId }): React.J
     show(toolCallId)
   }
   const clearFocusRow = useCallback(() => setFocusRow(undefined), [])
+  const clearOpenedFromList = useCallback(() => setOpenedFromList(undefined), [])
   const backToList = (toolCallId: string) => {
     setFocusRow(toolCallId)
     setOpenedFromList(undefined)
@@ -418,6 +423,7 @@ export function SubagentsPanel({ paneId }: { readonly paneId: PaneId }): React.J
               subagent={subagent}
               part={partOf(subagent.toolCallId)}
               focusTitle={openedFromList === subagent.toolCallId}
+              onTitleFocused={clearOpenedFromList}
               onBack={() => backToList(subagent.toolCallId)}
             />
           </PaneDirectoryContext>

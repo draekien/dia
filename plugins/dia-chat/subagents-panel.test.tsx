@@ -450,6 +450,20 @@ describe('SubagentsPanel', () => {
       expect(document.activeElement).toBe(card)
     })
 
+    it('stays on the card that reopens a subagent the list opened earlier', () => {
+      showPanel(withSubagents(agentCall('a'), agentCall('b')))
+      fireEvent.click(rowLink('a'))
+      openCard(/Subagent b/)
+      const card = within(screen.getByRole('region', { name: 'Transcript' })).getByRole('button', {
+        name: /Subagent a/
+      })
+      card.focus()
+
+      fireEvent.click(card)
+
+      expect(document.activeElement).toBe(card)
+    })
+
     it('moves nowhere when the subagent shown is gone from the thread', () => {
       showPanel(withSubagents(agentCall('a')), 'rewound-away')
       const show = screen.getByRole('button', { name: 'Show rewound-away' })
