@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import {
   anySubagentRunning,
   type Subagent,
+  subagentElapsedMs,
   subagentFacts,
   subagentOf,
   subagentsIn
@@ -187,6 +188,83 @@ describe('subagentOf', () => {
       expect(subagent(agentCall({ state: 'done' }), STARTED_AT).elapsedMs).toBeUndefined()
     })
   })
+
+  describe('the result of a subagent that handed back its report', () => {
+    const trailer =
+      "\n\nagentId: a69d2bc97ef35f486 (use SendMessage with to: 'a69d2bc97ef35f486', summary: '<5-10 word recap>' to continue this agent)\n<usage>subagent_tokens: 82717\ntool_uses: 12\nduration_ms: 88692</usage>"
+    const pointer = `This agent's report was delivered to you as a message from "a69d2bc97ef35f486" (its SubagentHandback call). Read it there; it is not repeated here.${trailer}`
+    const handback = (input: Record<string, unknown>): SubagentToolCallPart => ({
+      ...stepCall('SubagentHandback', input),
+      output: '{"success":true,"message":"Report delivered to your caller."}'
+    })
+    const done = (output: string, steps: ReadonlyArray<SubagentStep> = []) =>
+      subagent(agentCall({ state: 'done', output, subagentSteps: steps }))
+
+    it('is the message of its SubagentHandback call, not the pointer the Agent tool returns', () => {
+      const shown = done(pointer, [
+        stepCall('Read'),
+        handback({ message: 'Sessions resume in session.ts.\nSee resume().' })
+      ])
+      expect([shown.result, shown.line]).toEqual([
+        'Sessions resume in session.ts.\nSee resume().',
+        { kind: 'result', text: 'Sessions resume in session.ts.' }
+      ])
+    })
+
+    it('is the message of the last SubagentHandback call when it handed back twice', () => {
+      const shown = done(pointer, [handback({ message: 'First' }), handback({ message: 'Second' })])
+      expect(shown.result).toBe('Second')
+    })
+
+    it('skips a hand-back whose kind is pause and takes the report before it', () => {
+      const shown = done(pointer, [
+        handback({ message: 'The report', kind: 'report' }),
+        handback({ message: 'Waiting for input', kind: 'pause' })
+      ])
+      expect(shown.result).toBe('The report')
+    })
+
+    it('skips a no_report hand-back and falls back to the output without its trailer', () => {
+      const shown = done(`Plain output${trailer}`, [handback({ message: 'x', kind: 'no_report' })])
+      expect(shown.result).toBe('Plain output')
+    })
+
+    it('skips a hand-back with a blank message', () => {
+      const shown = done(`Plain output${trailer}`, [handback({ message: '  ' })])
+      expect(shown.result).toBe('Plain output')
+    })
+
+    it('is the output without the agentId and usage trailer when no hand-back arrived', () => {
+      expect(done(`Report text${trailer}`).result).toBe('Report text')
+    })
+
+    it('keeps an agentId line that is part of the report and removes only the trailer', () => {
+      const report = 'Found two agents.\nagentId: abc123 started first.\nThat is all.'
+      expect(done(`${report}${trailer}`).result).toBe(report)
+    })
+
+    it('has no result and no line when only the pointer arrived', () => {
+      const shown = done(pointer)
+      expect([shown.result, shown.line]).toEqual([undefined, undefined])
+    })
+
+    it('keeps a failed subagent error text even when a hand-back step exists', () => {
+      const shown = subagent(
+        agentCall({
+          state: 'done',
+          isError: true,
+          output: 'Agent crashed',
+          subagentSteps: [handback({ message: 'Report' })]
+        })
+      )
+      expect(shown.result).toBe('Agent crashed')
+    })
+
+    it('keeps the hand-back call among its steps and counts it as a tool', () => {
+      const shown = done(pointer, [stepCall('Read'), handback({ message: 'Report' })])
+      expect([shown.steps.length, shown.toolCount]).toEqual([2, 2])
+    })
+  })
 })
 
 describe('subagentFacts', () => {
@@ -244,5 +322,27 @@ describe('subagentsIn', () => {
     expect(anySubagentRunning(stateOf([agentCall({ state: 'done' }), stepCall('Read')]))).toBe(
       false
     )
+  })
+})
+
+describe('subagentElapsedMs', () => {
+  it('times a running subagent from its start to nowMs', () => {
+    expect(subagentElapsedMs(agentCall({ startedAt: STARTED_AT }), STARTED_AT + 42_000)).toBe(
+      42_000
+    )
+  })
+
+  it('times a done subagent from its start to its end, whatever nowMs is', () => {
+    const done = agentCall({ state: 'done', startedAt: STARTED_AT, endedAt: STARTED_AT + 8_000 })
+    expect(subagentElapsedMs(done, STARTED_AT + 60_000)).toBe(8_000)
+  })
+
+  it('shows the time Claude Code reported while running when it exceeds the time since the start', () => {
+    const running = agentCall({ startedAt: STARTED_AT, elapsedSeconds: 90 })
+    expect(subagentElapsedMs(running, STARTED_AT + 5_000)).toBe(90_000)
+  })
+
+  it('has no time when the start is unknown and Claude Code reported none', () => {
+    expect(subagentElapsedMs(agentCall(), STARTED_AT)).toBeUndefined()
   })
 })

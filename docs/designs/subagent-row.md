@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Show each subagent the agent starts as a card in the transcript that is always visible. Each card shows the subagent's description, type, status, tool count, time, and its latest action, failure or result. Clicking a card opens a Subagents panel in the right panel region, which shows that subagent's prompt, transcript and result. PR 2 put the data in the pane state: every `Agent` tool call's `ToolCallPart` carries the subagent's steps in `subagentSteps`.
+Show each subagent the agent starts as a card in the transcript that is always visible. Each card shows the subagent's description, type, status, tool count, time, and its latest action, failure or result. Clicking a card opens a Subagents panel in the right panel region, which shows that subagent's result, prompt and transcript (§ Subagents panel fixes, issue #355). PR 2 put the data in the pane state: every `Agent` tool call's `ToolCallPart` carries the subagent's steps in `subagentSteps`.
 
 ## Scope
 
@@ -26,7 +26,7 @@ Out of scope:
 ## User journey
 
 1. The user sends a prompt. The agent starts two subagents in one turn. Two cards appear in the transcript, one per subagent, each reading `Running, <n> tools, <elapsed>` with the subagent's latest action under its title.
-2. The user clicks a card. The right panel opens on `Subagents` and shows that subagent: its description, status, type, prompt, the steps so far, and `Result` once it finishes. The card is highlighted while the panel shows it.
+2. The user clicks a card. The right panel opens on `Subagents` and shows that subagent: its description, status, type, the steps so far and its prompt while it runs; `Result` (or `Failed`), its prompt and its steps once it finishes. The card is highlighted while the panel shows it.
 3. One subagent fails. Its card reads `Failed, ...` and shows `Failed: <first line of its error>` over up to two lines, without the user opening anything.
 4. The user opens the right panel from the header toggle and picks `Subagents` in its panel `Select`, or clicks `All subagents`. The panel lists the thread's subagents; clicking one shows it.
 5. The user restarts dia and reopens the thread. The cards and the panel show the same subagents, steps and results; times are left out where the stored items carry none.
@@ -132,7 +132,7 @@ export interface Subagent {
   readonly elapsedMs: number | undefined
   readonly line: SubagentLine | undefined
   readonly steps: ReadonlyArray<SubagentStep>
-  /** The text it handed back, or its error text when failed, once it is not running and the text is not blank. */
+  /** The report it handed back through `SubagentHandback`, else its output without the hand-back trailer, or its error text when failed; once it is not running and the text is not blank. */
   readonly result: string | undefined
 }
 
@@ -153,7 +153,8 @@ Rules:
 
 - `status`: `running` while `state === 'running'`; `failed` when `isError === true`; else `done`. A call the turn's end settles (the reducer's flush at `result`, `plugins/dia-claude-code/reducer.ts:518`, or the recorder's finalizer, `plugins/dia-run-events/recorder.ts:569-574`) has blank output and `isError: false`, so it reads `done` with no line.
 - `elapsedMs`: `(endedAt ?? nowMs) - startedAt` when `startedAt` is known and, while running, `nowMs` is known; else `undefined`.
-- `line`: while running, from the last step: a tool call gives `action`, thinking gives `thinking`, text gives `text` with its first non-blank line (`undefined` when blank); `undefined` when there is no step; when failed, `failure` with `Failed: <first non-blank line of output>`, or `Failed` when `output` is blank; when done, `result` with the first non-blank line of `output`, `undefined` when blank.
+- `line`: while running, from the last step: a tool call gives `action`, thinking gives `thinking`, text gives `text` with its first non-blank line (`undefined` when blank); `undefined` when there is no step; when failed, `failure` with `Failed: <first non-blank line of output>`, or `Failed` when `output` is blank; when done, `result` with the first non-blank line of `result`, `undefined` when `result` is `undefined`.
+- `result`: see § Subagents panel fixes (issue #355).
 - `subagentFacts`: the status word (`Running`, `Failed`, none for `done`), then `<n> tool` or `<n> tools` when `n > 0`, then `formatElapsed(elapsedMs)` when known, joined by `, `.
 
 ### `plugins/dia-chat/hooks/use-shown-subagent.ts` (new)
@@ -237,6 +238,7 @@ export function SubagentsPanel({ paneId }: { readonly paneId: PaneId }): React.J
 ```
 
 - **List view** (`shown` is `undefined`, or names a call no longer in the state, as after a rewind): `<n> subagents in this thread` in caption size, then a `List` with one `ListRow` per subagent: a `ListRowLink` rendered as a `<button>` that calls `show`, holding `ListRowSubject` (`ListRowName` the description) and one `ListRowFact` per compared value: the status as `Status` with `StatusMedia` (`fill` `half` while running, `full` otherwise) and `StatusName` (`Running`, `Failed`, `Done`); the tool count as a `Figure`; the time as `formatElapsed(elapsedMs)`, left empty when unknown. `ListRowDescription` is not used: it is hidden below 640px (`list.tsx:653-660`) and the right panel is at most 400px wide. `subagentFacts` stays the card's text only. Enter shows the subagent. The `List` is given `peekValue={null}`, which makes peek controlled and fixed to closed (`list.tsx:45-58`), so Space leaves the row unchanged. With none: `No subagents in this thread`.
+- The list, detail and clock rules below are amended by § Subagents panel fixes (issue #355); that section wins where they differ.
 - **Detail view:** a ghost `Button` `All subagents` with a `ChevronLeft` icon, calling `showList`; the description in medium weight; a meta row (status word, type in mono, the tool count and time right-aligned in tabular figures); a `Prompt` caption and the prompt in muted sans with line breaks kept; a hairline; a `Steps` caption and each step through `PartView`, or `No steps yet` while running and `No steps recorded` otherwise when there are none; a hairline; a caption `Failed` when `status` is `failed`, else `Result`, and `result` as Markdown once not running.
 - It reads the pane through `usePaneChat(paneId)` and runs its own `useElapsedClock(anySubagentRunning(state), '')` for `nowMs`, the same clock the pane runs for its cards.
 
@@ -270,6 +272,123 @@ Order 60 puts it after `Pull request` (50), so `Changes` (40) stays the panel th
 | 9 | When a subagent card ends a running turn, the activity line shows under the turn, not on an earlier section | `turn-steps.test.ts` (`liveSection`) |
 | 10 | A reopened thread shows the same cards and panel content, without times | app run after restart |
 | 11 | A background subagent's card reads `Running` after its turn ends, and shows the notification's summary once it finishes; the process ending settles it | `reducer.test.ts`; `session-queue.test.ts`; app screenshot |
+
+## Subagents panel fixes (issue #355)
+
+PR 2 of the #355 stack (`fix/subagents-panel-result-and-layout`, on `feat/right-panel-third-width`). Changes `plugins/dia-chat/subagents.ts` (the view model), `plugins/dia-chat/subagents-panel.tsx` (the panel) and the Subagents text in `.impeccable/design-full.md`. Confirmed with the user: the Prompt renders in mono.
+
+### Behaviour
+
+| Case | Before | After |
+| --- | --- | --- |
+| A subagent that handed back through `SubagentHandback`, done | Result and card line: `This agent's report was delivered to you as a message from "a7fa…" (its SubagentHandback call). Read it there; it is not repeated here.` | Result: the `message` of its last `SubagentHandback` call. Card line: that message's first non-blank line. |
+| A subagent with no `SubagentHandback` step, done, output `Report text\n\nagentId: a1b2 (use SendMessage …)\n<usage>subagent_tokens: 10\ntool_uses: 1\nduration_ms: 5</usage>` | The whole output, trailer included | `Report text` |
+| A failed subagent | List: dot and name in the foreground ink. Detail meta line: muted. `Failed` heading muted | Dot and `Failed` heading in Error Red (`text-destructive`), as `plugins/dia-pull-requests/pull-request-panel.tsx:153` does for a failed check |
+| A settled subagent's detail | Prompt, Steps, Result | Result (or Failed), Prompt, Steps |
+| A running subagent's detail | Prompt, Steps | Steps, Prompt |
+| A running subagent with no steps | `No steps yet` | `StepStatusIcon status="running"` (from `@dia/renderer-plugin`, as `ToolCallRow` uses it) beside `Starting…` |
+| 18 steps | all 18 | `Show 10 earlier steps`, then the last 8 |
+| A prompt of 30 lines | 30 lines of muted sans, lines of ~150 characters at a 940px panel | muted mono `text-xs`, wrapped anywhere, at most `max-w-prose`, clamped to 6 lines with `Show full prompt` (then `Show less`) when the clamp hides text |
+| Prompt and Result | no copy action | a ghost `icon-xs` button `Copy prompt` / `Copy result` in the section header; its icon is a check for 2 s after the text is copied |
+| No subagents | one bare line | `Empty`: title `No subagents in this thread`, description `Subagents appear here when the agent uses the Agent tool.` |
+| Body padding | none; text against the left border | `p-3` on the empty state, the list and the detail root, as the Pull request panel (`pull-request-panel.tsx:322`) |
+| Detail tool count | plain `18 tools` | `Figure` then `tools`, as the list row; the time is its own `<span className="tabular-nums">` item after it (`SubagentElapsed`), with no comma, since the meta line is already `gap-x-3` |
+| A running subagent in the panel | the whole panel, every `PartView` and the `Markdown` re-render once a second | only the time text re-renders |
+| Opening a subagent | focus falls to `body` | focus moves to the detail title |
+| `All subagents` | focus falls to `body` | focus returns to the row of the subagent just shown |
+
+### `plugins/dia-chat/subagents.ts`
+
+Interface unchanged. Rules that change:
+
+- `result` while done: the `message` input of the last tool-call step whose `name` is `SubagentHandback`, whose `kind` input is absent or `report`, and whose `message` is a non-blank string. Without such a step: `output` with the hand-back trailer removed and the rest trimmed. The trailer is the final block of `output` that starts with a line `agentId: <id> (use SendMessage` and then holds only an optional `<usage>…</usage>` block and whitespace; a line `agentId: ` earlier in the text is report text and stays. `undefined` when the trimmed text is blank or starts with `This agent's report was delivered to you as a message from` (the pointer to a report dia did not receive). The trailer text is taken from this session's own `Agent` results: `agentId: afc9bb97796cf87c5 (use SendMessage with to: 'afc9bb97796cf87c5', summary: '<5-10 word recap>' to continue this agent)` followed by `<usage>subagent_tokens: 66370
+tool_uses: 13
+duration_ms: 63407</usage>`.
+- `result` while failed: `output`, unchanged, whatever the steps hold.
+- `steps`, `toolCount` and the running `line` are unchanged: a `SubagentHandback` call stays a step and is counted (user decision, for transparency). Its row shows the name `SubagentHandback`; its message is shown in full, verbatim, under Result.
+- A settled `line` follows from `result` (unchanged rule), so the card shows the report's first line.
+- JSDoc: `Subagent.result` names the hand-back message as its source.
+
+Evidence for the `SubagentHandback` shape, from this session's own subagent transcripts (`~/.claude/projects/…/subagents/agent-a266f9fea69725a36.jsonl`): the call is `{"name":"SubagentHandback","input":{"message":"<the report>"}}`, and its tool result is `{"success":true,"message":"Report delivered to your caller."}`. The Claude binary's schema also lists `kind: "report" | "pause" | "no_report"` (unverified: read from the binary, not from an SDK type; no transcript shows a `kind`). A call whose `kind` is `pause` or `no_report` is not a report: the `result` rule skips it and takes the previous qualifying hand-back, else `output`.
+
+Unverified: that dia receives the subagent's `SubagentHandback` `tool_use` as a step in `subagentSteps`. `docs/reasoning/2026-12-03-subagent-sdk-messages.md` records that a subagent's `tool_use` blocks are sent with `parent_tool_use_id` set; that run did not include this tool. Verify checks it in the running app (Tests table, last row). If the step does not arrive, the pointer rule above leaves Result empty instead of showing the pointer, and the hand-back content is not viewable in dia: Implement stops and puts the question back to the user.
+
+### `plugins/dia-chat/subagents-panel.tsx`
+
+- **Clock.** The panel runs exactly one interval. `SubagentsPanel` builds the list with `subagentsIn(state, undefined)` and collects the thread's `Agent` calls (`isSubagentCall` parts) into a map by `toolCallId`. A private `SubagentNow({ running, children })` wraps the whole panel root (list and detail), calls `useElapsedClock(running, '')` once (each call of that hook owns its own interval, `use-elapsed-clock.ts:73`) and provides `nowMs` through a private context. `running` is `anySubagentRunning(state)`; when it is false the context keeps its last reading and does not tick, and a settled subagent's time comes from `endedAt`. Its `children` element is created by `SubagentsPanel`, so a tick re-renders only the context's readers. `SubagentsPanel` passes `partOf: (toolCallId) => ToolCallPart | undefined` (from the map) to `SubagentList` and `SubagentDetail`. A private `SubagentElapsed({ part })` leaf receives `partOf(subagent.toolCallId)`, reads only the clock context and renders `formatElapsed(subagentOf(part, nowMs)?.elapsedMs)`, or nothing when that is `undefined`; the list row and the detail meta line render it.
+- **Headings.** The detail title becomes an `h3` with `tabIndex={-1}`; `Section` titles become `h4`, and `Section` drops its `aria-label`.
+- **Focus.** `SubagentsPanel` renders `<SubagentDetail key={subagent.toolCallId} focusTitle={…} …>`, so showing another subagent remounts it and resets its expanded prompt and steps. `focusTitle` is true only when the id came through the list's `onShow`; `SubagentDetail` then focuses its title on mount. Opening from a transcript card, or the panel remounting with a subagent already shown, leaves focus where it was. `SubagentsPanel` wraps `showList` as `onBack`: it writes `subagent.toolCallId` (the subagent being shown) to a `useRef` (it needs no render), then calls `showList()`, and passes that ref to `SubagentList`. When the list mounts with a remembered id, a layout effect in `SubagentList` focuses `listRef.current?.querySelector('[data-slot="list-row-link"][data-value="' + CSS.escape(id) + '"]')`, where `listRef` is a ref on the `List` root (`List` forwards `ref`, `src/renderer/src/components/list.tsx:203`; the link carries `data-value`, `list.tsx:496`), then clears the remembered id. A remembered id with no matching row (after a rewind) does nothing.
+- **Order.** Settled: Result (or Failed), Prompt, Steps. Running: Steps, Prompt.
+- **Prompt.** A private `PromptText`: `font-mono text-xs text-muted-foreground whitespace-pre-wrap [overflow-wrap:anywhere] max-w-prose`, `line-clamp-6` until expanded. A `ResizeObserver` on the paragraph re-measures `scrollHeight > clientHeight` while clamped, so resizing the panel updates it; only when the clamp hides text is the toggle shown. jsdom tests stub `ResizeObserver` and both heights.
+- **Steps.** With more than 8 steps and not expanded: a ghost `xs` `Show N earlier steps` button, then the last 8.
+- **Copy.** A private `CopyButton({ label, text })`: ghost `icon-xs`, `aria-label` = `label`, `Copy` icon, `navigator.clipboard.writeText(text)`, then a `Check` icon for `Duration.toMillis(Duration.seconds(2))`, the timer cleared on unmount. Logs `Effect.logDebug('Copied subagent text', { label })`, or `Effect.logWarning` on a rejected write.
+- **Failed.** `SubagentStatusView` adds `text-destructive` to `Status` when `status === 'failed'`; the `Failed` section heading uses `text-destructive`. In the list row only the dot is red; the name stays `text-foreground`.
+- **Empty state.** The `Empty` components the Changes panel uses.
+- **Clipped meta line (issue P1, root cause unverified).** Implement measures it first in the running app, as the issue states: `aside.getBoundingClientRect().right` against `innerWidth`, and the body's `scrollWidth` against `clientWidth`, then adds `min-w-0` or `overflow-hidden` on the element that overflows. The padding change alone is not the fix.
+
+### Not changed
+
+- Section spacing stays `py-3`, against the issue's 24px suggestion: the sibling Pull request panel uses `py-3` (`pull-request-panel.tsx:76`), so the two panels keep one rhythm.
+- `Section` drops `aria-label` (issue P3, headings), unlike `pull-request-panel.tsx:76`; the Pull request panel is not changed here.
+- No `memo` on steps or Markdown (issue P2's other option): the clock context re-renders only `SubagentElapsed` readers, which the "Tick re-renders the time only" test proves.
+- The trailer is dropped, not shown as muted mono facts (issue P0's other option): its token count and duration repeat the tool count and time in the meta line.
+- The clocks in `pane.tsx` (`:583`, `:620`) stay as they are; this PR removes the panel's clock only.
+
+### Documentation updates
+
+`.impeccable/design-full.md`, Right panel, Subagents: the order (Result first when settled), Prompt in muted mono clamped to 6 lines with `Show full prompt`, `Copy prompt` / `Copy result`, `Show N earlier steps` beyond 8, `Starting…` with a pulsing running dot, the `Empty` text, Error Red for a failed dot and heading, and the Result's source (the hand-back message). This replaces `No steps yet` while running and `Prompt in muted sans` (`design-full.md:314`). `docs/designs/subagent-row.md`: the `subagents.ts` `result` rule above, the Purpose sentence and User journey step 2 (Result first when settled). JSDoc of `Subagent.result` as above.
+
+### Tests
+
+| Criterion | Test |
+| --- | --- |
+| Result from `SubagentHandback` | `subagents.test.ts`: a done call whose output is the pointer text and whose steps end with a `SubagentHandback` call → `result` is its `message`; `line` is its first line |
+| Last hand-back wins | two `SubagentHandback` steps → the second's `message` |
+| Trailer stripped | no hand-back step, output with the `agentId:` trailer → `result` is the text above it |
+| Earlier `agentId:` line kept | a report with a line `agentId: x` in the middle, plus the trailer → only the trailer is removed |
+| `kind: no_report` ignored | a `SubagentHandback` step with `kind: 'no_report'` → falls back to `output` |
+| Pause skipped | a `kind: 'pause'` hand-back after a `report` one → `result` is the report's message |
+| Pointer without a hand-back step | no hand-back step, output is the pointer sentence plus trailer → `result` and `line` are `undefined` |
+| Failed keeps its error | a failed call with a hand-back step → `result` is `output` |
+| Hand-back stays a step | a done call with a `SubagentHandback` step → `steps` includes it and `toolCount` counts it |
+| Order | `subagents-panel.test.tsx`: settled → role `heading` level 4 in order `Result`, `Prompt`, `Steps`; running → `Steps`, `Prompt`; the title is level 3 |
+| Failed red | a failed subagent's `Status` and `Failed` heading carry `text-destructive` |
+| Prompt clamp | with `scrollHeight` stubbed above `clientHeight`, `Show full prompt` shows and toggles `line-clamp-6` off |
+| Show less | expanding the prompt, then `Show less` → `line-clamp-6` again |
+| Steps collapse | 18 steps → `Show 10 earlier steps` and 8 step rows; clicking shows 18 |
+| Copy | clicking `Copy result` calls a stubbed `navigator.clipboard.writeText` with the result |
+| Copy resets | after 2 s of fake time the button's icon is `Copy` again; a rejected `writeText` leaves it `Copy` |
+| Failed order | failed subagent → level-4 headings `Failed`, `Prompt`, `Steps` |
+| Padding and figure | the detail root has `p-3`; its tool count renders through `Figure` |
+| Starting | running with no steps → `Starting…` |
+| Empty | no subagents → `No subagents in this thread` and the description |
+| Focus | opening a subagent from the list focuses its title; `All subagents` after opening the second subagent focuses the second row; after opening A from the list and B through `useShownSubagent.show`, `All subagents` focuses B's row |
+| Focus stays for a card | a subagent shown through `useShownSubagent.show` (as a card does) → focus does not move |
+| Focus with a stale id | the remembered subagent is no longer in the thread → no focus change and no error |
+| One clock | two running subagents in the list → one `setInterval` call (spied); advancing fake timers 1 s changes both rows' time text |
+| Tick re-renders the time only | detail of a running subagent: advancing fake timers 1 s does not render `PartView` again (render count spied) |
+| Meta line at 3 widths | verify-in-app at a narrow, default and wide window: the meta line has `scrollWidth <= clientWidth` and the `aside` right edge ≤ `innerWidth` |
+| Hand-back arrives as a step | verify-in-app: a real subagent run; `getPaneChat` shows a `SubagentHandback` part in `subagentSteps`, and the detail's Result shows its message |
+
+### Decision at the gate
+
+`SubagentHandback` calls stay in Steps and the tool count (user: "full transparency"). The report they carry is shown in full under Result. If Verify finds that the step never reaches dia, the user is asked again.
+
+### Refinement record
+
+Round 1 (sonnet): 12 findings.
+- Applied: pointer output leaves Result empty (major); failed `result` rule stated on its own (major); one interval through a context instead of one per leaf (major, reworked: a context clock, not a `startedAtMs` field, so the `Subagent` interface stays unchanged); running `line` reads the filtered steps (major); `key` on `SubagentDetail` (minor); focus-return mechanism through `useRef` and `list-row-link` (minor); `ResizeObserver` for the clamp (minor); `Duration` for the 2 s (minor); `kind` marked unverified and the skip rule stated (minor); `StepStatusIcon` named (minor); JSDoc and `subagent-row.md` Purpose/journey listed (minor); `Section` `aria-label` divergence stated (minor).
+- Rejected: none.
+
+Round 2 (sonnet): 8 findings.
+- Applied: focus-return selector uses the link's `data-value` and clears the remembered id (major); trailer matched as the final `agentId: … (use SendMessage` block, with the real wording quoted from this session's `Agent` results instead of marked unverified (major); pointer check runs on the trimmed text (minor); `SubagentElapsed` takes the `ToolCallPart` from a map the panel builds, not `usePaneChat` (minor); `SubagentNow` placement and `running` source stated (minor); title focus only when opened from the list (minor); focus, stale-id and tick tests added (minor); heading levels named in the Order test (minor).
+- Rejected: none.
+
+Round 3 (sonnet): 8 findings.
+- Applied: focus-return id written on `All subagents` from the shown subagent (major); time as its own meta item with no comma (major); `Starting…` dot, not spinner (minor); failed Before cell and list-row red scope (minor); `partOf` wiring named (minor); P2 memo and P0 facts options rejected in Not changed (minor); test rows for Show less, copy reset, failed order, pause, padding/figure and the 3-width meta check (minor); open decision states the assumption (minor).
+- Rejected: none.
+
+Gate (user): `SubagentHandback` calls stay in Steps and the tool count, for transparency; the round-1 filter on `steps`, `toolCount` and the running `line` was removed.
 
 ## Docs
 
