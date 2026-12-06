@@ -42,7 +42,11 @@ export interface Subagent {
   readonly line: SubagentLine | undefined
   /** Its steps in arrival order. */
   readonly steps: ReadonlyArray<SubagentStep>
-  /** The text it handed back, or its error text when failed, once it is not running and the text is not blank. */
+  /**
+   * Once it is not running and the text is not blank: the report it handed back through its last
+   * `SubagentHandback` call, else its output without the `agentId` trailer, or its error text when
+   * failed. `undefined` when the output only points to a report dia did not receive.
+   */
   readonly result: string | undefined
 }
 
@@ -62,6 +66,35 @@ const firstLine = (text: string): string | undefined =>
 
 const outputText = (output: unknown): string | undefined =>
   typeof output === 'string' && output.trim() !== '' ? output : undefined
+
+const HANDBACK_TOOL = 'SubagentHandback'
+const POINTER_PREFIX = "This agent's report was delivered to you as a message from"
+const AGENT_TRAILER =
+  /(?:^|\n)agentId: \S+ \(use SendMessage[^\n]*\n?(?:<usage>[\s\S]*<\/usage>)?\s*$/
+
+const reportIn = (step: SubagentStep): string | undefined => {
+  if (step.type !== 'tool-call' || step.name !== HANDBACK_TOOL) return undefined
+  const kind = step.input?.kind
+  return kind === undefined || kind === 'report' ? stringInput(step.input, 'message') : undefined
+}
+
+const handedBackReport = (steps: ReadonlyArray<SubagentStep>): string | undefined =>
+  steps.flatMap((step) => reportIn(step) ?? []).at(-1)
+
+const agentOutputReport = (output: unknown): string | undefined => {
+  const text = outputText(output)?.replace(AGENT_TRAILER, '').trim()
+  return text === undefined || text === '' || text.startsWith(POINTER_PREFIX) ? undefined : text
+}
+
+const resultOf = (
+  status: SubagentStatus,
+  output: unknown,
+  steps: ReadonlyArray<SubagentStep>
+): string | undefined => {
+  if (status === 'running') return undefined
+  if (status === 'failed') return outputText(output)
+  return handedBackReport(steps) ?? agentOutputReport(output)
+}
 
 const stepLine = (step: SubagentStep | undefined): SubagentLine | undefined => {
   if (step === undefined) return undefined
@@ -109,7 +142,7 @@ export const subagentOf = (part: MessagePart, nowMs: number | undefined): Subage
   const steps = part.subagentSteps ?? []
   const status: SubagentStatus =
     part.state === 'running' ? 'running' : part.isError === true ? 'failed' : 'done'
-  const result = status === 'running' ? undefined : outputText(part.output)
+  const result = resultOf(status, part.output, steps)
   return {
     toolCallId: part.toolCallId,
     description: stringInput(part.input, 'description') ?? 'Subagent',
