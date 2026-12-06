@@ -34,6 +34,13 @@ import {
 } from './ipc/window-ipc'
 import { serveLocalImage } from './local-image-protocol'
 import { DEFAULT_LOG_RETENTION, makeLoggerLive, pruneOldLogEntries } from './logger'
+import {
+  isLinkedWorktree,
+  logProfileSettled,
+  profileMoveOf,
+  profileOf,
+  settleProfile
+} from './profile'
 import { makeStartupRecorder } from './services/startup-recorder'
 import { makeUpdaterBridge, type UpdaterSignal } from './services/updater'
 import { isRefusedSubframeNavigation } from './subframe-navigation'
@@ -41,15 +48,20 @@ import { loadWindowState, saveWindowStateOnClose } from './window-state'
 
 const isDev = !app.isPackaged
 
-// The dev build must be able to run alongside an installed production dia for dogfooding.
-// Both derive every on-disk path (workspace.json, settings.json, worktrees, and Chromium's
-// own profile/lock files) from userData, which is keyed off the app name -- identical for
-// both by default, so they collide. Giving dev its own name and userData isolates it to
-// %APPDATA%/dia-dev, leaving production's %APPDATA%/dia untouched.
-if (isDev) {
-  app.setName('dia-dev')
-  app.setPath('userData', join(app.getPath('appData'), 'dia-dev'))
-}
+if (isDev) app.setName('dia-dev')
+
+const appPath = app.getAppPath()
+const profile = settleProfile(
+  profileOf({
+    appData: app.getPath('appData'),
+    appName: app.getName(),
+    isPackaged: app.isPackaged,
+    appPath,
+    isLinkedWorktree: isLinkedWorktree(appPath),
+    userDataDir: app.commandLine.getSwitchValue('user-data-dir')
+  })
+)
+app.setPath('userData', profile.userData)
 
 const APP_USER_MODEL_ID = isDev
   ? process.execPath
@@ -58,9 +70,6 @@ const APP_USER_MODEL_ID = isDev
     : 'com.draekien.dia'
 if (process.platform === 'win32') app.setAppUserModelId(APP_USER_MODEL_ID)
 
-// The single-instance lock is keyed to userData, so dev (dia-dev) and production (dia) hold
-// separate locks and coexist; a second launch of the *same* build fails to acquire the lock,
-// quits, and hands focus to the window already running.
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 if (!hasSingleInstanceLock) app.quit()
 
@@ -221,6 +230,7 @@ app.whenReady().then(async () => {
       Effect.gen(function* () {
         const services = yield* Effect.context<never>()
         runLog = (effect) => void Effect.runForkWith(services)(effect)
+        yield* logProfileSettled(profile)
         runFileRequest = (effect) =>
           Effect.runPromiseWith(services)(Effect.provide(effect, NodeFileSystem.layer))
         const startupRecorder = yield* makeStartupRecorder({
@@ -238,7 +248,8 @@ app.whenReady().then(async () => {
             pluginApiPath: join(app.getAppPath(), 'out', 'main', 'plugin-api.js'),
             logFilePath,
             isDev,
-            allowedOrigins
+            allowedOrigins,
+            profileMove: profileMoveOf(profile)
           }),
           esbuildBinaryPath: resolveEsbuildBinaryPath(app.isPackaged),
           onRestarted: Effect.sync(() => mainWindow.webContents.reload()),
