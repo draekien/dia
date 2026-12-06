@@ -13,6 +13,7 @@ import {
   Clock,
   Duration,
   Effect,
+  FileSystem,
   Option,
   Schema,
   Semaphore,
@@ -86,11 +87,6 @@ const entryOf = (row: Row): LedgerEntry => ({
 const changedFilesOf = (state: LedgerState): number | null =>
   state._tag === 'NeedsDecision' || state._tag === 'Kept' ? state.changedFiles : null
 
-const outcomeOf = (state: LedgerState): ReleaseOutcome =>
-  state._tag === 'NeedsDecision' || state._tag === 'Kept'
-    ? WorktreeKept.make({ changedFiles: state.changedFiles })
-    : WorktreeReleased.make({})
-
 /**
  * The ledger of every worktree dia created, and the only writer of the `worktrees` table. Every
  * method that writes one worktree's row runs under that worktree's lock, so a pane's reattach and
@@ -106,9 +102,10 @@ export interface Ledger {
   readonly recordReattached: (info: WorktreeInfo, paneId: PaneId) => Effect.Effect<void>
   /**
    * Runs `release` and records its outcome (`Removed` for released, `NeedsDecision` for kept) when
-   * the worktree is `Active` or has no row. For any other state it returns the recorded outcome
-   * without running `release` or writing, so releasing twice is safe and `Kept` never returns to
-   * `NeedsDecision`.
+   * the worktree is `Active`, has no row, or is `Removed` but its directory is still on disk, so a
+   * release that left the directory behind can be retried. Otherwise it returns the recorded
+   * outcome without running `release` or writing, so releasing twice is safe and `Kept` never
+   * returns to `NeedsDecision`.
    */
   readonly release: (
     info: WorktreeInfo,
@@ -139,10 +136,12 @@ export interface Ledger {
 
 /**
  * Builds the {@link Ledger} over `sql`, which has {@link worktreeMigrations} applied. Deletes
- * `Removed` rows older than seven days (by `Clock`) once, now. Run it once in the plugin's setup.
+ * `Removed` rows older than seven days (by `Clock`) once, now. Run it once in the plugin's setup,
+ * with a `FileSystem` provided.
  */
 export const makeLedger = (sql: SqlClient.SqlClient) =>
   Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
     const locks = new Map<string, Semaphore.Semaphore>()
     const withLock = <A, E>(path: string, effect: Effect.Effect<A, E>) =>
       Effect.suspend(() => {
@@ -219,17 +218,25 @@ export const makeLedger = (sql: SqlClient.SqlClient) =>
         })
       )
 
+    const stillOnDisk = (path: string) => fs.exists(path).pipe(Effect.orElseSucceed(() => true))
+
     const release: Ledger['release'] = (info, paneId, doRelease) =>
       withLock(
         info.path,
         Effect.gen(function* () {
           const row = yield* find(info.path)
-          if (row !== undefined && row.state !== 'Active') {
-            yield* Effect.logInfo('Release skipped: the worktree is not active', {
+          if (row !== undefined && (row.state === 'NeedsDecision' || row.state === 'Kept')) {
+            yield* Effect.logInfo('Release skipped: the worktree waits for the user to decide', {
               path: info.path,
               state: row.state
             })
-            return outcomeOf(stateOf(row))
+            return WorktreeKept.make({ changedFiles: row.changed_files ?? 0 })
+          }
+          if (row?.state === 'Removed' && !(yield* stillOnDisk(info.path))) {
+            yield* Effect.logInfo('Release skipped: the worktree is already removed', {
+              path: info.path
+            })
+            return WorktreeReleased.make({})
           }
           const outcome = yield* doRelease
           const owner = ownerOrAdopted(row, paneId)
