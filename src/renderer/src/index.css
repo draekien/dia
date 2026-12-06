@@ -318,6 +318,7 @@
   display: inline-block;
   position: relative;
   width: 100%;
+  min-height: 1lh;
   padding-left: 3rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
