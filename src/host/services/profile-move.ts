@@ -1,5 +1,5 @@
 import type { PathsMoved } from '@shared/plugin/paths-moved'
-import { Effect, Layer } from 'effect'
+import { Effect } from 'effect'
 import { PathMoves } from './path-moves'
 
 const PLUGIN = 'host'
@@ -24,7 +24,3 @@ export const recordProfileMove = Effect.fn('recordProfileMove')(function* (
   yield* moves.recordMove(PLUGIN, MIGRATION, move)
   yield* Effect.logInfo('Recorded the move of the earlier profile folder', move)
 }, Effect.orDie)
-
-/** A layer that runs {@link recordProfileMove} for `move` when it is built. Requires {@link PathMoves}. */
-export const recordProfileMoveLive = (move: PathsMoved | null) =>
-  Layer.effectDiscard(recordProfileMove(move))

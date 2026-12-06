@@ -5,6 +5,7 @@ import { mkdirSync, readdirSync, renameSync, rmdirSync, statSync } from 'node:fs
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- see above.
 import { basename, dirname, join, resolve } from 'node:path'
 import { PathsMoved } from '@shared/plugin/paths-moved'
+import { errorMessage } from '@shared/plugin/plugin-registry'
 import { Effect, Schema } from 'effect'
 
 /**
@@ -35,9 +36,13 @@ export const ProfileMoved = Schema.TaggedStruct('ProfileMoved', {
   move: PathsMoved
 })
 
-/** The move failed with `message`; this launch uses the earlier folder, which is `userData`. */
+/**
+ * The move failed with `message`; this launch uses the earlier folder, which is `userData`, and
+ * the Host records nothing (`move` is null).
+ */
 export const ProfileMoveFailed = Schema.TaggedStruct('ProfileMoveFailed', {
   userData: Schema.String,
+  move: Schema.Null,
   message: Schema.String
 })
 
@@ -50,7 +55,10 @@ export const ProfileLegacyIgnored = Schema.TaggedStruct('ProfileLegacyIgnored', 
   move: PathsMoved
 })
 
-/** What {@link settleProfile} decided. Every variant carries the `userData` this launch uses. */
+/**
+ * What {@link settleProfile} decided. Every variant carries the `userData` this launch uses and the
+ * `move` the Host records once, or null.
+ */
 export const ProfileSettled = Schema.Union([
   ProfileInPlace,
   ProfileMoved,
@@ -92,10 +100,10 @@ export const profileOf = (build: {
   readonly userDataDir: string
 }): Profile => {
   const root = join(build.appData, 'dia')
-  const lock = join(root, LOCK_NAME)
   if (build.userDataDir !== '') {
     return { userData: resolve(build.userDataDir), legacy: null, lock: null }
   }
+  const lock = join(root, LOCK_NAME)
   if (build.isPackaged) {
     return build.appName === 'dia-nightly'
       ? { userData: join(root, 'nightly'), legacy: join(build.appData, 'dia-nightly'), lock }
@@ -105,10 +113,6 @@ export const profileOf = (build: {
     ? { userData: join(root, 'dev', PROFILES, basename(build.appPath)), legacy: null, lock }
     : { userData: join(root, 'dev'), legacy: join(build.appData, 'dia-dev'), lock }
 }
-
-/** The move the Host records for `settled`: null for {@link ProfileMoveFailed}, otherwise `settled.move`. */
-export const profileMoveOf = (settled: ProfileSettled): PathsMoved | null =>
-  settled._tag === 'ProfileMoveFailed' ? null : settled.move
 
 const existsOrUnknown = (path: string): boolean => {
   try {
@@ -122,9 +126,6 @@ const existsOrUnknown = (path: string): boolean => {
 const isNotFound = (error: unknown): boolean =>
   error instanceof Error && 'code' in error && error.code === 'ENOENT'
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
-
 type Occupancy = 'missing' | 'empty' | 'profiles-only' | 'occupied'
 
 const occupancyOf = (folder: string): Occupancy => {
@@ -137,16 +138,26 @@ const occupancyOf = (folder: string): Occupancy => {
   }
 }
 
+const ensureFolder = (folder: string): void => {
+  try {
+    mkdirSync(folder, { recursive: true })
+  } catch {}
+}
+
 const sleepSync = (ms: number): void => {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 }
 
-const acquireLock = (lock: string): boolean => {
-  mkdirSync(dirname(lock), { recursive: true })
+const acquireLock = (lock: string): string | null => {
+  try {
+    mkdirSync(dirname(lock), { recursive: true })
+  } catch (error) {
+    return errorMessage(error)
+  }
   for (let waited = 0; waited <= LOCK_WAIT_LIMIT_MS; waited += LOCK_WAIT_STEP_MS) {
     try {
       mkdirSync(lock)
-      return true
+      return null
     } catch {
       try {
         // @effect-diagnostics-next-line globalDate:off -- the stale-lock check runs synchronously before any Effect runtime exists.
@@ -155,7 +166,7 @@ const acquireLock = (lock: string): boolean => {
       sleepSync(LOCK_WAIT_STEP_MS)
     }
   }
-  return false
+  return `Another launch held ${lock} for ${LOCK_WAIT_LIMIT_MS / 1000} s`
 }
 
 const releaseLock = (lock: string): void => {
@@ -166,21 +177,17 @@ const releaseLock = (lock: string): void => {
 
 const stopFsmonitors = (legacy: string): void => {
   const trees = join(legacy, 'plugins', 'dia-worktrees', 'trees')
-  let names: ReadonlyArray<string> = []
   try {
-    names = readdirSync(trees)
-  } catch {
-    return
-  }
-  for (const name of names) {
-    try {
-      execFileSync('git', ['-C', join(trees, name), 'fsmonitor--daemon', 'stop'], {
-        stdio: 'ignore',
-        timeout: FSMONITOR_STOP_TIMEOUT_MS,
-        windowsHide: true
-      })
-    } catch {}
-  }
+    for (const name of readdirSync(trees)) {
+      try {
+        execFileSync('git', ['-C', join(trees, name), 'fsmonitor--daemon', 'stop'], {
+          stdio: 'ignore',
+          timeout: FSMONITOR_STOP_TIMEOUT_MS,
+          windowsHide: true
+        })
+      } catch {}
+    }
+  } catch {}
 }
 
 const restoreAside = (userData: string): void => {
@@ -192,77 +199,73 @@ const restoreAside = (userData: string): void => {
   } catch {}
 }
 
-const moveInto = (legacy: string, userData: string, occupancy: Occupancy): void => {
+const moveInto = ({ from, to }: PathsMoved, occupancy: Occupancy): void => {
   if (occupancy === 'missing') {
-    mkdirSync(dirname(userData), { recursive: true })
-    renameSync(legacy, userData)
+    mkdirSync(dirname(to), { recursive: true })
+    renameSync(from, to)
     return
   }
-  const aside = `${userData}${ASIDE_SUFFIX}`
   const hasProfiles = occupancy === 'profiles-only'
-  if (hasProfiles) renameSync(join(userData, PROFILES), aside)
+  if (hasProfiles) renameSync(join(to, PROFILES), `${to}${ASIDE_SUFFIX}`)
   try {
-    rmdirSync(userData)
-    renameSync(legacy, userData)
-  } catch (error) {
-    if (hasProfiles) restoreAside(userData)
-    throw error
+    rmdirSync(to)
+    renameSync(from, to)
+  } finally {
+    if (hasProfiles) restoreAside(to)
   }
-  if (hasProfiles) restoreAside(userData)
 }
 
-const moveOf = (legacy: string | null, userData: string): PathsMoved | null =>
-  legacy === null ? null : { from: legacy, to: userData }
+const notMoved = (move: PathsMoved, message: string): ProfileSettled =>
+  existsOrUnknown(move.from)
+    ? ProfileMoveFailed.make({ userData: move.from, move: null, message })
+    : ProfileInPlace.make({ userData: move.to, move })
 
-const settleLegacy = (userData: string, legacy: string): ProfileSettled => {
-  const move = { from: legacy, to: userData }
-  if (!existsOrUnknown(legacy)) return ProfileInPlace.make({ userData, move })
+const settleMove = (move: PathsMoved): ProfileSettled => {
+  const userData = move.to
+  if (!existsOrUnknown(move.from)) return ProfileInPlace.make({ userData, move })
   const occupancy = occupancyOf(userData)
   if (occupancy === 'occupied') return ProfileLegacyIgnored.make({ userData, move })
-  stopFsmonitors(legacy)
   try {
-    moveInto(legacy, userData, occupancy)
+    try {
+      moveInto(move, occupancy)
+    } catch {
+      stopFsmonitors(move.from)
+      moveInto(move, occupancyOf(userData))
+    }
     return ProfileMoved.make({ userData, move })
   } catch (error) {
-    return existsOrUnknown(legacy)
-      ? ProfileMoveFailed.make({ userData: legacy, message: messageOf(error) })
-      : ProfileInPlace.make({ userData, move })
+    return notMoved(move, errorMessage(error))
   }
 }
 
 /**
  * Puts `profile` in place and returns what it decided; the caller then points `userData` at the
- * result's `userData`. When `profile.legacy` exists and `profile.userData` holds no profile, the
- * earlier folder is moved to `profile.userData`, keeping any worktree profiles already in its
- * `profiles` folder. When the move fails, this launch uses the earlier folder and a later launch
- * tries again. While it works it holds `profile.lock`, waiting up to 10 s for a simultaneous
- * launch that holds it. Synchronous and never throws, so it can run at module top level before
- * `app.setPath`.
+ * result's `userData` and sends the result's `move` to the Host. When `profile.legacy` exists and
+ * `profile.userData` holds no profile, the earlier folder is moved to `profile.userData`, keeping
+ * any worktree profiles already in its `profiles` folder. When the move fails, this launch uses the
+ * earlier folder and a later launch tries again. While it works it holds `profile.lock`, waiting up
+ * to 10 s for a simultaneous launch that holds it. Synchronous and never throws, so it can run at
+ * module top level before `app.setPath`.
  */
 export const settleProfile = (profile: Profile): ProfileSettled => {
   const { userData, legacy, lock } = profile
+  const move = legacy === null ? null : { from: legacy, to: userData }
+  const aside = `${userData}${ASIDE_SUFFIX}`
   if (lock === null) return ProfileInPlace.make({ userData, move: null })
-  let locked = false
-  try {
-    locked = acquireLock(lock)
-  } catch {}
-  if (!locked) {
-    return legacy !== null && existsOrUnknown(legacy)
-      ? ProfileMoveFailed.make({
-          userData: legacy,
-          message: `Another launch held ${lock} for ${LOCK_WAIT_LIMIT_MS / 1000} s`
-        })
-      : ProfileInPlace.make({ userData, move: moveOf(legacy, userData) })
+  if (move !== null && !existsOrUnknown(move.from) && !existsOrUnknown(aside)) {
+    return ProfileInPlace.make({ userData, move })
+  }
+  const lockFailure = acquireLock(lock)
+  if (lockFailure !== null) {
+    return move === null
+      ? ProfileInPlace.make({ userData, move: null })
+      : notMoved(move, lockFailure)
   }
   try {
     restoreAside(userData)
-    if (legacy === null) {
-      try {
-        mkdirSync(userData, { recursive: true })
-      } catch {}
-      return ProfileInPlace.make({ userData, move: null })
-    }
-    return settleLegacy(userData, legacy)
+    if (move !== null) return settleMove(move)
+    ensureFolder(userData)
+    return ProfileInPlace.make({ userData, move: null })
   } finally {
     releaseLock(lock)
   }

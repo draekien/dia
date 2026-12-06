@@ -10,8 +10,6 @@ import {
   ProfileInPlace,
   ProfileLegacyIgnored,
   ProfileMoved,
-  ProfileMoveFailed,
-  profileMoveOf,
   profileOf,
   settleProfile
 } from './profile'
@@ -192,6 +190,7 @@ describe('with a temp directory', () => {
 
       expect(settled._tag).toBe('ProfileMoveFailed')
       expect(settled.userData).toBe(at('dia-dev'))
+      expect(settled.move).toBeNull()
       expect(readdirSync(at('dia-dev'))).toEqual(['host.db'])
     })
 
@@ -220,20 +219,5 @@ describe('with a temp directory', () => {
         ProfileInPlace.make({ userData: explicit, move: null })
       )
     })
-  })
-})
-
-describe('profileMoveOf', () => {
-  const move = { from: 'C:\\a\\dia-dev', to: 'C:\\a\\dia\\dev' }
-
-  it('is null when the move failed', () => {
-    expect(
-      profileMoveOf(ProfileMoveFailed.make({ userData: move.from, message: 'EBUSY' }))
-    ).toBeNull()
-  })
-
-  it('is the move of every other outcome', () => {
-    expect(profileMoveOf(ProfileMoved.make({ userData: move.to, move }))).toEqual(move)
-    expect(profileMoveOf(ProfileLegacyIgnored.make({ userData: move.to, move }))).toEqual(move)
   })
 })

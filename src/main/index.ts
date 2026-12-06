@@ -34,13 +34,7 @@ import {
 } from './ipc/window-ipc'
 import { serveLocalImage } from './local-image-protocol'
 import { DEFAULT_LOG_RETENTION, makeLoggerLive, pruneOldLogEntries } from './logger'
-import {
-  isLinkedWorktree,
-  logProfileSettled,
-  profileMoveOf,
-  profileOf,
-  settleProfile
-} from './profile'
+import { isLinkedWorktree, logProfileSettled, profileOf, settleProfile } from './profile'
 import { makeStartupRecorder } from './services/startup-recorder'
 import { makeUpdaterBridge, type UpdaterSignal } from './services/updater'
 import { isRefusedSubframeNavigation } from './subframe-navigation'
@@ -244,12 +238,12 @@ app.whenReady().then(async () => {
           hostEntry: join(import.meta.dirname, 'host.js'),
           init: HostInit.make({
             userDataPath: app.getPath('userData'),
-            pluginsRoot: join(app.getAppPath(), 'plugins'),
-            pluginApiPath: join(app.getAppPath(), 'out', 'main', 'plugin-api.js'),
+            pluginsRoot: join(appPath, 'plugins'),
+            pluginApiPath: join(appPath, 'out', 'main', 'plugin-api.js'),
             logFilePath,
             isDev,
             allowedOrigins,
-            profileMove: profileMoveOf(profile)
+            profileMove: profile.move
           }),
           esbuildBinaryPath: resolveEsbuildBinaryPath(app.isPackaged),
           onRestarted: Effect.sync(() => mainWindow.webContents.reload()),

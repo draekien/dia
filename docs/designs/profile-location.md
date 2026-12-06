@@ -30,7 +30,7 @@ export const ProfileInPlace = Schema.TaggedStruct('ProfileInPlace', { userData: 
 /** This launch renamed `move.from` to `move.to`, which is `userData`. */
 export const ProfileMoved = Schema.TaggedStruct('ProfileMoved', { userData: Schema.String, move: PathsMoved })
 /** The move failed with `message`; this launch uses the earlier folder, which is `userData`. */
-export const ProfileMoveFailed = Schema.TaggedStruct('ProfileMoveFailed', { userData: Schema.String, message: Schema.String })
+export const ProfileMoveFailed = Schema.TaggedStruct('ProfileMoveFailed', { userData: Schema.String, move: Schema.Null, message: Schema.String })
 /** Both folders are occupied; `move.to` (`userData`) is used, the earlier folder `move.from` is left alone. Logged as a warning on every launch while both exist. */
 export const ProfileLegacyIgnored = Schema.TaggedStruct('ProfileLegacyIgnored', { userData: Schema.String, move: PathsMoved })
 /** What {@link settleProfile} decided. Every variant carries the `userData` this launch uses. */
@@ -87,9 +87,6 @@ export const profileOf = (build: {
  */
 export const settleProfile = (profile: Profile): ProfileSettled
 
-/** The move the Host records for `settled`: null for ProfileMoveFailed, otherwise `settled.move`. */
-export const profileMoveOf = (settled: ProfileSettled): PathsMoved | null
-
 /** Logs `settled`: info for ProfileInPlace and ProfileMoved, a warning for the other two. */
 export const logProfileSettled = (settled: ProfileSettled): Effect.Effect<void>
 ```
@@ -110,7 +107,7 @@ const profile = settleProfile(profileOf({
 app.setPath('userData', profile.userData)
 ```
 
-In `whenReady`, once `runLog` uses the file logger, main runs `logProfileSettled(profile)`, and sends `profileMove: profileMoveOf(profile)` in `HostInit`. This is the only log in the module that waits for the logger: no Effect runtime with the file logger exists at module top level, and the module does not use `console`.
+In `whenReady`, once `runLog` uses the file logger, main runs `logProfileSettled(profile)`, and sends `profileMove: profile.move` in `HostInit`. This is the only log in the module that waits for the logger: no Effect runtime with the file logger exists at module top level, and the module does not use `console`.
 
 `src/shared/ipc/host-process.ts`: `HostInit` gains `profileMove: Schema.NullOr(PathsMoved)`, and its JSDoc gains: "`profileMove` is the move of an earlier profile folder that the Host records once; null when this build has no earlier folder or this launch uses it." `HostInit` is not part of `DiaRpcs`, so `PROTOCOL_VERSION` does not change.
 
@@ -126,12 +123,9 @@ Host, `src/host/services/profile-move.ts`:
  * retried.
  */
 export const recordProfileMove: (move: PathsMoved | null) => Effect.Effect<void, never, PathMoves>
-
-/** A layer that runs recordProfileMove for `move` when it is built. */
-export const recordProfileMoveLive: (move: PathsMoved | null) => Layer.Layer<never, never, PathMoves>
 ```
 
-`host-main.ts` builds `recordProfileMoveLive(init.profileMove)` provided with the same `pathMoves` layer constant the other layers use (one memoised `PathMoves`, one owner map), and merges it into `state`. It therefore runs while the Host layer is built (`host-main.ts:241`), before `HostPlugins.start()` runs any plugin data migration (`host-main.ts:258`). The order is required: `1_dia_prefix` builds its `from` under the new `userData` (`data-migrations.ts:79-85`), which matches stored paths only after the profile move has rewritten them. `data_migrations.plugin` and `migration_id` are free `TEXT` (`kernel-migrations.ts:106-111`) and `recordMove` checks no format (`path-moves.ts:109-123`). Every subscriber (`host:workspace` at `pane-workspace.ts:281`, `dia-worktrees` at `plugins/dia-worktrees/host.ts:45`, `dia-claude-code` at `plugins/dia-claude-code/host.ts:21`) receives the move on subscribe or on record, whichever is later (`path-moves.ts:36-41`).
+`host-main.ts` builds `Layer.effectDiscard(recordProfileMove(init.profileMove))` provided with the same `pathMoves` layer constant the other layers use (one memoised `PathMoves`, one owner map), and merges it into `state`. It therefore runs while the Host layer is built (`host-main.ts:241`), before `HostPlugins.start()` runs any plugin data migration (`host-main.ts:258`). The order is required: `1_dia_prefix` builds its `from` under the new `userData` (`data-migrations.ts:79-85`), which matches stored paths only after the profile move has rewritten them. `data_migrations.plugin` and `migration_id` are free `TEXT` (`kernel-migrations.ts:106-111`) and `recordMove` checks no format (`path-moves.ts:109-123`). Every subscriber (`host:workspace` at `pane-workspace.ts:281`, `dia-worktrees` at `plugins/dia-worktrees/host.ts:45`, `dia-claude-code` at `plugins/dia-claude-code/host.ts:21`) receives the move on subscribe or on record, whichever is later (`path-moves.ts:36-41`).
 
 ## Design Rationale
 
@@ -147,7 +141,7 @@ export const recordProfileMoveLive: (move: PathsMoved | null) => Layer.Layer<nev
 
 **A failed rename falls back to the earlier folder for this launch** — a running older build or a git fsmonitor daemon can hold the earlier folder open on Windows. Using the earlier folder keeps every thread visible; the next start tries again. A failure after which the earlier folder is gone means a simultaneous launch moved it (the rename runs before the single-instance lock), so the result is the new folder, not a fresh earlier folder.
 
-**fsmonitor daemons are stopped before the rename** — the move of a folder fails while a `git fsmonitor--daemon` watches a worktree inside it (ADR-0078, verified 2026-11-13). `settleProfile` runs `git -C <dir> fsmonitor--daemon stop` with `execFileSync` (`timeout: 5000`, `windowsHide: true`) for each directory under `<legacy>/plugins/dia-worktrees/trees`, ignoring failures. This duplicates `stopFsmonitors` (`plugins/dia-worktrees/folder-move.ts:9-21`) on purpose: that helper is an Effect over `makeGit` from the `dia-git` plugin, and this step must be synchronous at module top level, before `setPath`. The pre-ADR-0077 folder `plugins/worktrees/trees` is not handled: a profile that still has it is moved with it, and `1_dia_prefix` then moves it inside the new folder, which rewrites correctly only because `recordProfileMove` runs before `HostPlugins.start()`.
+**fsmonitor daemons are stopped when the rename fails** — the move of a folder fails while a `git fsmonitor--daemon` watches a worktree inside it (ADR-0078, verified 2026-11-13). When the first rename fails, `settleProfile` runs `git -C <dir> fsmonitor--daemon stop` with `execFileSync` (`timeout: 5000`, `windowsHide: true`) for each directory under `<legacy>/plugins/dia-worktrees/trees`, ignoring failures, then retries the rename once. This duplicates `stopFsmonitors` (`plugins/dia-worktrees/folder-move.ts:9-21`) on purpose: that helper is an Effect over `makeGit` from the `dia-git` plugin, and this step must be synchronous at module top level, before `setPath`. The pre-ADR-0077 folder `plugins/worktrees/trees` is not handled: a profile that still has it is moved with it, and `1_dia_prefix` then moves it inside the new folder, which rewrites correctly only because `recordProfileMove` runs before `HostPlugins.start()`.
 
 **Worktree profiles nested under `dev` are swapped, not merged** — the user chose `%APPDATA%/dia/dev/profiles/<name>`. A worktree's dev build that starts before the main checkout's creates `dia/dev`, and Windows cannot rename a folder onto an existing one. When `dia/dev` holds only `profiles`, the swap moves `profiles` aside, renames the earlier folder in, and puts `profiles` back. Any other content in `dia/dev` means it is a real profile, so the earlier folder is left alone.
 
@@ -170,7 +164,7 @@ export const recordProfileMoveLive: (move: PathsMoved | null) => Layer.Layer<nev
 
 - **`profileOf`** — the layout table.
 - **`isLinkedWorktree`** — the `.git` check.
-- **`settleProfile`** / **`profileMoveOf`** — the one-time rename, its fallback, and the move it implies.
+- **`settleProfile`** — the one-time rename, its fallback, and the move it implies.
 - **`recordProfileMove`** (Host) — the once-only record in `host.db`.
 
 ## verify-in-app changes
@@ -244,3 +238,10 @@ export const recordProfileMoveLive: (move: PathsMoved | null) => Layer.Layer<nev
 **Implementation — spec updated**
 - `settleProfile` needs the lock path, and only builds under `<appData>/dia` take the lock; `Profile` gained `lock`, decided by `profileOf`, instead of a second parameter.
 - `settleProfile` is synchronous before any logger exists, so a left-over aside folder and a failed undo are not logged; the aside folder is repaired on the next launch.
+
+**`/simplify` pass — spec updated**
+- Every result variant carries `move` (`ProfileMoveFailed.move` is null), so `profileMoveOf` was removed; main sends `profile.move`.
+- `recordProfileMoveLive` was removed; `host-main.ts` wraps `recordProfileMove` in `Layer.effectDiscard` itself.
+- A build with an earlier folder skips the lock when neither the earlier folder nor the aside folder exists, so a launch after the move takes no lock.
+- The rename is tried first; the git fsmonitor daemons are stopped, and the rename retried once, only when it fails.
+- A lock that cannot be created reports its own error, not lock contention.
