@@ -42,6 +42,7 @@ import { EventHub, EventHubLive } from './services/event-hub'
 import { PaneWorkspace, PaneWorkspaceLive } from './services/pane-workspace'
 import { PathMovesLive } from './services/path-moves'
 import { makePersistenceServiceLive } from './services/persistence'
+import { recordProfileMove } from './services/profile-move'
 import { ProjectEntriesLive } from './services/project-entries'
 import {
   RunEventLogConnectLive,
@@ -171,7 +172,12 @@ const buildHostLayer = (init: HostInit, token: string) => {
     RunSummariesLive,
     Layer.mergeAll(workspace, persistence, eventHub)
   )
+  const profileMove = Layer.provide(
+    Layer.effectDiscard(recordProfileMove(init.profileMove)),
+    pathMoves
+  )
   const state = Layer.mergeAll(
+    profileMove,
     workspace,
     runEventLog,
     runEventConnect,

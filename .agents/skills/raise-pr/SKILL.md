@@ -33,7 +33,7 @@ Completion criterion: all three checks pass on the committed head, the working t
 5. Register the PR with the current thread through `link_pull_request` when that tool is available. If the call fails, report its error text to the user with the PR URL; do not recreate the PR.
 6. When `gh pr view <n> --json body` shows a `github.com/user-attachments/` URL for every attached file, run the steps in the "Clean up" section of the `verify-in-app` skill.
 
-Completion criterion: the PR URL is reported to the user, its body shows check results, the proof and the **Not covered** list, `gh pr view <n> --json body` shows a `github.com/user-attachments/` URL for every attached file, and `~/dia-verify` does not exist.
+Completion criterion: the PR URL is reported to the user, its body shows check results, the proof and the **Not covered** list, `gh pr view <n> --json body` shows a `github.com/user-attachments/` URL for every attached file, and this checkout's `~/dia-verify/<checkout folder name>` does not exist.
 
 ## Gotchas
 

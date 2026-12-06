@@ -22,16 +22,11 @@ kind of isolation `userData` was missing.)
 
 Fix, at module top level *before* `whenReady` and before any `getPath('userData')`:
 
-- `isDev` → `app.setName('dia-dev')` + `app.setPath('userData', join(app.getPath('appData'), 'dia-dev'))`. `appData` is the roaming root (`%APPDATA%`), *not* name-derived, so this cleanly relocates dev to `%APPDATA%/dia-dev` and leaves production untouched.
-- `requestSingleInstanceLock()`; if not acquired, `app.quit()`, and guard the `whenReady` body with an early `return` so a losing instance never creates a window / touches the profile before quit lands. A `second-instance` handler restores+focuses the existing window.
+- `isDev` → `app.setName('dia-dev')`, then `app.setPath('userData', …)` to a folder that is not production's. Since ADR-0098 that folder comes from `src/main/profile.ts`: `%APPDATA%/dia/dev` for the main checkout and `%APPDATA%/dia/dev/profiles/<worktree>` for a linked worktree (nightly uses `%APPDATA%/dia/nightly`). `appData` is the roaming root (`%APPDATA%`), *not* name-derived.
+- `requestSingleInstanceLock()` after `setPath`; if not acquired, `app.quit()`, and guard the `whenReady` body with an early `return` so a losing instance never creates a window / touches the profile before quit lands. A `second-instance` handler restores+focuses the existing window.
 
-The single-instance lock is keyed to `userData`, so this composes exactly right:
-dev (`dia-dev`) and prod (`dia`) hold *separate* locks and coexist, while a
-second launch of the *same* build collides and focuses the first.
+The single-instance lock is keyed to `userData`, so dev and prod hold *separate* locks and coexist, each dev worktree holds its own, while a second launch of the *same* build and checkout focuses the first.
 
 ## Implication
 
-Dev gets a fresh, empty workspace (separate profile) — desirable for dogfooding,
-but don't expect prod history to appear in dev. Any future name/`productName`
-change must keep the dev override in step. This bootstrap runs before the Effect
-logger exists, so it uses plain Electron calls, not Effect logging.
+Each dev profile is separate from production, so prod history does not appear in dev. Any future name/`productName` change must keep `profileOf` in step. This bootstrap runs before the Effect logger exists, so it uses plain Electron calls; `src/main/index.ts` logs the profile outcome once the logger runs.

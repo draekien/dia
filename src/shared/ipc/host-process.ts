@@ -2,6 +2,7 @@ import { Schema } from 'effect'
 import { HtmlCaptureOutcome, HtmlCaptureRequest } from '../domain/html-capture'
 import { AgentNotification } from '../domain/notification'
 import { PluginStartupEvent } from '../domain/startup'
+import { PathsMoved } from '../plugin/paths-moved'
 
 /**
  * First message the Host sends: it has registered its module loader and is listening on
@@ -14,8 +15,9 @@ export type HostBooted = typeof HostBooted.Type
 /**
  * Message main sends to the Host over `parentPort`, carrying everything the Host needs
  * that main alone knows: where to keep state (`userDataPath`), where the plugins shipped with dia live (`pluginsRoot`), the built module plugins import as `@dia/plugin` (`pluginApiPath`), where to write logs (`logFilePath`), whether this is a development build,
- * and which `Origin` values its WebSocket accepts (`allowedOrigins`). The Host starts listening
- * only after it receives this.
+ * which `Origin` values its WebSocket accepts (`allowedOrigins`), and the move of an earlier profile
+ * folder that the Host records once (`profileMove`; null when this build has no earlier folder or
+ * this launch uses it). The Host starts listening only after it receives this.
  */
 export const HostInit = Schema.TaggedStruct('Init', {
   userDataPath: Schema.String,
@@ -23,7 +25,8 @@ export const HostInit = Schema.TaggedStruct('Init', {
   pluginApiPath: Schema.String,
   logFilePath: Schema.String,
   isDev: Schema.Boolean,
-  allowedOrigins: Schema.Array(Schema.String)
+  allowedOrigins: Schema.Array(Schema.String),
+  profileMove: Schema.NullOr(PathsMoved)
 })
 export type HostInit = typeof HostInit.Type
 
