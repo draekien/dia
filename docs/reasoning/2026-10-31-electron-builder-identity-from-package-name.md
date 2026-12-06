@@ -25,5 +25,4 @@ A local build with `-c.productName=dia-nightly -c.extraMetadata.name=dia-nightly
 
 ## Implication
 
-Any build that must not share `userData` or the updater cache with stable overrides `extraMetadata.name`. `src/main/index.ts` calls `app.setName` only for the unpackaged dev build (`dia-dev`), so it does not affect packaged builds. Since ADR-0098, `src/main/profile.ts` sets `userData` itself for nightly (`%APPDATA%\dia
-ightly`) and dev; the updater cache still follows the app name. Adding a `productName` to `package.json` would change the stable app's `userData` from `%APPDATA%\dia` to `%APPDATA%\<productName>` and orphan existing stable data.
+Any build that must not share `userData` or the updater cache with stable overrides `extraMetadata.name`. `src/main/index.ts` calls `app.setName` only for the unpackaged dev build (`dia-dev`), so it does not affect packaged builds. Since ADR-0098, `src/main/profile.ts` sets `userData` itself for nightly (`%APPDATA%\dia\nightly`) and dev; the updater cache still follows the app name. Adding a `productName` to `package.json` would change the stable app's `userData` from `%APPDATA%\dia` to `%APPDATA%\<productName>` and orphan existing stable data.

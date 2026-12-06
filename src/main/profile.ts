@@ -6,7 +6,7 @@ import { mkdirSync, readdirSync, renameSync, rmdirSync, statSync } from 'node:fs
 import { basename, dirname, join, resolve } from 'node:path'
 import { PathsMoved } from '@shared/plugin/paths-moved'
 import { errorMessage } from '@shared/plugin/plugin-registry'
-import { Effect, Schema } from 'effect'
+import { Duration, Effect, Schema } from 'effect'
 
 /**
  * Where one build of dia keeps its data: `userData`; the folder an earlier version of dia used for
@@ -70,10 +70,10 @@ export type ProfileSettled = typeof ProfileSettled.Type
 const PROFILES = 'profiles'
 const ASIDE_SUFFIX = '.profiles-moving'
 const LOCK_NAME = '.profile.lock'
-const LOCK_WAIT_STEP_MS = 100
-const LOCK_WAIT_LIMIT_MS = 10_000
-const LOCK_STALE_MS = 60_000
-const FSMONITOR_STOP_TIMEOUT_MS = 5_000
+const LOCK_WAIT_STEP = Duration.millis(100)
+const LOCK_WAIT_LIMIT = Duration.seconds(10)
+const LOCK_STALE = Duration.seconds(60)
+const FSMONITOR_STOP_TIMEOUT = Duration.seconds(5)
 
 /** True when `<appPath>/.git` is a file. False when it is a directory or does not exist. Never throws. */
 export const isLinkedWorktree = (appPath: string): boolean => {
@@ -123,8 +123,10 @@ const existsOrUnknown = (path: string): boolean => {
   }
 }
 
-const isNotFound = (error: unknown): boolean =>
-  error instanceof Error && 'code' in error && error.code === 'ENOENT'
+const hasCode = (error: unknown, code: string): boolean =>
+  error instanceof Error && 'code' in error && error.code === code
+
+const isNotFound = (error: unknown): boolean => hasCode(error, 'ENOENT')
 
 type Occupancy = 'missing' | 'empty' | 'profiles-only' | 'occupied'
 
@@ -154,19 +156,21 @@ const acquireLock = (lock: string): string | null => {
   } catch (error) {
     return errorMessage(error)
   }
-  for (let waited = 0; waited <= LOCK_WAIT_LIMIT_MS; waited += LOCK_WAIT_STEP_MS) {
+  const step = Duration.toMillis(LOCK_WAIT_STEP)
+  for (let waited = 0; waited <= Duration.toMillis(LOCK_WAIT_LIMIT); waited += step) {
     try {
       mkdirSync(lock)
       return null
-    } catch {
+    } catch (error) {
+      if (!hasCode(error, 'EEXIST')) return errorMessage(error)
       try {
         // @effect-diagnostics-next-line globalDate:off -- the stale-lock check runs synchronously before any Effect runtime exists.
-        if (Date.now() - statSync(lock).mtimeMs > LOCK_STALE_MS) rmdirSync(lock)
+        if (Date.now() - statSync(lock).mtimeMs > Duration.toMillis(LOCK_STALE)) rmdirSync(lock)
       } catch {}
-      sleepSync(LOCK_WAIT_STEP_MS)
+      sleepSync(step)
     }
   }
-  return `Another launch held ${lock} for ${LOCK_WAIT_LIMIT_MS / 1000} s`
+  return `Another launch held ${lock} for ${Duration.format(LOCK_WAIT_LIMIT)}`
 }
 
 const releaseLock = (lock: string): void => {
@@ -182,7 +186,7 @@ const stopFsmonitors = (legacy: string): void => {
       try {
         execFileSync('git', ['-C', join(trees, name), 'fsmonitor--daemon', 'stop'], {
           stdio: 'ignore',
-          timeout: FSMONITOR_STOP_TIMEOUT_MS,
+          timeout: Duration.toMillis(FSMONITOR_STOP_TIMEOUT),
           windowsHide: true
         })
       } catch {}
@@ -263,6 +267,7 @@ export const settleProfile = (profile: Profile): ProfileSettled => {
   }
   try {
     restoreAside(userData)
+    if (basename(dirname(userData)) === PROFILES) restoreAside(dirname(dirname(userData)))
     if (move !== null) return settleMove(move)
     ensureFolder(userData)
     return ProfileInPlace.make({ userData, move: null })

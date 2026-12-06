@@ -204,6 +204,16 @@ describe('with a temp directory', () => {
       expect(readdirSync(at('dia'))).not.toContain('dev.profiles-moving')
     })
 
+    it('puts back worktree profiles left aside before a worktree build creates its own folder', () => {
+      write(at('dia', 'dev', 'host.db'), 'moved threads')
+      write(at('dia', 'dev.profiles-moving', 't3', 'host.db'), 'worktree threads')
+
+      settleProfile(profile({ userData: at('dia', 'dev', 'profiles', 't3'), legacy: null }))
+
+      expect(readdirSync(at('dia', 'dev', 'profiles', 't3'))).toEqual(['host.db'])
+      expect(readdirSync(at('dia'))).not.toContain('dev.profiles-moving')
+    })
+
     it('takes over a lock last touched in 1970, older than 60 seconds, and releases it', () => {
       write(at('dia-dev', 'host.db'), 'threads')
       mkdirSync(at('dia', '.profile.lock'), { recursive: true })
