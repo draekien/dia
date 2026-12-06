@@ -73,6 +73,8 @@ The nightly app needs no code change to follow the nightly feed. electron-update
 
 ## More Information
 
+- ADR-0098 supersedes the `userData` part of the Identity row: nightly keeps its profile in `%APPDATA%\dia
+ightly`.
 - Amends ADR-0016: tagged pushes remain the whole stable release process; nightly builds are a second, independent channel.
 - Workflow: `.github/workflows/nightly.yml`. Stable workflow: `.github/workflows/release.yml`.
 - Why the nightly overrides `name` and not `productName`: `docs/reasoning/2026-10-31-electron-builder-identity-from-package-name.md`.
