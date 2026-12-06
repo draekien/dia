@@ -86,18 +86,25 @@ describe('worktree ledger', () => {
     }).pipe(Effect.scoped, Effect.provide(platform))
   )
 
-  it.effect('returns the recorded outcome of a Removed worktree without releasing again', () =>
+  it.effect('releases a Removed worktree again, so a directory left on disk can be retried', () =>
     Effect.gen(function* () {
       const { ledger } = yield* open
       yield* ledger.recordCreated(A, OWNER)
       yield* ledger.release(A, PANE, Effect.succeed(WorktreeReleased.make({})))
-      const before = (yield* rows(ledger))[0]
+      let releasedAgain = false
 
-      const outcome = yield* ledger.release(A, PANE, neverRelease)
+      const outcome = yield* ledger.release(
+        A,
+        PANE,
+        Effect.sync(() => {
+          releasedAgain = true
+          return WorktreeReleased.make({})
+        })
+      )
 
       assert.deepStrictEqual(
-        [outcome, (yield* rows(ledger))[0]],
-        [WorktreeReleased.make({}), before]
+        [releasedAgain, outcome, yield* stateOf(ledger, A.path)],
+        [true, WorktreeReleased.make({}), Removed.make({})]
       )
     }).pipe(Effect.scoped, Effect.provide(platform))
   )

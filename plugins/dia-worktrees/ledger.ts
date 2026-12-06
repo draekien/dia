@@ -106,9 +106,9 @@ export interface Ledger {
   readonly recordReattached: (info: WorktreeInfo, paneId: PaneId) => Effect.Effect<void>
   /**
    * Runs `release` and records its outcome (`Removed` for released, `NeedsDecision` for kept) when
-   * the worktree is `Active` or has no row. For any other state it returns the recorded outcome
-   * without running `release` or writing, so releasing twice is safe and `Kept` never returns to
-   * `NeedsDecision`.
+   * the worktree is `Active`, `Removed` or has no row, so a release whose directory stayed on disk
+   * can be retried. For `NeedsDecision` or `Kept` it returns the recorded outcome without running
+   * `release` or writing, so `Kept` never returns to `NeedsDecision`.
    */
   readonly release: (
     info: WorktreeInfo,
@@ -224,8 +224,8 @@ export const makeLedger = (sql: SqlClient.SqlClient) =>
         info.path,
         Effect.gen(function* () {
           const row = yield* find(info.path)
-          if (row !== undefined && row.state !== 'Active') {
-            yield* Effect.logInfo('Release skipped: the worktree is not active', {
+          if (row !== undefined && (row.state === 'NeedsDecision' || row.state === 'Kept')) {
+            yield* Effect.logInfo('Release skipped: the worktree waits for the user to decide', {
               path: info.path,
               state: row.state
             })
