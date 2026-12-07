@@ -19,7 +19,8 @@ const TRANSCRIPT_COMPOSER_GAP_PX = 16
  * The space is never less than `overlayHeight` plus a 16px gap, so the last item scrolls clear of
  * the composer with room between them. When `anchorTop` is set, the space also lets the
  * transcript scroll far enough to show the anchor 64px below the top of the viewport, until the
- * content after the anchor fills the viewport. All positions are in pixels from the top of the scrollable content.
+ * content after the anchor fills the viewport. All positions are in pixels from the top of the
+ * scrollable content.
  */
 export function transcriptEndSpace({
   overlayHeight,
@@ -147,7 +148,7 @@ export function TranscriptScroller({
         lastWidth = width
         onWidthChangeRef.current?.(width)
       }
-      viewport.style.scrollPaddingBottom = `${overlayHeight}px`
+      viewport.style.scrollPaddingBottom = `${overlayHeight + TRANSCRIPT_COMPOSER_GAP_PX}px`
       if (space !== lastSpace) {
         spacer.style.height = `${space}px`
         lastSpace = space
