@@ -69,6 +69,25 @@ describe('TerminalSettingsPage', () => {
     )
   })
 
+  it('keeps a just-saved family when the size is saved before the Host echoes it', async () => {
+    const call = installHost(DETECTED_WITH_SAVED_SIZE)
+    showPage()
+    const family = await screen.findByRole('textbox', { name: 'Font family' })
+    const size = screen.getByRole('textbox', { name: 'Font size' })
+
+    fireEvent.change(family, { target: { value: 'Cascadia Mono' } })
+    fireEvent.blur(family)
+    fireEvent.change(size, { target: { value: '18' } })
+    fireEvent.blur(size)
+
+    await waitFor(() =>
+      expect(savedSettings(call)).toEqual([
+        { setting: { family: 'Cascadia Mono', size: 14 } },
+        { setting: { family: 'Cascadia Mono', size: 18 } }
+      ])
+    )
+  })
+
   it('saves null when the size is cleared', async () => {
     const call = installHost(DETECTED_WITH_SAVED_SIZE)
     showPage()

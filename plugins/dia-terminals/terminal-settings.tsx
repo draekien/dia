@@ -1,6 +1,6 @@
 import { callHost, Input, SettingsSectionHeading, Skeleton } from '@dia/renderer-plugin'
 import { Effect, Option, Schema } from 'effect'
-import { type ReactNode, useId, useState } from 'react'
+import { type ReactNode, useId, useRef, useState } from 'react'
 import { SetTerminalFont } from './calls'
 import {
   DEFAULT_TERMINAL_FONT_SIZE,
@@ -126,6 +126,12 @@ export function TerminalSettingsPage({
   readonly fontAtom: TerminalFontAtom
 }): React.JSX.Element {
   const settings = useTerminalFontSettings(fontAtom)
+  const lastSaved = useRef<TerminalFontSetting | null>(null)
+  const save = (change: Partial<TerminalFontSetting>, setting: TerminalFontSetting) => {
+    const next = { ...(lastSaved.current ?? setting), ...change }
+    lastSaved.current = next
+    saveSetting(next)
+  }
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-6">
       <section className="flex flex-col gap-6" aria-labelledby="terminal-font-heading">
@@ -150,7 +156,7 @@ export function TerminalSettingsPage({
                   placeholder={settings.detected?.family ?? APP_FONT_LABEL}
                   decode={decodeFamily}
                   format={(family) => family}
-                  onSave={(family) => saveSetting({ ...settings.setting, family })}
+                  onSave={(family) => save({ family }, settings.setting)}
                 />
               )}
             </SettingField>
@@ -166,7 +172,7 @@ export function TerminalSettingsPage({
                   inputMode="decimal"
                   decode={decodeSize}
                   format={String}
-                  onSave={(size) => saveSetting({ ...settings.setting, size })}
+                  onSave={(size) => save({ size }, settings.setting)}
                 />
               )}
             </SettingField>
