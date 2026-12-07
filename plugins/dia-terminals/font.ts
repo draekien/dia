@@ -14,14 +14,10 @@ export const TerminalFontSetting = Schema.Struct({
 /** The saved terminal font; see {@link TerminalFontSetting}. */
 export type TerminalFontSetting = typeof TerminalFontSetting.Type
 
-/** The setting while none is saved: both fields come from the detected font. */
-export const NO_TERMINAL_FONT_SETTING: TerminalFontSetting = { family: null, size: null }
-
 /** The font found in another terminal's settings, with `size` in CSS px; `source` names that terminal. */
 export const DetectedTerminalFont = Schema.Struct({
   source: Schema.Literal('Windows Terminal'),
-  family: Schema.NullOr(FontFamily),
-  size: Schema.NullOr(FontSize)
+  ...TerminalFontSetting.fields
 })
 /** A detected terminal font; see {@link DetectedTerminalFont}. */
 export type DetectedTerminalFont = typeof DetectedTerminalFont.Type
@@ -33,6 +29,12 @@ export const TerminalFontSettings = Schema.Struct({
 })
 /** The terminal font settings; see {@link TerminalFontSettings}. */
 export type TerminalFontSettings = typeof TerminalFontSettings.Type
+
+/** The settings while nothing is saved or detected: terminals use the app's monospace font at 12 px. */
+export const NO_TERMINAL_FONT_SETTINGS: TerminalFontSettings = {
+  setting: { family: null, size: null },
+  detected: null
+}
 
 /** The font size a terminal uses when neither the setting nor the detected font sets one. */
 export const DEFAULT_TERMINAL_FONT_SIZE = 12

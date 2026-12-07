@@ -18,7 +18,6 @@ const APP_FONT_LABEL = "dia's monospace font"
 const saveSetting = (setting: TerminalFontSetting) =>
   Effect.runFork(
     callHost(PLUGIN, SetTerminalFont, { setting }).pipe(
-      Effect.tap(() => Effect.logInfo('Saved the terminal font', setting)),
       Effect.catch((error) =>
         Effect.logWarning('Could not save the terminal font', { reason: error._tag })
       )

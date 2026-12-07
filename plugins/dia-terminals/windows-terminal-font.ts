@@ -61,20 +61,14 @@ export const windowsTerminalFont = (
       : Option.some({ source: 'Windows Terminal' as const, family, size })
   })
 
+const PACKAGES = [
+  'Microsoft.WindowsTerminal_8wekyb3d8bbwe',
+  'Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe'
+]
+
 const settingsFiles = (path: Path.Path, localAppData: string) => [
-  path.join(
-    localAppData,
-    'Packages',
-    'Microsoft.WindowsTerminal_8wekyb3d8bbwe',
-    'LocalState',
-    'settings.json'
-  ),
-  path.join(
-    localAppData,
-    'Packages',
-    'Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe',
-    'LocalState',
-    'settings.json'
+  ...PACKAGES.map((name) =>
+    path.join(localAppData, 'Packages', name, 'LocalState', 'settings.json')
   ),
   path.join(localAppData, 'Microsoft', 'Windows Terminal', 'settings.json')
 ]
@@ -82,7 +76,14 @@ const settingsFiles = (path: Path.Path, localAppData: string) => [
 const readFirstExisting = Effect.fnUntraced(function* (files: ReadonlyArray<string>) {
   const fs = yield* FileSystem.FileSystem
   for (const file of files) {
-    if (yield* fs.exists(file)) return Option.some({ file, text: yield* fs.readFileString(file) })
+    const text = yield* fs.readFileString(file).pipe(
+      Effect.map(Option.some),
+      Effect.catchIf(
+        (error) => error._tag === 'PlatformError' && error.reason._tag === 'NotFound',
+        () => Effect.succeed(Option.none<string>())
+      )
+    )
+    if (Option.isSome(text)) return Option.some({ file, text: text.value })
   }
   return Option.none<{ readonly file: string; readonly text: string }>()
 })

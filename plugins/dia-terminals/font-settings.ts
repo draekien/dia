@@ -1,7 +1,16 @@
-import { Effect, FileSystem, Option, Path, Schema, type Stream, SubscriptionRef } from 'effect'
+import {
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Schema,
+  Semaphore,
+  type Stream,
+  SubscriptionRef
+} from 'effect'
 import {
   type DetectedTerminalFont,
-  NO_TERMINAL_FONT_SETTING,
+  NO_TERMINAL_FONT_SETTINGS,
   TerminalFontSetting,
   type TerminalFontSettings
 } from './font'
@@ -36,12 +45,12 @@ export const makeTerminalFontSettings = Effect.fnUntraced(function* (
     Effect.catch((error) =>
       error._tag === 'PlatformError' && error.reason._tag === 'NotFound'
         ? Effect.logInfo('No terminal font is saved', { file }).pipe(
-            Effect.as(NO_TERMINAL_FONT_SETTING)
+            Effect.as(NO_TERMINAL_FONT_SETTINGS.setting)
           )
         : Effect.logWarning('Ignored an unreadable terminal font setting', {
             file,
             error: error.message
-          }).pipe(Effect.as(NO_TERMINAL_FONT_SETTING))
+          }).pipe(Effect.as(NO_TERMINAL_FONT_SETTINGS.setting))
     )
   )
 
@@ -50,14 +59,18 @@ export const makeTerminalFontSettings = Effect.fnUntraced(function* (
     detected: Option.getOrNull(detected)
   })
 
+  const lock = yield* Semaphore.make(1)
+
   const set = (next: TerminalFontSetting) =>
-    Effect.gen(function* () {
-      yield* fs.writeFileString(file, Schema.encodeSync(SettingFile)(next))
-      yield* SubscriptionRef.update(ref, (settings) => ({ ...settings, setting: next }))
-      yield* Effect.logInfo('Saved the terminal font', next)
-    }).pipe(
-      Effect.catch((error) =>
-        Effect.logError('Could not save the terminal font', { file, error: error.message })
+    lock.withPermits(1)(
+      Effect.gen(function* () {
+        yield* fs.writeFileString(file, Schema.encodeSync(SettingFile)(next))
+        yield* SubscriptionRef.update(ref, (settings) => ({ ...settings, setting: next }))
+        yield* Effect.logInfo('Saved the terminal font', next)
+      }).pipe(
+        Effect.catch((error) =>
+          Effect.logError('Could not save the terminal font', { file, error: error.message })
+        )
       )
     )
 
