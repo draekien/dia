@@ -69,11 +69,11 @@ export const SetTerminalFont = Rpc.make('SetTerminalFont', { payload: { setting:
   - `detectWindowsTerminalFont(localAppData: string | undefined): Effect<Option<DetectedTerminalFont>, never, FileSystem | Path>` — reads the first existing file of the three locations. No `LOCALAPPDATA` or no file: none, logged at info. An undecodable file: none, logged as a warning with the file path.
 - `font-settings.ts`
   - `makeTerminalFontSettings(dataDir, detected): Effect<TerminalFontStore, never, FileSystem | Path>` with `follow: Stream<TerminalFontSettings>` and `set(setting): Effect<void>`. A missing or undecodable `<dataDir>/settings.json` reads as both fields null; a failed write is logged and changes nothing (as `workspace-settings.ts`).
-- `host.ts` calls `detectWindowsTerminalFont` only when `process.platform === 'win32'`, then serves both calls.
+- `host.ts` reads `LOCALAPPDATA` through `Config`, calls `detectWindowsTerminalFont` only when `process.platform === 'win32'`, then serves both calls.
 
 ### Renderer
 
-- `terminals-panel.tsx`: `makeTerminalsAtoms` also returns a `font` atom following `FollowTerminalFont`. `TerminalView` takes the resolved `{ fontFamily, fontSize }`; it creates the terminal with them, and when either changes it sets `terminal.options` and calls `fit.fit()`. Until the font settings load the panel renders no terminal; if the call fails it resolves as both fields null with no detection.
+- `terminals-panel.tsx`: `makeTerminalFontAtom(ctx)` makes one atom following `FollowTerminalFont`, which `renderer.ts` passes to the panel and the Settings page; `hooks/use-terminal-font-settings.ts` reads it. `TerminalView` takes the resolved `{ fontFamily, fontSize }`; it creates the terminal with them, and when either changes it sets `terminal.options` and calls `fit.fit()`. Until the font settings load the panel renders no terminal; if the call fails it resolves as both fields null with no detection.
 - `terminal-settings.tsx`: `TerminalSettingsPage` with a Font family input and a Font size input (px). Each input's placeholder is the value that applies when it is empty; a line under the heading names the detected font ("Detected from Windows Terminal: Fisa Code, 16 px") or says none was found. A field saves on blur or Enter; clearing it saves null.
 - `renderer.ts` adds the page to `SettingsPagesSlot` (`id: 'terminals'`, `order: 47`, label `Terminals`, `TerminalSquareIcon`) and a search-only `Settings › Terminals` command to `CommandsSlot`.
 

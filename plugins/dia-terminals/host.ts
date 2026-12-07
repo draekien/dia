@@ -1,18 +1,23 @@
 import type { HostPluginContext, PluginSetup, Runs } from '@dia/plugin'
 import { RunsKey } from '@dia/plugin'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
-import { Effect, Option, Ref } from 'effect'
+import * as NodeServices from '@effect/platform-node/NodeServices'
+import { Config, Effect, Option, Ref } from 'effect'
 import {
+  FollowTerminalFont,
   FollowTerminalOutput,
   FollowTerminals,
   OpenTerminal,
   RemoveTerminal,
   ResizeTerminal,
+  SetTerminalFont,
   StopTerminal,
   WriteTerminal
 } from './calls'
+import { makeTerminalFontSettings } from './font-settings'
 import { makeTerminals } from './pty-terminals'
 import { TerminalsKey } from './terminals'
+import { detectWindowsTerminalFont } from './windows-terminal-font'
 
 const cwdOf = (provided: Ref.Ref<Option.Option<Runs>>) => (runId: string) =>
   Effect.gen(function* () {
@@ -39,7 +44,18 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     )
     yield* ctx.serve(StopTerminal, ({ terminalId }) => terminals.stop(terminalId))
     yield* ctx.serve(RemoveTerminal, ({ terminalId }) => terminals.remove(terminalId))
+    const localAppData = yield* Config.String('LOCALAPPDATA').pipe(
+      Config.option,
+      Effect.orElseSucceed(() => Option.none<string>())
+    )
+    const detected =
+      process.platform === 'win32'
+        ? yield* detectWindowsTerminalFont(Option.getOrUndefined(localAppData))
+        : Option.none()
+    const font = yield* makeTerminalFontSettings(ctx.dataDir, detected)
+    yield* ctx.serve(FollowTerminalFont, () => font.follow)
+    yield* ctx.serve(SetTerminalFont, ({ setting }) => font.set(setting))
     yield* Effect.logInfo('Terminals provided', { plugin: ctx.name })
-  }).pipe(Effect.provide(NodeCrypto.layer))
+  }).pipe(Effect.provide([NodeCrypto.layer, NodeServices.layer]))
 
 export default setup

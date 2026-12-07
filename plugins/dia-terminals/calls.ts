@@ -1,5 +1,6 @@
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
+import { TerminalFontSetting, TerminalFontSettings } from './font'
 import { TerminalInfo, TerminalOpenError } from './terminals'
 
 const TerminalId = { terminalId: Schema.String }
@@ -42,3 +43,15 @@ export const StopTerminal = Rpc.make('StopTerminal', { payload: TerminalId })
 
 /** Stops terminal `terminalId` if it runs and drops it from its run's list. */
 export const RemoveTerminal = Rpc.make('RemoveTerminal', { payload: TerminalId })
+
+/** The terminal font settings now, then after each save. */
+export const FollowTerminalFont = Rpc.make('FollowTerminalFont', {
+  payload: {},
+  success: TerminalFontSettings,
+  stream: true
+})
+
+/** Saves the Settings › Terminals font. */
+export const SetTerminalFont = Rpc.make('SetTerminalFont', {
+  payload: { setting: TerminalFontSetting }
+})

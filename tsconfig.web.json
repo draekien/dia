@@ -87,6 +87,7 @@
     "plugins/dia-creator/calls.ts",
     "plugins/dia-cost/usage.ts",
     "plugins/dia-terminals/calls.ts",
+    "plugins/dia-terminals/font.ts",
     "plugins/dia-terminals/terminals.ts",
     "plugins/dia-files/calls.ts",
     "plugins/dia-files/files.ts",
