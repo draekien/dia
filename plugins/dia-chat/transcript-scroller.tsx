@@ -11,14 +11,16 @@ import {
 
 const PREVIOUS_TURN_PEEK_PX = 64
 const AT_END_THRESHOLD_PX = 8
+const TRANSCRIPT_COMPOSER_GAP_PX = 16
 
 /**
  * Returns the height in pixels of the empty space below a transcript's last item.
  *
- * The space is never less than `overlayHeight`, so the last item can scroll clear of the
- * composer. When `anchorTop` is set, the space also lets the transcript scroll far enough to
- * show the anchor 64px below the top of the viewport, until the content after the anchor fills
- * the viewport. All positions are in pixels from the top of the scrollable content.
+ * The space is never less than `overlayHeight` plus a 16px gap, so the last item scrolls clear of
+ * the composer with room between them. When `anchorTop` is set, the space also lets the
+ * transcript scroll far enough to show the anchor 64px below the top of the viewport, until the
+ * content after the anchor fills the viewport. All positions are in pixels from the top of the
+ * scrollable content.
  */
 export function transcriptEndSpace({
   overlayHeight,
@@ -31,8 +33,9 @@ export function transcriptEndSpace({
   itemsBottom: number
   viewportHeight: number
 }): number {
-  if (anchorTop === null) return overlayHeight
-  return Math.max(overlayHeight, anchorTop - PREVIOUS_TURN_PEEK_PX + viewportHeight - itemsBottom)
+  const minimum = overlayHeight + TRANSCRIPT_COMPOSER_GAP_PX
+  if (anchorTop === null) return minimum
+  return Math.max(minimum, anchorTop - PREVIOUS_TURN_PEEK_PX + viewportHeight - itemsBottom)
 }
 
 /**
@@ -145,7 +148,7 @@ export function TranscriptScroller({
         lastWidth = width
         onWidthChangeRef.current?.(width)
       }
-      viewport.style.scrollPaddingBottom = `${overlayHeight}px`
+      viewport.style.scrollPaddingBottom = `${overlayHeight + TRANSCRIPT_COMPOSER_GAP_PX}px`
       if (space !== lastSpace) {
         spacer.style.height = `${space}px`
         lastSpace = space
