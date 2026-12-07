@@ -7,8 +7,9 @@ import '@xterm/xterm/css/xterm.css'
 import { Effect, Fiber, Option, Queue, Result, Stream } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { PlusIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
+  FollowTerminalFont,
   FollowTerminalOutput,
   FollowTerminals,
   OpenTerminal,
@@ -17,6 +18,8 @@ import {
   StopTerminal,
   WriteTerminal
 } from './calls'
+import { resolveTerminalFont, type TerminalFont, type TerminalFontSettings } from './font'
+import { useTerminalFontSettings } from './hooks/use-terminal-font-settings'
 import type { TerminalInfo } from './terminals'
 
 const PLUGIN = 'dia-terminals'
@@ -27,6 +30,25 @@ export const makeTerminalsAtoms = (ctx: Pick<PluginServices, 'name'>) =>
 
 /** The atom family {@link makeTerminalsAtoms} makes; {@link TerminalsPanel} reads one of its atoms. */
 export type TerminalsAtoms = ReturnType<typeof makeTerminalsAtoms>
+
+/** Makes the atom that follows the terminal font settings for the `dia-terminals` renderer entry `ctx`. */
+export const makeTerminalFontAtom = (ctx: Pick<PluginServices, 'name'>) =>
+  Atom.make(followHost(ctx, FollowTerminalFont, {}))
+
+/** The atom {@link makeTerminalFontAtom} makes; {@link TerminalsPanel} and the Settings › Terminals page read it. */
+export type TerminalFontAtom = ReturnType<typeof makeTerminalFontAtom>
+
+const applyFont = (terminal: Terminal, fit: FitAddon, font: TerminalFont) => {
+  if (
+    terminal.options.fontFamily === font.fontFamily &&
+    terminal.options.fontSize === font.fontSize
+  )
+    return
+  terminal.options.fontFamily = font.fontFamily
+  terminal.options.fontSize = font.fontSize
+  fit.fit()
+  Effect.runFork(Effect.logInfo('Changed the terminal font', font))
+}
 
 const toSrgbHex = (cssColor: string) => {
   const canvas = document.createElement('canvas')
@@ -70,22 +92,34 @@ const sendInput = (terminalId: string, input: Queue.Queue<string>) =>
     )
   )
 
-function TerminalView({ terminalId }: { readonly terminalId: string }): React.JSX.Element {
+function TerminalView({
+  terminalId,
+  fontSettings
+}: {
+  readonly terminalId: string
+  readonly fontSettings: TerminalFontSettings
+}): React.JSX.Element {
   const container = useRef<HTMLDivElement>(null)
+  const fontSettingsRef = useRef(fontSettings)
+  useLayoutEffect(() => {
+    fontSettingsRef.current = fontSettings
+  })
+  const live = useRef<{ terminal: Terminal; fit: FitAddon; fallbackFamily: string }>(null)
   useEffect(() => {
     const element = container.current
     if (element === null) return
     const style = getComputedStyle(element)
     const foreground = toSrgbHex(style.color)
+    const fallbackFamily = style.fontFamily
     const terminal = new Terminal({
-      fontFamily: style.fontFamily,
-      fontSize: 12,
+      ...resolveTerminalFont(fontSettingsRef.current, fallbackFamily),
       allowTransparency: true,
       theme: { background: '#00000000', foreground, cursor: foreground }
     })
     const fit = new FitAddon()
     terminal.loadAddon(fit)
     terminal.open(element)
+    live.current = { terminal, fit, fallbackFamily }
     const input = Effect.runSync(Queue.unbounded<string>())
     const fibers = [
       run(followOutput(terminalId, terminal), 'follow output'),
@@ -114,9 +148,15 @@ function TerminalView({ terminalId }: { readonly terminalId: string }): React.JS
       typed.dispose()
       resized.dispose()
       for (const fiber of fibers) Effect.runFork(Fiber.interrupt(fiber))
+      live.current = null
       terminal.dispose()
     }
   }, [terminalId])
+  useEffect(() => {
+    if (live.current === null) return
+    const { terminal, fit, fallbackFamily } = live.current
+    applyFont(terminal, fit, resolveTerminalFont(fontSettings, fallbackFamily))
+  }, [fontSettings])
   return (
     <div
       ref={container}
@@ -190,16 +230,20 @@ function StopOrRemove({ info }: { readonly info: TerminalInfo }): React.JSX.Elem
  * The bottom panel's Terminals panel for run `runId`: a row with one tab per terminal, a `Stop` or
  * `Remove` button for the selected terminal and a `New terminal` button that opens a shell in the
  * run's working directory, then the selected terminal (the newest by default) sized to the panel,
- * which takes keyboard input. It follows `terminalsAtoms(runId)`.
+ * which takes keyboard input. It follows `terminalsAtoms(runId)`, and draws the terminal in the
+ * font `fontAtom` resolves to once the font settings have loaded, changing it as they change.
  */
 export function TerminalsPanel({
   runId,
-  terminalsAtoms
+  terminalsAtoms,
+  fontAtom
 }: {
   readonly runId: string
   readonly terminalsAtoms: TerminalsAtoms
+  readonly fontAtom: TerminalFontAtom
 }): React.JSX.Element {
   const result = useAtomValue(terminalsAtoms(runId))
+  const fontSettings = useTerminalFontSettings(fontAtom)
   const terminals = AsyncResult.isSuccess(result) ? Option.getOrElse(result.value, () => []) : []
   const [chosen, setChosen] = useState<string | undefined>(undefined)
   const selected = terminals.find((each) => each.terminalId === chosen) ?? terminals.at(-1)
@@ -235,7 +279,13 @@ export function TerminalsPanel({
           <PlusIcon />
         </Button>
       </div>
-      <TerminalView key={selected.terminalId} terminalId={selected.terminalId} />
+      {fontSettings !== undefined && (
+        <TerminalView
+          key={selected.terminalId}
+          terminalId={selected.terminalId}
+          fontSettings={fontSettings}
+        />
+      )}
     </div>
   )
 }

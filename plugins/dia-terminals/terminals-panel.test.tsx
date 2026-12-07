@@ -2,13 +2,24 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Schema } from 'effect'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TerminalFontSettings } from './font'
 import { TerminalInfo } from './terminals'
-import { makeTerminalsAtoms, TerminalsPanel } from './terminals-panel'
+import { makeTerminalFontAtom, makeTerminalsAtoms, TerminalsPanel } from './terminals-panel'
+
+const xterm = vi.hoisted(() => ({
+  terminals: [] as Array<{ options: { fontFamily?: string; fontSize?: number } }>,
+  fits: 0
+}))
 
 vi.mock('@xterm/xterm', () => ({
   Terminal: class {
     cols = 80
     rows = 24
+    options: { fontFamily?: string; fontSize?: number }
+    constructor(options: { fontFamily?: string; fontSize?: number }) {
+      this.options = { ...options }
+      xterm.terminals.push(this)
+    }
     loadAddon() {}
     open() {}
     write() {}
@@ -24,13 +35,21 @@ vi.mock('@xterm/xterm', () => ({
 }))
 vi.mock('@xterm/addon-fit', () => ({
   FitAddon: class {
-    fit() {}
+    fit() {
+      xterm.fits += 1
+    }
   }
 }))
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
 
 const RUN = 'run-1'
 const encodeInfo = Schema.encodeSync(Schema.toCodecJson(TerminalInfo))
+const encodeFont = Schema.encodeSync(Schema.toCodecJson(TerminalFontSettings))
+
+const DETECTED_FISA_CODE: TerminalFontSettings = {
+  setting: { family: null, size: null },
+  detected: { source: 'Windows Terminal', family: 'Fisa Code', size: 16 }
+}
 
 const DEV_SERVER: TerminalInfo = {
   _tag: 'TerminalExited',
@@ -41,7 +60,12 @@ const DEV_SERVER: TerminalInfo = {
 }
 const SHELL: TerminalInfo = { _tag: 'TerminalRunning', terminalId: 't2', runId: RUN, title: 'pwsh' }
 
-const installHost = (terminals: ReadonlyArray<TerminalInfo>) => {
+let emitFont: (settings: TerminalFontSettings) => void = () => {}
+
+const installHost = (
+  terminals: ReadonlyArray<TerminalInfo>,
+  font: TerminalFontSettings | null = DETECTED_FISA_CODE
+) => {
   const call = vi.fn(async (_plugin: string, tag: string, _payload: unknown) =>
     tag === 'OpenTerminal'
       ? { _tag: 'Success', value: encodeInfo({ ...SHELL, terminalId: 't3' }) }
@@ -55,6 +79,10 @@ const installHost = (terminals: ReadonlyArray<TerminalInfo>) => {
   ) => {
     if (tag === 'FollowTerminals')
       queueMicrotask(() => onValue(terminals.map((info) => encodeInfo(info))))
+    if (tag === 'FollowTerminalFont') {
+      emitFont = (settings) => onValue(encodeFont(settings))
+      if (font !== null) queueMicrotask(() => emitFont(font))
+    }
     return () => {}
   }
   Object.assign(window, {
@@ -70,7 +98,11 @@ const sentCalls = (call: ReturnType<typeof installHost>) =>
 
 const showPanel = () =>
   render(
-    <TerminalsPanel runId={RUN} terminalsAtoms={makeTerminalsAtoms({ name: 'dia-terminals' })} />
+    <TerminalsPanel
+      runId={RUN}
+      terminalsAtoms={makeTerminalsAtoms({ name: 'dia-terminals' })}
+      fontAtom={makeTerminalFontAtom({ name: 'dia-terminals' })}
+    />
   )
 
 const tab = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}`) })
@@ -83,7 +115,11 @@ beforeAll(() => {
   }
   window.HTMLCanvasElement.prototype.getContext = () => null
 })
-beforeEach(() => cleanup())
+beforeEach(() => {
+  cleanup()
+  xterm.terminals.length = 0
+  xterm.fits = 0
+})
 afterEach(() => {
   cleanup()
   Reflect.deleteProperty(window, 'dia')
@@ -144,5 +180,38 @@ describe('TerminalsPanel', () => {
       ])
     )
     expect(sentCalls(call)).not.toContainEqual(['StopTerminal', { terminalId: SHELL.terminalId }])
+  })
+
+  it('draws a new terminal in the detected Windows Terminal font', async () => {
+    installHost([SHELL])
+    showPanel()
+
+    await waitFor(() => expect(xterm.terminals).toHaveLength(1))
+
+    expect(xterm.terminals[0]?.options.fontFamily?.startsWith('"Fisa Code", ')).toBe(true)
+    expect(xterm.terminals[0]?.options.fontSize).toBe(16)
+  })
+
+  it("changes an open terminal's font and refits it when the saved setting changes", async () => {
+    installHost([SHELL])
+    showPanel()
+    await waitFor(() => expect(xterm.terminals).toHaveLength(1))
+    const fitsBefore = xterm.fits
+
+    emitFont({ ...DETECTED_FISA_CODE, setting: { family: 'Consolas', size: 20 } })
+
+    await waitFor(() => expect(xterm.terminals[0]?.options.fontSize).toBe(20))
+    expect(xterm.terminals[0]?.options.fontFamily?.startsWith('"Consolas", ')).toBe(true)
+    expect(xterm.terminals).toHaveLength(1)
+    expect(xterm.fits).toBeGreaterThan(fitsBefore)
+  })
+
+  it('draws no terminal until the font settings load', async () => {
+    installHost([SHELL], null)
+    showPanel()
+
+    await screen.findByRole('button', { name: /^pwsh/ })
+
+    expect(xterm.terminals).toHaveLength(0)
   })
 })
