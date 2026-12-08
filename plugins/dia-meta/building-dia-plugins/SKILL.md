@@ -78,7 +78,7 @@ For a plugin dia does not ship, the Host compiles the renderer entry and the fil
 - Types from `@dia/plugin` are imported with `import type`. Any other import, including a value import from `@dia/plugin`, fails the load with the file and the specifier in the message.
 - A compile error fails the load in the same way. `plugin_reload` returns the message and the previous version keeps running.
 - Style the UI with the components `@dia/renderer-plugin` exports. Write CSS for anything else: a `.module.css` file's class names are local to the plugin (`import styles from './card.module.css'`, then `className={styles.card}`). dia adds the plugin's CSS to the window while the plugin is loaded. Tailwind classes that dia itself does not use are not available.
-- `plugin_reload` reloads the renderer entry together with the host entry. State inside the plugin's React components is lost on each reload.
+- `plugin_reload` reloads the renderer entry together with the host entry. State inside the plugin's React components is lost on each reload, and a page of the plugin that is open closes; open it again from the sidebar to see the new version.
 - A failure while the renderer entry runs shows in Settings › Plugins, not in `plugin_reload`'s result.
 
 ## Status bar entry
