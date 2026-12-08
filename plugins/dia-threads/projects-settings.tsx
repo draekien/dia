@@ -33,6 +33,7 @@ import type { Project, ProjectEntry, ProjectId } from '@shared/domain/project'
 import { Effect } from 'effect'
 import { ChevronLeftIcon, EllipsisIcon, FolderPlusIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { ImportSessionsDialog } from './import-sessions-dialog'
 import { RemoveProjectDialog } from './remove-project-dialog'
 import { ProjectSettingsSlot } from './slots'
 
@@ -108,10 +109,12 @@ function ProjectsFolder() {
 function ProjectRow({
   entry,
   onOpen,
+  onImport,
   onRemove
 }: {
   readonly entry: ProjectEntry
   readonly onOpen: () => void
+  readonly onImport: (trigger: HTMLElement | null) => void
   readonly onRemove: (trigger: HTMLElement | null) => void
 }) {
   const { project } = entry
@@ -147,6 +150,9 @@ function ProjectRow({
             <DropdownMenuGroup>
               <DropdownMenuItem onClick={() => void actions.revealProject(project.directory)}>
                 Reveal in Explorer
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onImport(trigger.current)}>
+                Import existing sessions…
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
@@ -224,6 +230,10 @@ export function ProjectsSettings({
     readonly projectId: ProjectId
     readonly trigger: HTMLElement | null
   } | null>(null)
+  const [importing, setImporting] = useState<{
+    readonly projectId: ProjectId
+    readonly trigger: HTMLElement | null
+  } | null>(null)
   const projects = workspace === undefined ? undefined : userProjects(workspace)
   const shown = projects?.find((entry) => entry.project.projectId === requestedSection)?.project
 
@@ -239,6 +249,11 @@ export function ProjectsSettings({
     return <ProjectPage project={shown} onBack={() => onSectionShown(undefined)} />
   }
   const removingEntry = projects.find((entry) => entry.project.projectId === removing?.projectId)
+  const importingEntry = projects.find((entry) => entry.project.projectId === importing?.projectId)
+  const importInto = (projectId: ProjectId, trigger: HTMLElement | null) => {
+    Effect.runFork(Effect.logDebug('Opening session import from Settings', { projectId }))
+    setImporting({ projectId, trigger })
+  }
   const remove = (projectId: ProjectId, trigger: HTMLElement | null) => {
     Effect.runFork(Effect.logDebug('Confirming removal of a project from Settings', { projectId }))
     setRemoving({ projectId, trigger })
@@ -263,12 +278,21 @@ export function ProjectsSettings({
                 key={entry.project.projectId}
                 entry={entry}
                 onOpen={() => open(entry.project)}
+                onImport={(trigger) => importInto(entry.project.projectId, trigger)}
                 onRemove={(trigger) => remove(entry.project.projectId, trigger)}
               />
             ))}
           </List>
         )}
       </section>
+      {importingEntry === undefined ? null : (
+        <ImportSessionsDialog
+          key={importingEntry.project.projectId}
+          project={importingEntry.project}
+          onClose={() => setImporting(null)}
+          returnFocus={importing?.trigger}
+        />
+      )}
       {removingEntry === undefined ? null : (
         <RemoveProjectDialog
           key={removingEntry.project.projectId}

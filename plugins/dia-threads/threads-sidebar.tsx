@@ -62,6 +62,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { type Retirement, retireInBackground, retirementOf } from './background-retirement'
 import { DraftsGroup } from './drafts-group'
 import { FilterPopover } from './filter-popover'
+import { ImportSessionsDialog } from './import-sessions-dialog'
 import {
   buildMetaRows,
   buildOverview,
@@ -401,6 +402,7 @@ export function ThreadsSidebar() {
   const order = dragOrder !== null && dragOrder.workspace === workspace ? dragOrder.ids : null
   const [renaming, setRenaming] = useState<PaneId | null>(null)
   const [removing, setRemoving] = useState<ProjectId | null>(null)
+  const [importing, setImporting] = useState<ProjectId | null>(null)
   const [retiring, setRetiring] = useState<{
     readonly paneId: PaneId
     readonly retirement: Retirement
@@ -581,6 +583,10 @@ export function ThreadsSidebar() {
     }
   }
 
+  const importingProject =
+    importing === null
+      ? undefined
+      : workspace.projects.find((entry) => entry.project.projectId === importing)?.project
   const removingEntry =
     removing === null
       ? undefined
@@ -733,6 +739,7 @@ export function ThreadsSidebar() {
                         onToggle={() => toggle(group.project.projectId)}
                         onRename={setRenaming}
                         onRetire={retire}
+                        onImport={() => setImporting(group.project.projectId)}
                         onRemove={() => setRemoving(group.project.projectId)}
                       />
                     </Fragment>
@@ -745,6 +752,13 @@ export function ThreadsSidebar() {
         <SidebarRail className="titlebar-no-drag" />
       </Sidebar>
 
+      {importingProject !== undefined && (
+        <ImportSessionsDialog
+          key={importingProject.projectId}
+          project={importingProject}
+          onClose={() => setImporting(null)}
+        />
+      )}
       {removingEntry !== undefined && (
         <RemoveProjectDialog
           key={removingEntry.project.projectId}
