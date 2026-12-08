@@ -190,6 +190,7 @@ export const CreatorThreadStarterKey = ServiceKey.make('creatorThreadStarter', i
 
 - `ensureMetaFiles` and `ensureMetaRepo` JSDoc point to `ShippedSkills` for existing files.
 - `plugins/dia-meta/building-dia-plugins/SKILL.md` replaces "dia writes this `SKILL.md` only when it is missing, so an edit to it is kept" with: dia merges a new shipped copy into an edited one at start, and opens a Creator thread when the two conflict.
+- `plugins/dia-meta/writing-meta-skills/SKILL.md` replaces its "only when they are missing" sentence the same way, and states that dia skips a copy with uncommitted changes.
 - ADR-0100 records the choice (three-way merge, Creator thread for conflicts, records in dia-meta's data folder) and amends ADR-0025. ADR index row added.
 
 ## Tests
