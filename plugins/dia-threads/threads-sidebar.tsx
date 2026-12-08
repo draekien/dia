@@ -62,6 +62,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { type Retirement, retireInBackground, retirementOf } from './background-retirement'
 import { DraftsGroup } from './drafts-group'
 import { FilterPopover } from './filter-popover'
+import { useImportOffer } from './hooks/use-import-offer'
 import { ImportSessionsDialog } from './import-sessions-dialog'
 import {
   buildMetaRows,
@@ -403,6 +404,7 @@ export function ThreadsSidebar() {
   const [renaming, setRenaming] = useState<PaneId | null>(null)
   const [removing, setRemoving] = useState<ProjectId | null>(null)
   const [importing, setImporting] = useState<ProjectId | null>(null)
+  useImportOffer(setImporting)
   const [retiring, setRetiring] = useState<{
     readonly paneId: PaneId
     readonly retirement: Retirement

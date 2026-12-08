@@ -8,7 +8,7 @@ Adding a project imports nothing. A registered project offers **Import existing 
 
 ## User journey
 
-1. In the sidebar, the user right-clicks a project header and chooses **Import existing sessions…** (also in the project's menu on Settings › Projects).
+1. Right after **Add project**, when the agent adapters hold sessions for the new directory, a toast reads `Found 3 sessions for this project` with the directory and an **Import…** action. Later, the user right-clicks a project header in the sidebar and chooses **Import existing sessions…** (also in the project's menu on Settings › Projects). The sidebar lists only projects with an open thread (`buildOverview`, `plugins/dia-threads/overview.ts`), so the toast is the entry point for a project just added.
 2. A dialog opens with a loading state, then lists each importable session: its title (or `Untitled session`) and when it started, newest first. Each row has a checkbox; a header checkbox selects all or none. With none listed it says `No sessions to import` and shows the directory. (An unreadable store of session ids also lists none; the Host logs a warning.)
 3. The user ticks rows. The confirm button reads `Import 3 sessions`, and is disabled with none ticked.
 4. On confirm, the dialog closes and the threads appear under the project, oldest started first. The visible thread does not change. A toast reads `Imported N sessions` (`Imported 1 session` for 1, `No sessions imported` for 0) with the count the Host returns. When the project is gone (`null`), the toast and the dialog's list state read `This project is no longer available`.
@@ -64,7 +64,14 @@ importSessions(projectId: ProjectId, sessionIds: NonEmptyReadonlyArray<SessionId
 
 `listImportableSessions` and `importSessions` with the preload signatures, each logging the call. `plugin-api.ts` exports both (the plugin context gains two functions), so `PLUGIN_API_VERSION` goes 0.0.55 → 0.0.56 and every `plugins/*/plugin.json` `api` field changes to match.
 
+### Registration event (`src/renderer/src/lib/actions.ts`, exported through `plugin-api.ts`)
+
+`actions.registerProject` dispatches `PROJECT_REGISTERED_EVENT` (`'dia:project-registered'`) on `window` once the Host registered the project, with `detail: ProjectRegistered` (`{ projectId, directory }`). The three Add project buttons (sidebar, Settings › Projects, New thread page) all call it.
+
 ### `dia-threads`
+
+`useImportOffer(onImport)` in `plugins/dia-threads/hooks/use-import-offer.ts`, mounted once by the threads sidebar: on `PROJECT_REGISTERED_EVENT` it calls `listImportableSessions` and, when the list is not empty, shows the toast whose **Import…** action calls `onImport(projectId)`, which opens `ImportSessionsDialog`.
+
 
 ```ts
 /**
@@ -185,3 +192,7 @@ Escalated
 
 Rejected
 - Reading `workspaceRef` before and after `mutate` for the count — another mutation can land between the reads.
+
+**Implementation**
+
+- The verify run showed that a project with no open thread has no sidebar header, so step 1 of the journey failed for a project just added. The user chose a toast after Add project; the registration event and `useImportOffer` were added.

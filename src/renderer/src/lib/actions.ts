@@ -172,9 +172,22 @@ export const closePage = (key: PageKey): void => {
 }
 
 /**
+ * The window event {@link registerProject} dispatches once the Host registered a project; its
+ * `detail` is the {@link ProjectRegistered} project.
+ */
+export const PROJECT_REGISTERED_EVENT = 'dia:project-registered'
+
+/** The `detail` of a {@link PROJECT_REGISTERED_EVENT}: the registered project's id and directory. */
+export interface ProjectRegistered {
+  readonly projectId: ProjectId
+  readonly directory: string
+}
+
+/**
  * Opens the directory picker in the projects folder, when one is set, and registers the chosen
  * directory as a project. Resolves `undefined` when the user cancels the picker, `null` once the
  * project is registered, or the {@link RegisterProjectRefusal} when the Host refused the directory.
+ * A registration dispatches {@link PROJECT_REGISTERED_EVENT} before it resolves.
  */
 export const registerProject = (): Promise<RegisterProjectRefusal | null | undefined> =>
   window.dia
@@ -191,7 +204,17 @@ export const registerProject = (): Promise<RegisterProjectRefusal | null | undef
       if (directory === null) return undefined
       log('Registering a project', { directory })
       // @effect-diagnostics-next-line cryptoRandomUUID:off -- a React action outside any Effect; the id only has to be unique.
-      return window.dia.registerProject(ProjectId.make(crypto.randomUUID()), directory)
+      const projectId = ProjectId.make(crypto.randomUUID())
+      return window.dia.registerProject(projectId, directory).then((refusal) => {
+        if (refusal === null) {
+          window.dispatchEvent(
+            new CustomEvent<ProjectRegistered>(PROJECT_REGISTERED_EVENT, {
+              detail: { projectId, directory }
+            })
+          )
+        }
+        return refusal
+      })
     })
 
 /** The sentence to show the user for each way the Host refuses a directory in {@link registerProject}. */

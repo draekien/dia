@@ -18,6 +18,8 @@ import {
   openDraft,
   openPage,
   openPluginsPage,
+  PROJECT_REGISTERED_EVENT,
+  type ProjectRegistered,
   REGISTER_PROJECT_REFUSAL_TEXT,
   registerProject,
   removeProject,
@@ -271,4 +273,4 @@ export {
 } from './lib/turn-steps'
 export { usageLimitResumeAtom } from './lib/usage-limit-resume-atom'
 export { cn } from './lib/utils'
-export { REGISTER_PROJECT_REFUSAL_TEXT }
+export { PROJECT_REGISTERED_EVENT, type ProjectRegistered, REGISTER_PROJECT_REFUSAL_TEXT }
