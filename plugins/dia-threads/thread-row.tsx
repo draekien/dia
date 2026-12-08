@@ -20,13 +20,30 @@ import {
 import type { PermissionMode } from '@shared/domain/pane'
 import { AgentName } from '@shared/domain/project'
 import { type RunSummary, subagentsRunningAfterTurn } from '@shared/domain/run-summary'
+import type { ListEntry } from '@shared/plugin/list-slot'
 import { Option, Schema } from 'effect'
 import { useState } from 'react'
 import { RETIREMENT_COPY, type Retirement, useRetirement } from './background-retirement'
 import { type OverviewRow, rowKey } from './overview'
-import { ThreadRowMenuSlot } from './slots'
+import { type ThreadRowMenuEntry, ThreadRowMenuSlot } from './slots'
 
 const decodeName = Schema.decodeUnknownOption(AgentName)
+
+const isMac =
+  typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
+
+/**
+ * How a click on a row changes the sidebar's selection: `toggle` adds or removes the row
+ * (Cmd-click on macOS, Ctrl-click elsewhere), `range` selects from the anchor to the row
+ * (Shift-click), and `plain` clears the selection and makes the row the anchor.
+ */
+export type SelectClick = 'toggle' | 'range' | 'plain'
+
+const selectClickOf = (event: React.MouseEvent): SelectClick => {
+  if (isMac ? event.metaKey : event.ctrlKey) return 'toggle'
+  if (event.shiftKey) return 'range'
+  return 'plain'
+}
 
 /**
  * The second line of a row: the reason for a row that needs input or failed, the resume or reset time
@@ -114,6 +131,12 @@ interface AgentRowProps {
   readonly tabbable: boolean
   readonly onRename: (renaming: boolean) => void
   readonly onRetire: (retirement: Retirement) => void
+  /** Whether the row is in the sidebar's multi-selection; distinct from `selected`, the visible thread. */
+  readonly inSelection?: boolean
+  /** Receives every click on the row; a row without it cannot be selected and a modifier click shows it. */
+  readonly onSelectClick?: (click: SelectClick) => void
+  /** Present while the row is in a selection of 2 or more: the size and how to archive them all. */
+  readonly bulkArchive?: { readonly count: number; readonly onArchive: () => void }
 }
 
 /**
@@ -122,7 +145,10 @@ interface AgentRowProps {
  * the agent through `onRetire`; a row whose tab a plugin owns (`row.owned`) offers Delete but not
  * Archive, because Settings › Archived threads does not list owned tabs. While the agent is being archived or deleted, the row is muted, says
  * so on its second line, does not open, and its menu cannot archive or delete it. A `projectName` of
- * null leaves the project out of the tooltip and accessible name.
+ * null leaves the project out of the tooltip and accessible name. With `onSelectClick`, a Cmd-click
+ * (macOS) or Ctrl-click toggles the row in the selection and a Shift-click selects a range instead of
+ * showing the thread; a row being retired ignores both. With `bulkArchive`, the row menu holds only
+ * `Archive N threads…`.
  */
 export function ThreadRow({
   row,
@@ -131,7 +157,10 @@ export function ThreadRow({
   renaming,
   tabbable,
   onRename,
-  onRetire
+  onRetire,
+  inSelection = false,
+  onSelectClick,
+  bulkArchive
 }: AgentRowProps) {
   const collapsed = useSidebar().state === 'collapsed'
   const retirement = useRetirement(row.paneId)
@@ -144,10 +173,21 @@ export function ThreadRow({
   const marker = modeMarker(row.permissionMode)
   const markerSuffix = marker === null ? '' : `, ${marker}`
   const place = projectName === null ? row.name : `${projectName} / ${row.name}`
-  const label = `${row.name}, ${status}. ${line.text}${markerSuffix}`
-  const summaryText = `${place}, ${status}, ${line.text}${markerSuffix}`
+  const selectedSuffix = inSelection ? ', selected' : ''
+  const label = `${row.name}, ${status}. ${line.text}${markerSuffix}${selectedSuffix}`
+  const summaryText = `${place}, ${status}, ${line.text}${markerSuffix}${selectedSuffix}`
   const show = () => {
     if (retirement === null) actions.selectTab(row.paneId)
+  }
+  const onClick = (event: React.MouseEvent) => {
+    const click = onSelectClick === undefined ? 'plain' : selectClickOf(event)
+    if (click === 'plain') {
+      onSelectClick?.('plain')
+      show()
+      return
+    }
+    event.preventDefault()
+    if (retirement === null) onSelectClick?.(click)
   }
   const body = (name: React.ReactNode) => (
     <>
@@ -160,7 +200,10 @@ export function ThreadRow({
       </span>
     </>
   )
-  const buttonClass = 'cursor-default group-data-[collapsible=icon]:justify-center'
+  const buttonClass = cn(
+    'cursor-default group-data-[collapsible=icon]:justify-center',
+    'data-[in-selection=true]:bg-sidebar-primary/5 data-[in-selection=true]:ring-1 data-[in-selection=true]:ring-sidebar-primary/50 data-[in-selection=true]:ring-inset'
+  )
   if (renaming) {
     return (
       <SidebarMenuItem>
@@ -189,8 +232,9 @@ export function ThreadRow({
               aria-label={collapsed ? summaryText : label}
               aria-current={selected ? 'page' : undefined}
               aria-disabled={retirement !== null || undefined}
+              data-in-selection={inSelection || undefined}
               title={collapsed ? undefined : place}
-              onClick={show}
+              onClick={onClick}
               onKeyDown={(event) => {
                 if (event.key === 'F2') {
                   event.preventDefault()
@@ -211,43 +255,75 @@ export function ThreadRow({
           }
         />
         <ContextMenuContent className="w-48">
-          <ContextMenuGroup>
-            <ContextMenuItem onClick={show}>Show</ContextMenuItem>
-            <ContextMenuItem onClick={() => onRename(true)}>
-              Rename
-              <ContextMenuShortcut>F2</ContextMenuShortcut>
-            </ContextMenuItem>
-          </ContextMenuGroup>
-          {menuEntries.length > 0 && (
-            <>
-              <ContextMenuSeparator />
-              <ContextMenuGroup>
-                {menuEntries.map((entry) => (
-                  <ContextMenuItem
-                    key={`${entry.key.plugin}/${entry.key.id}`}
-                    onClick={() => entry.onSelect({ paneId: row.paneId })}
-                  >
-                    {entry.label}
-                  </ContextMenuItem>
-                ))}
-              </ContextMenuGroup>
-            </>
-          )}
-          {retirement === null && (
-            <>
-              <ContextMenuSeparator />
-              <ContextMenuGroup>
-                {!row.owned && (
-                  <ContextMenuItem onClick={() => onRetire('archive')}>Archive</ContextMenuItem>
-                )}
-                <ContextMenuItem variant="destructive" onClick={() => onRetire('delete')}>
-                  Delete…
-                </ContextMenuItem>
-              </ContextMenuGroup>
-            </>
+          {bulkArchive === undefined ? (
+            <SingleRowMenu
+              row={row}
+              retiring={retirement !== null}
+              entries={menuEntries}
+              onShow={show}
+              onRename={() => onRename(true)}
+              onRetire={onRetire}
+            />
+          ) : (
+            <ContextMenuGroup>
+              <ContextMenuItem onClick={bulkArchive.onArchive}>
+                {`Archive ${bulkArchive.count} threads…`}
+              </ContextMenuItem>
+            </ContextMenuGroup>
           )}
         </ContextMenuContent>
       </ContextMenu>
     </SidebarMenuItem>
+  )
+}
+
+interface SingleRowMenuProps {
+  readonly row: OverviewRow
+  readonly retiring: boolean
+  readonly entries: ReadonlyArray<ListEntry<ThreadRowMenuEntry>>
+  readonly onShow: () => void
+  readonly onRename: () => void
+  readonly onRetire: (retirement: Retirement) => void
+}
+
+function SingleRowMenu({ row, retiring, entries, onShow, onRename, onRetire }: SingleRowMenuProps) {
+  return (
+    <>
+      <ContextMenuGroup>
+        <ContextMenuItem onClick={onShow}>Show</ContextMenuItem>
+        <ContextMenuItem onClick={onRename}>
+          Rename
+          <ContextMenuShortcut>F2</ContextMenuShortcut>
+        </ContextMenuItem>
+      </ContextMenuGroup>
+      {entries.length > 0 && (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuGroup>
+            {entries.map((entry) => (
+              <ContextMenuItem
+                key={`${entry.key.plugin}/${entry.key.id}`}
+                onClick={() => entry.onSelect({ paneId: row.paneId })}
+              >
+                {entry.label}
+              </ContextMenuItem>
+            ))}
+          </ContextMenuGroup>
+        </>
+      )}
+      {!retiring && (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuGroup>
+            {!row.owned && (
+              <ContextMenuItem onClick={() => onRetire('archive')}>Archive</ContextMenuItem>
+            )}
+            <ContextMenuItem variant="destructive" onClick={() => onRetire('delete')}>
+              Delete…
+            </ContextMenuItem>
+          </ContextMenuGroup>
+        </>
+      )}
+    </>
   )
 }
