@@ -52,7 +52,7 @@ export const SKILL_COMMIT = {
  * Creates the files of the meta repo (ADR-0025) in `directory` where they are missing:
  * `instructions.md`, empty, `plugin/.claude-plugin/plugin.json`, a Claude Code plugin manifest,
  * and the `SKILL.md` of each of the {@link SHIPPED_SKILLS}, copied from the skill's folder in
- * `skillsSource`, the folder dia ships the skills in. An existing file is never overwritten,
+ * `skillsSource`, the folder dia ships the skills in. An existing file is never overwritten (`makeShippedSkills` in `shipped-skills.ts` updates an existing `SKILL.md`),
  * except the `building-dia-plugins` skill's `references/api.md`, which is rewritten whenever its
  * content, ignoring line endings, differs from the copy in `skillsSource`. A file missing from `skillsSource` is logged and skipped. Needs no
  * git. Fails only when a file or directory cannot be created. Run it with the Node platform
@@ -130,7 +130,7 @@ const skillPathsToCommit = (entries: ReadonlyArray<GitStatusEntry>): ReadonlyArr
  * with `skillsSource`, and, when `directory` is not yet a git repo with a commit, a repository with
  * the files committed. In a repository that has a commit it commits, on their own, each shipped
  * skill's `SKILL.md` when git does not track it yet and `references/api.md` when it differs
- * from the committed one; other changes in the repository stay out of that commit. A failed git
+ * from the committed one; other changes in the repository stay out of that commit. It does not update a tracked `SKILL.md`; `makeShippedSkills` in `shipped-skills.ts` does. A failed git
  * command is logged and stops the history step, so the files are usable without git. Fails only
  * when a file or directory cannot be created. Run it with the Node platform services provided.
  */

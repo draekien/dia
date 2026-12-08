@@ -5,7 +5,7 @@ description: Write, load and reload a dia plugin (plugin.json, host entry, @dia/
 
 # Building dia plugins
 
-Scope: plugins that the dia app runs in its Host process. `references/api.md`, in the directory of this `SKILL.md`, lists every export of `@dia/plugin` with its documentation and states the plugin API version of the installed dia. dia rewrites `references/api.md` when the installed dia exports a different API; dia writes this `SKILL.md` only when it is missing, so an edit to it is kept.
+Scope: plugins that the dia app runs in its Host process. `references/api.md`, in the directory of this `SKILL.md`, lists every export of `@dia/plugin` with its documentation and states the plugin API version of the installed dia. dia rewrites `references/api.md` when the installed dia exports a different API; When a new dia ships a changed `SKILL.md`, dia merges the change into this copy at start and commits the result, keeping your edits; when your edits and dia's change touch the same lines, dia opens a Creator thread to combine them instead.
 
 ## Plugin folder
 
