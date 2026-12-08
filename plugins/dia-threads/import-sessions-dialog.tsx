@@ -24,38 +24,38 @@ import {
   RelativeTime,
   toast
 } from '@dia/renderer-plugin'
-import type { SessionId } from '@shared/domain/pane'
 import type { ImportableSession, Project } from '@shared/domain/project'
-import { DateTime } from 'effect'
+import { Array as Arr, DateTime } from 'effect'
 import { useEffect, useId, useState } from 'react'
+import { LOST_CONNECTION } from './background-retirement'
 
 type Listing =
   | { readonly _tag: 'Loading' }
   | { readonly _tag: 'Listed'; readonly sessions: ReadonlyArray<ImportableSession> }
-  | { readonly _tag: 'Gone' }
-  | { readonly _tag: 'Lost' }
+  | { readonly _tag: 'Failed'; readonly reason: string }
 
 const PROJECT_GONE = 'This project is no longer available.'
-const CONNECTION_LOST = "The connection to dia's background process was lost."
 const LOADING_ROWS = ['loading-1', 'loading-2', 'loading-3']
 
-const sessionsText = (count: number): string => (count === 1 ? '1 session' : `${count} sessions`)
+/** Counts sessions in words: `1 session`, `3 sessions`. */
+export const sessionsText = (count: number): string =>
+  count === 1 ? '1 session' : `${count} sessions`
 
 const importedText = (count: number): string =>
   count === 0 ? 'No sessions imported' : `Imported ${sessionsText(count)}`
 
 const toIso = (epochMillis: number): string => DateTime.formatIso(DateTime.makeUnsafe(epochMillis))
 
+const reportFailed = (reason: string): void => {
+  toast.add({ title: 'Could not import sessions', description: reason, type: 'error' })
+}
+
 const reportImport = (project: Project, count: number | null): void => {
   if (count === null) {
-    toast.add({ title: 'Could not import sessions', description: PROJECT_GONE, type: 'error' })
+    reportFailed(PROJECT_GONE)
     return
   }
   toast.add({ title: importedText(count), description: project.displayName })
-}
-
-const reportLost = (): void => {
-  toast.add({ title: 'Could not import sessions', description: CONNECTION_LOST, type: 'error' })
 }
 
 interface ImportSessionsDialogProps {
@@ -80,10 +80,15 @@ export function ImportSessionsDialog({ project, onClose, returnFocus }: ImportSe
     let current = true
     actions.listImportableSessions(project.projectId).then(
       (sessions) => {
-        if (current) setListing(sessions === null ? { _tag: 'Gone' } : { _tag: 'Listed', sessions })
+        if (current)
+          setListing(
+            sessions === null
+              ? { _tag: 'Failed', reason: PROJECT_GONE }
+              : { _tag: 'Listed', sessions }
+          )
       },
       () => {
-        if (current) setListing({ _tag: 'Lost' })
+        if (current) setListing({ _tag: 'Failed', reason: LOST_CONNECTION })
       }
     )
     return () => {
@@ -102,14 +107,14 @@ export function ImportSessionsDialog({ project, onClose, returnFocus }: ImportSe
     )
 
   const confirm = () => {
-    const [first, ...rest] = sessions
+    const ids = sessions
       .map((session) => session.sessionId)
       .filter((sessionId) => selected.includes(sessionId))
-    if (first === undefined) return
-    const ids: [SessionId, ...Array<SessionId>] = [first, ...rest]
-    actions
-      .importSessions(project.projectId, ids)
-      .then((count) => reportImport(project, count), reportLost)
+    if (!Arr.isReadonlyArrayNonEmpty(ids)) return
+    actions.importSessions(project.projectId, ids).then(
+      (count) => reportImport(project, count),
+      () => reportFailed(LOST_CONNECTION)
+    )
     onClose()
   }
 
@@ -202,10 +207,8 @@ function ImportListing({
           ))}
         </List>
       )
-    case 'Gone':
-      return <ListingMessage title="Could not list sessions" description={PROJECT_GONE} />
-    case 'Lost':
-      return <ListingMessage title="Could not list sessions" description={CONNECTION_LOST} />
+    case 'Failed':
+      return <ListingMessage title="Could not list sessions" description={listing.reason} />
     case 'Listed':
       if (listing.sessions.length === 0) {
         return (
@@ -223,27 +226,28 @@ function ImportListing({
           selectedValues={selected}
           onSelectedValuesChange={onSelectedChange}
         >
-          {listing.sessions.map((session) => (
-            <ListRow key={session.sessionId} value={session.sessionId}>
-              <ListRowSelect className="visible" />
-              <ListRowLink
-                render={<div />}
-                className="cursor-pointer"
-                onClick={() => onToggle(session.sessionId)}
-              >
-                <ListRowSubject>
-                  <ListRowName
-                    className={session.title.trim() === '' ? 'text-muted-foreground' : undefined}
-                  >
-                    {session.title.trim() === '' ? 'Untitled session' : session.title}
-                  </ListRowName>
-                </ListRowSubject>
-                <ListRowFact className="text-muted-foreground">
-                  <RelativeTime dateTime={toIso(session.startedAt)} now={now} />
-                </ListRowFact>
-              </ListRowLink>
-            </ListRow>
-          ))}
+          {listing.sessions.map((session) => {
+            const untitled = session.title.trim() === ''
+            return (
+              <ListRow key={session.sessionId} value={session.sessionId}>
+                <ListRowSelect className="visible" />
+                <ListRowLink
+                  render={<div />}
+                  className="cursor-pointer"
+                  onClick={() => onToggle(session.sessionId)}
+                >
+                  <ListRowSubject>
+                    <ListRowName className={untitled ? 'text-muted-foreground' : undefined}>
+                      {untitled ? 'Untitled session' : session.title}
+                    </ListRowName>
+                  </ListRowSubject>
+                  <ListRowFact className="text-muted-foreground">
+                    <RelativeTime dateTime={toIso(session.startedAt)} now={now} />
+                  </ListRowFact>
+                </ListRowLink>
+              </ListRow>
+            )
+          })}
         </List>
       )
   }

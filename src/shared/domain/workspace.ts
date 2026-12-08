@@ -39,29 +39,22 @@ const mapTab = (
       })
 
 /**
- * Registers `project` with `tabs`, in their order, at the end of the project order. A tab whose
- * `sessionId` another tab already holds is left out. The visible tab does not change. Succeeds
- * unchanged when a project with the same `projectId` and `directoryKey` is already registered, so
- * a resent request is harmless. Fails when another project has the same `directoryKey`.
+ * Registers `project`, with no tabs, at the end of the project order. The visible tab does not
+ * change. Succeeds unchanged when a project with the same `projectId` and `directoryKey` is
+ * already registered, so a resent request is harmless. Fails when another project has the same
+ * `directoryKey`.
  */
 export const addProject = (
   workspace: Workspace,
-  project: Project,
-  tabs: ReadonlyArray<Tab> = []
+  project: Project
 ): Result.Result<Workspace, ProjectAlreadyRegisteredError> => {
   const existing = workspace.projects.find(
     (entry) => entry.project.directoryKey === project.directoryKey
   )
   if (existing === undefined) {
-    const heldSessions = new Set(
-      workspace.projects.flatMap((entry) => entry.tabs.map((tab) => tab.sessionId))
-    )
-    const newTabs = tabs.filter(
-      (tab) => tab.sessionId === undefined || !heldSessions.has(tab.sessionId)
-    )
     return Result.succeed({
       ...workspace,
-      projects: [...workspace.projects, { project, tabs: newTabs }]
+      projects: [...workspace.projects, { project, tabs: [] }]
     })
   }
   return existing.project.projectId === project.projectId
@@ -159,14 +152,14 @@ export const addTabs = (
     return Result.fail(new ProjectNotFoundError({ projectId }))
   }
   const existing = workspace.projects.flatMap((entry) => entry.tabs)
-  const heldSessions = new Set(existing.map((tab) => tab.sessionId))
+  const heldSessions = new Set(existing.flatMap((tab) => tab.sessionId ?? []))
   const heldPanes = new Set(existing.map((tab) => tab.config.paneId))
   const added: Array<Tab> = []
   for (const tab of tabs) {
     if (heldPanes.has(tab.config.paneId)) continue
     if (tab.sessionId !== undefined && heldSessions.has(tab.sessionId)) continue
     heldPanes.add(tab.config.paneId)
-    heldSessions.add(tab.sessionId)
+    if (tab.sessionId !== undefined) heldSessions.add(tab.sessionId)
     added.push(tab)
   }
   if (added.length === 0) return Result.succeed(workspace)

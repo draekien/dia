@@ -7,8 +7,7 @@ import {
 import type { ProjectId } from '@shared/domain/project'
 import { Effect } from 'effect'
 import { useEffect, useRef } from 'react'
-
-const sessionsText = (count: number): string => (count === 1 ? '1 session' : `${count} sessions`)
+import { sessionsText } from '../import-sessions-dialog'
 
 const offer = (registered: ProjectRegistered, onImport: (projectId: ProjectId) => void) =>
   actions.listImportableSessions(registered.projectId).then(
@@ -46,7 +45,10 @@ const offer = (registered: ProjectRegistered, onImport: (projectId: ProjectId) =
  */
 export function useImportOffer(onImport: (projectId: ProjectId) => void): void {
   const latest = useRef(onImport)
-  latest.current = onImport
+
+  useEffect(() => {
+    latest.current = onImport
+  })
 
   useEffect(() => {
     const listener = (event: Event) => {

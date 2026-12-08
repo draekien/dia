@@ -33,7 +33,8 @@ export const RETIREMENT_COPY: Record<
   }
 }
 
-const LOST_CONNECTION = "The connection to dia's background process was lost."
+/** The sentence shown when a call to dia's background process loses its connection. */
+export const LOST_CONNECTION = "The connection to dia's background process was lost."
 
 let running: ReadonlyMap<PaneId, Retirement> = new Map()
 const failureToasts = new Map<PaneId, string>()
