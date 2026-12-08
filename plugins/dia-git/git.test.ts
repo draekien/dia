@@ -1,4 +1,4 @@
-import { GitError } from '@dia/plugin'
+import { GitError, TextMergeClean } from '@dia/plugin'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, FileSystem, Option, Path, Result, type Scope } from 'effect'
@@ -674,6 +674,103 @@ describe('makeGit revert and merge', { timeout: 30_000 }, () => {
           (yield* fs.readFileString(path.join(directory, 'a.txt'))).replaceAll('\r\n', '\n'),
           'main\n'
         )
+      })
+    )
+  )
+})
+
+const lines = (count: number, changes: Record<number, string> = {}) =>
+  Array.from({ length: count }, (_, index) => changes[index] ?? `line ${index}`)
+    .map((line) => `${line}\n`)
+    .join('')
+
+describe('makeGit mergeText and fileAt', { timeout: 30_000 }, () => {
+  it.live('merges edits to different lines into one text with both edits', () =>
+    live(
+      Effect.gen(function* () {
+        const git = yield* makeGit
+
+        const merge = yield* git.mergeText({
+          base: lines(12),
+          ours: lines(12, { 1: 'ours' }),
+          theirs: lines(12, { 10: 'theirs' })
+        })
+
+        assert.deepStrictEqual(
+          merge,
+          TextMergeClean.make({ text: lines(12, { 1: 'ours', 10: 'theirs' }) })
+        )
+      })
+    )
+  )
+
+  it.live('reports one conflict when both sides edit the same line', () =>
+    live(
+      Effect.gen(function* () {
+        const git = yield* makeGit
+
+        const merge = yield* git.mergeText({
+          base: lines(3),
+          ours: lines(3, { 1: 'ours' }),
+          theirs: lines(3, { 1: 'theirs' })
+        })
+
+        assert.strictEqual(merge._tag, 'TextMergeConflicted')
+        assert.strictEqual(merge._tag === 'TextMergeConflicted' ? merge.conflicts : 0, 1)
+        assert.include(merge.text, '<<<<<<< ours\nours\n=======\ntheirs\n>>>>>>> theirs\n')
+      })
+    )
+  )
+
+  it.live('counts each conflicting hunk separately', () =>
+    live(
+      Effect.gen(function* () {
+        const git = yield* makeGit
+
+        const merge = yield* git.mergeText({
+          base: lines(20),
+          ours: lines(20, { 1: 'ours', 18: 'ours' }),
+          theirs: lines(20, { 1: 'theirs', 18: 'theirs' })
+        })
+
+        assert.strictEqual(merge._tag === 'TextMergeConflicted' ? merge.conflicts : 0, 2)
+      })
+    )
+  )
+
+  it.live('returns a file as committed', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory } = yield* committedRepo
+
+        const file = yield* git.fileAt(directory, 'HEAD', 'a.txt')
+
+        assert.deepStrictEqual(file, Option.some('one\n'))
+      })
+    )
+  )
+
+  it.live('returns None for a path the commit does not hold', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory } = yield* committedRepo
+
+        const file = yield* git.fileAt(directory, 'HEAD', 'missing.txt')
+
+        assert.isTrue(Option.isNone(file))
+      })
+    )
+  )
+
+  it.live('fails with GitError for a revision that names no commit', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory } = yield* committedRepo
+
+        const result = yield* Effect.result(git.fileAt(directory, 'no-such-branch', 'a.txt'))
+
+        assert.isTrue(Result.isFailure(result))
+        assert.instanceOf(Result.isFailure(result) ? result.failure : undefined, GitError)
       })
     )
   )

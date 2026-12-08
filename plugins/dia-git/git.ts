@@ -8,7 +8,9 @@ import {
   MergeConflict,
   Merged,
   RevertConflict,
-  Reverted
+  Reverted,
+  TextMergeClean,
+  TextMergeConflicted
 } from '@dia/plugin'
 import { Effect, FileSystem, Option, Path, Stream } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
@@ -238,6 +240,49 @@ export const makeGit = Effect.gen(function* () {
       })
     )
 
+  const MERGE_FILE_ARGS = ['merge-file', '-p', '-L', 'ours', '-L', 'base', '-L', 'theirs']
+
+  const mergeText = (texts: {
+    readonly ours: string
+    readonly base: string
+    readonly theirs: string
+  }) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const directory = yield* fs
+          .makeTempDirectoryScoped({ prefix: 'dia-merge-' })
+          .pipe(Effect.mapError((error) => fileFailure('', MERGE_FILE_ARGS, error)))
+        const names = ['ours', 'base', 'theirs'] as const
+        yield* Effect.forEach(
+          names,
+          (name) =>
+            fs
+              .writeFileString(path.join(directory, name), texts[name])
+              .pipe(Effect.mapError((error) => fileFailure(directory, MERGE_FILE_ARGS, error))),
+          { discard: true }
+        )
+        const args = [...MERGE_FILE_ARGS, ...names]
+        const output = yield* run(directory, args)
+        if (output.exitCode === 0) return TextMergeClean.make({ text: output.stdout })
+        if (output.exitCode >= 1 && output.exitCode <= 127) {
+          return TextMergeConflicted.make({ text: output.stdout, conflicts: output.exitCode })
+        }
+        return yield* failure(directory, args, output)
+      })
+    ).pipe(Effect.tap((merge) => Effect.logDebug('Merged three texts', { outcome: merge._tag })))
+
+  const MISSING_FILE = ['does not exist in', 'exists on disk, but not in']
+
+  const fileAt = Effect.fnUntraced(function* (cwd: string, rev: string, file: string) {
+    const args = ['show', `${rev}:${file}`]
+    const output = yield* run(cwd, args)
+    if (output.exitCode === 0) return Option.some(output.stdout)
+    if (output.exitCode === 128 && MISSING_FILE.some((text) => output.stderr.includes(text))) {
+      return Option.none<string>()
+    }
+    return yield* failure(cwd, args, output)
+  })
+
   const identity = (author: GitAuthor) => [
     '-c',
     `user.name=${author.name}`,
@@ -382,7 +427,9 @@ export const makeGit = Effect.gen(function* () {
       const commit = yield* head(cwd)
       yield* Effect.logInfo('Merged a branch', { cwd, branch, commit })
       return Merged.make({ commit })
-    })
+    }),
+    mergeText,
+    fileAt
   }
   return git
 })

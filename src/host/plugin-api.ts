@@ -120,7 +120,10 @@ export {
   MergeResult,
   RevertConflict,
   Reverted,
-  RevertResult
+  RevertResult,
+  TextMerge,
+  TextMergeClean,
+  TextMergeConflicted
 } from './services/git-seam'
 export {
   type MetaRepo,
