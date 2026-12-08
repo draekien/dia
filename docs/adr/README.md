@@ -91,7 +91,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0081](0081-threads-and-agents.md) | Threads are runs the user starts; org issue runs are agents in their own sidebar section, marked by a tab owner; the Assistant is a page entry for its tab and receives org notices when idle | accepted, amended by ADR-0091 |
 | [0082](0082-job-description-in-the-system-prompt.md) | A job title's job description is appended to its run's system prompt; a run can start without a first message | accepted |
 | [0083](0083-new-thread-page-and-drafts.md) | One new-thread page for every target, with drafts kept in renderer `localStorage` and plugin targets in `ThreadTargetsSlot` | accepted |
-| [0084](0084-manual-plugins-and-renderer-follows-host.md) | Plugins that stay unloaded until the user loads them, and renderer entries that follow the Host | accepted |
+| [0084](0084-manual-plugins-and-renderer-follows-host.md) | Plugins that stay unloaded until the user loads them, and renderer entries that follow the Host | accepted, amended by ADR-0099 |
 | [0085](0085-dia-tools-asks-the-user-to-approve-a-tool-call.md) | `dia-tools` lets a tool handler ask the user to approve a call, in dia's window, whatever the session's permission mode | accepted |
 | [0086](0086-agent-adapter-registry.md) | Agent adapters register with `dia-agent-adapters`, every model choice names its adapter, and a run keeps the adapter it started on | accepted, amended by ADR-0087 |
 | [0087](0087-host-plugins-rename-tabs.md) | A Host plugin renames a tab through `ctx.renameTab`, and agent adapters offer one-shot text generation | accepted |
@@ -106,6 +106,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0096](0096-file-panel-host-read-and-tokenizer-worker.md) | Read files for the File panel through a host stream, and tokenize in a Web Worker | accepted |
 | [0097](0097-tanstack-hotkeys-for-renderer-shortcuts.md) | Register every renderer keyboard shortcut with TanStack Hotkeys, and suspend them behind dialogs | accepted |
 | [0098](0098-one-appdata-folder-for-every-build.md) | Keep every build's profile under `%APPDATA%/dia`, with one dev profile per worktree | accepted |
+| [0099](0099-renderer-entries-for-folder-plugins.md) | The Host compiles a folder plugin's renderer entry with esbuild, and the renderer runs it with an injected `require` | accepted |
 
 ## Adding a new ADR
 
