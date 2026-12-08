@@ -42,7 +42,7 @@ const decodeManifest = Schema.decodeUnknownResult(PluginManifest, { errors: 'all
  */
 export const makeRendererPlugins = (
   sources: RendererPluginSources,
-  folders: FolderBundles = Ref.makeUnsafe<ReadonlyMap<string, RendererBundle>>(new Map())
+  folders: FolderBundles
 ): Effect.Effect<PluginRegistry, never, Scope.Scope> => {
   const readBundled = Effect.fn('RendererPluginLoader.readBundled')(function* (name: string) {
     const decoded = decodeManifest(sources.manifests[name])
@@ -165,11 +165,7 @@ const followFolder = Effect.fnUntraced(function* (
 ) {
   const known = (yield* Ref.get(folders)).get(name)
   const isServing = hostInfo?.status._tag === 'Loaded' && hostInfo.origin === 'override'
-  if (!isServing) {
-    if (known !== undefined) yield* forgetFolder(renderer, folders, name)
-    return
-  }
-  const bundle = yield* callHost(() => host.readRendererBundle(name))
+  const bundle = isServing ? yield* callHost(() => host.readRendererBundle(name)) : null
   if (bundle === null) {
     if (known !== undefined) yield* forgetFolder(renderer, folders, name)
     return
@@ -187,7 +183,7 @@ const reconcile = Effect.fnUntraced(
   function* (
     renderer: PluginRegistry,
     host: Pick<PluginApi, 'list' | 'readRendererBundle'>,
-    folders: FolderBundles | undefined,
+    folders: FolderBundles,
     bundled: ReadonlySet<string>,
     names: ReadonlyArray<string>
   ) {
@@ -198,7 +194,7 @@ const reconcile = Effect.fnUntraced(
       if (bundled.has(name)) {
         const rendererStatus = infoIn(rendererPlugins, name)?.status._tag
         yield* followBundled(renderer, name, hostInfo?.status._tag, rendererStatus)
-      } else if (folders !== undefined) {
+      } else {
         yield* followFolder(renderer, host, folders, name, hostInfo)
       }
     }
@@ -217,26 +213,23 @@ const reconcile = Effect.fnUntraced(
  * `host`. Call it once, after `renderer.start()`. A reload of a bundled plugin that stays loaded
  * does not reload its renderer entry.
  *
- * With `folders`, the `Ref` also passed to {@link makeRendererPlugins}, it follows the plugins dia
- * does not ship: while the Host lists one `Loaded` from an override folder and has a renderer
+ * `folders` is the `Ref` also passed to {@link makeRendererPlugins}. The follower also follows the
+ * plugins dia does not ship: while the Host lists one `Loaded` from an override folder and has a renderer
  * bundle for it, the renderer entry runs that bundle, and loads again when the bundle's revision
  * changes; otherwise its renderer entry is unloaded and removed from `folders`.
  */
 export const followHostPlugins = (
   renderer: PluginRegistry,
   host: Pick<PluginApi, 'list' | 'onStatusChanged' | 'readRendererBundle'>,
-  folders?: FolderBundles
+  folders: FolderBundles
 ): Effect.Effect<void, never, Scope.Scope> =>
   Effect.gen(function* () {
     const pending = yield* Queue.unbounded<string>()
     const bundled = new Set((yield* renderer.list()).map((plugin) => plugin.name))
-    const hostNames =
-      folders === undefined
-        ? []
-        : yield* callHost(() => host.list()).pipe(
-            Effect.map((plugins) => plugins.map((plugin) => plugin.name)),
-            Effect.orElseSucceed(() => [])
-          )
+    const hostNames = yield* callHost(() => host.list()).pipe(
+      Effect.map((plugins) => plugins.map((plugin) => plugin.name)),
+      Effect.orElseSucceed(() => [])
+    )
     Queue.offerAllUnsafe(pending, [...new Set([...bundled, ...hostNames])])
     yield* Effect.acquireRelease(
       Effect.sync(() => host.onStatusChanged(({ name }) => void Queue.offerUnsafe(pending, name))),

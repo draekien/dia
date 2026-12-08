@@ -5,19 +5,24 @@ import type { RendererBundle } from '@shared/plugin/renderer-bundle'
 import { Effect, Option } from 'effect'
 import { loadSharedModule } from './shared-modules'
 
-const loadImports = Effect.fnUntraced(function* (bundle: RendererBundle) {
-  const plugin = bundle.manifest.name
-  const modules = new Map<string, unknown>()
-  for (const specifier of bundle.imports) {
-    const loaded = yield* loadSharedModule(specifier)
-    if (Option.isNone(loaded)) {
-      return yield* new PluginLoadError({
-        message: `"${specifier}" is not a module dia shares with plugins`
-      })
-    }
-    modules.set(specifier, loaded.value)
+const loadImport = Effect.fnUntraced(function* (specifier: string) {
+  const loaded = yield* loadSharedModule(specifier)
+  if (Option.isNone(loaded)) {
+    return yield* new PluginLoadError({
+      message: `"${specifier}" is not a module dia shares with plugins`
+    })
   }
-  yield* Effect.logDebug('Folder plugin modules loaded', { plugin, imports: bundle.imports })
+  return [specifier, loaded.value] as const
+})
+
+const loadImports = Effect.fnUntraced(function* (bundle: RendererBundle) {
+  const modules = new Map(
+    yield* Effect.forEach(bundle.imports, loadImport, { concurrency: 'unbounded' })
+  )
+  yield* Effect.logDebug('Folder plugin modules loaded', {
+    plugin: bundle.manifest.name,
+    imports: bundle.imports
+  })
   return modules
 })
 

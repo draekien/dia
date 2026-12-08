@@ -14,6 +14,9 @@ const manifest = (name: string, extra: Record<string, unknown> = {}) => ({
   ...extra
 })
 
+const noFolders = (): FolderBundles =>
+  Ref.makeUnsafe<ReadonlyMap<string, RendererBundle>>(new Map())
+
 const recordingEntry = (name: string, log: Array<string>) => () =>
   Promise.resolve({
     default: () =>
@@ -27,10 +30,14 @@ describe('renderer plugins', () => {
   it.effect('opens a renderer entry on load and closes its scope on unload', () =>
     Effect.gen(function* () {
       const log: Array<string> = []
-      const plugins = yield* makeRendererPlugins({
-        manifests: { sidebar: manifest('sidebar') },
-        entries: { sidebar: recordingEntry('sidebar', log) }
-      })
+      const folders = noFolders()
+      const plugins = yield* makeRendererPlugins(
+        {
+          manifests: { sidebar: manifest('sidebar') },
+          entries: { sidebar: recordingEntry('sidebar', log) }
+        },
+        folders
+      )
 
       const loaded = yield* plugins.load('sidebar')
       const unloaded = yield* plugins.unload('sidebar')
@@ -44,10 +51,14 @@ describe('renderer plugins', () => {
   it.effect('reopens the entry when a loaded plugin loads again', () =>
     Effect.gen(function* () {
       const log: Array<string> = []
-      const plugins = yield* makeRendererPlugins({
-        manifests: { sidebar: manifest('sidebar') },
-        entries: { sidebar: recordingEntry('sidebar', log) }
-      })
+      const folders = noFolders()
+      const plugins = yield* makeRendererPlugins(
+        {
+          manifests: { sidebar: manifest('sidebar') },
+          entries: { sidebar: recordingEntry('sidebar', log) }
+        },
+        folders
+      )
 
       yield* plugins.load('sidebar')
       yield* plugins.load('sidebar')
@@ -58,17 +69,21 @@ describe('renderer plugins', () => {
 
   it.effect('loads a plugin that has no renderer entry without importing anything', () =>
     Effect.gen(function* () {
-      const plugins = yield* makeRendererPlugins({
-        manifests: {
-          hostonly: {
-            name: 'hostonly',
-            api: PLUGIN_API_VERSION,
-            category: 'feature',
-            host: 'host.ts'
-          }
+      const folders = noFolders()
+      const plugins = yield* makeRendererPlugins(
+        {
+          manifests: {
+            hostonly: {
+              name: 'hostonly',
+              api: PLUGIN_API_VERSION,
+              category: 'feature',
+              host: 'host.ts'
+            }
+          },
+          entries: {}
         },
-        entries: {}
-      })
+        folders
+      )
 
       const loaded = yield* plugins.load('hostonly')
 
@@ -79,10 +94,14 @@ describe('renderer plugins', () => {
   it.effect('reports Failed for a plugin built for another API version', () =>
     Effect.gen(function* () {
       const log: Array<string> = []
-      const plugins = yield* makeRendererPlugins({
-        manifests: { sidebar: manifest('sidebar', { api: '2.0.0' }) },
-        entries: { sidebar: recordingEntry('sidebar', log) }
-      })
+      const folders = noFolders()
+      const plugins = yield* makeRendererPlugins(
+        {
+          manifests: { sidebar: manifest('sidebar', { api: '2.0.0' }) },
+          entries: { sidebar: recordingEntry('sidebar', log) }
+        },
+        folders
+      )
 
       const loaded = yield* plugins.load('sidebar')
 
@@ -93,10 +112,14 @@ describe('renderer plugins', () => {
 
   it.effect('reports Failed when the manifest is invalid or the entry was not bundled', () =>
     Effect.gen(function* () {
-      const plugins = yield* makeRendererPlugins({
-        manifests: { broken: { name: 'Broken Name' }, missing: manifest('missing') },
-        entries: {}
-      })
+      const folders = noFolders()
+      const plugins = yield* makeRendererPlugins(
+        {
+          manifests: { broken: { name: 'Broken Name' }, missing: manifest('missing') },
+          entries: {}
+        },
+        folders
+      )
 
       const broken = yield* plugins.load('broken')
       const missing = yield* plugins.load('missing')
@@ -177,13 +200,17 @@ describe('followHostPlugins', () => {
   it.effect('closes a renderer entry when the Host reports its plugin Unloaded', () =>
     Effect.gen(function* () {
       const log: Array<string> = []
-      const plugins = yield* makeRendererPlugins({
-        manifests: { sidebar: manifest('sidebar') },
-        entries: { sidebar: recordingEntry('sidebar', log) }
-      })
+      const folders = noFolders()
+      const plugins = yield* makeRendererPlugins(
+        {
+          manifests: { sidebar: manifest('sidebar') },
+          entries: { sidebar: recordingEntry('sidebar', log) }
+        },
+        folders
+      )
       yield* plugins.load('sidebar')
       const { host, report } = fakeHost()
-      yield* followHostPlugins(plugins, host)
+      yield* followHostPlugins(plugins, host, folders)
 
       report('sidebar', 'Unloaded')
       yield* awaitStatus(plugins, 'sidebar', 'Unloaded')
@@ -195,13 +222,17 @@ describe('followHostPlugins', () => {
   it.effect('opens an unloaded renderer entry when the Host reports its plugin Loaded', () =>
     Effect.gen(function* () {
       const log: Array<string> = []
-      const plugins = yield* makeRendererPlugins({
-        manifests: { sidebar: manifest('sidebar', { load: 'manual' }) },
-        entries: { sidebar: recordingEntry('sidebar', log) }
-      })
+      const folders = noFolders()
+      const plugins = yield* makeRendererPlugins(
+        {
+          manifests: { sidebar: manifest('sidebar', { load: 'manual' }) },
+          entries: { sidebar: recordingEntry('sidebar', log) }
+        },
+        folders
+      )
       yield* plugins.start()
       const { host, report } = fakeHost()
-      yield* followHostPlugins(plugins, host)
+      yield* followHostPlugins(plugins, host, folders)
 
       report('sidebar', 'Loaded')
       yield* awaitStatus(plugins, 'sidebar', 'Loaded')
@@ -213,15 +244,19 @@ describe('followHostPlugins', () => {
   it.effect('closes a renderer entry the Host already unloaded before following began', () =>
     Effect.gen(function* () {
       const log: Array<string> = []
-      const plugins = yield* makeRendererPlugins({
-        manifests: { sidebar: manifest('sidebar') },
-        entries: { sidebar: recordingEntry('sidebar', log) }
-      })
+      const folders = noFolders()
+      const plugins = yield* makeRendererPlugins(
+        {
+          manifests: { sidebar: manifest('sidebar') },
+          entries: { sidebar: recordingEntry('sidebar', log) }
+        },
+        folders
+      )
       yield* plugins.load('sidebar')
       const { host, report } = fakeHost()
       report('sidebar', 'Unloaded')
 
-      yield* followHostPlugins(plugins, host)
+      yield* followHostPlugins(plugins, host, folders)
       yield* awaitStatus(plugins, 'sidebar', 'Unloaded')
 
       assert.deepStrictEqual(log, ['sidebar:open', 'sidebar:close'])
@@ -231,13 +266,17 @@ describe('followHostPlugins', () => {
   it.effect('does not reopen a loaded renderer entry when the Host reloads its plugin', () =>
     Effect.gen(function* () {
       const log: Array<string> = []
-      const plugins = yield* makeRendererPlugins({
-        manifests: { sidebar: manifest('sidebar'), marker: manifest('marker') },
-        entries: { sidebar: recordingEntry('sidebar', log), marker: recordingEntry('marker', []) }
-      })
+      const folders = noFolders()
+      const plugins = yield* makeRendererPlugins(
+        {
+          manifests: { sidebar: manifest('sidebar'), marker: manifest('marker') },
+          entries: { sidebar: recordingEntry('sidebar', log), marker: recordingEntry('marker', []) }
+        },
+        folders
+      )
       yield* plugins.load('sidebar')
       const { host, report } = fakeHost()
-      yield* followHostPlugins(plugins, host)
+      yield* followHostPlugins(plugins, host, folders)
 
       report('sidebar', 'Loaded')
       report('marker', 'Loaded')
@@ -249,13 +288,17 @@ describe('followHostPlugins', () => {
 
   it.effect('keeps following after the Host plugin list cannot be read', () =>
     Effect.gen(function* () {
-      const plugins = yield* makeRendererPlugins({
-        manifests: { sidebar: manifest('sidebar') },
-        entries: { sidebar: recordingEntry('sidebar', []) }
-      })
+      const folders = noFolders()
+      const plugins = yield* makeRendererPlugins(
+        {
+          manifests: { sidebar: manifest('sidebar') },
+          entries: { sidebar: recordingEntry('sidebar', []) }
+        },
+        folders
+      )
       yield* plugins.load('sidebar')
       const { host, report, failNextList } = fakeHost()
-      yield* followHostPlugins(plugins, host)
+      yield* followHostPlugins(plugins, host, folders)
 
       failNextList()
       report('sidebar', 'Unloaded')

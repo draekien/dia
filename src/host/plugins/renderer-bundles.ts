@@ -1,9 +1,20 @@
 import { PluginManifest } from '@shared/plugin/manifest'
 import { resolvePluginExport } from '@shared/plugin/plugin-export'
-import { PluginLoadError } from '@shared/plugin/plugin-registry'
+import { errorMessage, PluginLoadError } from '@shared/plugin/plugin-registry'
 import type { RendererBundle } from '@shared/plugin/renderer-bundle'
 import { isRendererSharedModule } from '@shared/plugin/renderer-shared-modules'
-import { Context, Effect, FileSystem, Layer, Option, Path, Predicate, Ref, Schema } from 'effect'
+import {
+  Array as Arr,
+  Context,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  Predicate,
+  Ref,
+  Schema
+} from 'effect'
 import type { Plugin as EsbuildPlugin, OnResolveArgs, OnResolveResult } from 'esbuild'
 
 /**
@@ -32,32 +43,31 @@ const decodeManifest = Schema.decodeUnknownOption(Schema.fromJsonString(PluginMa
 
 const SCOPED_CSS = 'dia-plugin-css'
 
-interface Compiled {
-  readonly code: string
-  readonly imports: ReadonlyArray<string>
-  readonly css: string | undefined
-}
+type Compiled = Omit<RendererBundle, 'revision' | 'manifest'>
 
 const shippedExports = Effect.fnUntraced(function* (pluginsRoot: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const names = yield* fs.readDirectory(pluginsRoot).pipe(Effect.orElseSucceed(() => []))
-  const exports = new Map<string, ReadonlyArray<string>>()
-  for (const name of names) {
-    const raw = yield* fs
-      .readFileString(path.join(pluginsRoot, name, 'plugin.json'))
-      .pipe(Effect.option)
-    const manifest = Option.flatMap(raw, decodeManifest)
-    if (Option.isSome(manifest) && manifest.value.name === name) {
-      exports.set(name, manifest.value.exports ?? [])
-    }
-  }
-  return exports as ReadonlyMap<string, ReadonlyArray<string>>
+  const manifests = yield* Effect.forEach(
+    names,
+    (name) =>
+      fs.readFileString(path.join(pluginsRoot, name, 'plugin.json')).pipe(
+        Effect.option,
+        Effect.map((raw) =>
+          Option.filter(Option.flatMap(raw, decodeManifest), (manifest) => manifest.name === name)
+        )
+      ),
+    { concurrency: 16 }
+  )
+  return new Map(
+    Arr.getSomes(manifests).map((manifest) => [manifest.name, manifest.exports ?? []] as const)
+  ) as ReadonlyMap<string, ReadonlyArray<string>>
 })
 
 const failureMessage = (cause: unknown): string => {
   const errors = Predicate.hasProperty(cause, 'errors') ? cause.errors : undefined
-  if (!Array.isArray(errors) || errors.length === 0) return String(cause)
+  if (!Array.isArray(errors) || errors.length === 0) return errorMessage(cause)
   return errors
     .map((error: { text?: string; location?: { file?: string; line?: number } | null }) => {
       const location = error.location
@@ -175,23 +185,16 @@ export const makeRendererBundlesLive = (pluginsRoot: string) =>
         })
         const js = result.outputFiles.find((file) => file.path.endsWith('.js'))
         const css = result.outputFiles.find((file) => file.path.endsWith('.css'))
-        const compiled: Compiled = {
+        return {
           code: `${js?.text ?? ''}\n//# sourceURL=dia-plugin://${plugin}/${entry}`,
           imports: [...imports].sort(),
-          css: css?.text
-        }
-        return compiled
+          ...(css === undefined ? {} : { css: css.text })
+        } satisfies Compiled
       })
 
       const keep = Effect.fnUntraced(function* (manifest: PluginManifest, compiled: Compiled) {
         const revision = yield* Ref.updateAndGet(lastRevision, (last) => last + 1)
-        const bundle: RendererBundle = {
-          revision,
-          manifest,
-          code: compiled.code,
-          imports: compiled.imports,
-          ...(compiled.css === undefined ? {} : { css: compiled.css })
-        }
+        const bundle: RendererBundle = { revision, manifest, ...compiled }
         yield* Ref.update(kept, (bundles) => new Map(bundles).set(manifest.name, bundle))
         yield* Effect.logInfo('Renderer bundle kept', { plugin: manifest.name, revision })
       })
@@ -210,13 +213,13 @@ export const makeRendererBundlesLive = (pluginsRoot: string) =>
       ): Effect.Effect<A, E | PluginLoadError, R> =>
         Effect.gen(function* () {
           const isShipped = shipped.has(manifest.name)
+          const isOverride = path.resolve(root) !== path.resolve(pluginsRoot, manifest.name)
+          if (isShipped && isOverride && manifest.renderer !== undefined) {
+            yield* Effect.logWarning('Renderer entry ignored for a shipped plugin', {
+              plugin: manifest.name
+            })
+          }
           if (manifest.renderer === undefined || isShipped) {
-            const isOverride = path.resolve(root) !== path.resolve(pluginsRoot, manifest.name)
-            if (isShipped && isOverride && manifest.renderer !== undefined) {
-              yield* Effect.logWarning('Renderer entry ignored for a shipped plugin', {
-                plugin: manifest.name
-              })
-            }
             const result = yield* use
             yield* drop(manifest.name)
             return result
