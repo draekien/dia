@@ -18,7 +18,8 @@ import {
   NO_FILTERS,
   navigationOrder,
   type OverviewFilters,
-  RowTarget
+  RowTarget,
+  selectionRange
 } from './overview'
 
 const projectId = (n: number) => ProjectId.make(`00000000-0000-4000-8000-00000000000${n}`)
@@ -348,5 +349,41 @@ describe('buildMetaRows', () => {
     }
 
     expect(buildOverview(workspace, summaries(), NO_FILTERS)[0]?.rows[0]?.owned).toBe(false)
+  })
+})
+
+describe('selectionRange', () => {
+  const [group] = buildOverview(
+    {
+      projects: [project(1, 'dia', [tab(1, 'a'), tab(2, 'b'), tab(3, 'c'), tab(4, 'd')])],
+      visibleTab: null
+    },
+    summaries(),
+    NO_FILTERS
+  )
+  const rows = group?.rows ?? []
+
+  it('returns the rows from the anchor down to the target', () => {
+    expect(selectionRange(rows, paneId(2), paneId(4))).toEqual([paneId(2), paneId(3), paneId(4)])
+  })
+
+  it('returns the rows from the target down to the anchor when the target comes first', () => {
+    expect(selectionRange(rows, paneId(3), paneId(1))).toEqual([paneId(1), paneId(2), paneId(3)])
+  })
+
+  it('returns only the target when it is the anchor', () => {
+    expect(selectionRange(rows, paneId(2), paneId(2))).toEqual([paneId(2)])
+  })
+
+  it('returns only the target when there is no anchor', () => {
+    expect(selectionRange(rows, null, paneId(3))).toEqual([paneId(3)])
+  })
+
+  it('returns only the target when the anchor is not among the rows', () => {
+    expect(selectionRange(rows, paneId(9), paneId(3))).toEqual([paneId(3)])
+  })
+
+  it('returns nothing when the target is not among the rows', () => {
+    expect(selectionRange(rows, paneId(1), paneId(9))).toEqual([])
   })
 })

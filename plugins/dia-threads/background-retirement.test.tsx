@@ -5,7 +5,7 @@ import { Toaster } from '@dia/renderer-plugin'
 import type { PaneId } from '@shared/domain/pane'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { retireInBackground, useRetirement } from './background-retirement'
+import { archiveAllInBackground, retireInBackground, useRetirement } from './background-retirement'
 
 const PANE = '00000000-0000-4000-8000-000000000201' as PaneId
 const TARGET = { paneId: PANE, name: 'brave-otter' }
@@ -134,5 +134,166 @@ describe('retireInBackground', () => {
       'archive',
       ['Could not archive brave-otter']
     ])
+  })
+})
+
+const bulkPane = (n: number) =>
+  `00000000-0000-4000-8000-0000000003${String(n).padStart(2, '0')}` as PaneId
+const bulkTarget = (n: number) => ({ paneId: bulkPane(n), name: `thread-${n}` })
+const bulkTargets = (count: number) => {
+  const [first, ...rest] = Array.from({ length: count }, (_, index) => bulkTarget(index + 1))
+  if (first === undefined) throw new Error('no targets')
+  return [first, ...rest] as const
+}
+
+function BulkProbe({ count }: { readonly count: number }) {
+  return Array.from({ length: count }, (_, index) => (
+    <BulkRow key={bulkPane(index + 1)} paneId={bulkPane(index + 1)} />
+  ))
+}
+
+function BulkRow({ paneId }: { readonly paneId: PaneId }) {
+  return <output aria-label={`retirement of ${paneId}`}>{useRetirement(paneId) ?? 'none'}</output>
+}
+
+const renderBulkProbe = (count: number) =>
+  render(
+    <Toaster>
+      <BulkProbe count={count} />
+    </Toaster>
+  )
+
+const bulkShown = (count: number) =>
+  Array.from(
+    { length: count },
+    (_, index) => screen.getByLabelText(`retirement of ${bulkPane(index + 1)}`).textContent
+  )
+
+const calledPanes = (call: ReturnType<typeof installBridge>['call']) =>
+  call.mock.calls.map((args: ReadonlyArray<unknown>) => args[0])
+
+describe('archiveAllInBackground', () => {
+  it('shows every target as archiving before the first archive finishes', async () => {
+    const bridge = installBridge()
+    renderBulkProbe(3)
+
+    await act(async () => archiveAllInBackground(bulkTargets(3)))
+    const whileRunning = bulkShown(3)
+    for (let settled = 0; settled < 3; settled++) await bridge.settle(null)
+
+    expect([whileRunning, bulkShown(3)]).toEqual([
+      ['archive', 'archive', 'archive'],
+      ['none', 'none', 'none']
+    ])
+  })
+
+  it('archives the targets in order and starts each only after the previous one finishes', async () => {
+    const bridge = installBridge()
+    renderBulkProbe(3)
+
+    await act(async () => archiveAllInBackground(bulkTargets(3)))
+    const callsBeforeFirstFinished = calledPanes(bridge.call)
+    await bridge.settle(null)
+    await bridge.settle(null)
+    await bridge.settle(null)
+
+    expect([callsBeforeFirstFinished, calledPanes(bridge.call)]).toEqual([
+      [bulkPane(1)],
+      [bulkPane(1), bulkPane(2), bulkPane(3)]
+    ])
+  })
+
+  it('archives the later targets after one fails', async () => {
+    const bridge = installBridge()
+    renderBulkProbe(3)
+
+    await act(async () => archiveAllInBackground(bulkTargets(3)))
+    await bridge.settle('Locked')
+    await bridge.settle(null)
+    await bridge.settle(null)
+
+    expect(calledPanes(bridge.call)).toEqual([bulkPane(1), bulkPane(2), bulkPane(3)])
+  })
+
+  it('skips a target that is already being retired', async () => {
+    const bridge = installBridge()
+    renderBulkProbe(2)
+
+    act(() => retireInBackground(bulkTarget(1), 'delete'))
+    await act(async () => archiveAllInBackground(bulkTargets(2)))
+    await bridge.settle(null)
+    await bridge.settle(null)
+
+    expect(calledPanes(bridge.call)).toEqual([bulkPane(1), bulkPane(2)])
+  })
+
+  it('shows no toast when every archive succeeds', async () => {
+    const bridge = installBridge()
+    renderBulkProbe(2)
+
+    await act(async () => archiveAllInBackground(bulkTargets(2)))
+    await bridge.settle(null)
+    await bridge.settle(null)
+
+    expect(toastTitles()).toEqual([])
+  })
+
+  it('reports a single failure with the toast of a single archive', async () => {
+    const bridge = installBridge()
+    renderBulkProbe(2)
+
+    await act(async () => archiveAllInBackground(bulkTargets(2)))
+    await bridge.settle(null)
+    await bridge.settle('Locked')
+
+    await screen.findByText('Could not archive thread-2')
+    expect(toastTitles()).toEqual(['Could not archive thread-2'])
+  })
+
+  it('reports several failures in one toast that lists the first 5 with the first line of each reason', async () => {
+    const bridge = installBridge()
+    renderBulkProbe(6)
+
+    await act(async () => archiveAllInBackground(bulkTargets(6)))
+    for (let settled = 0; settled < 6; settled++) await bridge.settle('Locked\ngit said more')
+
+    await screen.findByText('Could not archive 6 threads')
+    expect([
+      toastTitles(),
+      document.querySelector('[data-slot="toast-description"]')?.textContent
+    ]).toEqual([
+      ['Could not archive 6 threads'],
+      'thread-1: Locked; thread-2: Locked; thread-3: Locked; thread-4: Locked; thread-5: Locked; and 1 more'
+    ])
+  })
+
+  it('archives only the failed threads again from Try again', async () => {
+    const bridge = installBridge()
+    renderBulkProbe(3)
+    await act(async () => archiveAllInBackground(bulkTargets(3)))
+    await bridge.settle('Locked')
+    await bridge.settle(null)
+    await bridge.settle('Locked')
+    await screen.findByText('Could not archive 2 threads')
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })))
+    await bridge.settle(null)
+    await bridge.settle(null)
+
+    expect(calledPanes(bridge.call).slice(3)).toEqual([bulkPane(1), bulkPane(3)])
+  })
+
+  it('closes the several-failures toast when one of its threads is retired again', async () => {
+    const bridge = installBridge()
+    renderBulkProbe(2)
+    await act(async () => archiveAllInBackground(bulkTargets(2)))
+    await bridge.settle('Locked')
+    await bridge.settle('Locked')
+    await screen.findByText('Could not archive 2 threads')
+
+    act(() => retireInBackground(bulkTarget(2), 'delete'))
+    await bridge.settle(null)
+
+    await waitFor(() => expect(toastTitles()).toEqual([]))
   })
 })

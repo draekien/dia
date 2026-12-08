@@ -1,6 +1,6 @@
 import { actions, toast } from '@dia/renderer-plugin'
 import type { PaneId } from '@shared/domain/pane'
-import { Effect } from 'effect'
+import { Array as Arr, Effect } from 'effect'
 import { useSyncExternalStore } from 'react'
 
 /** Which change is made to a thread: archiving it, or deleting it. */
@@ -58,11 +58,44 @@ const finish = (paneId: PaneId) => {
   setRunning(next)
 }
 
+const markRunning = (paneIds: ReadonlyArray<PaneId>, retirement: Retirement) => {
+  const next = new Map(running)
+  for (const paneId of paneIds) next.set(paneId, retirement)
+  setRunning(next)
+}
+
+const forgetToast = (id: string) => {
+  for (const [paneId, toastId] of failureToasts) {
+    if (toastId === id) failureToasts.delete(paneId)
+  }
+}
+
+const closeFailureToast = (paneId: PaneId) => {
+  const id = failureToasts.get(paneId)
+  if (id === undefined) return
+  forgetToast(id)
+  toast.close(id)
+}
+
+const runRetirement = (
+  target: RetirementTarget,
+  retirement: Retirement
+): Promise<string | null> => {
+  closeFailureToast(target.paneId)
+  const change = retirement === 'archive' ? actions.archiveTab : actions.deleteTab
+  return change(target.paneId)
+    .catch(() => LOST_CONNECTION)
+    .then((reason) => {
+      finish(target.paneId)
+      return reason
+    })
+}
+
 const reportFailure = (target: RetirementTarget, retirement: Retirement, reason: string) => {
   Effect.runFork(
     Effect.logWarning('A thread was not retired', { paneId: target.paneId, retirement, reason })
   )
-  const id = toast.add({
+  const id: string = toast.add({
     title: RETIREMENT_COPY[retirement].failedTitle(target.name),
     description: reason,
     type: 'error',
@@ -71,11 +104,59 @@ const reportFailure = (target: RetirementTarget, retirement: Retirement, reason:
       children: 'Try again',
       onClick: () => retireInBackground(target, retirement)
     },
-    onClose: () => {
-      if (failureToasts.get(target.paneId) === id) failureToasts.delete(target.paneId)
-    }
+    onClose: (): void => forgetToast(id)
   })
   failureToasts.set(target.paneId, id)
+}
+
+interface Failure {
+  readonly target: RetirementTarget
+  readonly reason: string
+}
+
+const LISTED_FAILURES = 5
+
+const firstLine = (reason: string): string => reason.split('\n', 1)[0] ?? reason
+
+const failuresText = (failures: ReadonlyArray<Failure>): string => {
+  const listed = failures
+    .slice(0, LISTED_FAILURES)
+    .map((failure) => `${failure.target.name}: ${firstLine(failure.reason)}`)
+  const more = failures.length - listed.length
+  return more > 0 ? [...listed, `and ${more} more`].join('; ') : listed.join('; ')
+}
+
+const reportFailures = (failures: ReadonlyArray<Failure>) => {
+  const [only] = failures
+  if (only === undefined) return
+  if (failures.length === 1) {
+    reportFailure(only.target, 'archive', only.reason)
+    return
+  }
+  for (const failure of failures) {
+    Effect.runFork(
+      Effect.logWarning('A thread was not retired', {
+        paneId: failure.target.paneId,
+        retirement: 'archive',
+        reason: failure.reason
+      })
+    )
+  }
+  const targets = failures.map((failure) => failure.target)
+  const id: string = toast.add({
+    title: `Could not archive ${failures.length} threads`,
+    description: failuresText(failures),
+    type: 'error',
+    timeout: 0,
+    actionProps: {
+      children: 'Try again',
+      onClick: () => {
+        if (Arr.isReadonlyArrayNonEmpty(targets)) archiveAllInBackground(targets)
+      }
+    },
+    onClose: (): void => forgetToast(id)
+  })
+  for (const target of targets) failureToasts.set(target.paneId, id)
 }
 
 /**
@@ -90,23 +171,61 @@ export const retireInBackground = (target: RetirementTarget, retirement: Retirem
     Effect.runFork(Effect.logDebug('Ignored a retirement already running', { paneId, retirement }))
     return
   }
-  const earlierToast = failureToasts.get(paneId)
-  if (earlierToast !== undefined) {
-    failureToasts.delete(paneId)
-    toast.close(earlierToast)
-  }
-  setRunning(new Map(running).set(paneId, retirement))
+  markRunning([paneId], retirement)
   Effect.runFork(Effect.logInfo('Retiring a thread in the background', { paneId, retirement }))
-  const change = retirement === 'archive' ? actions.archiveTab : actions.deleteTab
-  change(paneId)
-    .catch(() => LOST_CONNECTION)
-    .then((reason) => {
-      finish(paneId)
-      if (reason === null) {
-        Effect.runFork(Effect.logInfo('Retired a thread', { paneId, retirement }))
-        return
-      }
-      reportFailure(target, retirement, reason)
+  runRetirement(target, retirement).then((reason) => {
+    if (reason === null) {
+      Effect.runFork(Effect.logInfo('Retired a thread', { paneId, retirement }))
+      return
+    }
+    reportFailure(target, retirement, reason)
+  })
+}
+
+/**
+ * Archives every thread in `targets`, one after another, without waiting. While it runs,
+ * {@link useRetirement} returns `'archive'` for every target pane; a target already being retired
+ * is skipped. A failure does not stop later targets. When all have finished, one failure shows the
+ * same toast as {@link retireInBackground}; several show one toast naming the first 5 failed
+ * threads with their reasons and a `Try again` action that archives only the failed ones. Call it
+ * only after the user has confirmed.
+ */
+export const archiveAllInBackground = (
+  targets: Arr.NonEmptyReadonlyArray<RetirementTarget>
+): void => {
+  const fresh = targets.filter((target) => !running.has(target.paneId))
+  if (fresh.length < targets.length) {
+    Effect.runFork(
+      Effect.logDebug('Skipped threads already being retired', {
+        skipped: targets.length - fresh.length
+      })
+    )
+  }
+  if (fresh.length === 0) return
+  markRunning(
+    fresh.map((target) => target.paneId),
+    'archive'
+  )
+  Effect.runFork(Effect.logInfo('Archiving threads in the background', { count: fresh.length }))
+  const failures: Array<Failure> = []
+  fresh
+    .reduce(
+      (previous, target) =>
+        previous
+          .then(() => runRetirement(target, 'archive'))
+          .then((reason) => {
+            if (reason !== null) failures.push({ target, reason })
+          }),
+      Promise.resolve()
+    )
+    .then(() => {
+      Effect.runFork(
+        Effect.logInfo('Archived threads', {
+          archived: fresh.length - failures.length,
+          failed: failures.length
+        })
+      )
+      reportFailures(failures)
     })
 }
 
