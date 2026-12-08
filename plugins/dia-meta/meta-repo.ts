@@ -32,15 +32,18 @@ const REFERENCE_FILE = 'references/api.md'
 /** The skills dia ships in the meta repo, by folder name; each folder holds a `SKILL.md`. */
 export const SHIPPED_SKILLS = ['building-dia-plugins', 'writing-meta-skills'] as const
 
-const skillPath = (skill: string) => `${PLUGIN_DIRECTORY}/skills/${skill}/${SKILL_FILE}`
-const SKILL_PATHS = SHIPPED_SKILLS.map(skillPath)
+/** The repository path, `/`-separated, of shipped skill `skill`'s `SKILL.md` in the meta repo. */
+export const shippedSkillPath = (skill: string): string =>
+  `${PLUGIN_DIRECTORY}/skills/${skill}/${SKILL_FILE}`
+const SKILL_PATHS = SHIPPED_SKILLS.map(shippedSkillPath)
 const REFERENCE_PATH = `${PLUGIN_DIRECTORY}/skills/${REFERENCE_SKILL}/${REFERENCE_FILE}`
 
 const AUTHOR = { name: 'dia', email: 'dia@localhost' }
 
 const FIRST_COMMIT = { message: 'chore: create the meta repo', author: AUTHOR }
 
-const SKILL_COMMIT = {
+/** The message and author, `dia <dia@localhost>`, of every commit dia makes to update a shipped skill. */
+export const SKILL_COMMIT = {
   message: 'docs: update the built-in meta repo skills',
   author: AUTHOR
 }
@@ -92,7 +95,7 @@ export const ensureMetaFiles = Effect.fn('MetaRepo.ensureFiles')(function* (
   )
   for (const skill of SHIPPED_SKILLS) {
     yield* writeIfMissing(
-      path.join(directory, skillPath(skill)),
+      path.join(directory, shippedSkillPath(skill)),
       readShipped(path.join(skill, SKILL_FILE))
     )
   }
