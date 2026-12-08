@@ -1,19 +1,8 @@
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
+import { CreatorUnavailable } from './threads'
 
-/** Why a Creator thread could not start; `message` is the text to show the user. */
-export const CreatorUnavailableReason = Schema.Literals([
-  'no-meta-repo',
-  'no-model',
-  'definition-missing',
-  'worktree'
-])
-
-/** A Creator thread could not start, for `reason`. */
-export class CreatorUnavailable extends Schema.TaggedError<CreatorUnavailable>()(
-  'CreatorUnavailable',
-  { reason: CreatorUnavailableReason, message: Schema.String }
-) {}
+export { CreatorUnavailable, CreatorUnavailableReason } from './threads'
 
 /** A turn could not be reverted, for `reason`; `message` is git's reason or the text to show. */
 export class RevertFailed extends Schema.TaggedError<RevertFailed>()('RevertFailed', {
