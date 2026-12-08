@@ -1,6 +1,8 @@
 import type { PluginRegistry } from '@shared/plugin/plugin-registry'
-import { Effect, Scope } from 'effect'
+import type { RendererBundle } from '@shared/plugin/renderer-bundle'
+import { Effect, Ref, Scope } from 'effect'
 import {
+  type FolderBundles,
   followHostPlugins,
   makeRendererPlugins,
   type RendererPluginSources
@@ -26,15 +28,17 @@ const builtIn: RendererPluginSources = {
  * plugins whose manifest says `load: "eager"` have settled; the others keep loading in the
  * background. Call it once when the renderer starts; the returned registry lives for the lifetime
  * of the page, and its `load`, `unload` and `list` operate on the bundled plugins' renderer
- * entries. Each renderer entry then loads and unloads when the Host loads and unloads its plugin.
+ * entries. Each renderer entry then loads and unloads when the Host loads and unloads its plugin,
+ * and the renderer entry of a plugin the Host loads from a folder runs the bundle the Host built.
  */
 export const startRendererPlugins = (): Promise<PluginRegistry> =>
   Effect.runPromise(
     Effect.gen(function* () {
       const scope = yield* Scope.make()
-      const registry = yield* makeRendererPlugins(builtIn).pipe(Scope.provide(scope))
+      const folders: FolderBundles = yield* Ref.make<ReadonlyMap<string, RendererBundle>>(new Map())
+      const registry = yield* makeRendererPlugins(builtIn, folders).pipe(Scope.provide(scope))
       yield* registry.start()
-      yield* followHostPlugins(registry, window.dia.plugins).pipe(Scope.provide(scope))
+      yield* followHostPlugins(registry, window.dia.plugins, folders).pipe(Scope.provide(scope))
       return registry
     })
   )

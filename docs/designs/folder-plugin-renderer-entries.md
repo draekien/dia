@@ -6,7 +6,7 @@ Last verified against: commit `2efba794`, 2026-12-08. Implementation runs the `e
 
 ## Success criteria
 
-1. A folder plugin `weather` with `"renderer": "renderer.tsx"` whose setup calls `addPage` shows its page in the sidebar after `plugin_override`, without restarting dia, in the dev build and in the packaged build.
+1. A folder plugin `weather` with `"renderer": "renderer.tsx"` whose setup calls `addEntry(ctx, PagesSlot, �)` shows its page in the sidebar after `plugin_override`, without restarting dia, in the dev build and in the packaged build.
 2. After an edit to `renderer.tsx` or to a file it imports, `plugin_reload weather` shows the new page content, and the sidebar lists one `weather` page.
 3. A syntax error in `renderer.tsx`, or an import of a specifier Part 1 does not allow (`lodash`, `@shared/domain`, `@dia/plugin`, `./missing`), makes `plugin_reload` return the failure with the file and specifier in the message, and the previous version of both entries keeps running. On a first load the plugin is `Failed`.
 4. A folder plugin's component that calls `useState`, `useAtomValue` and `useHotkey` works: it runs on dia's copies of `react`, `@effect/atom-react` and `@tanstack/react-hotkeys`.
@@ -60,6 +60,7 @@ export const RendererBundle = Schema.Struct({
   revision: Schema.Int,
   manifest: PluginManifest,
   code: Schema.String,
+  imports: Schema.Array(Schema.String),
   css: Schema.optional(Schema.String)
 })
 export type RendererBundle = typeof RendererBundle.Type
@@ -87,7 +88,8 @@ export class RendererBundles extends Context.Service<RendererBundles, {
 }>()('RendererBundles') {}
 ```
 
-- `RendererBundles` requires `PluginSources`, which gains `isShipped(name): Effect<boolean>`: true when `<defaultRoot>/<name>/plugin.json` exists (`defaultRoot` is the argument of `makePluginSourcesLive`, `src/host/plugins/plugin-sources.ts:59`). A name dia does not ship can only load from an override, so `within` needs no origin.
+- `makeRendererBundlesLive(pluginsRoot)` reads every `<pluginsRoot>/<name>/plugin.json` once when the layer is built. A name with a manifest there is shipped; its `exports` decide which `@dia-plugin/...` specifiers a folder plugin may import. Shipped plugins do not change while dia runs. A name dia does not ship can only load from an override, so `within` needs no origin.
+- `imports` lists every specifier the build marked `external`, sorted. The renderer loads exactly those modules before it runs `code`.
 - `HostPlugins` (`src/host/plugins/host-plugins.ts`) passes the registry `{ ...loader, load: (name, root, use) => loader.load(name, root, (loaded) => bundles.within(root, loaded.manifest, use(loaded))) }`. `peek` stays `loader.peek`, which `makePluginControl` also receives (`host-plugins.ts:134`). The build runs inside `modules.transact` and before the registry's name and API checks in its swap (`plugin-registry.ts:912-922`): a manifest that fails those checks still fails the load, after a build whose result is discarded.
 - A failed build fails the load, so `plugin_reload` keeps the previous version and returns the message (success criterion 3).
 - When dia ships the plugin and the override's manifest names `renderer`, `within` logs `Renderer entry ignored for a shipped plugin` with `{ plugin }` at warning.
@@ -100,7 +102,7 @@ export class RendererBundles extends Context.Service<RendererBundles, {
 ## Part 3: the IPC contract
 
 - `PluginInfo` does not change. Both registries build it, and only the Host has bundles.
-- `DiaRpcs` (`src/shared/ipc/rpc.ts`) gains `ReadRendererBundle { payload: { name: PluginName }, success: Schema.Option(RendererBundle) }`. Its handler in `src/host/ipc/rpc-handlers.ts` calls `RendererBundles.read`. The Host layer that builds `HostPlugins` provides `RendererBundles`, and the `makeHostPluginsLive` JSDoc lists it under "Requires".
+- `DiaRpcs` (`src/shared/ipc/rpc.ts`) gains `ReadRendererBundle { payload: { name: PluginName }, success: Schema.NullOr(RendererBundle) }`: `contextBridge` does not keep an `Option`'s prototype, so the preload returns `RendererBundle | null`. Its handler in `src/host/ipc/rpc-handlers.ts` calls `RendererBundles.read`. The Host layer that builds `HostPlugins` provides `RendererBundles`, and the `makeHostPluginsLive` JSDoc lists it under "Requires".
 - `PluginApi` (`src/shared/ipc/contract.ts`) and `window.dia.plugins` (`src/preload/host-api.ts`) gain `readRendererBundle(name)`.
 - `PROTOCOL_VERSION` goes from `0.0.40` to `0.0.41`.
 
@@ -110,7 +112,9 @@ export class RendererBundles extends Context.Service<RendererBundles, {
 
 ```ts
 /** Loads the module a folder plugin's renderer entry gets for `specifier`, or none for a specifier dia does not share. */
-export const loadSharedModule: (specifier: string) => Promise<Option.Option<unknown>>
+export const loadSharedModule: (
+  specifier: string
+) => Effect.Effect<Option.Option<unknown>, PluginLoadError>
 ```
 
 It looks `specifier` up in a `Record<RendererSharedModule, () => Promise<unknown>>` of `import()` calls, whose type fails `pnpm typecheck` when a literal has no loader, and then in `virtual:dia-plugin-exports`. `diaPluginExports` (`vite/plugin-exports.ts`) gains `resolveId` and `load` for `virtual:dia-plugin-exports`, which exports `{ '@dia-plugin/<plugin>/<file>': () => import('@dia-plugin/<plugin>/<file>') }` for every export of every shipped manifest. Today `diaPluginExports` only resolves `@dia-plugin/...` to a file path (`vite/plugin-exports.ts:27-31`).
@@ -161,7 +165,6 @@ When the bundle has `css`, the renderer registry adds a `<style data-dia-plugin=
 - `src/renderer/src/plugins/renderer-plugins.test.ts`: the follower loads a folder plugin the Host already lists `Loaded` when the follower starts, without a status event; loads a new folder plugin name once the Host lists it `Loaded`; reloads its renderer entry when the bundle's `revision` changes, does not load it while the Host lists it `Loading`, leaves a shipped name overridden by a folder on its bundled entry, and unloads it when the Host lists it `Unloaded`.
 - `src/host/plugins/renderer-bundles.test.ts` also: a successful load of a manifest without `renderer` removes the kept bundle; a shipped name whose override names `renderer` compiles nothing and logs the warning.
 - `src/host/plugins/host-plugins.test.ts`: a reload of a `Loaded` folder plugin publishes `PluginStatusChanged`.
-- `src/host/plugins/plugin-sources.test.ts`: `isShipped` is true for a name under the default root and false for an override-only name.
 - Success criteria 1, 2, 4, 5 and 7 are checked in the running app with `verify-in-app`.
 
 ## Evidence
@@ -178,7 +181,7 @@ A spike (`.spike/run.mjs`, not committed) built a fixture `renderer.tsx` that im
 
 **A fixed list of shared modules.** deepseek-harness uses a fixed table (`packages/client/web/src/platform.ts:8-14`). A folder plugin has no `node_modules`, so a bare import outside the list cannot resolve; refusing it at build time gives a message instead of a failure in the window.
 
-**`RendererBundles` owns the rule for which loads compile.** It decides from `isShipped` and the manifest, so `HostPlugins` makes one call per load and a load that stops qualifying removes the old bundle in the same place that keeps new ones.
+**`RendererBundles` owns the rule for which loads compile.** It decides from the shipped manifests it read at startup and the manifest being loaded, so `HostPlugins` makes one call per load and a load that stops qualifying removes the old bundle in the same place that keeps new ones.
 
 **Shipped plugin names keep the bundled renderer entry.** Shipped renderer entries import modules outside Part 1 (`@xterm/*`, `@dnd-kit/*`), so building an override of `dia-terminals` from its folder would fail a load that works today. Changing a shipped plugin's renderer entry goes through creator mode (ADR-0088) and a rebuild.
 
@@ -238,3 +241,11 @@ Applied:
 - *Correctness, major* — `hasDefault` beside a second `resolve` could disagree with the root the registry resolved. Replaced by `PluginSources.isShipped`; origin follows from "not shipped".
 - *Information Hiding, minor* — the "should this load compile" predicate moved into `RendererBundles.within`.
 - *Minor* — the warning for a shipped override that names `renderer`; renderer-side failures and their retry stated; `manual` mode stated; RPC handler and layer wiring named; skills to run listed.
+
+**Implementation**
+
+Changed while building, 2026-12-08:
+- `isShipped` moved from `PluginSources` into `RendererBundles`, which reads the shipped manifests anyway for their `exports`.
+- `RendererBundle` gained `imports`, so the renderer loads the modules the build recorded instead of searching `code` for `require` calls.
+- `ReadRendererBundle` returns `NullOr`, because `contextBridge` drops an `Option`'s prototype.
+- `loadSharedModule` returns an `Effect`; an `async` function fails the `asyncFunction` Effect diagnostic.

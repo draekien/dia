@@ -19,7 +19,7 @@ weather/
 ```
 
 - dia refuses a folder that does not resolve to a `package.json` with `"type": "module"`, looked up from the plugin folder towards the file system root. Put that `package.json` in the plugin folder when no parent folder has one.
-- The folder needs no `node_modules`. dia supplies `effect` and `@dia/plugin` at runtime, so the plugin uses the same copies dia uses.
+- The folder needs no `node_modules`. dia supplies `effect` and `@dia/plugin` to the host entry at runtime, so the plugin uses the same copies dia uses. The "Renderer entry" section lists what dia supplies to a renderer entry.
 - Create the files with the Write tool. Place the folder where it stays under version control, for example `plugins/<name>/` in the meta repo, the git repository that holds this skill at `plugin/skills/building-dia-plugins/`.
 
 ## plugin.json
@@ -40,7 +40,7 @@ weather/
 | `api` | The plugin API version stated at the top of `references/api.md`. While dia is below `0.1.0`, dia refuses any other version, and every change to the plugin context increments it. |
 | `category` | `feature` for a plugin you write. `adapter` is for plugins that connect dia to an agent. |
 | `host` | Path of the host entry module, relative to the plugin folder. |
-| `renderer` | Path of a renderer entry module. dia loads a renderer entry only for the plugins built into dia; a plugin loaded from a folder runs its `host` entry only. |
+| `renderer` | Path of a renderer entry module (`.ts` or `.tsx`). See the "Renderer entry" section. An override of a plugin dia ships runs the renderer entry built into dia, not the folder's. |
 | `inject` | Service key names the plugin reads with `ctx.inject`. dia reopens the plugin when a provider of one of those keys changes. |
 | `exports` | `.ts` files, relative to the plugin folder, that other plugins import as `@dia-plugin/<name>/<path without .ts>`. Other plugins can import only the files listed here. |
 | `load` | `eager` finishes loading before dia reports ready; `lazy` (the default) loads in the background after that; `manual` stays unloaded until the user loads it in Settings › Plugins. |
@@ -67,9 +67,23 @@ export default setup
 - `ctx.dataDir` is a directory for the plugin's own files. It survives reloads and restarts.
 - `HostPluginContext` in `references/api.md` lists the rest of the context: `ctx.provide`, `ctx.inject`, `ctx.whenProvided`, `ctx.serve`, `ctx.events`, `ctx.activities`, `ctx.database` and others.
 
+## Renderer entry
+
+A renderer entry runs in dia's window and adds pages, panels, slot fillers and status bar entries. Its default export is a `PluginSetup<PluginServices>`, run in a `Scope` that closes when the plugin unloads or reloads.
+
+For a plugin dia does not ship, the Host compiles the renderer entry and the files it imports with esbuild each time the plugin loads. There is no build step and the folder needs no `node_modules`.
+
+- A renderer entry may import these modules, which dia supplies: `react`, `react/jsx-runtime`, `react-dom`, `react-dom/client`, `effect`, `effect/reactivity`, `@effect/atom-react`, `@tanstack/react-hotkeys`, `lucide-react` and `@dia/renderer-plugin`.
+- It may also import `.ts`, `.tsx`, `.css` and `.module.css` files inside the plugin folder, and `@dia-plugin/<plugin>/<file>` exports of the plugins dia ships, such as `@dia-plugin/dia-layout/slots`.
+- Types from `@dia/plugin` are imported with `import type`. Any other import, including a value import from `@dia/plugin`, fails the load with the file and the specifier in the message.
+- A compile error fails the load in the same way. `plugin_reload` returns the message and the previous version keeps running.
+- Style the UI with the components `@dia/renderer-plugin` exports. Write CSS for anything else: a `.module.css` file's class names are local to the plugin (`import styles from './card.module.css'`, then `className={styles.card}`). dia adds the plugin's CSS to the window while the plugin is loaded. Tailwind classes that dia itself does not use are not available.
+- `plugin_reload` reloads the renderer entry together with the host entry. State inside the plugin's React components is lost on each reload.
+- A failure while the renderer entry runs shows in Settings › Plugins, not in `plugin_reload`'s result.
+
 ## Status bar entry
 
-The status bar is the row along the bottom of dia's window. A plugin adds an entry to it from its renderer entry with `addEntry`. dia loads a renderer entry only for the plugins built into dia (`plugins/<name>/` in the dia repository), so a plugin loaded from a folder with `plugin_override` cannot add a status bar entry.
+The status bar is the row along the bottom of dia's window. A plugin adds an entry to it from its renderer entry with `addEntry` (see the "Renderer entry" section).
 
 ```ts
 import type { PluginServices, PluginSetup } from '@dia/plugin'

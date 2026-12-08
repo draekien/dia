@@ -34,6 +34,7 @@ const SCOPED_CSS = 'dia-plugin-css'
 
 interface Compiled {
   readonly code: string
+  readonly imports: ReadonlyArray<string>
   readonly css: string | undefined
 }
 
@@ -90,15 +91,23 @@ export const makeRendererBundlesLive = (pluginsRoot: string) =>
 
       const refuse = (text: string): OnResolveResult => ({ errors: [{ text }] })
 
-      const resolveImport = (root: string, plugin: string, args: OnResolveArgs) => {
+      const external = (imports: Set<string>, specifier: string): OnResolveResult => {
+        imports.add(specifier)
+        return { path: specifier, external: true }
+      }
+
+      const resolveImport = (
+        root: string,
+        plugin: string,
+        imports: Set<string>,
+        args: OnResolveArgs
+      ) => {
         if (args.kind === 'entry-point') return undefined
         const specifier = args.path
-        if (isRendererSharedModule(specifier)) return { path: specifier, external: true }
+        if (isRendererSharedModule(specifier)) return external(imports, specifier)
         const exported = resolvePluginExport(specifier, (name) => shipped.get(name))
         if (exported !== undefined) {
-          return 'message' in exported
-            ? refuse(exported.message)
-            : { path: specifier, external: true }
+          return 'message' in exported ? refuse(exported.message) : external(imports, specifier)
         }
         if (!specifier.startsWith('.') && !path.isAbsolute(specifier)) {
           return refuse(`"${specifier}" is not a module dia shares with plugins`)
@@ -115,10 +124,14 @@ export const makeRendererBundlesLive = (pluginsRoot: string) =>
         }
       }
 
-      const importsPlugin = (root: string, plugin: string): EsbuildPlugin => ({
+      const importsPlugin = (
+        root: string,
+        plugin: string,
+        imports: Set<string>
+      ): EsbuildPlugin => ({
         name: 'dia-renderer-imports',
         setup(build) {
-          build.onResolve({ filter: /.*/ }, (args) => resolveImport(root, plugin, args))
+          build.onResolve({ filter: /.*/ }, (args) => resolveImport(root, plugin, imports, args))
           build.onLoad({ filter: /.*/, namespace: SCOPED_CSS }, (args) =>
             Effect.runPromise(fs.readFileString(String(args.pluginData))).then((contents) => ({
               contents,
@@ -139,6 +152,7 @@ export const makeRendererBundlesLive = (pluginsRoot: string) =>
           catch: (cause) =>
             new PluginLoadError({ message: `Cannot load esbuild: ${failureMessage(cause)}` })
         })
+        const imports = new Set<string>()
         const result = yield* Effect.tryPromise({
           try: () =>
             esbuild.build({
@@ -152,7 +166,7 @@ export const makeRendererBundlesLive = (pluginsRoot: string) =>
               jsx: 'automatic',
               sourcemap: 'inline',
               logLevel: 'silent',
-              plugins: [importsPlugin(root, plugin)]
+              plugins: [importsPlugin(root, plugin, imports)]
             }),
           catch: (cause) =>
             new PluginLoadError({
@@ -163,6 +177,7 @@ export const makeRendererBundlesLive = (pluginsRoot: string) =>
         const css = result.outputFiles.find((file) => file.path.endsWith('.css'))
         const compiled: Compiled = {
           code: `${js?.text ?? ''}\n//# sourceURL=dia-plugin://${plugin}/${entry}`,
+          imports: [...imports].sort(),
           css: css?.text
         }
         return compiled
@@ -174,6 +189,7 @@ export const makeRendererBundlesLive = (pluginsRoot: string) =>
           revision,
           manifest,
           code: compiled.code,
+          imports: compiled.imports,
           ...(compiled.css === undefined ? {} : { css: compiled.css })
         }
         yield* Ref.update(kept, (bundles) => new Map(bundles).set(manifest.name, bundle))

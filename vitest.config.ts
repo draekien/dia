@@ -1,9 +1,10 @@
 import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { diaPluginExportLoaders } from './vite/plugin-exports'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), diaPluginExportLoaders(resolve('plugins'))],
   resolve: {
     alias: {
       '@dia/plugin': resolve('src/host/plugin-api.ts'),

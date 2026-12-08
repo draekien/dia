@@ -2,8 +2,9 @@ import { assert, describe, it } from '@effect/vitest'
 import { type PluginApi, PluginStatusChanged } from '@shared/ipc/contract'
 import { PLUGIN_API_VERSION, type PluginInfo, type PluginStatus } from '@shared/plugin/manifest'
 import type { PluginRegistry } from '@shared/plugin/plugin-registry'
-import { Effect } from 'effect'
-import { followHostPlugins, makeRendererPlugins } from './renderer-plugins'
+import type { RendererBundle } from '@shared/plugin/renderer-bundle'
+import { Effect, Ref } from 'effect'
+import { type FolderBundles, followHostPlugins, makeRendererPlugins } from './renderer-plugins'
 
 const manifest = (name: string, extra: Record<string, unknown> = {}) => ({
   name,
@@ -109,10 +110,14 @@ describe('renderer plugins', () => {
   )
 })
 
-const hostInfo = (name: string, status: PluginStatus): PluginInfo => ({
+const hostInfo = (
+  name: string,
+  status: PluginStatus,
+  origin: PluginInfo['origin'] = 'default'
+): PluginInfo => ({
   name,
   category: 'feature',
-  origin: 'default',
+  origin,
   root: `plugins/${name}`,
   status,
   memoryBytes: 0,
@@ -121,29 +126,44 @@ const hostInfo = (name: string, status: PluginStatus): PluginInfo => ({
 
 const fakeHost = () => {
   const statuses = new Map<string, PluginStatus>()
+  const overrides = new Set<string>()
+  const bundles = new Map<string, RendererBundle>()
   const listeners = new Set<(event: PluginStatusChanged) => void>()
   let listFails = false
-  const host: Pick<PluginApi, 'list' | 'onStatusChanged'> = {
+  const host: Pick<PluginApi, 'list' | 'onStatusChanged' | 'readRendererBundle'> = {
     list: () => {
       if (listFails) {
         listFails = false
         return Promise.reject(new Error('host not connected'))
       }
-      return Promise.resolve([...statuses].map(([name, status]) => hostInfo(name, status)))
+      return Promise.resolve(
+        [...statuses].map(([name, status]) =>
+          hostInfo(name, status, overrides.has(name) ? 'override' : 'default')
+        )
+      )
     },
     onStatusChanged: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
-    }
+    },
+    readRendererBundle: (name) => Promise.resolve(bundles.get(name) ?? null)
   }
-  const report = (name: string, tag: 'Loaded' | 'Unloaded') => {
+  const report = (
+    name: string,
+    tag: PluginStatus['_tag'] & ('Loaded' | 'Unloaded' | 'Loading')
+  ) => {
     statuses.set(name, { _tag: tag })
     for (const listener of listeners) listener(PluginStatusChanged.make({ name }))
+  }
+  const serveFolder = (bundle: RendererBundle) => {
+    overrides.add(bundle.manifest.name)
+    bundles.set(bundle.manifest.name, bundle)
+    statuses.set(bundle.manifest.name, { _tag: 'Loaded' })
   }
   const failNextList = () => {
     listFails = true
   }
-  return { host, report, failNextList }
+  return { host, report, serveFolder, failNextList }
 }
 
 const awaitStatus = (plugins: PluginRegistry, name: string, tag: PluginStatus['_tag']) =>
@@ -245,5 +265,160 @@ describe('followHostPlugins', () => {
 
       assert.strictEqual(status, 'Unloaded')
     }).pipe(Effect.scoped)
+  )
+})
+
+declare global {
+  var folderPluginLog: Array<string> | undefined
+}
+
+const folderBundle = (name: string, revision: number): RendererBundle => ({
+  revision,
+  manifest: { name, api: PLUGIN_API_VERSION, category: 'feature', renderer: 'renderer.tsx' },
+  imports: ['effect'],
+  code: `
+    const { Effect } = require('effect')
+    const log = (entry) => globalThis.folderPluginLog.push(entry)
+    module.exports.default = () => Effect.gen(function* () {
+      log('${name}:open:${revision}')
+      yield* Effect.addFinalizer(() => Effect.sync(() => log('${name}:close:${revision}')))
+    })
+  `
+})
+
+const followFolders = (
+  sources: Parameters<typeof makeRendererPlugins>[0] = { manifests: {}, entries: {} }
+) =>
+  Effect.gen(function* () {
+    const log: Array<string> = []
+    globalThis.folderPluginLog = log
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        globalThis.folderPluginLog = undefined
+      })
+    )
+    const folders: FolderBundles = yield* Ref.make<ReadonlyMap<string, RendererBundle>>(new Map())
+    const plugins = yield* makeRendererPlugins(sources, folders)
+    const fake = fakeHost()
+    return { log, folders, plugins, ...fake }
+  })
+
+const awaitLog = (log: ReadonlyArray<string>, entry: string) =>
+  Effect.yieldNow.pipe(Effect.repeat({ until: () => log.includes(entry) }))
+
+describe('followHostPlugins with folder plugins', () => {
+  it.effect('opens a folder plugin the Host already has loaded when following starts', () =>
+    Effect.gen(function* () {
+      const { log, folders, plugins, host, serveFolder } = yield* followFolders()
+      serveFolder(folderBundle('weather', 1))
+
+      yield* followHostPlugins(plugins, host, folders)
+      yield* awaitStatus(plugins, 'weather', 'Loaded')
+
+      assert.deepStrictEqual(log, ['weather:open:1'])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect('opens a folder plugin the Host loads after following starts', () =>
+    Effect.gen(function* () {
+      const { log, folders, plugins, host, serveFolder, report } = yield* followFolders()
+      yield* followHostPlugins(plugins, host, folders)
+
+      serveFolder(folderBundle('weather', 1))
+      report('weather', 'Loaded')
+      yield* awaitStatus(plugins, 'weather', 'Loaded')
+
+      assert.deepStrictEqual(log, ['weather:open:1'])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect('reopens a folder plugin with the new bundle when its revision changes', () =>
+    Effect.gen(function* () {
+      const { log, folders, plugins, host, serveFolder, report } = yield* followFolders()
+      serveFolder(folderBundle('weather', 1))
+      yield* followHostPlugins(plugins, host, folders)
+      yield* awaitLog(log, 'weather:open:1')
+
+      serveFolder(folderBundle('weather', 2))
+      report('weather', 'Loaded')
+      yield* awaitLog(log, 'weather:open:2')
+
+      assert.deepStrictEqual(log, ['weather:open:1', 'weather:close:1', 'weather:open:2'])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect('keeps a folder plugin open when a status change brings the same revision', () =>
+    Effect.gen(function* () {
+      const { log, folders, plugins, host, serveFolder, report } = yield* followFolders({
+        manifests: { marker: manifest('marker') },
+        entries: { marker: recordingEntry('marker', []) }
+      })
+      serveFolder(folderBundle('weather', 1))
+      yield* followHostPlugins(plugins, host, folders)
+      yield* awaitLog(log, 'weather:open:1')
+
+      report('weather', 'Loaded')
+      report('marker', 'Loaded')
+      yield* awaitStatus(plugins, 'marker', 'Loaded')
+
+      assert.deepStrictEqual(log, ['weather:open:1'])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect('closes a folder plugin when the Host reports it Unloaded', () =>
+    Effect.gen(function* () {
+      const { log, folders, plugins, host, serveFolder, report } = yield* followFolders()
+      serveFolder(folderBundle('weather', 1))
+      yield* followHostPlugins(plugins, host, folders)
+      yield* awaitLog(log, 'weather:open:1')
+
+      report('weather', 'Unloaded')
+      yield* awaitLog(log, 'weather:close:1')
+
+      assert.isFalse((yield* Ref.get(folders)).has('weather'))
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect('does not open a folder plugin while the Host lists it Loading', () =>
+    Effect.gen(function* () {
+      const { log, folders, plugins, host, serveFolder, report } = yield* followFolders({
+        manifests: { marker: manifest('marker', { load: 'manual' }) },
+        entries: { marker: recordingEntry('marker', []) }
+      })
+      yield* plugins.start()
+      serveFolder(folderBundle('weather', 1))
+      report('weather', 'Loading')
+      yield* followHostPlugins(plugins, host, folders)
+
+      report('marker', 'Loaded')
+      yield* awaitStatus(plugins, 'marker', 'Loaded')
+
+      assert.deepStrictEqual(log, [])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect(
+    'runs the bundled renderer entry of a shipped plugin the Host loads from a folder',
+    () =>
+      Effect.gen(function* () {
+        const bundledLog: Array<string> = []
+        const { log, folders, plugins, host, serveFolder } = yield* followFolders({
+          manifests: { sidebar: manifest('sidebar', { load: 'manual' }) },
+          entries: { sidebar: recordingEntry('sidebar', bundledLog) }
+        })
+        yield* plugins.start()
+        serveFolder(folderBundle('sidebar', 1))
+
+        yield* followHostPlugins(plugins, host, folders)
+        yield* awaitStatus(plugins, 'sidebar', 'Loaded')
+
+        assert.deepStrictEqual(
+          { bundled: bundledLog, folder: log },
+          {
+            bundled: ['sidebar:open'],
+            folder: []
+          }
+        )
+      }).pipe(Effect.scoped)
   )
 })

@@ -8,7 +8,9 @@ import {
   PluginLoadError,
   type PluginRegistry
 } from '@shared/plugin/plugin-registry'
-import { Data, Effect, Option, Queue, Result, Schema, type Scope, Stream } from 'effect'
+import type { RendererBundle } from '@shared/plugin/renderer-bundle'
+import { Data, Effect, Option, Queue, Ref, Result, Schema, type Scope, Stream } from 'effect'
+import { setupOfBundle } from './folder-entries'
 
 /**
  * The renderer plugins available to the app, keyed by plugin name. `manifests` holds each
@@ -20,19 +22,29 @@ export interface RendererPluginSources {
   readonly entries: Readonly<Record<string, () => Promise<unknown>>>
 }
 
+/**
+ * The renderer bundles of the plugins dia does not ship that the Host has loaded from a folder,
+ * keyed by plugin name. Make one with `Ref.make(new Map())` and pass the same `Ref` to
+ * {@link makeRendererPlugins} and {@link followHostPlugins}: the follower writes it, the registry
+ * reads it.
+ */
+export type FolderBundles = Ref.Ref<ReadonlyMap<string, RendererBundle>>
+
 const decodeManifest = Schema.decodeUnknownResult(PluginManifest, { errors: 'all' })
 
 /**
- * Builds the renderer's plugin registry over `sources`, with the same lifecycle as the Host's:
- * `load` opens or replaces a plugin's `renderer` entry in its own scope, `unload` closes it,
- * dependants of a changed service wait and reopen. Every plugin scope closes with the scope the
- * returned effect runs in. A plugin with no `renderer` entry loads as a plugin with nothing to run.
+ * Builds the renderer's plugin registry over `sources` and `folders`, with the same lifecycle as
+ * the Host's: `load` opens or replaces a plugin's `renderer` entry in its own scope, `unload`
+ * closes it, dependants of a changed service wait and reopen. Every plugin scope closes with the
+ * scope the returned effect runs in. A plugin with no `renderer` entry loads as a plugin with
+ * nothing to run. A plugin in `folders` loads from its bundle; its catalog origin is `override`.
  * The renderer registry has no memory limit.
  */
 export const makeRendererPlugins = (
-  sources: RendererPluginSources
+  sources: RendererPluginSources,
+  folders: FolderBundles = Ref.makeUnsafe<ReadonlyMap<string, RendererBundle>>(new Map())
 ): Effect.Effect<PluginRegistry, never, Scope.Scope> => {
-  const read = Effect.fn('RendererPluginLoader.read')(function* (name: string) {
+  const readBundled = Effect.fn('RendererPluginLoader.readBundled')(function* (name: string) {
     const decoded = decodeManifest(sources.manifests[name])
     if (Result.isFailure(decoded)) {
       return yield* new PluginLoadError({
@@ -58,12 +70,33 @@ export const makeRendererPlugins = (
     }
   })
 
+  const readFolder = (bundle: RendererBundle) => ({
+    manifest: bundle.manifest,
+    resolveSetup:
+      bundle.manifest.renderer === undefined
+        ? Effect.succeed(Option.none())
+        : setupOfBundle<PluginServices>(bundle).pipe(Effect.map(Option.some))
+  })
+
+  const read = Effect.fn('RendererPluginLoader.read')(function* (name: string) {
+    const bundle = (yield* Ref.get(folders)).get(name)
+    return bundle === undefined ? yield* readBundled(name) : readFolder(bundle)
+  })
+
   return makePluginRegistry<PluginServices>({
     catalog: {
-      names: () => Effect.succeed(Object.keys(sources.manifests)),
+      names: () =>
+        Ref.get(folders).pipe(
+          Effect.map((bundles) => [...Object.keys(sources.manifests), ...bundles.keys()])
+        ),
       resolve: (name) =>
-        Effect.succeed(
-          name in sources.manifests ? Option.some({ root: name, origin: 'default' }) : Option.none()
+        Ref.get(folders).pipe(
+          Effect.map((bundles) => {
+            if (bundles.has(name)) return Option.some({ root: name, origin: 'override' as const })
+            return name in sources.manifests
+              ? Option.some({ root: name, origin: 'default' as const })
+              : Option.none()
+          })
         )
     },
     loader: {
@@ -78,40 +111,99 @@ export const makeRendererPlugins = (
   })
 }
 
-class HostPluginListFailed extends Data.TaggedError('HostPluginListFailed')<{
+class HostCallFailed extends Data.TaggedError('HostCallFailed')<{
   readonly message: string
 }> {}
 
-const statusIn = (plugins: ReadonlyArray<PluginInfo>, name: string) =>
-  plugins.find((plugin) => plugin.name === name)?.status._tag
+const callHost = <A>(call: () => Promise<A>) =>
+  Effect.tryPromise({
+    try: call,
+    catch: (cause) => new HostCallFailed({ message: String(cause) })
+  })
+
+const infoIn = (plugins: ReadonlyArray<PluginInfo>, name: string) =>
+  plugins.find((plugin) => plugin.name === name)
+
+const followBundled = Effect.fnUntraced(function* (
+  renderer: PluginRegistry,
+  name: string,
+  hostStatus: string | undefined,
+  rendererStatus: string | undefined
+) {
+  if (hostStatus === 'Unloaded' && rendererStatus !== 'Unloaded') {
+    yield* Effect.logInfo('Unloading renderer entry to follow the Host', { plugin: name })
+    yield* renderer.unload(name)
+  }
+  if (hostStatus === 'Loaded' && rendererStatus === 'Unloaded') {
+    yield* Effect.logInfo('Loading renderer entry to follow the Host', { plugin: name })
+    yield* renderer.load(name)
+  }
+})
+
+const forgetFolder = Effect.fnUntraced(function* (
+  renderer: PluginRegistry,
+  folders: FolderBundles,
+  name: string
+) {
+  yield* Effect.logInfo('Unloading folder plugin renderer entry to follow the Host', {
+    plugin: name
+  })
+  yield* renderer.unload(name)
+  yield* Ref.update(folders, (bundles) => {
+    const next = new Map(bundles)
+    next.delete(name)
+    return next
+  })
+})
+
+const followFolder = Effect.fnUntraced(function* (
+  renderer: PluginRegistry,
+  host: Pick<PluginApi, 'readRendererBundle'>,
+  folders: FolderBundles,
+  name: string,
+  hostInfo: PluginInfo | undefined
+) {
+  const known = (yield* Ref.get(folders)).get(name)
+  const isServing = hostInfo?.status._tag === 'Loaded' && hostInfo.origin === 'override'
+  if (!isServing) {
+    if (known !== undefined) yield* forgetFolder(renderer, folders, name)
+    return
+  }
+  const bundle = yield* callHost(() => host.readRendererBundle(name))
+  if (bundle === null) {
+    if (known !== undefined) yield* forgetFolder(renderer, folders, name)
+    return
+  }
+  if (known?.revision === bundle.revision) return
+  yield* Ref.update(folders, (bundles) => new Map(bundles).set(name, bundle))
+  yield* Effect.logInfo('Loading folder plugin renderer entry to follow the Host', {
+    plugin: name,
+    revision: bundle.revision
+  })
+  yield* renderer.load(name)
+})
 
 const reconcile = Effect.fnUntraced(
   function* (
     renderer: PluginRegistry,
-    host: Pick<PluginApi, 'list'>,
+    host: Pick<PluginApi, 'list' | 'readRendererBundle'>,
+    folders: FolderBundles | undefined,
+    bundled: ReadonlySet<string>,
     names: ReadonlyArray<string>
   ) {
+    const hostPlugins = yield* callHost(() => host.list())
     const rendererPlugins = yield* renderer.list()
-    const followed = names.filter((name) => statusIn(rendererPlugins, name) !== undefined)
-    if (followed.length === 0) return
-    const hostPlugins = yield* Effect.tryPromise({
-      try: () => host.list(),
-      catch: (cause) => new HostPluginListFailed({ message: String(cause) })
-    })
-    for (const name of followed) {
-      const hostStatus = statusIn(hostPlugins, name)
-      const rendererStatus = statusIn(rendererPlugins, name)
-      if (hostStatus === 'Unloaded' && rendererStatus !== 'Unloaded') {
-        yield* Effect.logInfo('Unloading renderer entry to follow the Host', { plugin: name })
-        yield* renderer.unload(name)
-      }
-      if (hostStatus === 'Loaded' && rendererStatus === 'Unloaded') {
-        yield* Effect.logInfo('Loading renderer entry to follow the Host', { plugin: name })
-        yield* renderer.load(name)
+    for (const name of names) {
+      const hostInfo = infoIn(hostPlugins, name)
+      if (bundled.has(name)) {
+        const rendererStatus = infoIn(rendererPlugins, name)?.status._tag
+        yield* followBundled(renderer, name, hostInfo?.status._tag, rendererStatus)
+      } else if (folders !== undefined) {
+        yield* followFolder(renderer, host, folders, name, hostInfo)
       }
     }
   },
-  Effect.catchTag('HostPluginListFailed', (error) =>
+  Effect.catchTag('HostCallFailed', (error) =>
     Effect.logWarning('Could not read the Host plugin list', { message: error.message })
   )
 )
@@ -120,25 +212,40 @@ const reconcile = Effect.fnUntraced(
  * Keeps `renderer` in step with the Host's plugins for as long as the surrounding scope is open:
  * when the Host reports a plugin `Unloaded`, its renderer entry is unloaded, so its pages and slot
  * fillers leave the UI; when the Host reports an `Unloaded` renderer entry's plugin `Loaded`, the
- * renderer entry is loaded. It compares every renderer entry with the Host once when it starts,
- * then each plugin the Host reports a status change for. Pass `window.dia.plugins` as `host`.
- * Call it once, after `renderer.start()`. A reload of a plugin that stays loaded does not reload
- * its renderer entry.
+ * renderer entry is loaded. It compares every renderer entry and every Host plugin once when it
+ * starts, then each plugin the Host reports a status change for. Pass `window.dia.plugins` as
+ * `host`. Call it once, after `renderer.start()`. A reload of a bundled plugin that stays loaded
+ * does not reload its renderer entry.
+ *
+ * With `folders`, the `Ref` also passed to {@link makeRendererPlugins}, it follows the plugins dia
+ * does not ship: while the Host lists one `Loaded` from an override folder and has a renderer
+ * bundle for it, the renderer entry runs that bundle, and loads again when the bundle's revision
+ * changes; otherwise its renderer entry is unloaded and removed from `folders`.
  */
 export const followHostPlugins = (
   renderer: PluginRegistry,
-  host: Pick<PluginApi, 'list' | 'onStatusChanged'>
+  host: Pick<PluginApi, 'list' | 'onStatusChanged' | 'readRendererBundle'>,
+  folders?: FolderBundles
 ): Effect.Effect<void, never, Scope.Scope> =>
   Effect.gen(function* () {
     const pending = yield* Queue.unbounded<string>()
-    const everyEntry = (yield* renderer.list()).map((plugin) => plugin.name)
-    Queue.offerAllUnsafe(pending, everyEntry)
+    const bundled = new Set((yield* renderer.list()).map((plugin) => plugin.name))
+    const hostNames =
+      folders === undefined
+        ? []
+        : yield* callHost(() => host.list()).pipe(
+            Effect.map((plugins) => plugins.map((plugin) => plugin.name)),
+            Effect.orElseSucceed(() => [])
+          )
+    Queue.offerAllUnsafe(pending, [...new Set([...bundled, ...hostNames])])
     yield* Effect.acquireRelease(
       Effect.sync(() => host.onStatusChanged(({ name }) => void Queue.offerUnsafe(pending, name))),
       (stopListening) => Effect.sync(stopListening)
     )
     yield* Stream.fromQueue(pending).pipe(
-      Stream.runForEachArray((names) => reconcile(renderer, host, [...new Set(names)])),
+      Stream.runForEachArray((names) =>
+        reconcile(renderer, host, folders, bundled, [...new Set(names)])
+      ),
       Effect.forkScoped
     )
   })
