@@ -25,7 +25,7 @@ import {
   toast
 } from '@dia/renderer-plugin'
 import type { ImportableSession, Project } from '@shared/domain/project'
-import { Array as Arr, DateTime } from 'effect'
+import { Array as Arr, DateTime, Effect } from 'effect'
 import { useEffect, useId, useState } from 'react'
 import { LOST_CONNECTION } from './background-retirement'
 
@@ -87,7 +87,13 @@ export function ImportSessionsDialog({ project, onClose, returnFocus }: ImportSe
               : { _tag: 'Listed', sessions }
           )
       },
-      () => {
+      (cause: unknown) => {
+        Effect.runFork(
+          Effect.logWarning('Could not list importable sessions', {
+            projectId: project.projectId,
+            cause
+          })
+        )
         if (current) setListing({ _tag: 'Failed', reason: LOST_CONNECTION })
       }
     )
@@ -113,7 +119,12 @@ export function ImportSessionsDialog({ project, onClose, returnFocus }: ImportSe
     if (!Arr.isReadonlyArrayNonEmpty(ids)) return
     actions.importSessions(project.projectId, ids).then(
       (count) => reportImport(project, count),
-      () => reportFailed(LOST_CONNECTION)
+      (cause: unknown) => {
+        Effect.runFork(
+          Effect.logWarning('Could not import sessions', { projectId: project.projectId, cause })
+        )
+        reportFailed(LOST_CONNECTION)
+      }
     )
     onClose()
   }
@@ -214,7 +225,7 @@ function ImportListing({
         return (
           <ListingMessage
             title="No sessions to import"
-            description="Every session Claude Code holds for this directory is already a thread:"
+            description="dia found no sessions for this directory that are not already threads:"
             directory={directory}
           />
         )

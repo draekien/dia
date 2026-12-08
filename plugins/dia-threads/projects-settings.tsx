@@ -214,10 +214,11 @@ function ProjectPage({
 /**
  * The Projects page of the Settings dialog: the projects folder Add project opens the picker in,
  * with Choose… and Clear, then every project the user added, in the user's order, with
- * its name, directory and a menu to reveal it in the file manager or remove it. Clicking a project
- * shows its page, the sections other plugins add to `ProjectSettingsSlot`, as the page's section
- * (`requestedSection` is its project id); a section naming no project shows the list. Remove project
- * opens {@link RemoveProjectDialog}. With no project it offers Add project. Renders nothing until the
+ * its name, directory and a menu to reveal it in the file manager, import its existing sessions or
+ * remove it. Clicking a project shows its page, the sections other plugins add to
+ * `ProjectSettingsSlot`, as the page's section (`requestedSection` is its project id); a section
+ * naming no project shows the list. Import existing sessions opens {@link ImportSessionsDialog};
+ * Remove project opens {@link RemoveProjectDialog}. With no project it offers Add project. Renders nothing until the
  * workspace has loaded. Render it inside a scrolling container.
  */
 export function ProjectsSettings({
