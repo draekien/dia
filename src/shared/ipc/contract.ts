@@ -41,6 +41,7 @@ import { Uuid } from '../domain/uuid'
 import type { ImportResolution, UnreadableRow, WorkspaceProblem } from '../domain/workspace-problem'
 import { type PluginInfo, PluginName, type PluginOverrideResult } from '../plugin/manifest'
 import type { PluginCallError, PluginSubscriptionEnd } from '../plugin/messages'
+import type { RendererBundle } from '../plugin/renderer-bundle'
 import type { PaneEventFrame } from './rpc'
 
 /**
@@ -705,6 +706,12 @@ export interface PluginApi {
   setOverride(name: string, directory: string): Promise<PluginOverrideResult>
   /** Returns a plugin to the copy shipped with dia; nothing is loaded until `load`. */
   clearOverride(name: string): Promise<void>
+  /**
+   * The renderer bundle the Host kept at the last successful load of plugin `name`, a plugin dia
+   * does not ship that loads from a folder; null when the Host kept none. Run it with
+   * `evaluateBundle`.
+   */
+  readRendererBundle(name: string): Promise<RendererBundle | null>
   /**
    * Subscribes to plugin state changes, including each plugin finishing its load while the Host
    * starts. The listener receives the plugin's name; call `list` for the new state. Returns a

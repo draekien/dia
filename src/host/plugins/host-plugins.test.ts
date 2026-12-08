@@ -15,6 +15,7 @@ import { TabRenamer, TabRenamerLive } from '../services/tab-renamer'
 import { WorkspaceFeedLive } from '../services/workspace-feed'
 import { HostPlugins, makeHostPluginsLive } from './host-plugins'
 import { makePluginSourcesLive } from './plugin-sources'
+import { makeRendererBundlesLive } from './renderer-bundles'
 
 const settings = Layer.succeed(SettingsStore)({
   getAdapterPreferences: () => Effect.succeed({ adapters: {}, defaults: {} }),
@@ -58,6 +59,7 @@ const hostPluginsFor = (root: string) => {
     makeHostPluginsLive('/not-used/plugin-api.js', root),
     Layer.mergeAll(
       sources,
+      Layer.provide(makeRendererBundlesLive(root), platform),
       platform,
       Layer.provide(BackgroundActivitiesLive, hub),
       WorkspaceFeedLive,

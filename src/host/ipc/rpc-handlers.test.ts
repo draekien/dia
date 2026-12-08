@@ -31,6 +31,7 @@ import { Rpc } from 'effect/rpc'
 import { HostPlugins } from '../plugins/host-plugins'
 import { servePluginCall } from '../plugins/plugin-messages'
 import { InvalidOverrideError, PluginSources } from '../plugins/plugin-sources'
+import { RendererBundles } from '../plugins/renderer-bundles'
 import { BackgroundActivities } from '../services/background-activities'
 import { type CommandDeduper, makeCommandDeduperLive } from '../services/command-deduper'
 import { EventHub } from '../services/event-hub'
@@ -59,6 +60,7 @@ interface Harness {
     | CommandDeduper
     | HostPlugins
     | PluginSources
+    | RendererBundles
     | BackgroundActivities
     | WorkspaceProblems
     | RunEventLog
@@ -270,6 +272,10 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
       makeCommandDeduperLive(),
       plugins,
       pluginSources,
+      Layer.succeed(RendererBundles, {
+        within: (_root, _manifest, use) => use,
+        read: () => Effect.succeed(Option.none())
+      }),
       activities,
       problems,
       paneChats

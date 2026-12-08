@@ -35,6 +35,7 @@ import { heapUsedAfterGc, makePluginMemoryGuard } from './plugin-memory-guard'
 import { servePluginCall } from './plugin-messages'
 import { makePluginModules } from './plugin-modules'
 import { applyOverride, PluginSources } from './plugin-sources'
+import { RendererBundles } from './renderer-bundles'
 
 /**
  * The Host's plugin lifecycle: `load` opens a plugin (or replaces it when open), `unload` closes
@@ -54,10 +55,12 @@ export class HostPlugins extends Context.Service<HostPlugins, PluginRegistry>()(
  * this registry and `PluginSources`; `plugins`, a `PluginControl` over the same; and `onPathsMoved`, which subscribes the plugin to
  * {@link PathMoves} under its name; and `renameTab`, which renames a tab through {@link TabRenamer}. Before a plugin loads, its manifest's data migrations run
  * (see `makeDataMigrations`). Every plugin state
- * change is published to the hub as a `PluginStatusChanged` event. `pluginApiPath` is the
+ * change is published to the hub as a `PluginStatusChanged` event, and so is every successful load,
+ * which may have given the plugin a new renderer bundle (see {@link RendererBundles}). Each load
+ * runs inside `RendererBundles.within`. `pluginApiPath` is the
  * absolute path of the built module that `import '@dia/plugin'` resolves to inside a plugin
  * (`out/main/plugin-api.js`). Build the layer once per process, because it installs a
- * process-wide resolution hook. Requires `PluginSources`, `EventHub`, `BackgroundActivities`,
+ * process-wide resolution hook. Requires `PluginSources`, `RendererBundles`, `EventHub`, `BackgroundActivities`,
  * `WorkspaceFeed`, `AppWindow`, `PathMoves`, `TabRenamer`, `FileSystem` and `Path`.
  */
 export const makeHostPluginsLive = (pluginApiPath: string, userDataPath: string) =>
@@ -76,7 +79,17 @@ export const makeHostPluginsLive = (pluginApiPath: string, userDataPath: string)
       const tabRenamer = yield* TabRenamer
       const modules = makePluginModules(pluginApiUrl.href)
       const migrate = yield* makeDataMigrations(userDataPath, modules.importEntry)
-      const loader = yield* makeHostPluginLoader(modules, migrate)
+      const bundles = yield* RendererBundles
+      const baseLoader = yield* makeHostPluginLoader(modules, migrate)
+      const loader: typeof baseLoader = {
+        ...baseLoader,
+        load: (name, root, use) =>
+          baseLoader.load(name, root, (loaded) =>
+            bundles
+              .within(root, loaded.manifest, use(loaded))
+              .pipe(Effect.tap(() => hub.publish(PluginStatusChanged.make({ name }))))
+          )
+      }
       const settled = yield* Deferred.make<void>()
       const registry = yield* makePluginRegistry<HostPluginContext>({
         catalog: sources,

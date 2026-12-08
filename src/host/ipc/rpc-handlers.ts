@@ -12,6 +12,7 @@ import { Effect, Option, Stream } from 'effect'
 import { HostPlugins } from '../plugins/host-plugins'
 import { callPlugin, subscribePlugin } from '../plugins/plugin-messages'
 import { applyOverride, PluginSources } from '../plugins/plugin-sources'
+import { RendererBundles } from '../plugins/renderer-bundles'
 import { BackgroundActivities } from '../services/background-activities'
 import { CommandDeduper } from '../services/command-deduper'
 import { EventHub } from '../services/event-hub'
@@ -26,7 +27,7 @@ import { WorkspaceProblems } from '../services/workspace-problems'
 /**
  * Builds the implementation of {@link DiaRpcs} on top of the Host's services. Requires
  * `PaneWorkspace`, `RunSummaries`, `SettingsStore`, `EventHub`, `CommandDeduper`, `HostPlugins`,
- * `PluginSources`, `BackgroundActivities`, `RunEventLog` and `WorkspaceProblems`. Use
+ * `PluginSources`, `RendererBundles`, `BackgroundActivities`, `RunEventLog` and `WorkspaceProblems`. Use
  * {@link DiaRpcHandlersLive} to serve it; call this directly to invoke handlers without a transport.
  *
  * Every command is applied at most once per `commandId` within its target (pane, project, or
@@ -43,6 +44,7 @@ export const makeDiaRpcHandlers = Effect.gen(function* () {
   const deduper = yield* CommandDeduper
   const plugins = yield* HostPlugins
   const pluginSources = yield* PluginSources
+  const rendererBundles = yield* RendererBundles
   const activities = yield* BackgroundActivities
   const problems = yield* WorkspaceProblems
   const paneChats = yield* RunEventLog
@@ -189,6 +191,7 @@ export const makeDiaRpcHandlers = Effect.gen(function* () {
     UnloadPlugin: ({ name }) => plugins.unload(name),
     SetPluginOverride: ({ name, directory }) => applyOverride(pluginSources, name, directory),
     ClearPluginOverride: ({ name }) => pluginSources.clearOverride(name),
+    ReadRendererBundle: ({ name }) => rendererBundles.read(name).pipe(Effect.map(Option.getOrNull)),
     ListProjectEntries: ({ cwd }) => projectEntries.list(cwd),
     ListActivities: () => activities.list,
     RunActivity: ({ plugin, id }) => activities.runNow(plugin, id),
