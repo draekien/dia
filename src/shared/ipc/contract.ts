@@ -1,4 +1,5 @@
 import { Schema } from 'effect'
+import type { NonEmptyReadonlyArray } from 'effect/Array'
 import type { AdapterStatusSnapshot } from '../domain/adapter-status'
 import { AgentEvent, InputBytes } from '../domain/agent-event'
 import { Attachment, type AttachmentType, type ProjectEntry } from '../domain/attachment'
@@ -23,10 +24,10 @@ import type {
   ModelPreferencesSnapshot
 } from '../domain/model-preferences'
 import { NoticeLink } from '../domain/notice-link'
-import { PermissionMode, ThinkingLevel } from '../domain/pane'
+import { PermissionMode, type SessionId, ThinkingLevel } from '../domain/pane'
 import type { PaneChatSnapshot } from '../domain/pane-chat'
 import type { UsageLimitResume } from '../domain/parking'
-import type { RegisterProjectRefusal } from '../domain/project'
+import type { ImportableSession, RegisterProjectRefusal } from '../domain/project'
 import { AgentName, CreateTabRequest, ProjectId, Workspace } from '../domain/project'
 import type { RemovalProgress } from '../domain/project-removal'
 import { RewindFailureCause } from '../domain/rewind'
@@ -923,6 +924,21 @@ export interface DiaApi {
    * already registered or does not exist.
    */
   registerProject(projectId: ProjectId, directory: string): Promise<RegisterProjectRefusal | null>
+  /**
+   * The conversations the agent adapters hold for project `projectId`'s directory that no dia
+   * agent holds, newest first. Resolves `null` when the project is unknown or being removed.
+   */
+  listImportableSessions(projectId: ProjectId): Promise<ReadonlyArray<ImportableSession> | null>
+  /**
+   * Adds a thread that has not started to project `projectId` for each of `sessionIds` that is
+   * still importable, and resolves how many it added; ids already held add none. Resolves
+   * `null` when the project is unknown or being removed. Rejects when the connection drops; read
+   * `getWorkspace` to learn what was added.
+   */
+  importSessions(
+    projectId: ProjectId,
+    sessionIds: NonEmptyReadonlyArray<SessionId>
+  ): Promise<number | null>
   moveProject(projectId: ProjectId, toIndex: number): void
   /**
    * Removes project `projectId`, reporting each step to `onProgress`. With `force`, drops the

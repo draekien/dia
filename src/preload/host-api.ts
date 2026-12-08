@@ -95,7 +95,7 @@ const resendSchedule = Schedule.spaced(RESEND_INTERVAL).pipe(
  * `WorkspaceChanged` and `RunSummariesReplaced`.
  *
  * Values cross `contextBridge`, which drops prototypes, so every result is plain data: a typed
- * error (`registerProject`) resolves in its encoded form (`archiveTab`, `deleteTab` and `unarchiveTab` resolve its reason), and only a lost connection is retried. `removeProject` is not retried: it rejects when the connection drops.
+ * error (`registerProject`) resolves in its encoded form (`archiveTab`, `deleteTab` and `unarchiveTab` resolve its reason, `listImportableSessions` and `importSessions` resolve `null` for a gone project), and only a lost connection is retried. `removeProject` and `importSessions` are not retried: they reject when the connection drops.
  *
  * The session, preference and usage-limit members are calls to the `dia-runs` plugin, with the
  * pane id as the run id; the model and adapter members that name an adapter are calls to the
@@ -474,6 +474,19 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
             DirectoryNotFoundError: (error) => Effect.succeed(encodeRefusal(error)),
             StoredProjectUnreadableError: (error) => Effect.succeed(encodeRefusal(error))
           })
+        )
+      ),
+    listImportableSessions: (projectId) =>
+      query((client) =>
+        client
+          .ListImportableSessions({ projectId })
+          .pipe(Effect.catchTag('ProjectNotFoundError', () => Effect.succeed(null)))
+      ),
+    importSessions: (projectId, sessionIds) =>
+      Effect.runPromise(
+        deps.client.pipe(
+          Effect.flatMap((client) => client.ImportSessions({ projectId, sessionIds })),
+          Effect.catchTag('ProjectNotFoundError', () => Effect.succeed(null))
         )
       ),
     moveProject: (projectId, toIndex) =>

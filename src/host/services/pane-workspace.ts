@@ -18,6 +18,7 @@ import {
   type CreateTabRequest,
   DirectoryNotFoundError,
   EMPTY_WORKSPACE,
+  type ImportableSession,
   type Project,
   type ProjectAlreadyRegisteredError,
   ProjectId,
@@ -59,6 +60,7 @@ import {
   Stream,
   SubscriptionRef
 } from 'effect'
+import type { NonEmptyReadonlyArray } from 'effect/Array'
 import { HostPlugins } from '../plugins/host-plugins'
 import { EventHub } from './event-hub'
 import { PathMoves } from './path-moves'
@@ -86,12 +88,10 @@ export class PaneWorkspace extends Context.Service<
   {
     readonly getWorkspace: Effect.Effect<Workspace>
     /**
-     * Registers `directory` as project `projectId` at the end of the project order, and imports
-     * each conversation the agent adapter holds for the directory as a tab that has not started,
-     * in the order the conversations began. The visible tab does not change. Succeeds unchanged
-     * when the same id already registered it. Fails when another project registered
-     * the directory, when it is not an existing directory, or when a stored project that could
-     * not be loaded has the directory.
+     * Registers `directory` as project `projectId` at the end of the project order, with no tabs.
+     * The visible tab does not change. Succeeds unchanged when the same id already registered
+     * it. Fails when another project registered the directory, when it is not an existing
+     * directory, or when a stored project that could not be loaded has the directory.
      */
     readonly registerProject: (
       projectId: ProjectId,
@@ -100,6 +100,25 @@ export class PaneWorkspace extends Context.Service<
       void,
       ProjectAlreadyRegisteredError | DirectoryNotFoundError | StoredProjectUnreadableError
     >
+    /**
+     * The conversations the loaded agent adapters hold for the directory of project `projectId`
+     * that no stored agent holds, newest first. Empty when the stored session ids cannot be read.
+     * Fails for an unknown project or one being removed.
+     */
+    readonly listImportableSessions: (
+      projectId: ProjectId
+    ) => Effect.Effect<ReadonlyArray<ImportableSession>, ProjectNotFoundError>
+    /**
+     * Adds a tab that has not started to project `projectId` for each id in `sessionIds` that is
+     * importable at the time of the call (see `listImportableSessions`), oldest first, and
+     * returns how many tabs it added. An id no adapter reports, one a stored agent or a tab
+     * already holds, and a repeated id add no tab. The visible tab does not change. Fails for an
+     * unknown project or one being removed.
+     */
+    readonly importSessions: (
+      projectId: ProjectId,
+      sessionIds: NonEmptyReadonlyArray<SessionId>
+    ) => Effect.Effect<number, ProjectNotFoundError>
     /**
      * Adds `tab` as a tab that has not started to the registered project with `project`'s
      * directory, registering `project` with it at the end of the project order when no project
@@ -211,6 +230,9 @@ export class PaneWorkspace extends Context.Service<
 >()('PaneWorkspace') {}
 
 const WORKTREES_PLUGIN_NOT_LOADED = 'Load the worktrees plugin to remove this worktree'
+
+const tabCount = (workspace: Workspace, projectId: ProjectId): number =>
+  workspace.projects.find((entry) => entry.project.projectId === projectId)?.tabs.length ?? 0
 
 const gitOpsFailureText = (failure: ServiceWithdrawnError | { readonly cause: unknown }) =>
   failure instanceof ServiceWithdrawnError ? failure.message : String(failure.cause)
@@ -357,10 +379,13 @@ export const PaneWorkspaceLive = Layer.effect(
       if (discovered.length === 0) return discovered
       const stored = yield* store.sessionIds.pipe(Effect.option)
       if (Option.isNone(stored)) {
-        yield* Effect.logWarning('Imported no sessions: the stored session ids could not be read', {
-          directory,
-          discovered: discovered.length
-        })
+        yield* Effect.logWarning(
+          'Found no importable sessions: the stored session ids could not be read',
+          {
+            directory,
+            discovered: discovered.length
+          }
+        )
         return []
       }
       const skipped = discovered.filter((session) => stored.value.has(session.sessionId))
@@ -417,20 +442,68 @@ export const PaneWorkspaceLive = Layer.effect(
         Effect.provideService(FileSystem.FileSystem, fs),
         Effect.provideService(Path.Path, path)
       )
-      const sessions = yield* importableSessions(project.directory)
-      const tabs = yield* Effect.forEach(
-        [...sessions].sort((a, b) => a.startedAt - b.startedAt),
-        (session) => importedTab(project.directory, session)
-      )
       const stored = yield* storedDirectoryKeys(project.directory)
       yield* mutate<ProjectAlreadyRegisteredError | StoredProjectUnreadableError>(
         'registerProject',
         (workspace) =>
           heldByUnloadedProject(workspace, stored, project)
             ? Result.fail(new StoredProjectUnreadableError({ directory: project.directory }))
-            : WorkspaceOps.addProject(workspace, project, tabs)
+            : WorkspaceOps.addProject(workspace, project)
       ).pipe(warnStoredProjectUnreadable)
-      yield* Effect.logInfo('Registered project', { projectId, directory, imported: tabs.length })
+      yield* Effect.logInfo('Registered project', { projectId, directory })
+    })
+
+    const importTarget = Effect.fn('PaneWorkspace.importTarget')(function* (projectId: ProjectId) {
+      const workspace = yield* SubscriptionRef.get(workspaceRef)
+      const entry = workspace.projects.find(
+        (candidate) => candidate.project.projectId === projectId
+      )
+      if (entry === undefined || (yield* Ref.get(removingRef)).has(projectId)) {
+        return yield* new ProjectNotFoundError({ projectId })
+      }
+      return entry.project
+    })
+
+    const listImportableSessions = Effect.fn('PaneWorkspace.listImportableSessions')(function* (
+      projectId: ProjectId
+    ) {
+      const project = yield* importTarget(projectId)
+      const sessions = yield* importableSessions(project.directory)
+      yield* Effect.logDebug('Listed importable sessions', {
+        directory: project.directory,
+        listed: sessions.length
+      })
+      return [...sessions]
+        .sort((a, b) => b.startedAt - a.startedAt)
+        .map(({ sessionId, title, startedAt }) => ({ sessionId, title, startedAt }))
+    })
+
+    const importSessions = Effect.fn('PaneWorkspace.importSessions')(function* (
+      projectId: ProjectId,
+      sessionIds: NonEmptyReadonlyArray<SessionId>
+    ) {
+      const project = yield* importTarget(projectId)
+      const requested = new Set(sessionIds)
+      const sessions = (yield* importableSessions(project.directory))
+        .filter((session) => requested.has(session.sessionId))
+        .sort((a, b) => a.startedAt - b.startedAt)
+      const tabs = yield* Effect.forEach(sessions, (session) =>
+        importedTab(project.directory, session)
+      )
+      let added = 0
+      yield* mutate<ProjectNotFoundError>('importSessions', (workspace, removing) => {
+        if (removing.has(projectId)) return Result.fail(new ProjectNotFoundError({ projectId }))
+        const next = WorkspaceOps.addTabs(workspace, projectId, tabs)
+        if (Result.isSuccess(next))
+          added = tabCount(next.success, projectId) - tabCount(workspace, projectId)
+        return next
+      })
+      yield* Effect.logInfo('Imported sessions', {
+        projectId,
+        requested: requested.size,
+        added
+      })
+      return added
     })
 
     const importTab = Effect.fn('PaneWorkspace.importTab')(function* (project: Project, tab: Tab) {
@@ -963,6 +1036,8 @@ export const PaneWorkspaceLive = Layer.effect(
     return {
       getWorkspace,
       registerProject,
+      listImportableSessions,
+      importSessions,
       importTab,
       moveProject,
       removeProject,

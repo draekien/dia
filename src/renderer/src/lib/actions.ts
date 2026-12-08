@@ -1,6 +1,7 @@
-import type { PaneId } from '@shared/domain/pane'
+import type { PaneId, SessionId } from '@shared/domain/pane'
 import {
   type AgentName,
+  type ImportableSession,
   type Project,
   ProjectId,
   type RegisterProjectRefusal,
@@ -11,6 +12,7 @@ import { Uuid } from '@shared/domain/uuid'
 import { tabOf, userProjects } from '@shared/domain/workspace'
 import { sameEntryKey } from '@shared/plugin/list-slot'
 import { Effect, Option, Result } from 'effect'
+import type { NonEmptyReadonlyArray } from 'effect/Array'
 import { openSettings } from '../components/settings/open-settings'
 import {
   type Draft,
@@ -198,6 +200,30 @@ export const REGISTER_PROJECT_REFUSAL_TEXT: Record<RegisterProjectRefusal['_tag'
   DirectoryNotFoundError: 'That directory no longer exists.',
   StoredProjectUnreadableError:
     'A stored project for that directory could not be loaded. Resolve it under workspace problems first.'
+}
+
+/**
+ * The conversations the agent adapters hold for project `projectId`'s directory that no thread
+ * holds, newest first. Resolves `null` when the project is unknown or being removed.
+ */
+export const listImportableSessions = (
+  projectId: ProjectId
+): Promise<ReadonlyArray<ImportableSession> | null> => {
+  log('Listing importable sessions', { projectId })
+  return window.dia.listImportableSessions(projectId)
+}
+
+/**
+ * Imports each of `sessionIds` that is still importable as a thread of project `projectId` that
+ * has not started, and resolves how many threads were added. Resolves `null` when the project is
+ * unknown or being removed; rejects when the connection to the Host drops.
+ */
+export const importSessions = (
+  projectId: ProjectId,
+  sessionIds: NonEmptyReadonlyArray<SessionId>
+): Promise<number | null> => {
+  log('Importing sessions', { projectId, count: sessionIds.length })
+  return window.dia.importSessions(projectId, sessionIds)
 }
 
 /** Moves project `projectId` to position `toIndex` in the project order. */

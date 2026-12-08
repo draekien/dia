@@ -1,6 +1,7 @@
 import { NodePath } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import type { SendMode } from '@shared/domain/message-queue'
+import { SessionId } from '@shared/domain/pane'
 import { emptyPaneChatState } from '@shared/domain/pane-chat'
 import {
   AgentName,
@@ -47,6 +48,7 @@ const PANE_ID = '00000000-0000-4000-8000-00000000000a'
 const OTHER_PANE_ID = '00000000-0000-4000-8000-00000000000b'
 const STUCK_PANE_ID = '00000000-0000-4000-8000-00000000000c'
 const PROJECT_ID = ProjectId.make('00000000-0000-4000-8000-0000000000aa')
+const OTHER_PROJECT_ID = ProjectId.make('00000000-0000-4000-8000-0000000000bb')
 
 interface Harness {
   readonly calls: Array<string>
@@ -108,6 +110,15 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
       directory === '/missing'
         ? Effect.fail(new DirectoryNotFoundError({ directory }))
         : Effect.sync(() => void calls.push(`registerProject:${projectId}:${directory}`)),
+    listImportableSessions: (projectId) =>
+      projectId === PROJECT_ID
+        ? Effect.succeed([])
+        : Effect.fail(new ProjectNotFoundError({ projectId })),
+    importSessions: (projectId, sessionIds) =>
+      Effect.sync(() => {
+        calls.push(`importSessions:${projectId}:${sessionIds.join(',')}`)
+        return sessionIds.length
+      }),
     importTab: () => Effect.die(new Error('importTab not used by these tests')),
     moveProject: (projectId, toIndex) =>
       Effect.sync(() => void calls.push(`moveProject:${projectId}:${toIndex}`)),
@@ -457,6 +468,30 @@ describe('Dia RPC handlers', () => {
       )
 
       assert.strictEqual(error._tag, 'DirectoryNotFoundError')
+    })
+  )
+
+  it.effect('delivers the project id and session ids of an ImportSessions unchanged', () =>
+    Effect.gen(function* () {
+      const harness = makeHarness()
+      yield* withHandlers(harness, (handlers) =>
+        handlers.ImportSessions({
+          projectId: PROJECT_ID,
+          sessionIds: [SessionId.make('session-a'), SessionId.make('session-b')]
+        })
+      )
+
+      assert.deepStrictEqual(harness.calls, [`importSessions:${PROJECT_ID}:session-a,session-b`])
+    })
+  )
+
+  it.effect('returns an unknown project of ListImportableSessions as a typed error', () =>
+    Effect.gen(function* () {
+      const error = yield* withHandlers(makeHarness(), (handlers) =>
+        Effect.flip(handlers.ListImportableSessions({ projectId: OTHER_PROJECT_ID }))
+      )
+
+      assert.strictEqual(error._tag, 'ProjectNotFoundError')
     })
   )
 

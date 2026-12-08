@@ -67,6 +67,8 @@ const handlersLayer = Layer.unwrap(
       SetUsageLimitResume: unused,
       GetWorkspace: unused,
       RegisterProject: unused,
+      ListImportableSessions: unused,
+      ImportSessions: unused,
       RemoveProject: unused,
       ArchiveTab: unused,
       DeleteTab: unused,

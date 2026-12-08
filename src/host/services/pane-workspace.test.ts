@@ -62,6 +62,7 @@ const PANE_B = 'bbbbbbbb-0000-4000-8000-000000000002'
 const PANE_NEW = 'cccccccc-0000-4000-8000-000000000003'
 const PROJECT_1 = ProjectId.make('11111111-0000-4000-8000-000000000001')
 const PROJECT_2 = ProjectId.make('22222222-0000-4000-8000-000000000002')
+const PROJECT_3 = ProjectId.make('33333333-0000-4000-8000-000000000003')
 
 interface Harness {
   readonly log: Array<string>
@@ -635,7 +636,7 @@ describe('PaneWorkspace.importTab', () => {
   )
 })
 
-describe('PaneWorkspace.registerProject importing discovered sessions', () => {
+describe('PaneWorkspace session import', () => {
   const discovered = (sessionId: string, title: string, startedAt: number): DiscoveredSession => ({
     sessionId: SessionId.make(sessionId),
     title,
@@ -644,33 +645,176 @@ describe('PaneWorkspace.registerProject importing discovered sessions', () => {
     backend: 'other'
   })
 
-  const register = (harness: Harness) =>
+  const withOtherProject = (discoveredSessions: ReadonlyArray<DiscoveredSession>, extra = {}) =>
+    makeHarness({
+      persisted: {
+        projects: [
+          { project: project(PROJECT_1, '/repo'), tabs: [tab(PANE_A, '/repo')] },
+          { project: project(PROJECT_2, '/other'), tabs: [] }
+        ],
+        visibleTab: PANE_A
+      },
+      directories: ['/repo', '/other'],
+      discovered: discoveredSessions,
+      ...extra
+    })
+
+  const importIds = (harness: Harness, first: string, ...rest: ReadonlyArray<string>) =>
     run(
       harness,
       Effect.gen(function* () {
-        yield* (yield* PaneWorkspace).registerProject(PROJECT_2, '/other')
-        return yield* current
+        const added = yield* (yield* PaneWorkspace).importSessions(PROJECT_2, [
+          SessionId.make(first),
+          ...rest.map((id) => SessionId.make(id))
+        ])
+        return { added, workspace: yield* current }
       })
     )
 
-  it.effect('imports each discovered session as a tab of the project, oldest first', () =>
+  const otherTabs = (workspace: Workspace) =>
+    workspace.projects[1].tabs.map((t): string | undefined => t.sessionId)
+
+  it.effect('registers a project with no tabs although its directory has sessions', () =>
     Effect.gen(function* () {
       const harness = makeHarness({
         directories: ['/other'],
-        discovered: [discovered('s-new', 'Newer chat', 200), discovered('s-old', 'Older chat', 100)]
+        discovered: [discovered('s-1', 'Chat', 1)]
       })
 
-      const workspace = yield* register(harness)
-
-      const tabs = workspace.projects[0].tabs
-      assert.deepStrictEqual(
-        tabs.map((t): ReadonlyArray<string | undefined> => [t.sessionId, t.name]),
-        [
-          ['s-old', 'Older chat'],
-          ['s-new', 'Newer chat']
-        ]
+      const workspace = yield* run(
+        harness,
+        Effect.gen(function* () {
+          yield* (yield* PaneWorkspace).registerProject(PROJECT_2, '/other')
+          return yield* current
+        })
       )
+
+      assert.deepStrictEqual(workspace.projects[0].tabs, [])
+    })
+  )
+
+  it.effect('lists the sessions no stored agent holds, newest first', () =>
+    Effect.gen(function* () {
+      const harness = withOtherProject(
+        [
+          discovered('s-old', 'Older', 100),
+          discovered('s-held', 'Held', 300),
+          discovered('s-new', 'Newer', 200)
+        ],
+        { storedSessionIds: ['s-held'] }
+      )
+
+      const listed = yield* run(
+        harness,
+        Effect.flatMap(PaneWorkspace, (workspace) => workspace.listImportableSessions(PROJECT_2))
+      )
+
+      assert.deepStrictEqual(listed, [
+        { sessionId: SessionId.make('s-new'), title: 'Newer', startedAt: 200 },
+        { sessionId: SessionId.make('s-old'), title: 'Older', startedAt: 100 }
+      ])
       assert.ok(harness.log.includes('discoverSessions /other'))
+    })
+  )
+
+  it.effect('fails to list the sessions of an unknown project', () =>
+    Effect.gen(function* () {
+      const error = yield* run(
+        withOtherProject([]),
+        Effect.flip(
+          Effect.flatMap(PaneWorkspace, (workspace) => workspace.listImportableSessions(PROJECT_3))
+        )
+      )
+
+      assert.strictEqual(error._tag, 'ProjectNotFoundError')
+    })
+  )
+
+  it.effect('imports only the requested sessions, oldest first, and counts them', () =>
+    Effect.gen(function* () {
+      const harness = withOtherProject([
+        discovered('s-3', 'Third', 300),
+        discovered('s-2', 'Second', 200),
+        discovered('s-1', 'First', 100)
+      ])
+
+      const { added, workspace } = yield* importIds(harness, 's-3', 's-1')
+
+      assert.strictEqual(added, 2)
+      assert.deepStrictEqual(otherTabs(workspace), ['s-1', 's-3'])
+    })
+  )
+
+  it.effect('starts no session and leaves the visible tab', () =>
+    Effect.gen(function* () {
+      const harness = withOtherProject([discovered('s-1', 'Chat', 1)])
+
+      const { workspace } = yield* importIds(harness, 's-1')
+
+      assert.strictEqual(workspace.visibleTab, PANE_A)
+      assert.deepStrictEqual(harness.requests, [])
+    })
+  )
+
+  it.effect('adds nothing, saves nothing and counts 0 when the sessions are already imported', () =>
+    Effect.gen(function* () {
+      const harness = withOtherProject([discovered('s-1', 'Chat', 1)])
+      const ids: [SessionId] = [SessionId.make('s-1')]
+
+      const { added, savesBefore, workspace } = yield* run(
+        harness,
+        Effect.gen(function* () {
+          const panes = yield* PaneWorkspace
+          yield* panes.importSessions(PROJECT_2, ids)
+          const savesBefore = harness.saves.length
+          const added = yield* panes.importSessions(PROJECT_2, ids)
+          return { added, savesBefore, workspace: yield* current }
+        })
+      )
+
+      assert.strictEqual(added, 0)
+      assert.deepStrictEqual(otherTabs(workspace), ['s-1'])
+      assert.strictEqual(harness.saves.length, savesBefore)
+    })
+  )
+
+  it.effect('imports a repeated id once', () =>
+    Effect.gen(function* () {
+      const harness = withOtherProject([discovered('s-1', 'Chat', 1)])
+
+      const { added, workspace } = yield* importIds(harness, 's-1', 's-1')
+
+      assert.strictEqual(added, 1)
+      assert.deepStrictEqual(otherTabs(workspace), ['s-1'])
+    })
+  )
+
+  it.effect('skips an id that a stored agent holds or no adapter reports', () =>
+    Effect.gen(function* () {
+      const harness = withOtherProject(
+        [discovered('s-held', 'Held', 1), discovered('s-free', 'Free', 2)],
+        { storedSessionIds: ['s-held'] }
+      )
+
+      const { added, workspace } = yield* importIds(harness, 's-held', 's-unknown', 's-free')
+
+      assert.strictEqual(added, 1)
+      assert.deepStrictEqual(otherTabs(workspace), ['s-free'])
+    })
+  )
+
+  it.effect('fails to import into an unknown project', () =>
+    Effect.gen(function* () {
+      const error = yield* run(
+        withOtherProject([discovered('s-1', 'Chat', 1)]),
+        Effect.flip(
+          Effect.flatMap(PaneWorkspace, (workspace) =>
+            workspace.importSessions(PROJECT_3, [SessionId.make('s-1')])
+          )
+        )
+      )
+
+      assert.strictEqual(error._tag, 'ProjectNotFoundError')
     })
   )
 
@@ -678,15 +822,13 @@ describe('PaneWorkspace.registerProject importing discovered sessions', () => {
     'opens an imported tab in the project directory on the adapter model with safe modes',
     () =>
       Effect.gen(function* () {
-        const harness = makeHarness({
-          directories: ['/other'],
-          discovered: [discovered('s-1', 'Chat', 1)]
-        })
+        const harness = withOtherProject([discovered('s-1', 'Chat', 1)])
 
-        const imported = (yield* register(harness)).projects[0].tabs[0]
+        const imported = (yield* importIds(harness, 's-1')).workspace.projects[1].tabs[0]
 
         assert.deepStrictEqual(
           {
+            name: imported.name,
             cwd: imported.config.cwd,
             model: imported.config.model,
             backend: imported.config.backend,
@@ -695,6 +837,7 @@ describe('PaneWorkspace.registerProject importing discovered sessions', () => {
             archived: imported.archived
           },
           {
+            name: 'Chat',
             cwd: '/other',
             model: 'adapter-model',
             backend: 'other',
@@ -706,49 +849,14 @@ describe('PaneWorkspace.registerProject importing discovered sessions', () => {
       })
   )
 
-  it.effect('starts no session and leaves the visible tab', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness({
-        persisted: {
-          projects: [{ project: project(PROJECT_1, '/repo'), tabs: [tab(PANE_A, '/repo')] }],
-          visibleTab: PANE_A
-        },
-        directories: ['/other'],
-        discovered: [discovered('s-1', 'Chat', 1)]
-      })
-
-      const workspace = yield* register(harness)
-
-      assert.strictEqual(workspace.visibleTab, PANE_A)
-      assert.deepStrictEqual(harness.requests, [])
-    })
-  )
-
-  it.effect('does not import a session host.db records for another agent', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness({
-        directories: ['/other'],
-        storedSessionIds: ['s-superseded'],
-        discovered: [discovered('s-superseded', 'Old', 1), discovered('s-free', 'Free', 2)]
-      })
-
-      const workspace = yield* register(harness)
-
-      assert.deepStrictEqual(
-        workspace.projects[0].tabs.map((t): string | undefined => t.sessionId),
-        ['s-free']
-      )
-    })
-  )
-
   it.effect('names a session with a blank title with a generated name', () =>
     Effect.gen(function* () {
-      const harness = makeHarness({
-        directories: ['/other'],
-        discovered: [discovered('s-1', '   ', 1)]
-      })
+      const harness = withOtherProject([discovered('s-1', '   ', 1)])
 
-      const [adjective, noun] = (yield* register(harness)).projects[0].tabs[0].name.split('-')
+      const [adjective, noun] = (yield* importIds(
+        harness,
+        's-1'
+      )).workspace.projects[1].tabs[0].name.split('-')
 
       assert.ok((AGENT_NAME_ADJECTIVES as ReadonlyArray<string>).includes(adjective))
       assert.ok((AGENT_NAME_NOUNS as ReadonlyArray<string>).includes(noun))

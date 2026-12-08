@@ -144,6 +144,40 @@ export const addTab = (
   })
 }
 
+/**
+ * Appends `tabs`, in their order, to a project. A tab whose `sessionId` a tab of the workspace or
+ * an earlier tab of `tabs` already holds is left out, as is one whose pane id a tab already has.
+ * The visible tab does not change. Returns `workspace` itself when no tab is added. Fails for an
+ * unknown project.
+ */
+export const addTabs = (
+  workspace: Workspace,
+  projectId: ProjectId,
+  tabs: ReadonlyArray<Tab>
+): Result.Result<Workspace, ProjectNotFoundError> => {
+  if (indexOfProject(workspace, projectId) === -1) {
+    return Result.fail(new ProjectNotFoundError({ projectId }))
+  }
+  const existing = workspace.projects.flatMap((entry) => entry.tabs)
+  const heldSessions = new Set(existing.map((tab) => tab.sessionId))
+  const heldPanes = new Set(existing.map((tab) => tab.config.paneId))
+  const added: Array<Tab> = []
+  for (const tab of tabs) {
+    if (heldPanes.has(tab.config.paneId)) continue
+    if (tab.sessionId !== undefined && heldSessions.has(tab.sessionId)) continue
+    heldPanes.add(tab.config.paneId)
+    heldSessions.add(tab.sessionId)
+    added.push(tab)
+  }
+  if (added.length === 0) return Result.succeed(workspace)
+  return Result.succeed({
+    ...workspace,
+    projects: workspace.projects.map((entry) =>
+      entry.project.projectId === projectId ? { ...entry, tabs: [...entry.tabs, ...added] } : entry
+    )
+  })
+}
+
 /** Renames the tab with `paneId`. */
 export const renameTab = (
   workspace: Workspace,
