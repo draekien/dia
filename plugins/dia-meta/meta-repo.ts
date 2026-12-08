@@ -43,7 +43,8 @@ export const normaliseLineEndings = (text: string): string => text.replaceAll('\
 
 const AUTHOR = { name: 'dia', email: 'dia@localhost' }
 
-const FIRST_COMMIT = { message: 'chore: create the meta repo', author: AUTHOR }
+/** The message and author, `dia <dia@localhost>`, of the commit that creates the meta repo. */
+export const FIRST_COMMIT = { message: 'chore: create the meta repo', author: AUTHOR }
 
 /** The message and author, `dia <dia@localhost>`, of every commit dia makes to update a shipped skill. */
 export const SKILL_COMMIT = {

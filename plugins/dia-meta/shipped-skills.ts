@@ -13,7 +13,13 @@ import {
   Stream,
   SubscriptionRef
 } from 'effect'
-import { normaliseLineEndings, SHIPPED_SKILLS, SKILL_COMMIT, shippedSkillPath } from './meta-repo'
+import {
+  FIRST_COMMIT,
+  normaliseLineEndings,
+  SHIPPED_SKILLS,
+  SKILL_COMMIT,
+  shippedSkillPath
+} from './meta-repo'
 
 /**
  * What dia-meta knows about each shipped skill, keyed by skill folder name. `base` is the shipped
@@ -111,6 +117,7 @@ export interface ShippedSkills {
 const RECORDS_FILE = 'shipped-skills.json'
 const SKILL_FILE = 'SKILL.md'
 const DIA_AUTHOR = `^${SKILL_COMMIT.author.name} <${SKILL_COMMIT.author.email}>$`
+const DIA_MESSAGES = [SKILL_COMMIT.message, FIRST_COMMIT.message]
 
 const emptyRecords = (): ShippedSkillRecords => ({ base: {}, raised: {} })
 const decodeRecords = Schema.decodeUnknownEffect(Schema.fromJsonString(ShippedSkillRecords))
@@ -196,6 +203,7 @@ export const makeShippedSkills = Effect.fn('ShippedSkills.make')(function* (opti
     const commit = (yield* git.log(directory, [
       '--no-merges',
       `--author=${DIA_AUTHOR}`,
+      ...DIA_MESSAGES.map((message) => `--grep=^${message}$`),
       '-1',
       '--format=%H',
       '--',
@@ -255,8 +263,23 @@ export const makeShippedSkills = Effect.fn('ShippedSkills.make')(function* (opti
     if (outcome._tag === 'SkillConflicted') return yield* queueConflict(skill, outcome)
     yield* clearConflict(skill)
     if (outcome._tag === 'SkillMerged') {
-      yield* fs.writeFileString(path.join(directory, file), outcome.text)
-      yield* git.commitPaths(directory, [file], SKILL_COMMIT)
+      const target = path.join(directory, file)
+      const original = yield* fs.readFileString(target)
+      yield* fs.writeFileString(target, outcome.text)
+      yield* git
+        .commitPaths(directory, [file], SKILL_COMMIT)
+        .pipe(
+          Effect.tapError(() =>
+            fs
+              .writeFileString(target, original)
+              .pipe(
+                Effect.andThen(
+                  Effect.logWarning('Restored a built-in skill after its commit failed', { skill })
+                ),
+                Effect.ignore
+              )
+          )
+        )
       yield* Effect.logInfo('Committed a merged built-in skill', { skill })
     }
     yield* recordBase(skill, theirs.value)

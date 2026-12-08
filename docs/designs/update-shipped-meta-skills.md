@@ -72,7 +72,7 @@ export type ShippedSkillRecords = typeof ShippedSkillRecords.Type
 
 A missing or undecodable file reads as two empty records, with a log line for the undecodable case. `makeShippedSkills` loads the file once into a `Ref<ShippedSkillRecords>`. Every change runs under a one-permit `Semaphore`: it updates the `Ref`, then writes the whole file. A failed write is logged and the `Ref` stays authoritative for the session. `sync` and `raiseConflicts` can therefore run at the same time without losing an entry.
 
-When `base` has no entry for a skill, the base is the file at the newest non-merge commit authored by `dia` that touched `plugin/skills/<skill>/SKILL.md`: `Git.log(directory, ['--no-merges', '--author=^dia <dia@localhost>$', '-1', '--format=%H', '--', path])`, then `Git.fileAt` at that commit. When neither gives a base, the skill has no base.
+When `base` has no entry for a skill, the base is the file at the newest non-merge commit authored by `dia` that touched `plugin/skills/<skill>/SKILL.md`: `Git.log(directory, ['--no-merges', '--author=^dia <dia@localhost>$', '--grep=^docs: update the built-in meta repo skills$', '--grep=^chore: create the meta repo$', '-1', '--format=%H', '--', path])`. The two `--grep` patterns leave out Creator revert commits, which dia also authors, then `Git.fileAt` at that commit. When neither gives a base, the skill has no base.
 
 ## Part 3: `ShippedSkills`
 
@@ -138,7 +138,7 @@ Before `reconcile`, `sync` applies the `raised` record:
 | --- | --- | --- |
 | `ours === theirs` | `SkillUpToDate` | records `base[skill] = theirs` |
 | a base exists, `mergeText` is clean, merged `text === ours` | `SkillUpToDate` | records `base[skill] = theirs` |
-| a base exists, `mergeText` is clean, `text !== ours` | `SkillMerged` | writes `text`, commits the path as `dia` with `docs: update the built-in meta repo skills` (`Git.commitPaths`, `git-seam.ts:92`), records `base[skill] = theirs` |
+| a base exists, `mergeText` is clean, `text !== ours` | `SkillMerged` | writes `text`, commits the path as `dia` with `docs: update the built-in meta repo skills` (`Git.commitPaths`, `git-seam.ts:92`), records `base[skill] = theirs`; when the commit fails it writes the file's previous content back and logs `Restored a built-in skill after its commit failed` |
 | a base exists and `mergeText` is conflicted, or no base | `SkillConflicted` | queues the conflict |
 
 The base is left unchanged on `SkillConflicted`. After the user merges a Creator thread, the copy holds the agent's combination of the user's lines and dia's change, which differs from `raised[skill].ours`, so the base becomes the shipped text the thread was started for and later shipped copies merge against it. A discarded thread leaves the copy equal to `raised[skill].ours`, so dia raises nothing more for that skill until the user changes the file; any change to the file is then taken as the resolution.

@@ -2,6 +2,7 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 import { CreatorUnavailable } from './threads'
 
+/** {@link CreatorUnavailable} and its reasons, re-exported for callers of {@link StartCreatorThread}. */
 export { CreatorUnavailable, CreatorUnavailableReason } from './threads'
 
 /** A turn could not be reverted, for `reason`; `message` is git's reason or the text to show. */

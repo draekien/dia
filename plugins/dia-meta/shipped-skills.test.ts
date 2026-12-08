@@ -448,6 +448,31 @@ describe('makeShippedSkills', { timeout: 60_000 }, () => {
       )
   )
 
+  it.live('takes the base from a dia skill commit, not a Creator revert that dia authored', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory, ship, writeCopy, head, make } = yield* metaRepo
+        yield* writeCopy(doc({ 8: 'Rule 8, as the user wrote it.' }))
+        yield* commitAs(
+          directory,
+          { name: 'dia', email: 'dia@localhost' },
+          'Revert one Creator turn'
+        )
+        yield* ship(SKILL, SHIPPED_V2)
+        const before = yield* head
+        const { messages, starter } = yield* recordingStarter
+        const shippedSkills = yield* make
+
+        yield* shippedSkills.sync(git)
+        yield* shippedSkills.raiseConflicts(starter)
+        const message = yield* Queue.take(messages)
+
+        assert.include(message, `\`\`\`markdown\n${SHIPPED_V1}\`\`\``)
+        assert.strictEqual(yield* head, before)
+      })
+    )
+  )
+
   it.live('keeps a conflict queued when Creator is unavailable and starts it later', () =>
     live(
       Effect.gen(function* () {

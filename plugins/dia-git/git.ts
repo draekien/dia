@@ -288,7 +288,10 @@ export const makeGit = Effect.gen(function* () {
       ['rev-parse', '--verify', '--quiet', `${commit.value}:${file}`],
       1
     )
-    if (Option.isNone(blob)) return Option.none<string>()
+    if (Option.isNone(blob)) {
+      yield* Effect.logDebug('A commit holds no such file', { cwd, rev, file })
+      return Option.none<string>()
+    }
     return Option.some(yield* runOk(cwd, ['cat-file', 'blob', blob.value]))
   })
 
