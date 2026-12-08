@@ -82,6 +82,7 @@ const handlersLayer = Layer.unwrap(
       UnloadPlugin: unused,
       SetPluginOverride: unused,
       ClearPluginOverride: unused,
+      ReadRendererBundle: unused,
       GetModels: unused,
       RefreshModels: unused,
       ListActivities: unused,

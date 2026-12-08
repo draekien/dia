@@ -26,6 +26,7 @@ import {
 } from '../domain/workspace-problem'
 import { PluginInfo, PluginName, PluginOverrideResult } from '../plugin/manifest'
 import { PluginCallAttempt, PluginCallError } from '../plugin/messages'
+import { RendererBundle } from '../plugin/renderer-bundle'
 import {
   CreateTab,
   IpcEvent,
@@ -44,7 +45,7 @@ import {
  * {@link CLOSE_PROTOCOL_MISMATCH} unless the client offers exactly this version. Bump it whenever
  * {@link DiaRpcs} changes shape; while dia is in development, increment the patch version.
  */
-export const PROTOCOL_VERSION = '0.0.40'
+export const PROTOCOL_VERSION = '0.0.41'
 
 /** Prefix of the WebSocket subprotocol that carries the Host's token: `dia.token.<hex>`. */
 export const TOKEN_SUBPROTOCOL_PREFIX = 'dia.token.'
@@ -114,6 +115,8 @@ export type EventFrame = typeof EventFrame.Type
  * with `payload` and the result encoded by the plugin's own schemas; it is resent like every query,
  * so the handler may run more than once; `call` carries the call's id, the same on every resend, and
  * whether this attempt is a resend;
+ * `ReadRendererBundle` takes a plugin `name` and returns the renderer bundle the Host kept for a plugin loaded
+ * from a folder, or null when it kept none;
  * `SubscribePlugin` is not a query: it streams the encoded values of a streaming call that plugin
  * `plugin`'s `host` entry serves for `tag`, the preload subscribes again after a lost connection,
  * and its handler may run more than once;
@@ -165,6 +168,10 @@ export const DiaRpcs = RpcGroup.make(
     success: PluginOverrideResult
   }),
   Rpc.make('ClearPluginOverride', { payload: { name: PluginName } }),
+  Rpc.make('ReadRendererBundle', {
+    payload: { name: PluginName },
+    success: Schema.NullOr(RendererBundle)
+  }),
   Rpc.make('ListProjectEntries', {
     payload: { cwd: Schema.String },
     success: Schema.Array(ProjectEntry)

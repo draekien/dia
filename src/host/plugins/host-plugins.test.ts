@@ -15,6 +15,7 @@ import { TabRenamer, TabRenamerLive } from '../services/tab-renamer'
 import { WorkspaceFeedLive } from '../services/workspace-feed'
 import { HostPlugins, makeHostPluginsLive } from './host-plugins'
 import { makePluginSourcesLive } from './plugin-sources'
+import { makeRendererBundlesLive } from './renderer-bundles'
 
 const settings = Layer.succeed(SettingsStore)({
   getAdapterPreferences: () => Effect.succeed({ adapters: {}, defaults: {} }),
@@ -48,7 +49,7 @@ const writePlugin = (root: string, name: string, extra: Record<string, unknown>)
     )
   })
 
-const hostPluginsFor = (root: string) => {
+const hostPluginsFor = (root: string, shippedRoot = root) => {
   const sources = Layer.provide(
     makePluginSourcesLive(root),
     Layer.mergeAll(settings, NodeFileSystem.layer, NodePath.layer)
@@ -58,6 +59,7 @@ const hostPluginsFor = (root: string) => {
     makeHostPluginsLive('/not-used/plugin-api.js', root),
     Layer.mergeAll(
       sources,
+      Layer.provide(makeRendererBundlesLive(shippedRoot), platform),
       platform,
       Layer.provide(BackgroundActivitiesLive, hub),
       WorkspaceFeedLive,
@@ -106,6 +108,29 @@ describe('HostPlugins', () => {
           ]
         )
       }).pipe(Effect.provide(hostPluginsFor(root)))
+    }).pipe(Effect.scoped, Effect.provide(platform))
+  )
+
+  it.effect('reloads a folder plugin with a renderer entry without a reload error', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const root = yield* fs.makeTempDirectoryScoped()
+      const shippedRoot = yield* fs.makeTempDirectoryScoped()
+      yield* writePlugin(root, 'weather', { load: 'eager', renderer: 'renderer.tsx' })
+      yield* fs.writeFileString(
+        path.join(root, 'weather', 'renderer.tsx'),
+        'export default () => 1'
+      )
+
+      yield* Effect.gen(function* () {
+        const plugins = yield* HostPlugins
+        yield* plugins.start()
+
+        const info = yield* plugins.load('weather')
+
+        assert.deepStrictEqual(info.status, { _tag: 'Loaded' })
+      }).pipe(Effect.provide(hostPluginsFor(root, shippedRoot)))
     }).pipe(Effect.scoped, Effect.provide(platform))
   )
 

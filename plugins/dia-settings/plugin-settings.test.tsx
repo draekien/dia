@@ -60,7 +60,8 @@ const installBridge = (
       setOverride: vi.fn(async (_name: string, _directory: string) => ({
         _tag: 'Applied' as const
       })),
-      clearOverride: vi.fn(async (_name: string) => undefined)
+      clearOverride: vi.fn(async (_name: string) => undefined),
+      readRendererBundle: vi.fn(async (_name: string) => null)
     }
   }
   Object.assign(window, { dia: bridge })

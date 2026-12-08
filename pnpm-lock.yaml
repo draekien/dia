@@ -92,6 +92,9 @@ importers:
       electron-updater:
         specifier: 6.8.12
         version: 6.8.12(supports-color@7.2.0)
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       lucide-react:
         specifier: 1.61.0
         version: 1.61.0(@types/react@19.3.0)(react@19.3.1)

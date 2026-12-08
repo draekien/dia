@@ -34,6 +34,7 @@ import { makeHostServerLive } from './ipc/host-server'
 import { DiaRpcHandlersLive } from './ipc/rpc-handlers'
 import { HostPlugins, makeHostPluginsLive } from './plugins/host-plugins'
 import { makePluginSourcesLive } from './plugins/plugin-sources'
+import { makeRendererBundlesLive } from './plugins/renderer-bundles'
 import { AppWindow, makeAppWindowLive } from './services/app-window'
 import { BackgroundActivitiesLive } from './services/background-activities'
 import { makeCommandDeduperLive } from './services/command-deduper'
@@ -122,11 +123,16 @@ const buildHostLayer = (init: HostInit, token: string) => {
     makePluginSourcesLive(init.pluginsRoot),
     Layer.mergeAll(settings, NodeFileSystem.layer, NodePath.layer)
   )
+  const rendererBundles = Layer.provide(
+    makeRendererBundlesLive(init.pluginsRoot),
+    Layer.merge(NodeFileSystem.layer, NodePath.layer)
+  )
   const backgroundActivities = Layer.provide(BackgroundActivitiesLive, eventHub)
   const hostPlugins = Layer.provide(
     makeHostPluginsLive(init.pluginApiPath, init.userDataPath),
     Layer.mergeAll(
       pluginSources,
+      rendererBundles,
       eventHub,
       backgroundActivities,
       WorkspaceFeedLive,
@@ -186,6 +192,7 @@ const buildHostLayer = (init: HostInit, token: string) => {
     settings,
     eventHub,
     pluginSources,
+    rendererBundles,
     hostPlugins,
     backgroundActivities,
     appWindow,
