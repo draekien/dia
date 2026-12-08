@@ -11,6 +11,7 @@ import {
   Context,
   Deferred,
   Effect,
+  Equal,
   FileSystem,
   Layer,
   Option,
@@ -55,9 +56,9 @@ export class HostPlugins extends Context.Service<HostPlugins, PluginRegistry>()(
  * this registry and `PluginSources`; `plugins`, a `PluginControl` over the same; and `onPathsMoved`, which subscribes the plugin to
  * {@link PathMoves} under its name; and `renameTab`, which renames a tab through {@link TabRenamer}. Before a plugin loads, its manifest's data migrations run
  * (see `makeDataMigrations`). Every plugin state
- * change is published to the hub as a `PluginStatusChanged` event, and so is every successful load,
- * which may have given the plugin a new renderer bundle (see {@link RendererBundles}). Each load
- * runs inside `RendererBundles.within`. `pluginApiPath` is the
+ * change is published to the hub as a `PluginStatusChanged` event, and so is every successful load
+ * that kept, replaced or removed the plugin's renderer bundle (see {@link RendererBundles}). Each
+ * load runs inside `RendererBundles.within`. `pluginApiPath` is the
  * absolute path of the built module that `import '@dia/plugin'` resolves to inside a plugin
  * (`out/main/plugin-api.js`). Build the layer once per process, because it installs a
  * process-wide resolution hook. Requires `PluginSources`, `RendererBundles`, `EventHub`, `BackgroundActivities`,
@@ -81,13 +82,21 @@ export const makeHostPluginsLive = (pluginApiPath: string, userDataPath: string)
       const migrate = yield* makeDataMigrations(userDataPath, modules.importEntry)
       const bundles = yield* RendererBundles
       const baseLoader = yield* makeHostPluginLoader(modules, migrate)
+      const revisionOf = (name: string) =>
+        bundles.read(name).pipe(Effect.map(Option.map((bundle) => bundle.revision)))
       const loader: typeof baseLoader = {
         ...baseLoader,
         load: (name, root, use) =>
           baseLoader.load(name, root, (loaded) =>
-            bundles
-              .within(root, loaded.manifest, use(loaded))
-              .pipe(Effect.tap(() => hub.publish(PluginStatusChanged.make({ name }))))
+            Effect.gen(function* () {
+              const before = yield* revisionOf(name)
+              const result = yield* bundles.within(root, loaded.manifest, use(loaded))
+              const after = yield* revisionOf(name)
+              if (!Equal.equals(before, after)) {
+                yield* hub.publish(PluginStatusChanged.make({ name }))
+              }
+              return result
+            })
           )
       }
       const settled = yield* Deferred.make<void>()
