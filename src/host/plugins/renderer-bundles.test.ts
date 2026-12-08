@@ -251,4 +251,33 @@ describe('RendererBundles.within', () => {
       })
     )
   )
+
+  it.effect('keeps both of two same-named CSS modules in different folders of one plugin', () =>
+    withBundles((folders) =>
+      Effect.gen(function* () {
+        yield* loadFolder(folders, 'weather', {
+          'renderer.tsx': `import a from './a/card.module.css'\nimport b from './b/card.module.css'\nexport default () => [a.card, b.card]`,
+          'a/card.module.css': '.card { padding: 4px }',
+          'b/card.module.css': '.card { margin: 8px }'
+        })
+
+        const css = (yield* keptBundle('weather'))?.css ?? ''
+
+        assert.isTrue(css.includes('padding: 4px') && css.includes('margin: 8px'))
+      })
+    )
+  )
+
+  it.effect('accepts a file inside the plugin folder whose name starts with two dots', () =>
+    withBundles((folders) =>
+      Effect.gen(function* () {
+        const exit = yield* loadFolder(folders, 'weather', {
+          'renderer.tsx': `import value from './..helpers'\nexport default () => value`,
+          '..helpers.ts': 'export default 1'
+        })
+
+        assert.isTrue(Exit.isSuccess(exit))
+      })
+    )
+  )
 })

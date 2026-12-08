@@ -96,7 +96,12 @@ export const makeRendererBundlesLive = (pluginsRoot: string) =>
 
       const isInside = (root: string, file: string): boolean => {
         const relative = path.relative(root, file)
-        return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
+        return (
+          relative !== '' &&
+          relative !== '..' &&
+          !relative.startsWith(`..${path.sep}`) &&
+          !path.isAbsolute(relative)
+        )
       }
 
       const refuse = (text: string): OnResolveResult => ({ errors: [{ text }] })
@@ -128,7 +133,7 @@ export const makeRendererBundlesLive = (pluginsRoot: string) =>
         }
         if (!file.endsWith('.module.css')) return undefined
         return {
-          path: `${cssClassPrefix(plugin)}__${path.basename(file)}`,
+          path: `${cssClassPrefix(plugin)}__${path.relative(root, file).replaceAll(/[\\/]/g, '_')}`,
           namespace: SCOPED_CSS,
           pluginData: file
         }

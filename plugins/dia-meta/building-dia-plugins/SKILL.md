@@ -74,7 +74,7 @@ A renderer entry runs in dia's window and adds pages, panels, slot fillers and s
 For a plugin dia does not ship, the Host compiles the renderer entry and the files it imports with esbuild each time the plugin loads. There is no build step and the folder needs no `node_modules`.
 
 - A renderer entry may import these modules, which dia supplies: `react`, `react/jsx-runtime`, `react-dom`, `react-dom/client`, `effect`, `effect/reactivity`, `@effect/atom-react`, `@tanstack/react-hotkeys`, `lucide-react` and `@dia/renderer-plugin`.
-- It may also import `.ts`, `.tsx`, `.css` and `.module.css` files inside the plugin folder, and `@dia-plugin/<plugin>/<file>` exports of the plugins dia ships, such as `@dia-plugin/dia-layout/slots`.
+- It may also import `.ts`, `.tsx`, `.css` and `.module.css` files inside the plugin folder, and `@dia-plugin/<plugin>/<file>` exports of the plugins dia ships, such as `@dia-plugin/dia-layout/slots`. CSS cannot load an image or font file with `url(./sun.svg)`; that fails the load. Use a `data:` URL or an icon from `lucide-react` instead.
 - Types from `@dia/plugin` are imported with `import type`. Any other import, including a value import from `@dia/plugin`, fails the load with the file and the specifier in the message.
 - A compile error fails the load in the same way. `plugin_reload` returns the message and the previous version keeps running.
 - Style the UI with the components `@dia/renderer-plugin` exports. Write CSS for anything else: a `.module.css` file's class names are local to the plugin (`import styles from './card.module.css'`, then `className={styles.card}`). dia adds the plugin's CSS to the window while the plugin is loaded. Tailwind classes that dia itself does not use are not available.

@@ -153,6 +153,7 @@ const fakeHost = () => {
   const bundles = new Map<string, RendererBundle>()
   const listeners = new Set<(event: PluginStatusChanged) => void>()
   let listFails = false
+  const unreadableBundles = new Set<string>()
   const host: Pick<PluginApi, 'list' | 'onStatusChanged' | 'readRendererBundle'> = {
     list: () => {
       if (listFails) {
@@ -169,7 +170,10 @@ const fakeHost = () => {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
-    readRendererBundle: (name) => Promise.resolve(bundles.get(name) ?? null)
+    readRendererBundle: (name) =>
+      unreadableBundles.has(name)
+        ? Promise.reject(new Error('host not connected'))
+        : Promise.resolve(bundles.get(name) ?? null)
   }
   const report = (
     name: string,
@@ -186,7 +190,10 @@ const fakeHost = () => {
   const failNextList = () => {
     listFails = true
   }
-  return { host, report, serveFolder, failNextList }
+  const failBundleReads = (name: string) => {
+    unreadableBundles.add(name)
+  }
+  return { host, report, serveFolder, failNextList, failBundleReads }
 }
 
 const awaitStatus = (plugins: PluginRegistry, name: string, tag: PluginStatus['_tag']) =>
@@ -360,6 +367,22 @@ describe('followHostPlugins with folder plugins', () => {
 
       assert.deepStrictEqual(log, ['weather:open:1'])
     }).pipe(Effect.scoped)
+  )
+
+  it.effect(
+    'opens a folder plugin when another plugin in the same batch has an unreadable bundle',
+    () =>
+      Effect.gen(function* () {
+        const { log, folders, plugins, host, serveFolder, failBundleReads } = yield* followFolders()
+        serveFolder(folderBundle('broken', 1))
+        serveFolder(folderBundle('weather', 1))
+        failBundleReads('broken')
+
+        yield* followHostPlugins(plugins, host, folders)
+        yield* awaitStatus(plugins, 'weather', 'Loaded')
+
+        assert.deepStrictEqual(log, ['weather:open:1'])
+      }).pipe(Effect.scoped)
   )
 
   it.effect('opens a folder plugin the Host loads after following starts', () =>

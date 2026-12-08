@@ -115,7 +115,7 @@ export type EventFrame = typeof EventFrame.Type
  * with `payload` and the result encoded by the plugin's own schemas; it is resent like every query,
  * so the handler may run more than once; `call` carries the call's id, the same on every resend, and
  * whether this attempt is a resend;
- * `ReadRendererBundle` takes none and returns the renderer bundle the Host kept for a plugin loaded
+ * `ReadRendererBundle` takes a plugin `name` and returns the renderer bundle the Host kept for a plugin loaded
  * from a folder, or null when it kept none;
  * `SubscribePlugin` is not a query: it streams the encoded values of a streaming call that plugin
  * `plugin`'s `host` entry serves for `tag`, the preload subscribes again after a lost connection,

@@ -195,7 +195,14 @@ const reconcile = Effect.fnUntraced(
         const rendererStatus = infoIn(rendererPlugins, name)?.status._tag
         yield* followBundled(renderer, name, hostInfo?.status._tag, rendererStatus)
       } else {
-        yield* followFolder(renderer, host, folders, name, hostInfo)
+        yield* followFolder(renderer, host, folders, name, hostInfo).pipe(
+          Effect.catchTag('HostCallFailed', (error) =>
+            Effect.logWarning('Could not read the renderer bundle', {
+              plugin: name,
+              message: error.message
+            })
+          )
+        )
       }
     }
   },
@@ -228,7 +235,11 @@ export const followHostPlugins = (
     const bundled = new Set((yield* renderer.list()).map((plugin) => plugin.name))
     const hostNames = yield* callHost(() => host.list()).pipe(
       Effect.map((plugins) => plugins.map((plugin) => plugin.name)),
-      Effect.orElseSucceed(() => [])
+      Effect.catchTag('HostCallFailed', (error) =>
+        Effect.logWarning('Could not read the Host plugin list', { message: error.message }).pipe(
+          Effect.as([])
+        )
+      )
     )
     Queue.offerAllUnsafe(pending, [...new Set([...bundled, ...hostNames])])
     yield* Effect.acquireRelease(
