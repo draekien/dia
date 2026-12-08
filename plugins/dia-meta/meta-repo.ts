@@ -38,6 +38,9 @@ export const shippedSkillPath = (skill: string): string =>
 const SKILL_PATHS = SHIPPED_SKILLS.map(shippedSkillPath)
 const REFERENCE_PATH = `${PLUGIN_DIRECTORY}/skills/${REFERENCE_SKILL}/${REFERENCE_FILE}`
 
+/** `text` with every `\r\n` line ending replaced by `\n`, so copies that differ only in line endings compare equal. */
+export const normaliseLineEndings = (text: string): string => text.replaceAll('\r\n', '\n')
+
 const AUTHOR = { name: 'dia', email: 'dia@localhost' }
 
 const FIRST_COMMIT = { message: 'chore: create the meta repo', author: AUTHOR }
@@ -101,11 +104,10 @@ export const ensureMetaFiles = Effect.fn('MetaRepo.ensureFiles')(function* (
   }
 
   const referenceFile = path.join(directory, REFERENCE_PATH)
-  const shippedReference = (yield* readShipped(
-    path.join(REFERENCE_SKILL, REFERENCE_FILE)
-  ))?.replaceAll('\r\n', '\n')
+  const shipped = yield* readShipped(path.join(REFERENCE_SKILL, REFERENCE_FILE))
+  const shippedReference = shipped === undefined ? undefined : normaliseLineEndings(shipped)
   const currentReference = yield* fs.readFileString(referenceFile).pipe(
-    Effect.map((text) => text.replaceAll('\r\n', '\n')),
+    Effect.map(normaliseLineEndings),
     Effect.orElseSucceed(() => undefined)
   )
   if (shippedReference === undefined || shippedReference === currentReference) return

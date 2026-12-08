@@ -13,7 +13,7 @@ import {
   Stream,
   SubscriptionRef
 } from 'effect'
-import { SHIPPED_SKILLS, SKILL_COMMIT, shippedSkillPath } from './meta-repo'
+import { normaliseLineEndings, SHIPPED_SKILLS, SKILL_COMMIT, shippedSkillPath } from './meta-repo'
 
 /**
  * What dia-meta knows about each shipped skill, keyed by skill folder name. `base` is the shipped
@@ -115,7 +115,6 @@ const DIA_AUTHOR = `^${SKILL_COMMIT.author.name} <${SKILL_COMMIT.author.email}>$
 const emptyRecords = (): ShippedSkillRecords => ({ base: {}, raised: {} })
 const decodeRecords = Schema.decodeUnknownEffect(Schema.fromJsonString(ShippedSkillRecords))
 const encodeRecords = Schema.encodeEffect(Schema.fromJsonString(ShippedSkillRecords))
-const normalise = (text: string): string => text.replaceAll('\r\n', '\n')
 
 const changedInGit = (entries: ReadonlyArray<GitStatusEntry>, file: string): boolean =>
   entries.some(
@@ -138,20 +137,17 @@ export const makeShippedSkills = Effect.fn('ShippedSkills.make')(function* (opti
   const { directory, skillsSource, dataDir } = options
   const recordsFile = path.join(dataDir, RECORDS_FILE)
 
-  const loadRecords = Effect.gen(function* () {
-    if (!(yield* fs.exists(recordsFile).pipe(Effect.orElseSucceed(() => false)))) {
-      return emptyRecords()
-    }
-    return yield* fs.readFileString(recordsFile).pipe(
-      Effect.flatMap(decodeRecords),
-      Effect.catch((error) =>
-        Effect.logWarning('Could not read the shipped skill records; starting with none', {
-          file: recordsFile,
-          error: String(error)
-        }).pipe(Effect.as(emptyRecords()))
-      )
+  const loadRecords = fs.readFileString(recordsFile).pipe(
+    Effect.flatMap(decodeRecords),
+    Effect.catch((error) =>
+      error._tag === 'PlatformError' && error.reason._tag === 'NotFound'
+        ? Effect.succeed(emptyRecords())
+        : Effect.logWarning('Could not read the shipped skill records; starting with none', {
+            file: recordsFile,
+            error: String(error)
+          }).pipe(Effect.as(emptyRecords()))
     )
-  })
+  )
 
   const records = yield* Ref.make(yield* loadRecords)
   const writing = yield* Semaphore.make(1)
@@ -175,20 +171,24 @@ export const makeShippedSkills = Effect.fn('ShippedSkills.make')(function* (opti
       )
     }).pipe(writing.withPermits(1))
 
-  const recordBase = (skill: string, theirs: string) =>
-    updateRecords((current) => ({ ...current, base: { ...current.base, [skill]: theirs } }))
+  const recordBase = Effect.fnUntraced(function* (skill: string, theirs: string) {
+    if ((yield* Ref.get(records)).base[skill] === theirs) return
+    yield* updateRecords((current) => ({ ...current, base: { ...current.base, [skill]: theirs } }))
+  })
 
-  const setPending = (skill: string, conflict: Option.Option<SkillConflicted>) =>
+  const queueConflict = (skill: string, conflict: SkillConflicted) =>
+    SubscriptionRef.update(pending, (current) => new Map(current).set(skill, conflict))
+
+  const clearConflict = (skill: string) =>
     SubscriptionRef.update(pending, (current) => {
       const next = new Map(current)
-      if (Option.isSome(conflict)) next.set(skill, conflict.value)
-      else next.delete(skill)
+      next.delete(skill)
       return next
     })
 
   const readText = (file: string) =>
     fs.readFileString(file).pipe(
-      Effect.map((text) => Option.some(normalise(text))),
+      Effect.map((text) => Option.some(normaliseLineEndings(text))),
       Effect.orElseSucceed(() => Option.none<string>())
     )
 
@@ -202,7 +202,7 @@ export const makeShippedSkills = Effect.fn('ShippedSkills.make')(function* (opti
       file
     ])).trim()
     if (commit === '') return Option.none<string>()
-    return Option.map(yield* git.fileAt(directory, commit, file), normalise)
+    return Option.map(yield* git.fileAt(directory, commit, file), normaliseLineEndings)
   })
 
   const baseOf = Effect.fnUntraced(function* (git: Git, skill: string, file: string) {
@@ -252,8 +252,8 @@ export const makeShippedSkills = Effect.fn('ShippedSkills.make')(function* (opti
       git.mergeText
     )
     yield* Effect.logInfo('Reconciled a built-in skill', { skill, outcome: outcome._tag })
-    if (outcome._tag === 'SkillConflicted') return yield* setPending(skill, Option.some(outcome))
-    yield* setPending(skill, Option.none())
+    if (outcome._tag === 'SkillConflicted') return yield* queueConflict(skill, outcome)
+    yield* clearConflict(skill)
     if (outcome._tag === 'SkillMerged') {
       yield* fs.writeFileString(path.join(directory, file), outcome.text)
       yield* git.commitPaths(directory, [file], SKILL_COMMIT)
@@ -298,26 +298,26 @@ export const makeShippedSkills = Effect.fn('ShippedSkills.make')(function* (opti
   const raise = Effect.fnUntraced(function* (starter: CreatorThreadStarter, skill: string) {
     const conflict = (yield* SubscriptionRef.get(pending)).get(skill)
     if (conflict === undefined) return
-    const started = yield* starter.start(conflictMessage(skill, conflict)).pipe(
-      Effect.asSome,
+    yield* starter.start(conflictMessage(skill, conflict)).pipe(
+      Effect.flatMap((runId) =>
+        updateRecords((current) => ({
+          ...current,
+          raised: { ...current.raised, [skill]: { theirs: conflict.theirs, ours: conflict.ours } }
+        })).pipe(
+          Effect.andThen(clearConflict(skill)),
+          Effect.andThen(
+            Effect.logInfo('Started a Creator thread for a built-in skill', { skill, runId })
+          )
+        )
+      ),
       Effect.catchTag('CreatorUnavailable', (error) =>
         Effect.logWarning('Could not start a Creator thread for a built-in skill', {
           skill,
           reason: error.reason,
           message: error.message
-        }).pipe(Effect.as(Option.none<string>()))
+        })
       )
     )
-    if (Option.isNone(started)) return
-    yield* updateRecords((current) => ({
-      ...current,
-      raised: { ...current.raised, [skill]: { theirs: conflict.theirs, ours: conflict.ours } }
-    }))
-    yield* setPending(skill, Option.none())
-    yield* Effect.logInfo('Started a Creator thread for a built-in skill', {
-      skill,
-      runId: started.value
-    })
   })
 
   const raiseConflicts = (starter: CreatorThreadStarter) =>
