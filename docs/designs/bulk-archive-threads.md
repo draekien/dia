@@ -6,7 +6,7 @@ Let the user archive many threads of one project in one action, after one confir
 
 ## Scope
 
-Renderer only, in `plugins/dia-threads`. The Host's `PaneWorkspace.archiveTab` (one tab per call) is reused unchanged; no RPC, `PROTOCOL_VERSION` or `PLUGIN_API_VERSION` change. `retireTab` holds the workspace mutation lock only inside `markRetiring` and its final `mutate`; it does not hold it during worktree removal. The renderer chains the calls, so removals never run in parallel.
+Renderer only, in `plugins/dia-threads`. The Host's `PaneWorkspace.archiveTab` (one tab per call) is reused unchanged; no RPC, `PROTOCOL_VERSION` or `PLUGIN_API_VERSION` change. `retireTab` holds the workspace mutation lock only inside `markRetiring` and its final `mutate`; it does not hold it during worktree removal. The renderer chains the calls of every bulk archive, including a later bulk archive's, so bulk removals never run in parallel with each other; a single archive or delete still runs at once.
 
 Out of scope:
 

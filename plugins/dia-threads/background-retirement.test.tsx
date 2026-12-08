@@ -203,6 +203,24 @@ describe('archiveAllInBackground', () => {
     ])
   })
 
+  it('starts a second bulk archive only after the first has finished', async () => {
+    const bridge = installBridge()
+    renderBulkProbe(3)
+
+    await act(async () => archiveAllInBackground([bulkTarget(1), bulkTarget(2)]))
+    await act(async () => archiveAllInBackground([bulkTarget(3)]))
+    await bridge.settle(null)
+    const afterFirstFinished = calledPanes(bridge.call)
+    await bridge.settle(null)
+    await waitFor(() => expect(bridge.call).toHaveBeenCalledTimes(3))
+    await bridge.settle(null)
+
+    expect([afterFirstFinished, calledPanes(bridge.call)]).toEqual([
+      [bulkPane(1), bulkPane(2)],
+      [bulkPane(1), bulkPane(2), bulkPane(3)]
+    ])
+  })
+
   it('archives the later targets after one fails', async () => {
     const bridge = installBridge()
     renderBulkProbe(3)

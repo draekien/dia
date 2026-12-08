@@ -55,7 +55,7 @@ import { ProjectId, type Workspace } from '@shared/domain/project'
 import { tabOf, userProjects } from '@shared/domain/workspace'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
-import { Array as Arr, Option, Result, Schema } from 'effect'
+import { Array as Arr, Effect, Option, Result, Schema } from 'effect'
 import { Atom } from 'effect/reactivity'
 import { FolderPlusIcon, PlusIcon, SearchIcon, SquarePenIcon } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
@@ -528,8 +528,10 @@ export function ThreadsSidebar() {
     const shown = new Set(groupRows(projectId).map((row) => row.paneId))
     return selection.paneIds.filter((paneId) => shown.has(paneId))
   }
-  const select = (projectId: ProjectId, paneIds: ReadonlyArray<PaneId>, anchor: PaneId | null) =>
+  const select = (projectId: ProjectId, paneIds: ReadonlyArray<PaneId>, anchor: PaneId | null) => {
+    Effect.runFork(Effect.logDebug('Selected threads', { projectId, count: paneIds.length }))
     setSelection({ projectId, paneIds, anchor, filters, iconMode })
+  }
 
   const selectClick = (projectId: ProjectId, paneId: PaneId, click: SelectClick) => {
     const current = selectionIn(projectId)

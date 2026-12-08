@@ -1,6 +1,6 @@
 import { actions, toast } from '@dia/renderer-plugin'
 import type { PaneId } from '@shared/domain/pane'
-import { Array as Arr, Effect } from 'effect'
+import { Array as Arr, Effect, Semaphore } from 'effect'
 import { useSyncExternalStore } from 'react'
 
 /** Which change is made to a thread: archiving it, or deleting it. */
@@ -177,8 +177,11 @@ export const retireInBackground = (target: RetirementTarget, retirement: Retirem
   })
 }
 
+const bulkArchiveLock = Semaphore.makeUnsafe(1)
+
 /**
- * Archives every thread in `targets`, one after another, without waiting. While it runs,
+ * Archives every thread in `targets`, one after another and after any earlier call's threads,
+ * without waiting. While it runs,
  * {@link useRetirement} returns `'archive'` for every target pane; a target already being retired
  * is skipped. A failure does not stop later targets. When all have finished, one failure shows the
  * same toast as {@link retireInBackground}; several show one toast naming the first 5 failed
@@ -202,7 +205,7 @@ export const archiveAllInBackground = (
     'archive'
   )
   Effect.runFork(Effect.logInfo('Archiving threads in the background', { count: fresh.length }))
-  Effect.runFork(archiveInOrder(fresh))
+  Effect.runFork(bulkArchiveLock.withPermits(1)(archiveInOrder(fresh)))
 }
 
 const archiveInOrder = Effect.fn('archiveInOrder')(function* (

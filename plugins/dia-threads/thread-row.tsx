@@ -147,8 +147,8 @@ interface AgentRowProps {
  * so on its second line, does not open, and its menu cannot archive or delete it. A `projectName` of
  * null leaves the project out of the tooltip and accessible name. With `onSelectClick`, a Cmd-click
  * (macOS) or Ctrl-click toggles the row in the selection and a Shift-click selects a range instead of
- * showing the thread; a row being retired ignores both. With `bulkArchive`, the row menu holds only
- * `Archive N threads…`.
+ * showing the thread; a row being retired ignores both. With `bulkArchive`, the row menu of a row not
+ * being retired holds only `Archive N threads…`.
  */
 export function ThreadRow({
   row,
@@ -255,7 +255,7 @@ export function ThreadRow({
           }
         />
         <ContextMenuContent className="w-48">
-          {bulkArchive === undefined ? (
+          {bulkArchive === undefined || retirement !== null ? (
             <SingleRowMenu
               row={row}
               retiring={retirement !== null}
