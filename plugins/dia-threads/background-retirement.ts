@@ -91,22 +91,33 @@ const runRetirement = (
     })
 }
 
-const reportFailure = (target: RetirementTarget, retirement: Retirement, reason: string) => {
+const logNotRetired = (target: RetirementTarget, retirement: Retirement, reason: string) =>
   Effect.runFork(
     Effect.logWarning('A thread was not retired', { paneId: target.paneId, retirement, reason })
   )
+
+const showFailureToast = (
+  targets: ReadonlyArray<RetirementTarget>,
+  title: string,
+  description: string,
+  retry: () => void
+) => {
   const id: string = toast.add({
-    title: RETIREMENT_COPY[retirement].failedTitle(target.name),
-    description: reason,
+    title,
+    description,
     type: 'error',
     timeout: 0,
-    actionProps: {
-      children: 'Try again',
-      onClick: () => retireInBackground(target, retirement)
-    },
+    actionProps: { children: 'Try again', onClick: retry },
     onClose: (): void => forgetToast(id)
   })
-  failureToasts.set(target.paneId, id)
+  for (const target of targets) failureToasts.set(target.paneId, id)
+}
+
+const reportFailure = (target: RetirementTarget, retirement: Retirement, reason: string) => {
+  logNotRetired(target, retirement, reason)
+  showFailureToast([target], RETIREMENT_COPY[retirement].failedTitle(target.name), reason, () =>
+    retireInBackground(target, retirement)
+  )
 }
 
 interface Failure {
@@ -127,36 +138,20 @@ const failuresText = (failures: ReadonlyArray<Failure>): string => {
 }
 
 const reportFailures = (failures: ReadonlyArray<Failure>) => {
-  const [only] = failures
-  if (only === undefined) return
+  if (!Arr.isReadonlyArrayNonEmpty(failures)) return
+  const [first] = failures
   if (failures.length === 1) {
-    reportFailure(only.target, 'archive', only.reason)
+    reportFailure(first.target, 'archive', first.reason)
     return
   }
-  for (const failure of failures) {
-    Effect.runFork(
-      Effect.logWarning('A thread was not retired', {
-        paneId: failure.target.paneId,
-        retirement: 'archive',
-        reason: failure.reason
-      })
-    )
-  }
-  const targets = failures.map((failure) => failure.target)
-  const id: string = toast.add({
-    title: `Could not archive ${failures.length} threads`,
-    description: failuresText(failures),
-    type: 'error',
-    timeout: 0,
-    actionProps: {
-      children: 'Try again',
-      onClick: () => {
-        if (Arr.isReadonlyArrayNonEmpty(targets)) archiveAllInBackground(targets)
-      }
-    },
-    onClose: (): void => forgetToast(id)
-  })
-  for (const target of targets) failureToasts.set(target.paneId, id)
+  for (const failure of failures) logNotRetired(failure.target, 'archive', failure.reason)
+  const targets = Arr.map(failures, (failure) => failure.target)
+  showFailureToast(
+    targets,
+    `Could not archive ${failures.length} threads`,
+    failuresText(failures),
+    () => archiveAllInBackground(targets)
+  )
 }
 
 /**
@@ -207,27 +202,24 @@ export const archiveAllInBackground = (
     'archive'
   )
   Effect.runFork(Effect.logInfo('Archiving threads in the background', { count: fresh.length }))
-  const failures: Array<Failure> = []
-  fresh
-    .reduce(
-      (previous, target) =>
-        previous
-          .then(() => runRetirement(target, 'archive'))
-          .then((reason) => {
-            if (reason !== null) failures.push({ target, reason })
-          }),
-      Promise.resolve()
-    )
-    .then(() => {
-      Effect.runFork(
-        Effect.logInfo('Archived threads', {
-          archived: fresh.length - failures.length,
-          failed: failures.length
-        })
-      )
-      reportFailures(failures)
-    })
+  Effect.runFork(archiveInOrder(fresh))
 }
+
+const archiveInOrder = Effect.fn('archiveInOrder')(function* (
+  targets: ReadonlyArray<RetirementTarget>
+) {
+  const outcomes = yield* Effect.forEach(targets, (target) =>
+    Effect.promise(() => runRetirement(target, 'archive')).pipe(
+      Effect.map((reason) => (reason === null ? null : { target, reason }))
+    )
+  )
+  const failures = outcomes.filter((outcome) => outcome !== null)
+  yield* Effect.logInfo('Archived threads', {
+    archived: targets.length - failures.length,
+    failed: failures.length
+  })
+  reportFailures(failures)
+})
 
 /** The retirement in progress for `paneId`, or `null`. Read it in an event handler; in render, use {@link useRetirement}. */
 export const retirementOf = (paneId: PaneId): Retirement | null => running.get(paneId) ?? null

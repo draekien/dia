@@ -534,12 +534,7 @@ export function ThreadsSidebar() {
   const selectClick = (projectId: ProjectId, paneId: PaneId, click: SelectClick) => {
     const current = selectionIn(projectId)
     const rows = groupRows(projectId)
-    const anchor =
-      selection?.projectId === projectId &&
-      selection.anchor !== null &&
-      rows.some((row) => row.paneId === selection.anchor)
-        ? selection.anchor
-        : null
+    const anchor = selection?.projectId === projectId ? selection.anchor : null
     switch (click) {
       case 'plain':
         select(projectId, [], paneId)
@@ -551,13 +546,12 @@ export function ThreadsSidebar() {
           paneId
         )
         return
-      case 'range':
-        select(
-          projectId,
-          selectionRange(rows, anchor, paneId).filter(notRetiring),
-          anchor ?? paneId
-        )
+      case 'range': {
+        const range = selectionRange(rows, anchor, paneId)
+        const kept = anchor !== null && range.includes(anchor) ? anchor : paneId
+        select(projectId, range.filter(notRetiring), kept)
         return
+      }
     }
   }
 
