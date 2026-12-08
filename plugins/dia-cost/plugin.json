@@ -1,6 +1,6 @@
 {
   "name": "dia-cost",
-  "api": "0.0.54",
+  "api": "0.0.55",
   "category": "feature",
   "host": "host.ts",
   "renderer": "renderer.ts",

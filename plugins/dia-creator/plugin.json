@@ -1,8 +1,9 @@
 {
   "name": "dia-creator",
-  "api": "0.0.54",
+  "api": "0.0.55",
   "category": "feature",
   "host": "host.ts",
   "renderer": "renderer.ts",
+  "exports": ["threads.ts"],
   "load": "eager"
 }

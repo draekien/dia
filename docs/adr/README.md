@@ -33,7 +33,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0022](0022-renderer-to-host-over-local-websocket.md) | Connect the renderer to the Host over an authenticated localhost WebSocket | accepted, amended by ADR-0051, ADR-0052 and ADR-0074 |
 | [0023](0023-agents-as-tabs-within-registered-projects.md) | Organise agents as tabs within registered projects, replacing the split-pane layout | accepted, amended by ADR-0046 and ADR-0053 |
 | [0024](0024-background-agents-run-in-tabs-not-on-screen.md) | Run background agents in tabs that are not on screen; closing the window still quits dia | accepted |
-| [0025](0025-meta-project-as-a-dia-owned-git-repo.md) | Run a meta project: a dia-owned git repo loaded into every agent, changed through approved proposals | accepted, amended by ADR-0036 |
+| [0025](0025-meta-project-as-a-dia-owned-git-repo.md) | Run a meta project: a dia-owned git repo loaded into every agent, changed through approved proposals | accepted, amended by ADR-0036 and ADR-0100 |
 | [0026](0026-plugin-reload-as-a-transaction-with-rollback-and-a-memory-limit.md) | Reload a plugin as a transaction with rollback, per-module generations and a memory limit | accepted, amended by ADR-0069 |
 | [0027](0027-eager-and-lazy-plugin-startup.md) | Load plugins as eager or lazy at startup, and report each plugin's progress to the renderer | accepted, amended by ADR-0065, ADR-0084 and ADR-0089 |
 | [0028](0028-essential-plugins-and-the-permissions-plugin.md) | Keep essential plugins loaded and un-overridable, and move permission handling into one | superseded by ADR-0029 |
@@ -107,6 +107,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0097](0097-tanstack-hotkeys-for-renderer-shortcuts.md) | Register every renderer keyboard shortcut with TanStack Hotkeys, and suspend them behind dialogs | accepted |
 | [0098](0098-one-appdata-folder-for-every-build.md) | Keep every build's profile under `%APPDATA%/dia`, with one dev profile per worktree | accepted |
 | [0099](0099-renderer-entries-for-folder-plugins.md) | The Host compiles a folder plugin's renderer entry with esbuild, and the renderer runs it with an injected `require` | accepted |
+| [0100](0100-update-shipped-meta-skills-by-three-way-merge.md) | Update the shipped skills in an existing meta repo by a three-way merge, and resolve conflicts in a Creator thread | accepted |
 
 ## Adding a new ADR
 

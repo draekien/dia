@@ -18,6 +18,7 @@ import { CREATOR_LABEL, registerCreatorDefinition } from './creator-definition'
 import { makeCreatorThreads } from './creator-threads'
 import { creatorMigrations } from './migrations'
 import { makeCreatorTools } from './plugin-tools'
+import { CreatorThreadStarterKey } from './threads'
 import { makeTurnChanges } from './turn-changes'
 
 const isCreatorScope = (scope: ToolScope) => scope.labels.includes(CREATOR_LABEL)
@@ -96,6 +97,7 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
             Effect.forkScoped
           )
           yield* ctx.serve(StartCreatorThread, ({ text }) => threads.start(text))
+          yield* ctx.provide(CreatorThreadStarterKey, { start: threads.start })
           yield* ctx.serve(FollowCreatorThread, ({ runId }) => turnChanges.follow(runId))
           yield* ctx.serve(RevertTurn, ({ runId, turnId }) => turnChanges.revert(runId, turnId))
           yield* ctx.serve(MergeCreatorThread, ({ runId }) => turnChanges.merge(runId))

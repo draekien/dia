@@ -32,15 +32,22 @@ const REFERENCE_FILE = 'references/api.md'
 /** The skills dia ships in the meta repo, by folder name; each folder holds a `SKILL.md`. */
 export const SHIPPED_SKILLS = ['building-dia-plugins', 'writing-meta-skills'] as const
 
-const skillPath = (skill: string) => `${PLUGIN_DIRECTORY}/skills/${skill}/${SKILL_FILE}`
-const SKILL_PATHS = SHIPPED_SKILLS.map(skillPath)
+/** The repository path, `/`-separated, of shipped skill `skill`'s `SKILL.md` in the meta repo. */
+export const shippedSkillPath = (skill: string): string =>
+  `${PLUGIN_DIRECTORY}/skills/${skill}/${SKILL_FILE}`
+const SKILL_PATHS = SHIPPED_SKILLS.map(shippedSkillPath)
 const REFERENCE_PATH = `${PLUGIN_DIRECTORY}/skills/${REFERENCE_SKILL}/${REFERENCE_FILE}`
+
+/** `text` with every `\r\n` line ending replaced by `\n`, so copies that differ only in line endings compare equal. */
+export const normaliseLineEndings = (text: string): string => text.replaceAll('\r\n', '\n')
 
 const AUTHOR = { name: 'dia', email: 'dia@localhost' }
 
-const FIRST_COMMIT = { message: 'chore: create the meta repo', author: AUTHOR }
+/** The message and author, `dia <dia@localhost>`, of the commit that creates the meta repo. */
+export const FIRST_COMMIT = { message: 'chore: create the meta repo', author: AUTHOR }
 
-const SKILL_COMMIT = {
+/** The message and author, `dia <dia@localhost>`, of every commit dia makes to update a shipped skill. */
+export const SKILL_COMMIT = {
   message: 'docs: update the built-in meta repo skills',
   author: AUTHOR
 }
@@ -49,7 +56,7 @@ const SKILL_COMMIT = {
  * Creates the files of the meta repo (ADR-0025) in `directory` where they are missing:
  * `instructions.md`, empty, `plugin/.claude-plugin/plugin.json`, a Claude Code plugin manifest,
  * and the `SKILL.md` of each of the {@link SHIPPED_SKILLS}, copied from the skill's folder in
- * `skillsSource`, the folder dia ships the skills in. An existing file is never overwritten,
+ * `skillsSource`, the folder dia ships the skills in. An existing file is never overwritten (`makeShippedSkills` in `shipped-skills.ts` updates an existing `SKILL.md`),
  * except the `building-dia-plugins` skill's `references/api.md`, which is rewritten whenever its
  * content, ignoring line endings, differs from the copy in `skillsSource`. A file missing from `skillsSource` is logged and skipped. Needs no
  * git. Fails only when a file or directory cannot be created. Run it with the Node platform
@@ -92,17 +99,16 @@ export const ensureMetaFiles = Effect.fn('MetaRepo.ensureFiles')(function* (
   )
   for (const skill of SHIPPED_SKILLS) {
     yield* writeIfMissing(
-      path.join(directory, skillPath(skill)),
+      path.join(directory, shippedSkillPath(skill)),
       readShipped(path.join(skill, SKILL_FILE))
     )
   }
 
   const referenceFile = path.join(directory, REFERENCE_PATH)
-  const shippedReference = (yield* readShipped(
-    path.join(REFERENCE_SKILL, REFERENCE_FILE)
-  ))?.replaceAll('\r\n', '\n')
+  const shipped = yield* readShipped(path.join(REFERENCE_SKILL, REFERENCE_FILE))
+  const shippedReference = shipped === undefined ? undefined : normaliseLineEndings(shipped)
   const currentReference = yield* fs.readFileString(referenceFile).pipe(
-    Effect.map((text) => text.replaceAll('\r\n', '\n')),
+    Effect.map(normaliseLineEndings),
     Effect.orElseSucceed(() => undefined)
   )
   if (shippedReference === undefined || shippedReference === currentReference) return
@@ -127,7 +133,7 @@ const skillPathsToCommit = (entries: ReadonlyArray<GitStatusEntry>): ReadonlyArr
  * with `skillsSource`, and, when `directory` is not yet a git repo with a commit, a repository with
  * the files committed. In a repository that has a commit it commits, on their own, each shipped
  * skill's `SKILL.md` when git does not track it yet and `references/api.md` when it differs
- * from the committed one; other changes in the repository stay out of that commit. A failed git
+ * from the committed one; other changes in the repository stay out of that commit. It does not update a tracked `SKILL.md`; `makeShippedSkills` in `shipped-skills.ts` does. A failed git
  * command is logged and stops the history step, so the files are usable without git. Fails only
  * when a file or directory cannot be created. Run it with the Node platform services provided.
  */

@@ -21,7 +21,7 @@ plugin/skills/
 
 - Name the folder with lowercase letters, digits and hyphens, for example `reviewing-migrations`.
 - Put material the agent reads only for some tasks in files beside `SKILL.md`, for example `references/checklist.md`, and name each file in `SKILL.md` with the task it serves.
-- dia writes `building-dia-plugins/SKILL.md` and `writing-meta-skills/SKILL.md` only when they are missing, so an edit to either is kept. dia rewrites `building-dia-plugins/references/api.md` whenever the installed dia exports a different API; do not edit that file.
+- dia creates `building-dia-plugins/SKILL.md` and `writing-meta-skills/SKILL.md` when they are missing. When a new dia ships a changed copy, dia merges the change into the meta repo's copy at start and commits it, keeping the edits in that copy; when the edits and dia's change touch the same lines, dia opens a Creator thread to combine them. dia skips a copy that has uncommitted changes. dia rewrites `building-dia-plugins/references/api.md` whenever the installed dia exports a different API; do not edit that file.
 
 ## SKILL.md
 

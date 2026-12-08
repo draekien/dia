@@ -8,7 +8,9 @@ import {
   MergeConflict,
   Merged,
   RevertConflict,
-  Reverted
+  Reverted,
+  TextMergeClean,
+  TextMergeConflicted
 } from '@dia/plugin'
 import { Effect, FileSystem, Option, Path, Stream } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
@@ -238,6 +240,61 @@ export const makeGit = Effect.gen(function* () {
       })
     )
 
+  const MERGE_NAMES = ['ours', 'base', 'theirs'] as const
+  const MERGE_FILE_ARGS = [
+    'merge-file',
+    '-p',
+    ...MERGE_NAMES.flatMap((name) => ['-L', name]),
+    ...MERGE_NAMES
+  ]
+
+  const mergeText = (texts: {
+    readonly ours: string
+    readonly base: string
+    readonly theirs: string
+  }) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const directory = yield* Effect.gen(function* () {
+          const created = yield* fs.makeTempDirectoryScoped({ prefix: 'dia-merge-' })
+          yield* Effect.forEach(
+            MERGE_NAMES,
+            (name) => fs.writeFileString(path.join(created, name), texts[name]),
+            { discard: true }
+          )
+          return created
+        }).pipe(Effect.mapError((error) => fileFailure('', MERGE_FILE_ARGS, error)))
+        const output = yield* run(directory, MERGE_FILE_ARGS)
+        if (output.exitCode === 0) return TextMergeClean.make({ text: output.stdout })
+        if (output.exitCode >= 1 && output.exitCode <= 127) {
+          return TextMergeConflicted.make({ text: output.stdout, conflicts: output.exitCode })
+        }
+        return yield* failure(directory, MERGE_FILE_ARGS, output)
+      })
+    ).pipe(Effect.tap((merge) => Effect.logDebug('Merged three texts', { outcome: merge._tag })))
+
+  const fileAt = Effect.fnUntraced(function* (cwd: string, rev: string, file: string) {
+    const commit = yield* resolveCommit(cwd, rev)
+    if (Option.isNone(commit)) {
+      return yield* new GitError({
+        cwd,
+        args: ['rev-parse', '--verify', rev],
+        exitCode: 1,
+        stderr: `${rev} names no commit`
+      })
+    }
+    const blob = yield* runOptional(
+      cwd,
+      ['rev-parse', '--verify', '--quiet', `${commit.value}:${file}`],
+      1
+    )
+    if (Option.isNone(blob)) {
+      yield* Effect.logDebug('A commit holds no such file', { cwd, rev, file })
+      return Option.none<string>()
+    }
+    return Option.some(yield* runOk(cwd, ['cat-file', 'blob', blob.value]))
+  })
+
   const identity = (author: GitAuthor) => [
     '-c',
     `user.name=${author.name}`,
@@ -382,7 +439,9 @@ export const makeGit = Effect.gen(function* () {
       const commit = yield* head(cwd)
       yield* Effect.logInfo('Merged a branch', { cwd, branch, commit })
       return Merged.make({ commit })
-    })
+    }),
+    mergeText,
+    fileAt
   }
   return git
 })

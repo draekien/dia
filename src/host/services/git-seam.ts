@@ -64,6 +64,21 @@ export const MergeResult = Schema.Union([Merged, MergeConflict])
 /** The outcome of {@link Git.merge}; see {@link MergeResult}. */
 export type MergeResult = typeof MergeResult.Type
 
+/** {@link Git.mergeText} merged without conflicts; `text` is the merged file. */
+export const TextMergeClean = Schema.TaggedStruct('TextMergeClean', { text: Schema.String })
+/**
+ * {@link Git.mergeText} found `conflicts` conflicting hunks (git counts at most 127); `text` is the
+ * merged file with git's conflict markers.
+ */
+export const TextMergeConflicted = Schema.TaggedStruct('TextMergeConflicted', {
+  text: Schema.String,
+  conflicts: Schema.Int
+})
+/** The outcome of {@link Git.mergeText}. */
+export const TextMerge = Schema.Union([TextMergeClean, TextMergeConflicted])
+/** The outcome of {@link Git.mergeText}; see {@link TextMerge}. */
+export type TextMerge = typeof TextMerge.Type
+
 /** The author of a commit {@link Git.commitAll} or {@link Git.commitPaths} makes. */
 export interface GitAuthor {
   readonly name: string
@@ -231,6 +246,21 @@ export interface Git {
     branch: string,
     options: { readonly message: string; readonly author: GitAuthor }
   ) => Effect.Effect<MergeResult, GitError>
+  /**
+   * Merges the changes from `base` to `theirs` into `ours`, as `git merge-file -p` does, and
+   * returns the merged text. Reads and writes no repository.
+   */
+  readonly mergeText: (texts: {
+    readonly ours: string
+    readonly base: string
+    readonly theirs: string
+  }) => Effect.Effect<TextMerge, GitError>
+  /** The content of `path` at commit `rev` in `cwd`, or `None` when that commit has no such file. */
+  readonly fileAt: (
+    cwd: string,
+    rev: string,
+    path: string
+  ) => Effect.Effect<Option.Option<string>, GitError>
 }
 
 const GIT_MEMBERS = [
@@ -262,7 +292,9 @@ const GIT_MEMBERS = [
   'refs',
   'changedFiles',
   'revert',
-  'merge'
+  'merge',
+  'mergeText',
+  'fileAt'
 ] as const satisfies ReadonlyArray<keyof Git>
 
 const isGit = (value: unknown): value is Git =>
