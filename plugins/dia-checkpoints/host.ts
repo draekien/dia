@@ -1,6 +1,13 @@
-import type { CommittedEvent, GitError, HostPluginContext, PluginSetup, Runs } from '@dia/plugin'
+import type {
+  CommittedEvent,
+  GitError,
+  HostPluginContext,
+  PluginSetup,
+  RunChange,
+  Runs
+} from '@dia/plugin'
 import { GitKey, RunEventsKey, RunsKey } from '@dia/plugin'
-import { Effect, Option, PubSub, Stream, SubscriptionRef } from 'effect'
+import { Array as Arr, Duration, Effect, Option, PubSub, Stream, SubscriptionRef } from 'effect'
 import { type Boundary, boundaryOf } from './boundaries'
 import {
   ChangesUnavailable,
@@ -52,6 +59,47 @@ const recordEach =
       onNone: () => Effect.void,
       onSome: (boundary) => record(services, recorded, committed.runId, boundary)
     })
+
+const SWEEP_TIMEOUT = Duration.seconds(30)
+
+const sweep = (services: Services) =>
+  Effect.gen(function* () {
+    const runs = yield* services.runs.list
+    const keep = new Set(runs.map((run) => run.runId))
+    const directories = Arr.dedupe(runs.map((run) => run.sourceDirectory))
+    yield* Effect.forEach(
+      directories,
+      (directory) =>
+        services.checkpoints.forgetAllExcept(directory, keep).pipe(
+          Effect.timeout(SWEEP_TIMEOUT),
+          Effect.catchTag('GitError', (error) =>
+            Effect.logDebug('Could not sweep the records of deleted runs', {
+              directory,
+              error: error.message
+            })
+          ),
+          Effect.catchTag('TimeoutError', () =>
+            Effect.logDebug('Sweeping the records of deleted runs timed out', { directory })
+          )
+        ),
+      { discard: true }
+    )
+  })
+
+type RunDeleted = Extract<RunChange, { readonly _tag: 'RunDeleted' }>
+
+const isRunDeleted = (change: RunChange): change is RunDeleted => change._tag === 'RunDeleted'
+
+const forget = (services: Services, { runId, sourceDirectory }: RunDeleted) =>
+  services.checkpoints.forget(runId, sourceDirectory).pipe(
+    Effect.catchTag('GitError', (error) =>
+      Effect.logDebug('Could not delete the records of a deleted run', {
+        runId,
+        directory: sourceDirectory,
+        error: error.message
+      })
+    )
+  )
 
 const NO_TURNS = RunTurns.make({ turns: [] })
 
@@ -161,7 +209,20 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
           SubscriptionRef.set(services, Option.none())
         )
         const events = yield* runEvents.subscribe
-        yield* events.pipe(Stream.runForEach(recordEach(current, recorded)), Effect.forkScoped)
+        const deletions = runs.changes.pipe(
+          Stream.filter(isRunDeleted),
+          Stream.map((deleted) => forget(current, deleted))
+        )
+        yield* Stream.merge(
+          Stream.concat(
+            Stream.make(sweep(current)),
+            events.pipe(Stream.map(recordEach(current, recorded)))
+          ),
+          deletions
+        ).pipe(
+          Stream.runForEach((work) => work),
+          Effect.forkScoped
+        )
         yield* Effect.logInfo('Recording turn snapshots', { plugin: ctx.name })
       })
     )

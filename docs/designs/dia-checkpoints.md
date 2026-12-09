@@ -296,7 +296,7 @@ Issue: draekien/dia#344 (replaces #138). Before this change D6 kept every run's 
 1. `Runs.retire(runId, 'deleted')` publishes `RunDeleted { runId, sourceDirectory }` on `Runs.changes` after the row is removed; `retire(runId, 'archived')` and `retire(unknownId, 'deleted')` publish no `RunDeleted`. (Test: `plugins/dia-runs/run-registry.test.ts`.)
 2. `Git.deleteRefs(cwd, refs)` deletes exactly the named refs and leaves every other ref. (Test: `plugins/dia-git/git.test.ts` over a real repo.)
 3. A `RunDeleted` for run A deletes every ref under `refs/dia/checkpoints/A/` that exists when it is handled, turn snapshots and `working-tree` alike; run B's refs in the same repository stay. (Test: `plugins/dia-checkpoints/host.test.ts` over a real repo.)
-4. The refs of a deleted run that worked in a worktree are deleted through `sourceDirectory` after the worktree directory is gone. (Test: `host.test.ts`, a run whose `cwd` is a removed directory and whose `sourceDirectory` is the repo.)
+4. Records are found through `sourceDirectory`, not `cwd`, so a worktree run's repository is reached after its worktree directory is gone. (Test: `host.test.ts`, the sweep with one row whose `cwd` does not exist and whose `sourceDirectory` is the repo deletes the other run ids' records; `RunDeleted` carries only `sourceDirectory`.)
 5. A `RunDeleted` whose `sourceDirectory` does not exist, or is not in a git repository, is logged at debug level, and the next event is still recorded. (Test: `host.test.ts`.)
 6. At load, in each repository named by a row's `sourceDirectory`, the refs of every run id under `refs/dia/checkpoints/` that has no row are deleted, and the refs of every run with a row (archived included) stay; a repository that no row's `sourceDirectory` names keeps its refs. (Test: `host.test.ts`.)
 7. In the app, deleting a thread that ran one turn in the fixture repo leaves `git -C <fixture> for-each-ref refs/dia/checkpoints/<runId>/` printing nothing. (verify-in-app.)
@@ -339,7 +339,7 @@ interface Git {
 }
 ```
 
-- `plugins/dia-git/git.ts`: one `git update-ref --stdin` whose input is one `delete <ref>` line per ref. git applies a `--stdin` batch with no `start` command as one transaction (git-update-ref docs; unverified by a run until `git.test.ts` covers a failing batch). A missing ref exits 0 (run on git 2.47.1). `GIT_MEMBERS` gains `'deleteRefs'`; `docs/designs/dia-git.md` records it.
+- `plugins/dia-git/git.ts`: one `git update-ref --stdin` whose input is one `delete <ref>` line per ref. git applies a `--stdin` batch with no `start` command as one transaction (git-update-ref docs; `git.test.ts` runs a batch with one locked ref and no ref is deleted, git 2.47.1). A missing ref exits 0 (run on git 2.47.1). `GIT_MEMBERS` gains `'deleteRefs'`; `docs/designs/dia-git.md` records it.
 - `PLUGIN_API_VERSION` and every `plugin.json` `api` field go from `0.0.56` to `0.0.57`.
 
 #### Checkpoints (`plugins/dia-checkpoints/checkpoints.ts`)

@@ -414,3 +414,41 @@ describe('makeCheckpoints', { timeout: 30_000 }, () => {
       )
   )
 })
+
+describe('makeCheckpoints forgetting', { timeout: 30_000 }, () => {
+  const KEPT = 'bbbbbbbb-0000-4000-8000-000000000002'
+
+  it.live('forgets only the runs not kept and leaves a ref that names no run folder', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory, checkpoints } = yield* committedRepo
+        yield* checkpoints.beginTurn(RUN, directory, 'Forgotten')
+        yield* checkpoints.beginTurn(KEPT, directory, 'Kept')
+        yield* git.snapshot(directory, ['refs/dia/checkpoints/stray'], 'Stray')
+
+        yield* checkpoints.forgetAllExcept(directory, new Set([KEPT]))
+
+        const names = (yield* git.refs(directory, 'refs/dia/checkpoints/')).map((ref) => ref.name)
+        assert.deepStrictEqual(names, [
+          `refs/dia/checkpoints/${KEPT}/1/start`,
+          'refs/dia/checkpoints/stray'
+        ])
+      })
+    )
+  )
+
+  it.live('forgets one run and keeps the others', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory, checkpoints } = yield* committedRepo
+        yield* checkpoints.beginTurn(RUN, directory, 'Forgotten')
+        yield* checkpoints.beginTurn(KEPT, directory, 'Kept')
+
+        yield* checkpoints.forget(RUN, directory)
+
+        const names = (yield* git.refs(directory, 'refs/dia/checkpoints/')).map((ref) => ref.name)
+        assert.deepStrictEqual(names, [`refs/dia/checkpoints/${KEPT}/1/start`])
+      })
+    )
+  )
+})
