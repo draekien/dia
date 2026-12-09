@@ -6,11 +6,13 @@ import {
   FollowAdapterStatus,
   FollowAdapters,
   FollowModels,
+  FollowPlanUsage,
   GetAdapterStatus,
   GetAttachmentTypes,
   GetDisabledPermissionModes,
   GetModels,
   RefreshModels,
+  RefreshPlanUsage,
   SetInstallPath
 } from './calls'
 import { AgentAdaptersKey } from './registry'
@@ -34,6 +36,8 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
       registry.disabledPermissionModes(adapter, cwd)
     )
     yield* ctx.serve(GetAttachmentTypes, ({ adapter }) => registry.attachmentTypes(adapter))
+    yield* ctx.serve(FollowPlanUsage, ({ adapter }) => registry.planUsage.changes(adapter))
+    yield* ctx.serve(RefreshPlanUsage, ({ adapter }) => registry.planUsage.refresh(adapter))
     yield* Effect.logInfo('Agent adapter registry provided', { plugin: ctx.name })
   })
 

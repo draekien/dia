@@ -105,6 +105,24 @@ describe('agentBackendProblems', () => {
     ])
   })
 
+  it('reports no problem for a backend with a plan usage source', () => {
+    const reporting = {
+      ...validBackend,
+      planUsage: { changes: () => Stream.empty, refresh: () => Effect.void }
+    }
+
+    assert.deepStrictEqual(agentBackendProblems(Option.some(reporting)), [])
+  })
+
+  it('reports each plan usage member that is not a function', () => {
+    const broken = { ...validBackend, planUsage: { changes: Stream.empty } }
+
+    assert.deepStrictEqual(agentBackendProblems(Option.some(broken)), [
+      '"agentBackend.planUsage.changes" is not a function',
+      '"agentBackend.planUsage.refresh" is not a function'
+    ])
+  })
+
   const problemCases: ReadonlyArray<
     readonly [string, Option.Option<unknown>, ReadonlyArray<string>]
   > = [
