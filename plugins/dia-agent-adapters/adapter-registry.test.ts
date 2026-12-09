@@ -1,8 +1,9 @@
 import { ModelsUnavailable } from '@dia/plugin'
 import { assert, describe, it } from '@effect/vitest'
-import { Effect, Exit, Option, Scope, Stream } from 'effect'
+import { DateTime, Effect, Exit, Option, Ref, Scope, Stream } from 'effect'
 import { makeAgentAdapterRegistry } from './adapter-registry'
 import { type AgentBackend, unavailableBackend } from './backend'
+import { NoPlanLimits, PlanLimits, type PlanUsage } from './plan-usage'
 import { isAgentAdapters, type TextGeneration } from './registry'
 
 const backendReporting = (message: string): AgentBackend => ({
@@ -226,6 +227,106 @@ describe('agent adapter registry', () => {
         isAgentAdapters(null)
       ],
       [true, false, false]
+    )
+  })
+
+  describe('plan usage', () => {
+    const limitsAt = (usedPercent: number): PlanUsage =>
+      PlanLimits.make({
+        session: { usedPercent, resetsAt: null },
+        weekly: null,
+        models: [],
+        readAt: DateTime.makeUnsafe(0),
+        refreshing: false
+      })
+
+    const backendWithPlanUsage = (usage: PlanUsage, refreshes?: Ref.Ref<number>): AgentBackend => ({
+      ...unavailableBackend('unused'),
+      planUsage: {
+        changes: () => Stream.make(usage),
+        refresh: () => (refreshes === undefined ? Effect.void : Ref.update(refreshes, (n) => n + 1))
+      }
+    })
+
+    it.effect('follows the plan usage of a registered adapter', () =>
+      Effect.gen(function* () {
+        const registry = yield* makeAgentAdapterRegistry()
+        yield* registry.service.register(
+          { name: 'dia-claude-code' },
+          { label: 'Claude Code', backend: backendWithPlanUsage(limitsAt(41)) }
+        )
+
+        const usage = yield* current(registry.planUsage.changes('dia-claude-code'))
+
+        assert.deepStrictEqual(usage, limitsAt(41))
+      }).pipe(Effect.scoped)
+    )
+
+    it.effect('reports no plan limits for an unregistered adapter', () =>
+      Effect.gen(function* () {
+        const registry = yield* makeAgentAdapterRegistry()
+
+        const usage = yield* current(registry.planUsage.changes('missing'))
+
+        assert.deepStrictEqual(usage, NoPlanLimits.make({}))
+      })
+    )
+
+    it.effect('reports no plan limits for an adapter without a plan usage source', () =>
+      Effect.gen(function* () {
+        const registry = yield* makeAgentAdapterRegistry()
+        yield* registry.service.register(
+          { name: 'plain' },
+          { label: 'Plain', backend: backendReporting('x') }
+        )
+
+        const usage = yield* current(registry.planUsage.changes('plain'))
+
+        assert.deepStrictEqual(usage, NoPlanLimits.make({}))
+      }).pipe(Effect.scoped)
+    )
+
+    it.effect('follows the replacing backend after a re-registration', () =>
+      Effect.gen(function* () {
+        const registry = yield* makeAgentAdapterRegistry()
+        yield* registry.service.register(
+          { name: 'dia-claude-code' },
+          { label: 'Claude Code', backend: backendWithPlanUsage(limitsAt(10)) }
+        )
+        yield* registry.service.register(
+          { name: 'dia-claude-code' },
+          { label: 'Claude Code', backend: backendWithPlanUsage(limitsAt(90)) }
+        )
+
+        const usage = yield* current(registry.planUsage.changes('dia-claude-code'))
+
+        assert.deepStrictEqual(usage, limitsAt(90))
+      }).pipe(Effect.scoped)
+    )
+
+    it.effect("refreshes the registered adapter's plan usage", () =>
+      Effect.gen(function* () {
+        const refreshes = yield* Ref.make(0)
+        const registry = yield* makeAgentAdapterRegistry()
+        yield* registry.service.register(
+          { name: 'dia-claude-code' },
+          { label: 'Claude Code', backend: backendWithPlanUsage(limitsAt(41), refreshes) }
+        )
+
+        yield* registry.planUsage.refresh('dia-claude-code')
+
+        assert.strictEqual(yield* Ref.get(refreshes), 1)
+      }).pipe(Effect.scoped)
+    )
+
+    it.effect('completes a refresh of an adapter without a plan usage source', () =>
+      Effect.gen(function* () {
+        const registry = yield* makeAgentAdapterRegistry()
+
+        const exit = yield* Effect.exit(registry.planUsage.refresh('missing'))
+
+        assert.isTrue(Exit.isSuccess(exit))
+      })
     )
   })
 })

@@ -6,6 +6,7 @@ import {
 } from '@dia/plugin'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
+import { PlanUsage } from './plan-usage'
 
 /**
  * The adapter that answers a call below: the id of a registered adapter, which is the adapter
@@ -80,3 +81,16 @@ export const GetAttachmentTypes = Rpc.make('GetAttachmentTypes', {
   payload: { adapter },
   success: Schema.Array(AttachmentType)
 })
+
+/**
+ * The plan usage of adapter `adapter` now and after each change: `NoPlanLimits` while it is not
+ * registered or reports none. Subscribing can start a read of the account's limits.
+ */
+export const FollowPlanUsage = Rpc.make('FollowPlanUsage', {
+  payload: { adapter },
+  success: PlanUsage,
+  stream: true
+})
+
+/** Re-reads the plan usage of adapter `adapter`; completes when the read ends. Does nothing for an adapter without one. */
+export const RefreshPlanUsage = Rpc.make('RefreshPlanUsage', { payload: { adapter } })

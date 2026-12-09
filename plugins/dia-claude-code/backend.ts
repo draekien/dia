@@ -5,6 +5,7 @@ import type { ClaudeInstall } from './claude-install'
 import { discoverSessions } from './discovery'
 import type { ClaudeHealth } from './health'
 import { readDisabledPermissionModes } from './permission-settings'
+import type { ClaudePlanUsage } from './plan-usage'
 import { openClaudeCodeSession } from './session'
 import { listSlashCommands } from './slash-commands'
 import { readHistory, readTranscriptAfter, transcriptInfo } from './transcript'
@@ -13,15 +14,22 @@ import { readHistory, readTranscriptAfter, transcriptInfo } from './transcript'
  * The {@link AgentBackend} that drives the user's Claude Code install through the Agent SDK.
  * Each session it opens lives in the scope it is opened in and runs the path `install` resolves
  * at that moment. `catalog` is the model list from `makeModelCatalog`; `health` is the install's
- * health from `makeClaudeHealth`, built over the same `install`.
+ * health from `makeClaudeHealth`, built over the same `install`; `planUsage` is the account's plan
+ * usage from `makeClaudePlanUsage`, which every session feeds its SDK messages.
  */
 export const makeClaudeCodeBackend = (deps: {
   readonly catalog: Pick<AgentBackend, 'models' | 'refreshModels'>
   readonly install: ClaudeInstall
   readonly health: ClaudeHealth
+  readonly planUsage: ClaudePlanUsage
 }): AgentBackend => ({
   openSession: (options) =>
-    openClaudeCodeSession(options, deps.install, deps.health.reportStartupFailure),
+    openClaudeCodeSession(
+      options,
+      deps.install,
+      deps.health.reportStartupFailure,
+      deps.planUsage.observe
+    ),
   readHistory,
   transcriptInfo,
   readTranscriptAfter,
@@ -34,5 +42,6 @@ export const makeClaudeCodeBackend = (deps: {
   disabledPermissionModes: readDisabledPermissionModes,
   slashCommands: listSlashCommands(deps.install),
   attachmentTypes: () => Effect.succeed(CLAUDE_CODE_ATTACHMENT_TYPES),
-  discoverSessions
+  discoverSessions,
+  planUsage: deps.planUsage
 })

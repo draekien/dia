@@ -23,6 +23,7 @@ import {
   type ThinkingLevel
 } from '@dia/plugin'
 import { DateTime, Effect, Option, Predicate, Schema, type Scope, Stream } from 'effect'
+import type { PlanUsageSource } from './plan-usage'
 
 type Attachment = ContentAttachment | PathAttachment
 
@@ -169,7 +170,8 @@ export interface AgentSessionOptions extends SessionAdditions {
  * `attachmentTypes` lists the file types a session accepts as content blocks; any other attached
  * file is sent as its path. `discoverSessions` is optional: an adapter without it imports nothing
  * when a project is added. `transcriptInfo` and `readTranscriptAfter` read a session's transcript
- * without starting a session; see their own documentation.
+ * without starting a session; see their own documentation. `planUsage` is optional: an adapter
+ * without it reports no plan limits.
  */
 export interface AgentBackend {
   readonly openSession: (
@@ -216,6 +218,8 @@ export interface AgentBackend {
   readonly discoverSessions?: (
     directory: string
   ) => Effect.Effect<ReadonlyArray<Omit<DiscoveredSession, 'backend'>>>
+  /** The signed-in account's plan usage; absent when the adapter cannot report one. */
+  readonly planUsage?: PlanUsageSource
 }
 
 const ignored =
@@ -304,6 +308,18 @@ const backendMethods = [
   'attachmentTypes'
 ] as const
 
+const planUsageMembers = ['changes', 'refresh'] as const
+
+const planUsageProblems = (backend: unknown): ReadonlyArray<string> => {
+  if (!Predicate.hasProperty(backend, 'planUsage') || backend.planUsage === undefined) return []
+  const source = backend.planUsage
+  return planUsageMembers
+    .filter(
+      (member) => !(Predicate.hasProperty(source, member) && Predicate.isFunction(source[member]))
+    )
+    .map((member) => `"${BACKEND_KEY_NAME}.planUsage.${member}" is not a function`)
+}
+
 /**
  * Lists what keeps `provided`, a value given as an adapter's backend, from being an
  * {@link AgentBackend}, one sentence per problem. Returns an empty list when it is one.
@@ -315,11 +331,14 @@ export const agentBackendProblems = (provided: Option.Option<unknown>): Readonly
     Predicate.hasProperty(value, 'discoverSessions') && value.discoverSessions !== undefined
       ? [...backendMethods, 'discoverSessions']
       : backendMethods
-  return methods
-    .filter(
-      (method) => !(Predicate.hasProperty(value, method) && Predicate.isFunction(value[method]))
-    )
-    .map((method) => `"${BACKEND_KEY_NAME}.${method}" is not a function`)
+  return [
+    ...methods
+      .filter(
+        (method) => !(Predicate.hasProperty(value, method) && Predicate.isFunction(value[method]))
+      )
+      .map((method) => `"${BACKEND_KEY_NAME}.${method}" is not a function`),
+    ...planUsageProblems(value)
+  ]
 }
 
 /** Whether `value` is an {@link AgentBackend}: {@link agentBackendProblems} finds no problem with it. */

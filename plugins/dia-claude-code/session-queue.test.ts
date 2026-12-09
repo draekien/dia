@@ -150,6 +150,7 @@ const openWith = Effect.fnUntraced(function* (
   sdk.queries.length = 0
   const emitted: Array<OutboundMessage> = []
   const startupFailures: Array<string> = []
+  const observed: Array<SDKMessage> = []
   const session = yield* openClaudeCodeSession(
     {
       config,
@@ -159,13 +160,14 @@ const openWith = Effect.fnUntraced(function* (
       ...additions
     },
     installAt(Option.some(INSTALL_PATH)),
-    (reason) => Effect.sync(() => startupFailures.push(reason))
+    (reason) => Effect.sync(() => startupFailures.push(reason)),
+    (message) => Effect.sync(() => observed.push(message))
   )
   const query = sdk.queries[0]
   assert.isDefined(query)
   const endTurn = (result: SDKMessage = success) =>
     Effect.sync(() => query.emit(result)).pipe(Effect.andThen(settle))
-  return { session, emitted, query, endTurn, startupFailures }
+  return { session, emitted, query, endTurn, startupFailures, observed }
 })
 
 const open = openWith(Option.none())
@@ -455,6 +457,18 @@ describe('install', () => {
     })
   )
 
+  it.effect('passes each SDK message of the session to the observer', () =>
+    Effect.gen(function* () {
+      const { session, endTurn, observed } = yield* open
+      yield* session.sendText('first', 'queue')
+      yield* settle
+
+      yield* endTurn()
+
+      assert.deepStrictEqual(observed, [success])
+    })
+  )
+
   it.effect('reports a known startup failure from the result', () =>
     Effect.gen(function* () {
       const { session, endTurn, startupFailures } = yield* open
@@ -486,6 +500,7 @@ describe('install', () => {
           tools: Option.none()
         },
         installAt(Option.none()),
+        () => Effect.void,
         () => Effect.void
       )
 
@@ -510,6 +525,7 @@ describe('install', () => {
           tools: Option.none()
         },
         installAt(Option.none()),
+        () => Effect.void,
         () => Effect.void
       )
 
@@ -533,6 +549,7 @@ describe('install', () => {
           tools: Option.none()
         },
         installAt(Option.none(), Option.some('D:\\claude.cmd')),
+        () => Effect.void,
         () => Effect.void
       )
 

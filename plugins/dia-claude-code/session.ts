@@ -403,12 +403,14 @@ const REWIND_FILES_TIMEOUT = Duration.seconds(30)
 type RewindOutcome = 'pending' | 'filesRewound' | 'emitted'
 
 /**
- * What a session needs to start its queries: the install `path` to run, and where to report a
- * query that refused to start with a known `startup_failure_reason`.
+ * What a session needs to start its queries: the install `path` to run, where to report a
+ * query that refused to start with a known `startup_failure_reason`, and `observe`, which
+ * receives every SDK message the session's queries produce, in order.
  */
 export interface SessionLaunch {
   readonly path: string
   readonly reportStartupFailure: (reason: SDKStartupFailureReason) => Effect.Effect<void>
+  readonly observe: (message: SDKMessage) => Effect.Effect<void>
 }
 
 const reportStartupFailure = (message: SDKMessage, launch: SessionLaunch): Effect.Effect<void> =>
@@ -651,13 +653,16 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
     })
 
     yield* Stream.runForEach(events, (event) =>
-      reportStartupFailure(event, launch).pipe(
-        Effect.andThen(
-          Option.isSome(resume) && branchAt === undefined && isSessionNotFound(event)
-            ? markNotFound(resume.value)
-            : forwardStep(event)
+      launch
+        .observe(event)
+        .pipe(
+          Effect.andThen(reportStartupFailure(event, launch)),
+          Effect.andThen(
+            Option.isSome(resume) && branchAt === undefined && isSessionNotFound(event)
+              ? markNotFound(resume.value)
+              : forwardStep(event)
+          )
         )
-      )
     ).pipe(Effect.ensuring(settleOpenToolCalls))
   },
   (effect, config) =>
@@ -722,7 +727,8 @@ const unstartedSession = (
 export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(function* (
   options: AgentSessionOptions,
   install: ClaudeInstall,
-  reportStartupFailure: SessionLaunch['reportStartupFailure']
+  reportStartupFailure: SessionLaunch['reportStartupFailure'],
+  observe: SessionLaunch['observe']
 ): Effect.fn.Return<AgentSession, never, Scope.Scope> {
   const path = yield* install.resolve
   if (Option.isNone(path)) {
@@ -736,7 +742,7 @@ export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(functio
     })
     return unstartedSession(reason, options.emit)
   }
-  const launch: SessionLaunch = { path: path.value, reportStartupFailure }
+  const launch: SessionLaunch = { path: path.value, reportStartupFailure, observe }
   yield* Effect.logInfo('Resolved session additions', {
     paneId: options.config.paneId,
     appendLength: options.systemPromptAppend.length,

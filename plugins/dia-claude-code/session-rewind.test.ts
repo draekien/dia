@@ -19,7 +19,12 @@ const installed: ClaudeInstall = {
 }
 
 const openSession = (options: AgentSessionOptions) =>
-  openClaudeCodeSession(options, installed, () => Effect.void)
+  openClaudeCodeSession(
+    options,
+    installed,
+    () => Effect.void,
+    () => Effect.void
+  )
 
 interface FakeQuery {
   readonly options: Options

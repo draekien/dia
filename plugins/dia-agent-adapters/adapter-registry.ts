@@ -12,6 +12,7 @@ import {
   isAgentBackend,
   unavailableBackend
 } from './backend'
+import { NoPlanLimits, type PlanUsage } from './plan-usage'
 import {
   type AgentAdapter,
   type AgentAdapters,
@@ -203,6 +204,26 @@ export const makeAgentAdapterRegistry = Effect.fn('AgentAdapterRegistry.make')(f
       )
     )
 
+  const sourceOf = (current: ReadonlyMap<string, Registration>, id: string) =>
+    current.get(id)?.adapter.backend.planUsage
+
+  const planUsageOf = (id: string): Stream.Stream<PlanUsage> =>
+    SubscriptionRef.changes(registrations).pipe(
+      Stream.map((current) => sourceOf(current, id)),
+      Stream.changes,
+      Stream.switchMap((source) =>
+        source === undefined ? Stream.make(NoPlanLimits.make({})) : source.changes()
+      )
+    )
+
+  const refreshPlanUsage = (id: string): Effect.Effect<void> =>
+    Effect.flatMap(SubscriptionRef.get(registrations), (current) => {
+      const source = sourceOf(current, id)
+      return source === undefined
+        ? Effect.logDebug('No plan usage to refresh', { adapter: id })
+        : source.refresh()
+    })
+
   const first = <A>(snapshots: Stream.Stream<A>) =>
     snapshots.pipe(Stream.take(1), Stream.runHead, Effect.map(Option.getOrThrow))
 
@@ -245,6 +266,10 @@ export const makeAgentAdapterRegistry = Effect.fn('AgentAdapterRegistry.make')(f
     ): Effect.Effect<ReadonlyArray<PermissionMode>> =>
       Effect.flatMap(backendOf(id), (backend) => backend.disabledPermissionModes(cwd)),
     attachmentTypes: (id: string) =>
-      Effect.flatMap(backendOf(id), (backend) => backend.attachmentTypes())
+      Effect.flatMap(backendOf(id), (backend) => backend.attachmentTypes()),
+    planUsage: {
+      changes: planUsageOf,
+      refresh: refreshPlanUsage
+    }
   }
 })
