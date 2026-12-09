@@ -5,7 +5,7 @@ A session rail card that shows how much of the account's plan limits the thread'
 ## Success criteria
 
 1. For a Claude Code thread signed in with a subscription, the card shows a Session row and a Weekly row, each with a percentage and a reset time equal to the `five_hour` and `seven_day` windows of `usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET` (app run).
-2. Each `model_scoped` row gets its own row labelled `Weekly · <display_name>` (test).
+2. Each `model_scoped` row gets its own row labelled `Weekly, <display_name>` (test).
 3. With `rate_limits_available: false`, a failed read and no earlier reading, or an adapter without `planUsage`, the card body renders nothing, so the rail hides the card (tests). `FollowPlanUsage` for an unregistered adapter emits `NoPlanLimits` (test).
 4. A `rate_limit_event` whose `unifiedWindows.seven_day.utilization` is `0.8` changes the Weekly row to 80 % without another usage call (test).
 5. A turn end (any `result` message) starts one read; a second one within 60 s of the last read start starts none (test with `TestClock`).
@@ -16,7 +16,7 @@ A session rail card that shows how much of the account's plan limits the thread'
 
 1. The user is in a thread and wants to know how much plan usage remains before starting a large task.
 2. They open Session details (`Ctrl+Shift+B` or the header button).
-3. The **Plan limits** card shows `Session 41% · resets 3:30 pm` and `Weekly 72% · resets Thu 3:00 am`. The user decides whether to start now without running `/usage` elsewhere.
+3. The **Plan limits** card shows `Session 41%`, `Resets 3:30 pm` and `Weekly, all models 72%`, `Resets Thu 3:00 am`. The user decides whether to start now without running `/usage` elsewhere.
 4. If the reading looks old (the card shows `Read 2:14 pm`), they press the card's refresh button.
 
 ## Interface
@@ -104,13 +104,16 @@ The registry does not cache plan usage. `FollowPlanUsage` resolves the backend p
   - For `PlanLimits`, one row per present window, in the order Session, Weekly, then `models` as given:
 
     ```
-    Session            41%   resets 3:30 pm
+    Session                        41%
     [meter ▓▓▓▓░░░░░░]
-    Weekly             72%   resets Thu 3:00 am
+    Resets 3:30 pm
+    Weekly, all models             72%
     [meter ▓▓▓▓▓▓▓░░░]
-    Weekly · Fable      0%   resets Thu 3:00 am
+    Resets Thu 3:00 am
+    Weekly, Fable                   0%
     [meter ░░░░░░░░░░]
-    Read 2:14 pm                         [↻]
+    Resets Thu 3:00 am
+    Read 2:14 pm                   [↻]
     ```
 
     Reset and read times use `formatResetTime(DateTime.toEpochMillis(time), Date.now())` from `@dia/renderer-plugin` (React render code, not Effect code) (time on the same local day, weekday and time otherwise). A window with `resetsAt: null` shows no reset text. Each meter uses the `role="meter"` markup of `plugins/dia-chat/context-card.tsx` and the colour `fractionColor(usedPercent / 100)`. The footer's icon button, labelled `Refresh plan limits`, calls `refresh(adapter)` (the `RefreshPlanUsage` call); while `refreshing` it is disabled and its icon spins (off under reduced motion). Disabling is for display only: a second request joins the running read in `requestRead`, which is where the one-read guarantee is tested.
@@ -258,6 +261,9 @@ Neither is in the official docs (https://code.claude.com/docs/en/agent-sdk/types
 ### Implementation
 
 - *Testability* — `makeClaudePlanUsage` takes the read as a parameter instead of `(install, cwd)`, following `makeModelCatalog(ctx, probeModels(install))`, so tests drive it with a fake read and never start `claude`. The missing-method check moved into `usageOf(query)`.
+
+- *DESIGN.md No Middle Dot Rule* — the labels `Weekly · Fable` used a middle dot; rows are labelled `Session`, `Weekly, all models` and `Weekly, <model>`, with the reset time on its own line.
+- *Renderer rule* — the card takes `nowMs` from `Date.now()` at render with a `globalDate` diagnostic directive, as `plugins/dia-threads/thread-row.tsx` does; `PlanLimitsView` takes `usage`, `nowMs` and `onRefresh` so tests render it without the workspace.
 
 ### Round 1 (rejected)
 
