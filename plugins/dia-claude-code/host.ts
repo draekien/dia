@@ -8,6 +8,7 @@ import { makeClaudeCodeBackend } from './backend'
 import { isExistingFile, makeClaudeInstall } from './claude-install'
 import { makeClaudeHealth } from './health'
 import { makeModelCatalog, probeModels } from './model-catalog'
+import { makeClaudePlanUsage, readPlanUsage } from './plan-usage'
 import { logShadowedCanUseToolWarnings } from './sdk-warnings'
 import { claudeCodeSources } from './skills'
 import { makeClaudeCodeTextGeneration } from './text-generation'
@@ -26,7 +27,8 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     const install = yield* makeClaudeInstall(ctx, isExistingFile)
     const catalog = yield* makeModelCatalog(ctx, probeModels(install))
     const health = yield* makeClaudeHealth(install, ctx.dataDir, catalog.refreshModels)
-    const backend = makeClaudeCodeBackend({ catalog, install, health })
+    const planUsage = yield* makeClaudePlanUsage(readPlanUsage(install, ctx.dataDir))
+    const backend = makeClaudeCodeBackend({ catalog, install, health, planUsage })
     const textGeneration = makeClaudeCodeTextGeneration({
       install,
       dataDir: ctx.dataDir,
