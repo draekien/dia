@@ -137,6 +137,7 @@ const makeWorld = (runList: ReadonlyArray<RunInfo>) =>
       close: nothing,
       retire: nothing,
       list: Effect.succeed(runList),
+      runIds: Effect.succeed(Option.none()),
       openInTab: nothing,
       changes: Stream.empty,
       discoverSessions: () => Effect.succeed([]),

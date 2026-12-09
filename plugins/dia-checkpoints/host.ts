@@ -66,8 +66,12 @@ const SWEEP_TIMEOUT = Duration.seconds(30)
 
 const sweep = (services: Services) =>
   Effect.gen(function* () {
+    const ids = yield* services.runs.runIds
+    if (Option.isNone(ids)) {
+      return yield* Effect.logDebug('No sweep of deleted runs: the run rows could not be read')
+    }
+    const keep = new Set(ids.value)
     const runs = yield* services.runs.list
-    const keep = new Set(runs.map((run) => run.runId))
     const directories = Arr.dedupe(runs.map((run) => run.sourceDirectory))
     yield* Effect.forEach(
       directories,

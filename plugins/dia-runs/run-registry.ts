@@ -244,8 +244,8 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
 
   const deleteRow = Effect.fn('RunRegistry.deleteRow')(function* (runId: string) {
     const row = yield* rows.get(runId)
-    if (Option.isNone(row)) return
     yield* rows.remove(runId)
+    if (Option.isNone(row)) return
     yield* PubSub.publish(
       changes,
       RunDeleted.make({ runId, sourceDirectory: row.value.spec.sourceCwd })
@@ -688,6 +688,7 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
           Effect.andThen(as === 'archived' ? rows.setStatus(runId, 'archived') : deleteRow(runId)),
           Effect.andThen(Effect.logInfo('Retired a run', { runId, as }))
         ),
+    runIds: rows.ids,
     list: Effect.gen(function* () {
       const entries = yield* Ref.get(entriesRef)
       const registered = new Set((yield* deps.adapters).map((adapter) => adapter.id))

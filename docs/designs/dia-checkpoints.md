@@ -324,7 +324,15 @@ export const RunDeleted = Schema.TaggedStruct('RunDeleted', {
 export const RunChange = Schema.Union([RunSessionChanged, RunPermissionModeChanged, RunTabRequested, RunDeleted])
 ```
 
-- `run-registry.ts` `list` sets `sourceDirectory: row.spec.sourceCwd`; `retire(…, 'deleted')` reads the row before `rows.remove` and publishes `RunDeleted` after it. A run with no row publishes nothing.
+```ts
+interface Runs {
+  // …existing members
+  /** The id of every run with a row, including a row `list` leaves out because its stored spec cannot be read; none when the rows cannot be read at all. */
+  readonly runIds: Effect.Effect<Option.Option<ReadonlyArray<string>>>
+}
+```
+
+- `run-registry.ts` `list` sets `sourceDirectory: row.spec.sourceCwd`; `runIds` runs `SELECT run_id FROM runs` (`run-rows.ts` `ids`). `retire(…, 'deleted')` reads the row, removes it whether or not it could be read, and publishes `RunDeleted` only when it was read. A run with no row publishes nothing.
 - `pane-workspace.ts` `followRunChange` is an exhaustive `switch`; it gains a `RunDeleted` case that does nothing, because the tab owner already removed or never had the tab.
 - Test fakes of `Runs` define `changes: Stream.empty` and need no change.
 - `RunDeleted` and its type are exported from `src/host/plugin-api.ts` beside `RunTabRequested`.
@@ -362,7 +370,7 @@ Inside `ctx.whenProvided([RunsKey, RunEventsKey, GitKey])`, one fiber:
 
 1. subscribes to `RunEvents.subscribe`, which holds every event committed from then on;
 2. runs one sequential `Stream.runForEach` over `Stream.merge(Stream.concat(Stream.make(Sweep), committedEvents), deletions)`, where `deletions` is `Runs.changes` filtered to `RunDeleted`:
-   - `Sweep` reads `Runs.list` and, for each distinct `sourceDirectory`, calls `forgetAllExcept(directory, ids of all rows)` as `forgetAllExcept(...).pipe(Effect.timeout(Duration.seconds(30)), Effect.catchTags({ GitError, TimeoutError }))`, both logged at debug level, so neither ends the fiber;
+   - `Sweep` reads `Runs.runIds` as the ids to keep, and skips the sweep with a debug log when it is none; it reads `Runs.list` and, for each distinct `sourceDirectory` (four at a time), calls `forgetAllExcept(directory, ids)` as `forgetAllExcept(...).pipe(Effect.timeout(Duration.seconds(30)), Effect.catchTags({ GitError, TimeoutError }))`, both logged at debug level, so neither ends the fiber;
    - a committed event records a snapshot as before;
    - a `RunDeleted` calls `forget(runId, sourceDirectory)`.
 
@@ -380,11 +388,14 @@ D19. **The sweep deletes refs of every run id with no row, in each known reposit
 
 D20. **Turn snapshots, deletions and the sweep run in one fiber** — a `RunDeleted` cannot interleave with a turn snapshot of the same run (D8). A turn snapshot handled after the deletion finds no row through `Runs.list` and is skipped. The sweep runs before the first committed event is handled because it reads the run ids once: a run created after that read, whose first snapshot landed before `forgetAllExcept` listed the refs, would lose its refs as an id with no row. A slow `git` call in the sweep delays every run's recording until it ends, so each directory's sweep is interrupted after 30 s. Interrupting kills git with SIGTERM and waits for it to exit (`makeGit` sets no `forceKillAfter`), so the delay is bounded only while git honours SIGTERM. A working-tree read (D13) runs in the panel's call fiber, so a read that passed its row lookup before the deletion can write the `working-tree` ref after `forget`; the next load's sweep deletes it. The same read can rewrite a live run's `working-tree` ref that a sweep deleted, which is the ref's normal state.
 
+D22. **The sweep keeps every run id in the table, not every run `Runs.list` reports** — `run-rows.ts` `list` leaves out a row whose `spec_json` does not decode (after a downgrade or a schema change), so a `keep` built from `Runs.list` would delete the records of runs that still exist. `Runs.runIds` reads only `run_id`. When the rows cannot be read at all, the sweep does nothing. Found by the PR's code review.
+
 D21. **`Checkpoints` owns which refs belong to a run** — `forget` and `forgetAllExcept` keep the ref layout (D2, D13) inside `checkpoints.ts`; `host.ts` passes run ids and directories only.
 
 ### Tests
 
-- `plugins/dia-runs/run-registry.test.ts`: criterion 1; `list` reports `sourceDirectory` for a worktree run.
+- `plugins/dia-runs/run-registry.test.ts`: criterion 1; `list` reports `sourceDirectory` for a worktree run; `runIds` lists a row whose spec cannot be read, and deleting that run removes its row.
+- `plugins/dia-checkpoints/host.test.ts`: the sweep keeps the records of a run in `runIds` that `list` leaves out.
 - `plugins/dia-checkpoints/host.test.ts`, `plugins/dia-inbox/host.test.ts`, `plugins/dia-run-messaging/messaging.test.ts`: their `RunInfo` fixtures gain `sourceDirectory`.
 - `plugins/dia-git/git.test.ts`: criterion 2; a missing ref is not an error; a batch with one ref that cannot be deleted leaves the other refs.
 - `plugins/dia-checkpoints/checkpoints.test.ts`: `forgetAllExcept` leaves a ref `refs/dia/checkpoints/x` with no run folder.

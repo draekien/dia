@@ -73,7 +73,11 @@ const runInfo = (cwd: string, runId = RUN, sourceDirectory = cwd): RunInfo => ({
   live: true
 })
 
-const fakeRuns = (list: ReadonlyArray<RunInfo>, changes: PubSub.PubSub<RunChange>): Runs => {
+const fakeRuns = (
+  list: ReadonlyArray<RunInfo>,
+  changes: PubSub.PubSub<RunChange>,
+  ids?: ReadonlyArray<string>
+): Runs => {
   const nothing = () => Effect.void
   return {
     open: () => Effect.die('not used'),
@@ -96,6 +100,7 @@ const fakeRuns = (list: ReadonlyArray<RunInfo>, changes: PubSub.PubSub<RunChange
     close: nothing,
     retire: nothing,
     list: Effect.succeed(list),
+    runIds: Effect.succeed(Option.some(ids ?? list.map((run) => run.runId))),
     openInTab: nothing,
     changes: Stream.fromPubSub(changes),
     discoverSessions: () => Effect.succeed([]),
@@ -158,6 +163,7 @@ const recordTurn = (git: Git, directory: string, runId: string) =>
 interface StartOptions {
   readonly repository: boolean
   readonly runs?: (directory: string) => ReadonlyArray<RunInfo>
+  readonly runIds?: ReadonlyArray<string>
   readonly before?: (git: Git, directory: string) => Effect.Effect<void, unknown>
 }
 
@@ -183,7 +189,7 @@ const startPlugin = Effect.fnUntraced(function* (options: StartOptions) {
     Effect.gen(function* () {
       yield* ctx.provide(
         RunsKey,
-        fakeRuns(options.runs?.(directory) ?? [runInfo(directory)], changes)
+        fakeRuns(options.runs?.(directory) ?? [runInfo(directory)], changes, options.runIds)
       )
       yield* ctx.provide(RunEventsKey, fakeRunEvents(committed))
       yield* ctx.provide(GitKey, git)
@@ -472,6 +478,31 @@ describe('dia-checkpoints record pruning', { timeout: 30_000 }, () => {
           runInfo(directory, RUN),
           { ...runInfo(directory, OTHER), status: 'archived', live: false }
         ]
+      })
+
+      const names = yield* refsUntil(started.git, started.directory, lacks(DELETED))
+
+      assert.deepStrictEqual(names, [
+        `refs/dia/checkpoints/${RUN}/1/end`,
+        `refs/dia/checkpoints/${RUN}/1/start`,
+        `refs/dia/checkpoints/${OTHER}/1/end`,
+        `refs/dia/checkpoints/${OTHER}/1/start`
+      ])
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live('keeps at load the records of a run whose row the run list leaves out', () =>
+    Effect.gen(function* () {
+      const started = yield* startPlugin({
+        repository: true,
+        before: (git, directory) =>
+          Effect.all([
+            recordTurn(git, directory, RUN),
+            recordTurn(git, directory, OTHER),
+            recordTurn(git, directory, DELETED)
+          ]),
+        runs: (directory) => [runInfo(directory, RUN)],
+        runIds: [RUN, OTHER]
       })
 
       const names = yield* refsUntil(started.git, started.directory, lacks(DELETED))

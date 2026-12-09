@@ -162,13 +162,15 @@ const eventually = <A>(read: Effect.Effect<A>, done: (value: A) => boolean) =>
     Effect.catch((value) => Effect.succeed(value))
   )
 
-const withRows = <A, E>(body: (rows: RunRows) => Effect.Effect<A, E, Scope.Scope>) =>
+const withRows = <A, E>(
+  body: (rows: RunRows, sql: SqlClient.SqlClient) => Effect.Effect<A, E, Scope.Scope>
+) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: 'dia-runs-' })
     const sql = yield* openDatabase(`${dir}/data.db`, runsMigrations)
     const rows = yield* makeRunRows.pipe(Effect.provideService(SqlClient.SqlClient, sql))
-    return yield* body(rows)
+    return yield* body(rows, sql)
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
 
 const tabSpec = {
@@ -387,6 +389,49 @@ describe('run registry', () => {
         const [info] = yield* runs.list
 
         assert.deepStrictEqual([info?.cwd, info?.sourceDirectory], ['/trees/calm-otter', '/repo'])
+      })
+    )
+  )
+
+  const storeUnreadableRow = (rows: RunRows, sql: SqlClient.SqlClient) =>
+    Effect.andThen(
+      rows.upsert(
+        RUN,
+        Schema.decodeUnknownSync(StoredSpec)({
+          sourceCwd: '/repo',
+          model: 'm',
+          thinkingLevel: 'adaptive',
+          permissionMode: 'default',
+          worktree: null
+        }),
+        Option.none(),
+        true
+      ),
+      sql`UPDATE runs SET spec_json = '{"unreadable":true}' WHERE run_id = ${RUN}`
+    )
+
+  it.live('lists the id of a run whose stored spec cannot be read', () =>
+    withRows((rows, sql) =>
+      Effect.gen(function* () {
+        yield* storeUnreadableRow(rows, sql)
+        const { runs } = yield* makeWorld(rows).registry
+
+        const ids = yield* runs.runIds
+
+        assert.deepStrictEqual([(yield* runs.list).length, ids], [0, Option.some([RUN])])
+      })
+    )
+  )
+
+  it.live('deletes the row of a run whose stored spec cannot be read', () =>
+    withRows((rows, sql) =>
+      Effect.gen(function* () {
+        yield* storeUnreadableRow(rows, sql)
+        const { runs } = yield* makeWorld(rows).registry
+
+        yield* runs.retire(RUN, 'deleted')
+
+        assert.deepStrictEqual(yield* runs.runIds, Option.some([]))
       })
     )
   )

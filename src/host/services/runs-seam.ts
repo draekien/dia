@@ -280,6 +280,11 @@ export interface Runs {
   /** Every run with a row. */
   readonly list: Effect.Effect<ReadonlyArray<RunInfo>>
   /**
+   * The id of every run with a row, including a row `list` leaves out because its stored spec
+   * cannot be read; none when the rows cannot be read at all.
+   */
+  readonly runIds: Effect.Effect<Option.Option<ReadonlyArray<string>>>
+  /**
    * Asks the owner of tabs to show run `runId` in a tab (a {@link RunTabRequested} change). Without
    * `placement` the tab joins the project at the run's directory and becomes the visible tab.
    */
