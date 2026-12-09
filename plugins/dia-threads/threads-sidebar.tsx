@@ -55,11 +55,12 @@ import { ProjectId, type Workspace } from '@shared/domain/project'
 import { tabOf, userProjects } from '@shared/domain/workspace'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
-import { Option, Result, Schema } from 'effect'
+import { Array as Arr, Effect, Option, Result, Schema } from 'effect'
 import { Atom } from 'effect/reactivity'
 import { FolderPlusIcon, PlusIcon, SearchIcon, SquarePenIcon } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { type Retirement, retireInBackground, retirementOf } from './background-retirement'
+import { BulkArchiveDialog } from './bulk-archive-dialog'
 import { DraftsGroup } from './drafts-group'
 import { FilterPopover } from './filter-popover'
 import { useImportOffer } from './hooks/use-import-offer'
@@ -77,13 +78,35 @@ import {
   type OverviewRow,
   rowKey,
   STATUS_TAGS,
-  type StatusTag
+  type StatusTag,
+  selectionRange
 } from './overview'
 import { ProjectGroup } from './project-group'
 import { RemoveProjectDialog } from './remove-project-dialog'
 import { RetireThreadDialog } from './retire-thread-dialog'
 import { type MetaThreadSource, MetaThreadSourcesSlot } from './slots'
-import { ThreadRow } from './thread-row'
+import { type SelectClick, ThreadRow } from './thread-row'
+
+interface Selection {
+  readonly projectId: ProjectId
+  readonly paneIds: ReadonlyArray<PaneId>
+  readonly anchor: PaneId | null
+  readonly filters: OverviewFilters
+  readonly iconMode: boolean
+}
+
+interface BulkArchive {
+  readonly projectId: ProjectId
+  readonly paneIds: ReadonlyArray<PaneId>
+}
+
+const notRetiring = (paneId: PaneId): boolean => retirementOf(paneId) === null
+
+const archivablePanes = (workspace: Workspace, projectId: ProjectId): ReadonlyArray<PaneId> =>
+  (workspace.projects.find((entry) => entry.project.projectId === projectId)?.tabs ?? [])
+    .filter((tab) => tab.owner === undefined && !tab.archived)
+    .map((tab) => tab.config.paneId)
+    .filter(notRetiring)
 
 const COLLAPSED_KEY = 'dia.threads.collapsed'
 const LEGACY_COLLAPSED_KEY = 'dia.agent-overview.collapsed'
@@ -409,6 +432,8 @@ export function ThreadsSidebar() {
     readonly paneId: PaneId
     readonly retirement: Retirement
   } | null>(null)
+  const [storedSelection, setSelection] = useState<Selection | null>(null)
+  const [bulk, setBulk] = useState<BulkArchive | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [tabStop, setTabStop] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -490,13 +515,66 @@ export function ThreadsSidebar() {
     actions.moveProject(ids[from], to)
   }
 
-  const toggle = (projectId: ProjectId) =>
+  const selection =
+    storedSelection !== null &&
+    storedSelection.filters === filters &&
+    storedSelection.iconMode === iconMode
+      ? storedSelection
+      : null
+  const groupRows = (projectId: ProjectId): ReadonlyArray<OverviewRow> =>
+    groups.find((group) => group.project.projectId === projectId)?.rows ?? []
+  const selectionIn = (projectId: ProjectId): ReadonlyArray<PaneId> => {
+    if (selection === null || selection.projectId !== projectId) return []
+    const shown = new Set(groupRows(projectId).map((row) => row.paneId))
+    return selection.paneIds.filter((paneId) => shown.has(paneId))
+  }
+  const select = (projectId: ProjectId, paneIds: ReadonlyArray<PaneId>, anchor: PaneId | null) => {
+    Effect.runFork(Effect.logDebug('Selected threads', { projectId, count: paneIds.length }))
+    setSelection({ projectId, paneIds, anchor, filters, iconMode })
+  }
+
+  const selectClick = (projectId: ProjectId, paneId: PaneId, click: SelectClick) => {
+    const current = selectionIn(projectId)
+    const rows = groupRows(projectId)
+    const anchor = selection?.projectId === projectId ? selection.anchor : null
+    switch (click) {
+      case 'plain':
+        select(projectId, [], paneId)
+        return
+      case 'toggle':
+        select(
+          projectId,
+          current.includes(paneId) ? current.filter((id) => id !== paneId) : [...current, paneId],
+          paneId
+        )
+        return
+      case 'range': {
+        const range = selectionRange(rows, anchor, paneId)
+        const kept = anchor !== null && range.includes(anchor) ? anchor : paneId
+        select(projectId, range.filter(notRetiring), kept)
+        return
+      }
+    }
+  }
+
+  const selectAll = (projectId: ProjectId) =>
+    select(
+      projectId,
+      groupRows(projectId)
+        .map((row) => row.paneId)
+        .filter(notRetiring),
+      selection?.projectId === projectId ? selection.anchor : null
+    )
+
+  const toggle = (projectId: ProjectId) => {
+    if (selection?.projectId === projectId) setSelection(null)
     setCollapsed((current) => {
       const next = new Set(current)
       if (next.has(projectId)) next.delete(projectId)
       else next.add(projectId)
       return next
     })
+  }
 
   const tabOfPane = (paneId: PaneId) => Result.getOrUndefined(tabOf(workspace, paneId))?.tab
 
@@ -529,6 +607,12 @@ export function ThreadsSidebar() {
       if (next !== undefined) focusNav(listRef.current as HTMLElement, navKey(next))
     }
     switch (event.key) {
+      case 'Escape':
+        if (selection !== null && selection.paneIds.length > 0) {
+          event.preventDefault()
+          setSelection(null)
+        }
+        break
       case 'ArrowDown':
         event.preventDefault()
         move(1)
@@ -594,6 +678,17 @@ export function ThreadsSidebar() {
       ? undefined
       : workspace.projects.find((entry) => entry.project.projectId === removing)
   const retiringTab = retiring === null ? undefined : tabOfPane(retiring.paneId)
+  const bulkTabs =
+    bulk === null
+      ? []
+      : bulk.paneIds.flatMap((paneId) => {
+          const tab = tabOfPane(paneId)
+          return tab !== undefined && !tab.archived && notRetiring(paneId) ? [tab] : []
+        })
+  const bulkShown = new Set(bulk === null ? [] : groupRows(bulk.projectId).map((row) => row.paneId))
+  const bulkHidden = narrowing
+    ? bulkTabs.filter((tab) => !bulkShown.has(tab.config.paneId)).length
+    : 0
   const shownGroups = iconMode ? groups.filter((group) => group.rows.length > 0) : groups
 
   return (
@@ -743,6 +838,24 @@ export function ThreadsSidebar() {
                         onRetire={retire}
                         onImport={() => setImporting(group.project.projectId)}
                         onRemove={() => setRemoving(group.project.projectId)}
+                        selection={selectionIn(group.project.projectId)}
+                        onSelectClick={(paneId, click) =>
+                          selectClick(group.project.projectId, paneId, click)
+                        }
+                        onSelectAll={() => selectAll(group.project.projectId)}
+                        archivableCount={archivablePanes(workspace, group.project.projectId).length}
+                        onArchiveSelection={() =>
+                          setBulk({
+                            projectId: group.project.projectId,
+                            paneIds: selectionIn(group.project.projectId)
+                          })
+                        }
+                        onArchiveAll={() =>
+                          setBulk({
+                            projectId: group.project.projectId,
+                            paneIds: archivablePanes(workspace, group.project.projectId)
+                          })
+                        }
                       />
                     </Fragment>
                   ))}
@@ -766,6 +879,14 @@ export function ThreadsSidebar() {
           key={removingEntry.project.projectId}
           entry={removingEntry}
           onClose={() => setRemoving(null)}
+        />
+      )}
+      {Arr.isReadonlyArrayNonEmpty(bulkTabs) && (
+        <BulkArchiveDialog
+          tabs={bulkTabs}
+          hidden={bulkHidden}
+          onConfirmed={() => setSelection(null)}
+          onClose={() => setBulk(null)}
         />
       )}
       {retiring !== null && retiringTab !== undefined && (

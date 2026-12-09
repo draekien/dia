@@ -22,7 +22,7 @@ import type { PaneId } from '@shared/domain/pane'
 import { ChevronRightIcon, PlusIcon } from 'lucide-react'
 import type { Retirement } from './background-retirement'
 import { headerKey, type OverviewGroup, type OverviewRow, rowKey } from './overview'
-import { ThreadRow } from './thread-row'
+import { type SelectClick, ThreadRow } from './thread-row'
 
 interface ProjectGroupProps {
   readonly group: OverviewGroup
@@ -38,11 +38,21 @@ interface ProjectGroupProps {
   readonly onRetire: (paneId: PaneId, retirement: Retirement) => void
   readonly onImport: () => void
   readonly onRemove: () => void
+  /** The pane ids of this project's rows in the sidebar's selection. */
+  readonly selection: ReadonlyArray<PaneId>
+  readonly onSelectClick: (paneId: PaneId, click: SelectClick) => void
+  readonly onSelectAll: () => void
+  /** How many open threads `Archive all N threads…` would archive; the item is shown from 2. */
+  readonly archivableCount: number
+  readonly onArchiveSelection: () => void
+  readonly onArchiveAll: () => void
 }
 
 /**
  * One project in the overview: a header that toggles the group, carries the project menu and is
- * the drag handle, then the project's agent rows while the group is open.
+ * the drag handle, then the project's agent rows while the group is open. The project menu can
+ * select every shown row and archive every open thread; a row in a selection of 2 or more offers
+ * archiving the selection.
  */
 export function ProjectGroup({
   group,
@@ -57,7 +67,13 @@ export function ProjectGroup({
   onRename,
   onRetire,
   onImport,
-  onRemove
+  onRemove,
+  selection,
+  onSelectClick,
+  onSelectAll,
+  archivableCount,
+  onArchiveSelection,
+  onArchiveAll
 }: ProjectGroupProps) {
   const { project } = group
   const {
@@ -72,18 +88,28 @@ export function ProjectGroup({
   const count = narrowing ? `${group.shown} of ${group.total}` : String(group.total)
   const showRows = open && !dragging
   const urgent = group.mostUrgent
-  const renderRow = (row: OverviewRow) => (
-    <ThreadRow
-      key={row.paneId}
-      row={row}
-      projectName={project.displayName}
-      selected={row.paneId === visibleTab}
-      renaming={row.paneId === renaming}
-      tabbable={tabStop === rowKey(row.paneId)}
-      onRename={(next) => onRename(next ? row.paneId : null)}
-      onRetire={(retirement) => onRetire(row.paneId, retirement)}
-    />
-  )
+  const renderRow = (row: OverviewRow) => {
+    const inSelection = selection.includes(row.paneId)
+    return (
+      <ThreadRow
+        key={row.paneId}
+        row={row}
+        projectName={project.displayName}
+        selected={row.paneId === visibleTab}
+        renaming={row.paneId === renaming}
+        tabbable={tabStop === rowKey(row.paneId)}
+        onRename={(next) => onRename(next ? row.paneId : null)}
+        onRetire={(retirement) => onRetire(row.paneId, retirement)}
+        inSelection={inSelection}
+        onSelectClick={(click) => onSelectClick(row.paneId, click)}
+        bulkArchive={
+          inSelection && selection.length > 1
+            ? { count: selection.length, onArchive: onArchiveSelection }
+            : undefined
+        }
+      />
+    )
+  }
   return (
     <SidebarGroup
       ref={setNodeRef}
@@ -151,6 +177,17 @@ export function ProjectGroup({
               Reveal in Explorer
             </ContextMenuItem>
             <ContextMenuItem onClick={onImport}>Import existing sessions…</ContextMenuItem>
+          </ContextMenuGroup>
+          <ContextMenuSeparator />
+          <ContextMenuGroup>
+            <ContextMenuItem disabled={!showRows || group.rows.length === 0} onClick={onSelectAll}>
+              Select all threads
+            </ContextMenuItem>
+            {archivableCount > 1 && (
+              <ContextMenuItem onClick={onArchiveAll}>
+                {`Archive all ${archivableCount} threads…`}
+              </ContextMenuItem>
+            )}
           </ContextMenuGroup>
           <ContextMenuSeparator />
           <ContextMenuGroup>

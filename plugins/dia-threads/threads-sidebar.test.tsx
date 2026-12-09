@@ -538,3 +538,221 @@ describe('ThreadsSidebar sections', () => {
     expect(screen.getByText('agents as dots')).toBeTruthy()
   })
 })
+
+describe('ThreadsSidebar selection', () => {
+  beforeEach(() => {
+    state.workspace = {
+      projects: [
+        entry(1, 'alpha', [tab(1, 'build'), tab(2, 'review'), tab(4, 'tests')]),
+        entry(2, 'beta', [tab(3, 'docs')])
+      ],
+      visibleTab: paneId(1)
+    }
+  })
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'dia')
+  })
+
+  const row = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}, `) })
+  const header = (name: string) =>
+    screen.getByRole('button', { name: new RegExp(`^${name}, \\d+ threads?`) })
+  const selectedNames = () =>
+    rowNames()
+      .filter((label) => label?.endsWith(', selected'))
+      .map((label) => label?.split(',')[0])
+
+  it('toggles a row into the selection on Ctrl-click without showing its thread', () => {
+    render(<Harness initialOpen />)
+
+    fireEvent.click(row('tests'), { ctrlKey: true })
+
+    expect([selectedNames(), vi.mocked(state.selectTab).mock.calls]).toEqual([['tests'], []])
+  })
+
+  it('removes a selected row from the selection on a second Ctrl-click', () => {
+    render(<Harness initialOpen />)
+
+    fireEvent.click(row('tests'), { ctrlKey: true })
+    fireEvent.click(row('build'), { ctrlKey: true })
+    fireEvent.click(row('tests'), { ctrlKey: true })
+
+    expect(selectedNames()).toEqual(['build'])
+  })
+
+  it('selects every row from the anchor to a Shift-clicked row of the same project', () => {
+    render(<Harness initialOpen />)
+
+    fireEvent.click(row('review'))
+    fireEvent.click(row('tests'), { shiftKey: true })
+
+    expect(selectedNames()).toEqual(['review', 'build', 'tests'])
+  })
+
+  it('selects only the Shift-clicked row when the anchor is in another project', () => {
+    render(<Harness initialOpen />)
+
+    fireEvent.click(row('review'))
+    fireEvent.click(row('docs'), { shiftKey: true })
+
+    expect(selectedNames()).toEqual(['docs'])
+  })
+
+  it('leaves a row that is being archived out of a Shift-click range', async () => {
+    let finish: (reason: string | null) => void = () => undefined
+    Object.assign(window, {
+      dia: { archiveTab: () => new Promise<string | null>((resolve) => (finish = resolve)) }
+    })
+    render(<Harness initialOpen />)
+    fireEvent.contextMenu(row('build'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }))
+
+    fireEvent.click(row('review'))
+    fireEvent.click(row('tests'), { shiftKey: true })
+
+    expect(selectedNames()).toEqual(['review', 'tests'])
+    await act(async () => finish(null))
+  })
+
+  it('clears the selection on a plain click', () => {
+    render(<Harness initialOpen />)
+
+    fireEvent.click(row('tests'), { ctrlKey: true })
+    fireEvent.click(row('build'))
+
+    expect(selectedNames()).toEqual([])
+  })
+
+  it('clears the selection on Escape', () => {
+    render(<Harness initialOpen />)
+
+    fireEvent.click(row('tests'), { ctrlKey: true })
+    fireEvent.keyDown(row('tests'), { key: 'Escape' })
+
+    expect(selectedNames()).toEqual([])
+  })
+
+  it('clears the selection when the search changes', () => {
+    render(<Harness initialOpen />)
+    const search = screen.getByRole('searchbox', { name: 'Search threads and projects' })
+
+    fireEvent.click(row('tests'), { ctrlKey: true })
+    fireEvent.change(search, { target: { value: 'a' } })
+    fireEvent.change(search, { target: { value: '' } })
+
+    expect(selectedNames()).toEqual([])
+  })
+
+  it('clears the selection when its own project collapses, and keeps it when another does', () => {
+    render(<Harness initialOpen />)
+
+    fireEvent.click(row('tests'), { ctrlKey: true })
+    fireEvent.click(header('beta'))
+    const afterOtherCollapsed = selectedNames()
+    fireEvent.click(header('alpha'))
+    fireEvent.click(header('alpha'))
+
+    expect([afterOtherCollapsed, selectedNames()]).toEqual([['tests'], []])
+  })
+
+  it('offers only Archive 2 threads… on a row of a selection of 2', () => {
+    render(<Harness initialOpen />)
+
+    fireEvent.click(row('tests'), { ctrlKey: true })
+    fireEvent.click(row('build'), { ctrlKey: true })
+    fireEvent.contextMenu(row('tests'))
+
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Archive 2 threads…'
+    ])
+  })
+
+  it('keeps the normal menu on a row outside the selection', () => {
+    render(<Harness initialOpen />)
+
+    fireEvent.click(row('tests'), { ctrlKey: true })
+    fireEvent.click(row('build'), { ctrlKey: true })
+    fireEvent.contextMenu(row('review'))
+
+    expect(
+      screen
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent)
+        .slice(0, 2)
+    ).toEqual(['Show', 'RenameF2'])
+  })
+
+  it('archives the selected threads after the summary dialog and clears the selection', async () => {
+    const archiveTab = vi.fn(async (_paneId: string) => 'Locked')
+    Object.assign(window, { dia: { archiveTab } })
+    render(<Harness initialOpen />)
+    fireEvent.click(row('tests'), { ctrlKey: true })
+    fireEvent.click(row('build'), { ctrlKey: true })
+    fireEvent.contextMenu(row('tests'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Archive 2 threads…' }))
+
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Archive 2 threads' }))
+    )
+
+    await waitFor(() => expect(archiveTab).toHaveBeenCalledTimes(2))
+    expect([archiveTab.mock.calls, selectedNames()]).toEqual([[[paneId(4)], [paneId(1)]], []])
+  })
+
+  it('selects every shown row of a project from Select all threads', () => {
+    render(<Harness initialOpen />)
+
+    fireEvent.contextMenu(header('alpha'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select all threads' }))
+
+    expect(selectedNames()).toEqual(['review', 'build', 'tests'])
+  })
+
+  it('disables Select all threads on a collapsed project', () => {
+    render(<Harness initialOpen />)
+
+    fireEvent.click(header('alpha'))
+    fireEvent.contextMenu(header('alpha'))
+
+    expect(
+      screen.getByRole('menuitem', { name: 'Select all threads' }).getAttribute('aria-disabled')
+    ).toBe('true')
+  })
+
+  it('offers Archive all with the count only for a project with 2 or more threads', () => {
+    render(<Harness initialOpen />)
+
+    fireEvent.contextMenu(header('alpha'))
+    const alpha = screen.queryByRole('menuitem', { name: 'Archive all 3 threads…' }) !== null
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    cleanup()
+    render(<Harness initialOpen />)
+    fireEvent.contextMenu(header('beta'))
+    const beta = screen.queryByRole('menuitem', { name: /^Archive all/ }) !== null
+
+    expect([alpha, beta]).toEqual([true, false])
+  })
+
+  it('keeps Ctrl-click on a Meta row a plain click that shows its thread', () => {
+    const creator: Tab = { ...tab(5, 'creator'), owner: 'dia-creator' }
+    state.workspace = {
+      projects: [entry(1, 'alpha', [tab(1, 'build'), creator])],
+      visibleTab: null
+    }
+    state.lists.set('threads.metaSources', [
+      {
+        id: 'creator',
+        order: 1,
+        owner: 'dia-creator',
+        newThreadLabel: 'New Creator thread',
+        newThread: vi.fn(),
+        key: { plugin: 'dia-creator', id: 'creator' }
+      }
+    ])
+    render(<Harness initialOpen />)
+
+    fireEvent.click(row('creator'), { ctrlKey: true })
+
+    expect([selectedNames(), vi.mocked(state.selectTab).mock.calls]).toEqual([[], [[paneId(5)]]])
+  })
+})

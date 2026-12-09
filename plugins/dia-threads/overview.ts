@@ -202,3 +202,20 @@ export const navigationOrder = (
     ...(collapsed.has(projectId) ? [] : rows.map((row) => RowTarget.make({ paneId: row.paneId })))
   ])
 ]
+
+/**
+ * The pane ids from `anchor` to `target` inclusive, in the order of `rows`, whichever comes first.
+ * Returns `[target]` when `anchor` is null or not in `rows`, and `[]` when `target` is not in `rows`.
+ */
+export const selectionRange = (
+  rows: ReadonlyArray<OverviewRow>,
+  anchor: PaneId | null,
+  target: PaneId
+): ReadonlyArray<PaneId> => {
+  const ids = rows.map((row) => row.paneId)
+  const to = ids.indexOf(target)
+  if (to === -1) return []
+  const from = anchor === null ? -1 : ids.indexOf(anchor)
+  if (from === -1) return [target]
+  return ids.slice(Math.min(from, to), Math.max(from, to) + 1)
+}
