@@ -94,6 +94,8 @@ export interface Git {
   readonly stopFsmonitor: (cwd: string) => Effect.Effect<void>
   /** The best common ancestor commit of `a` and `b` in `cwd`, or `None` when they share no history (`git merge-base` exits 1). Added for #140; `snapshot`, `refs` and `changedFiles` are specified in `docs/designs/dia-checkpoints.md`, where `snapshot` now returns the commit id it records. */
   readonly mergeBase: (cwd: string, a: string, b: string) => Effect.Effect<Option.Option<string>, GitError>
+  /** Deletes every ref in `refs` from `cwd`'s repository with one `git update-ref --stdin`, all or none; a missing ref is not an error. Added for #344, specified in `docs/designs/dia-checkpoints.md`. */
+  readonly deleteRefs: (cwd: string, refs: Arr.NonEmptyReadonlyArray<string>) => Effect.Effect<void, GitError>
 }
 
 /** The key `dia-git` provides {@link Git} under: `git`. A value counts when every member is a function. */

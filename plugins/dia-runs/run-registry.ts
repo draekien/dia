@@ -10,6 +10,7 @@ import {
   type PermissionRules,
   type RunAnswer,
   type RunChange,
+  RunDeleted,
   type RunEvents,
   RunNotFoundError,
   RunPermissionModeChanged,
@@ -239,6 +240,16 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
     yield* entry.endOutbound
     yield* Fiber.join(entry.subscriber)
     yield* Scope.close(entry.scope, Exit.void)
+  })
+
+  const deleteRow = Effect.fn('RunRegistry.deleteRow')(function* (runId: string) {
+    const row = yield* rows.get(runId)
+    if (Option.isNone(row)) return
+    yield* rows.remove(runId)
+    yield* PubSub.publish(
+      changes,
+      RunDeleted.make({ runId, sourceDirectory: row.value.spec.sourceCwd })
+    )
   })
 
   const releaseWorktree = (gitOps: GitOps, runId: string) => (info: WorktreeInfo) =>
@@ -674,9 +685,7 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
       openLock
         .withPermits(1)(teardown(runId))
         .pipe(
-          Effect.andThen(
-            as === 'archived' ? rows.setStatus(runId, 'archived') : rows.remove(runId)
-          ),
+          Effect.andThen(as === 'archived' ? rows.setStatus(runId, 'archived') : deleteRow(runId)),
           Effect.andThen(Effect.logInfo('Retired a run', { runId, as }))
         ),
     list: Effect.gen(function* () {
@@ -685,6 +694,7 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
       return (yield* rows.list).map((row) => ({
         runId: row.runId,
         cwd: cwdOf(row.spec),
+        sourceDirectory: row.spec.sourceCwd,
         model: row.spec.model,
         backend: row.spec.backend,
         thinkingLevel: row.spec.thinkingLevel,

@@ -6,7 +6,9 @@ import {
   PermissionAnswer,
   PermissionRequested,
   type RunChange,
+  RunDeleted,
   type RunEvents,
+  type Runs,
   type SessionAdditions,
   SessionId,
   SessionStarted,
@@ -318,6 +320,73 @@ describe('run registry', () => {
 
         const change = Option.getOrThrow(yield* Fiber.join(requested))
         assert.strictEqual(change._tag === 'RunTabRequested' ? change.backend : undefined, 'other')
+      })
+    )
+  )
+
+  const firstDeletion = (runs: Runs) =>
+    runs.changes.pipe(
+      Stream.filter((change: RunChange) => change._tag === 'RunDeleted'),
+      Stream.runHead,
+      Effect.forkScoped({ startImmediately: true })
+    )
+
+  it.live('publishes the deleted run and its source directory when a run is deleted', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.start(startOptions)
+        const deleted = yield* firstDeletion(runs)
+
+        yield* runs.retire(STARTED, 'deleted')
+
+        assert.deepStrictEqual(
+          Option.getOrThrow(yield* Fiber.join(deleted)),
+          RunDeleted.make({ runId: STARTED, sourceDirectory: startOptions.cwd })
+        )
+      })
+    )
+  )
+
+  it.live('publishes no deletion for an archived run or a run with no row', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.open(tabSpec)
+        yield* runs.start(startOptions)
+        const deleted = yield* firstDeletion(runs)
+
+        yield* runs.retire(RUN, 'archived')
+        yield* runs.retire('cccccccc-0000-4000-8000-000000000003', 'deleted')
+        yield* runs.retire(STARTED, 'deleted')
+
+        const first = Option.getOrThrow(yield* Fiber.join(deleted))
+        assert.strictEqual(first._tag === 'RunDeleted' ? first.runId : first._tag, STARTED)
+      })
+    )
+  )
+
+  it.live("lists a worktree run's source directory beside its worktree directory", () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        yield* rows.upsert(
+          RUN,
+          {
+            sourceCwd: '/repo',
+            model: 'm',
+            backend: 'dia-claude-code',
+            thinkingLevel: 'adaptive',
+            permissionMode: 'default',
+            worktree: { path: '/trees/calm-otter', branch: 'dia/calm-otter', sourceRepo: '/repo' }
+          },
+          Option.none(),
+          false
+        )
+        const { runs } = yield* makeWorld(rows).registry
+
+        const [info] = yield* runs.list
+
+        assert.deepStrictEqual([info?.cwd, info?.sourceDirectory], ['/trees/calm-otter', '/repo'])
       })
     )
   )

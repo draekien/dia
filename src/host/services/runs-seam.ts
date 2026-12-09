@@ -117,6 +117,11 @@ export type RunStatus = typeof RunStatus.Type
 export interface RunInfo {
   readonly runId: string
   readonly cwd: string
+  /**
+   * The directory the run was opened at. Equals `cwd` unless the run works in a worktree; then it
+   * is the repository the worktree was made from, which outlives the run.
+   */
+  readonly sourceDirectory: string
   readonly model: string
   readonly backend: string
   readonly thinkingLevel: ThinkingLevel
@@ -167,11 +172,20 @@ export const RunTabRequested = Schema.TaggedStruct('RunTabRequested', {
   permissionMode: PermissionMode,
   sessionId: Schema.NullOr(SessionId)
 })
-/** A change the owner of tabs follows through `Runs.changes`. */
+/**
+ * Run `runId`'s row was deleted (`Runs.retire(runId, 'deleted')`). `sourceDirectory` is the
+ * directory the run was opened at (see {@link RunInfo}); it may no longer exist.
+ */
+export const RunDeleted = Schema.TaggedStruct('RunDeleted', {
+  runId: Schema.String,
+  sourceDirectory: Schema.String
+})
+/** A change to a run that plugins follow through `Runs.changes`. */
 export const RunChange = Schema.Union([
   RunSessionChanged,
   RunPermissionModeChanged,
-  RunTabRequested
+  RunTabRequested,
+  RunDeleted
 ])
 export type RunChange = typeof RunChange.Type
 
@@ -259,7 +273,9 @@ export interface Runs {
   readonly isLive: (runId: string) => Effect.Effect<boolean>
   /** Ends run `runId`'s session and releases its worktree; its row and status stay. */
   readonly close: (runId: string) => Effect.Effect<void>
-  /** Closes run `runId` and marks it archived, or deletes its row. */
+  /**
+   * Closes run `runId` and marks it archived, or deletes its row and publishes {@link RunDeleted}.
+   */
   readonly retire: (runId: string, as: 'archived' | 'deleted') => Effect.Effect<void>
   /** Every run with a row. */
   readonly list: Effect.Effect<ReadonlyArray<RunInfo>>
@@ -271,7 +287,7 @@ export interface Runs {
     runId: string,
     placement?: TabPlacement
   ) => Effect.Effect<void, RunNotFoundError>
-  /** Every {@link RunChange} from now on. */
+  /** Every {@link RunChange} published after the stream is first pulled. */
   readonly changes: Stream.Stream<RunChange>
   /**
    * The conversations the agent harness holds whose working directory is `directory`. Never

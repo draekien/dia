@@ -218,6 +218,14 @@ export interface Git {
   ) => Effect.Effect<string, GitError>
   /** The refs under the ref folder `prefix` (a name ending in `/`) in `cwd`'s repository, in name order. */
   readonly refs: (cwd: string, prefix: string) => Effect.Effect<ReadonlyArray<GitRef>, GitError>
+  /**
+   * Deletes every ref in `refs` from `cwd`'s repository, all or none. A ref that does not exist is
+   * not an error.
+   */
+  readonly deleteRefs: (
+    cwd: string,
+    refs: Arr.NonEmptyReadonlyArray<string>
+  ) => Effect.Effect<void, GitError>
   /** The files that differ between commits `from` and `to`; a rename is a deletion and an addition. */
   readonly changedFiles: (
     cwd: string,
@@ -290,6 +298,7 @@ const GIT_MEMBERS = [
   'mergeBase',
   'snapshot',
   'refs',
+  'deleteRefs',
   'changedFiles',
   'revert',
   'merge',

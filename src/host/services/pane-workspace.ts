@@ -1028,6 +1028,8 @@ export const PaneWorkspaceLive = Layer.effect(
               Effect.logWarning('Could not show a run in a tab', { runId: change.runId, error })
             )
           )
+        case 'RunDeleted':
+          return Effect.void
       }
     }
 

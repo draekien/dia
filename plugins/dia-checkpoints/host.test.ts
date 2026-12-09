@@ -46,6 +46,7 @@ const RUN = 'aaaaaaaa-0000-4000-8000-000000000001'
 const runInfo = (cwd: string): RunInfo => ({
   runId: RUN,
   cwd,
+  sourceDirectory: cwd,
   model: 'sonnet',
   backend: 'dia-claude-code',
   thinkingLevel: 'off',

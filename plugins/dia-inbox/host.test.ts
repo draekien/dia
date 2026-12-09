@@ -26,6 +26,7 @@ const permission = (requestId: string) =>
 const runInfo = (runId: string, cwd: string): RunInfo => ({
   runId,
   cwd,
+  sourceDirectory: cwd,
   model: 'sonnet',
   backend: 'dia-claude-code',
   thinkingLevel: 'off',

@@ -29,6 +29,7 @@ const scopeOf = (runId: string): ToolScope => ({ runId, labels: [], context: und
 const info = (runId: string, overrides: Partial<RunInfo> = {}): RunInfo => ({
   runId,
   cwd: `/repo/${runId}`,
+  sourceDirectory: `/repo/${runId}`,
   model: 'opus',
   backend: 'dia-claude-code',
   thinkingLevel: 'high',
