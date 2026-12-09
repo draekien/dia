@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+
+import { PROJECT_REGISTERED_EVENT, type ProjectRegistered, Toaster } from '@dia/renderer-plugin'
+import { SessionId } from '@shared/domain/pane'
+import { type ImportableSession, ProjectId } from '@shared/domain/project'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useImportOffer } from './use-import-offer'
+
+const PROJECT_ID = ProjectId.make('00000000-0000-4000-8000-000000000001')
+const DIRECTORY = 'F:/Dev/dia'
+
+const session = (id: string): ImportableSession => ({
+  sessionId: SessionId.make(id),
+  title: id,
+  startedAt: 1_000
+})
+
+const installBridge = (listed: ReadonlyArray<ImportableSession> | null) => {
+  const bridge = { listImportableSessions: vi.fn(() => Promise.resolve(listed)) }
+  Object.assign(window, { dia: bridge })
+  return bridge
+}
+
+function Offer({ onImport }: { readonly onImport: (projectId: ProjectId) => void }) {
+  useImportOffer(onImport)
+  return null
+}
+
+const mount = (onImport: (projectId: ProjectId) => void) =>
+  render(
+    <Toaster>
+      <Offer onImport={onImport} />
+    </Toaster>
+  )
+
+const registerProject = async () => {
+  await act(async () => {
+    window.dispatchEvent(
+      new CustomEvent<ProjectRegistered>(PROJECT_REGISTERED_EVENT, {
+        detail: { projectId: PROJECT_ID, directory: DIRECTORY }
+      })
+    )
+  })
+}
+
+const toastTitles = () =>
+  [...document.querySelectorAll('[data-slot="toast-title"]')].map((title) => title.textContent)
+
+afterEach(() => {
+  cleanup()
+  Reflect.deleteProperty(window, 'dia')
+})
+
+describe('useImportOffer', () => {
+  it('offers to import when the new project has sessions, and opens the import from Import…', async () => {
+    installBridge([session('s-1'), session('s-2')])
+    const onImport = vi.fn()
+    mount(onImport)
+
+    await registerProject()
+    fireEvent.click(await screen.findByRole('button', { name: 'Import…' }))
+
+    expect(toastTitles()).toEqual(['Found 2 sessions for this project'])
+    expect(onImport).toHaveBeenCalledWith(PROJECT_ID)
+  })
+
+  it('offers nothing when the new project has no sessions', async () => {
+    const bridge = installBridge([])
+    mount(vi.fn())
+
+    await registerProject()
+    await waitFor(() => expect(bridge.listImportableSessions).toHaveBeenCalledWith(PROJECT_ID))
+
+    expect(toastTitles()).toEqual([])
+  })
+})

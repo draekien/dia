@@ -4,8 +4,10 @@ import { ProjectEntry } from '../domain/attachment'
 import { ActivityId, ActivityInfo, ActivityNotFound } from '../domain/background-activity'
 import { SendMode } from '../domain/message-queue'
 import { MetaRepoPushResult, MetaRepoStateResult } from '../domain/meta-repo'
+import { SessionId } from '../domain/pane'
 import { PaneChatSnapshot } from '../domain/pane-chat'
 import {
+  ImportableSession,
   ProjectId,
   ProjectNotFoundError,
   RegisterProjectError,
@@ -45,7 +47,7 @@ import {
  * {@link CLOSE_PROTOCOL_MISMATCH} unless the client offers exactly this version. Bump it whenever
  * {@link DiaRpcs} changes shape; while dia is in development, increment the patch version.
  */
-export const PROTOCOL_VERSION = '0.0.41'
+export const PROTOCOL_VERSION = '0.0.42'
 
 /** Prefix of the WebSocket subprotocol that carries the Host's token: `dia.token.<hex>`. */
 export const TOKEN_SUBPROTOCOL_PREFIX = 'dia.token.'
@@ -99,7 +101,7 @@ export type EventFrame = typeof EventFrame.Type
 
 /**
  * The Host's RPC surface. Every command takes a `commandId`; `RegisterProject`, `RemoveProject`,
- * `ArchiveTab`, `DeleteTab` and `UnarchiveTab` are queries so their typed errors reach the caller
+ * `ListImportableSessions`, `ImportSessions`, `ArchiveTab`, `DeleteTab` and `UnarchiveTab` are queries so their typed errors reach the caller
  * (`ArchiveTab`, `DeleteTab` and `UnarchiveTab` succeed for a tab already gone, so repeating one is
  * harmless); the plugin calls (`LoadPlugin`
  * on a loaded plugin reloads it) and the activity calls (`ListActivities`, `RunActivity`) are safe
@@ -137,6 +139,16 @@ export const DiaRpcs = RpcGroup.make(
   Rpc.make('RegisterProject', {
     payload: { projectId: ProjectId, directory: Schema.String },
     error: RegisterProjectError
+  }),
+  Rpc.make('ListImportableSessions', {
+    payload: { projectId: ProjectId },
+    success: Schema.Array(ImportableSession),
+    error: ProjectNotFoundError
+  }),
+  Rpc.make('ImportSessions', {
+    payload: { projectId: ProjectId, sessionIds: Schema.NonEmptyArray(SessionId) },
+    success: Schema.Number,
+    error: ProjectNotFoundError
   }),
   Rpc.make('RemoveProject', {
     payload: { projectId: ProjectId, force: Schema.Boolean },

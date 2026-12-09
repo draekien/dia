@@ -152,6 +152,18 @@ export class ProjectNotFoundError extends Schema.TaggedError<ProjectNotFoundErro
   { projectId: Schema.String }
 ) {}
 
+/**
+ * A conversation an agent harness holds for a project's directory that no dia agent holds, as
+ * `listImportableSessions` lists it and `importSessions` names it. `title` is the harness's name
+ * for it and may be empty; `startedAt` is when it began, in epoch milliseconds.
+ */
+export const ImportableSession = Schema.Struct({
+  sessionId: SessionId,
+  title: Schema.String,
+  startedAt: Schema.Number
+})
+export type ImportableSession = typeof ImportableSession.Type
+
 /** An operation named a pane id that no tab has, or whose project is being removed. */
 export class TabNotFoundError extends Schema.TaggedError<TabNotFoundError>()('TabNotFoundError', {
   paneId: Schema.String

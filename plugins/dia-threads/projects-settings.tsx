@@ -33,6 +33,7 @@ import type { Project, ProjectEntry, ProjectId } from '@shared/domain/project'
 import { Effect } from 'effect'
 import { ChevronLeftIcon, EllipsisIcon, FolderPlusIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { ImportSessionsDialog } from './import-sessions-dialog'
 import { RemoveProjectDialog } from './remove-project-dialog'
 import { ProjectSettingsSlot } from './slots'
 
@@ -108,10 +109,12 @@ function ProjectsFolder() {
 function ProjectRow({
   entry,
   onOpen,
+  onImport,
   onRemove
 }: {
   readonly entry: ProjectEntry
   readonly onOpen: () => void
+  readonly onImport: (trigger: HTMLElement | null) => void
   readonly onRemove: (trigger: HTMLElement | null) => void
 }) {
   const { project } = entry
@@ -147,6 +150,9 @@ function ProjectRow({
             <DropdownMenuGroup>
               <DropdownMenuItem onClick={() => void actions.revealProject(project.directory)}>
                 Reveal in Explorer
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onImport(trigger.current)}>
+                Import existing sessions…
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
@@ -208,10 +214,11 @@ function ProjectPage({
 /**
  * The Projects page of the Settings dialog: the projects folder Add project opens the picker in,
  * with Choose… and Clear, then every project the user added, in the user's order, with
- * its name, directory and a menu to reveal it in the file manager or remove it. Clicking a project
- * shows its page, the sections other plugins add to `ProjectSettingsSlot`, as the page's section
- * (`requestedSection` is its project id); a section naming no project shows the list. Remove project
- * opens {@link RemoveProjectDialog}. With no project it offers Add project. Renders nothing until the
+ * its name, directory and a menu to reveal it in the file manager, import its existing sessions or
+ * remove it. Clicking a project shows its page, the sections other plugins add to
+ * `ProjectSettingsSlot`, as the page's section (`requestedSection` is its project id); a section
+ * naming no project shows the list. Import existing sessions opens {@link ImportSessionsDialog};
+ * Remove project opens {@link RemoveProjectDialog}. With no project it offers Add project. Renders nothing until the
  * workspace has loaded. Render it inside a scrolling container.
  */
 export function ProjectsSettings({
@@ -221,6 +228,10 @@ export function ProjectsSettings({
 }: SettingsPageProps) {
   const workspace = useWorkspace()
   const [removing, setRemoving] = useState<{
+    readonly projectId: ProjectId
+    readonly trigger: HTMLElement | null
+  } | null>(null)
+  const [importing, setImporting] = useState<{
     readonly projectId: ProjectId
     readonly trigger: HTMLElement | null
   } | null>(null)
@@ -239,6 +250,11 @@ export function ProjectsSettings({
     return <ProjectPage project={shown} onBack={() => onSectionShown(undefined)} />
   }
   const removingEntry = projects.find((entry) => entry.project.projectId === removing?.projectId)
+  const importingEntry = projects.find((entry) => entry.project.projectId === importing?.projectId)
+  const importInto = (projectId: ProjectId, trigger: HTMLElement | null) => {
+    Effect.runFork(Effect.logDebug('Opening session import from Settings', { projectId }))
+    setImporting({ projectId, trigger })
+  }
   const remove = (projectId: ProjectId, trigger: HTMLElement | null) => {
     Effect.runFork(Effect.logDebug('Confirming removal of a project from Settings', { projectId }))
     setRemoving({ projectId, trigger })
@@ -263,12 +279,21 @@ export function ProjectsSettings({
                 key={entry.project.projectId}
                 entry={entry}
                 onOpen={() => open(entry.project)}
+                onImport={(trigger) => importInto(entry.project.projectId, trigger)}
                 onRemove={(trigger) => remove(entry.project.projectId, trigger)}
               />
             ))}
           </List>
         )}
       </section>
+      {importingEntry === undefined ? null : (
+        <ImportSessionsDialog
+          key={importingEntry.project.projectId}
+          project={importingEntry.project}
+          onClose={() => setImporting(null)}
+          returnFocus={importing?.trigger}
+        />
+      )}
       {removingEntry === undefined ? null : (
         <RemoveProjectDialog
           key={removingEntry.project.projectId}

@@ -1,6 +1,7 @@
-import type { PaneId } from '@shared/domain/pane'
+import type { PaneId, SessionId } from '@shared/domain/pane'
 import {
   type AgentName,
+  type ImportableSession,
   type Project,
   ProjectId,
   type RegisterProjectRefusal,
@@ -11,6 +12,7 @@ import { Uuid } from '@shared/domain/uuid'
 import { tabOf, userProjects } from '@shared/domain/workspace'
 import { sameEntryKey } from '@shared/plugin/list-slot'
 import { Effect, Option, Result } from 'effect'
+import type { NonEmptyReadonlyArray } from 'effect/Array'
 import { openSettings } from '../components/settings/open-settings'
 import {
   type Draft,
@@ -170,9 +172,22 @@ export const closePage = (key: PageKey): void => {
 }
 
 /**
+ * The window event {@link registerProject} dispatches once the Host registered a project; its
+ * `detail` is the {@link ProjectRegistered} project.
+ */
+export const PROJECT_REGISTERED_EVENT = 'dia:project-registered'
+
+/** The `detail` of a {@link PROJECT_REGISTERED_EVENT}: the registered project's id and directory. */
+export interface ProjectRegistered {
+  readonly projectId: ProjectId
+  readonly directory: string
+}
+
+/**
  * Opens the directory picker in the projects folder, when one is set, and registers the chosen
  * directory as a project. Resolves `undefined` when the user cancels the picker, `null` once the
  * project is registered, or the {@link RegisterProjectRefusal} when the Host refused the directory.
+ * A registration dispatches {@link PROJECT_REGISTERED_EVENT} before it resolves.
  */
 export const registerProject = (): Promise<RegisterProjectRefusal | null | undefined> =>
   window.dia
@@ -189,7 +204,17 @@ export const registerProject = (): Promise<RegisterProjectRefusal | null | undef
       if (directory === null) return undefined
       log('Registering a project', { directory })
       // @effect-diagnostics-next-line cryptoRandomUUID:off -- a React action outside any Effect; the id only has to be unique.
-      return window.dia.registerProject(ProjectId.make(crypto.randomUUID()), directory)
+      const projectId = ProjectId.make(crypto.randomUUID())
+      return window.dia.registerProject(projectId, directory).then((refusal) => {
+        if (refusal === null) {
+          window.dispatchEvent(
+            new CustomEvent<ProjectRegistered>(PROJECT_REGISTERED_EVENT, {
+              detail: { projectId, directory }
+            })
+          )
+        }
+        return refusal
+      })
     })
 
 /** The sentence to show the user for each way the Host refuses a directory in {@link registerProject}. */
@@ -198,6 +223,30 @@ export const REGISTER_PROJECT_REFUSAL_TEXT: Record<RegisterProjectRefusal['_tag'
   DirectoryNotFoundError: 'That directory no longer exists.',
   StoredProjectUnreadableError:
     'A stored project for that directory could not be loaded. Resolve it under workspace problems first.'
+}
+
+/**
+ * The conversations the agent adapters hold for project `projectId`'s directory that no thread
+ * holds, newest first. Resolves `null` when the project is unknown or being removed.
+ */
+export const listImportableSessions = (
+  projectId: ProjectId
+): Promise<ReadonlyArray<ImportableSession> | null> => {
+  log('Listing importable sessions', { projectId })
+  return window.dia.listImportableSessions(projectId)
+}
+
+/**
+ * Imports each of `sessionIds` that is still importable as a thread of project `projectId` that
+ * has not started, and resolves how many threads were added. Resolves `null` when the project is
+ * unknown or being removed; rejects when the connection to the Host drops.
+ */
+export const importSessions = (
+  projectId: ProjectId,
+  sessionIds: NonEmptyReadonlyArray<SessionId>
+): Promise<number | null> => {
+  log('Importing sessions', { projectId, count: sessionIds.length })
+  return window.dia.importSessions(projectId, sessionIds)
 }
 
 /** Moves project `projectId` to position `toIndex` in the project order. */

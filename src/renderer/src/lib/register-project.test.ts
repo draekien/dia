@@ -1,17 +1,29 @@
+import { DirectoryNotFoundError } from '@shared/domain/project'
+import { Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { registerProject } from './actions'
+import { PROJECT_REGISTERED_EVENT, registerProject } from './actions'
 
-const stubDia = (projectsFolder: string | null, chosen: string | null) => {
+const refusal = Schema.encodeSync(DirectoryNotFoundError)(
+  new DirectoryNotFoundError({ directory: 'F:/Dev/dia' })
+)
+
+const stubDia = (
+  projectsFolder: string | null,
+  chosen: string | null,
+  refused: typeof refusal | null = null
+) => {
   const pickDirectory = vi.fn(async (_startIn?: string | null) => chosen)
-  const register = vi.fn(async () => null)
+  const register = vi.fn(async (_projectId: string, _directory: string) => refused)
+  const dispatchEvent = vi.fn((_event: Event) => true)
   vi.stubGlobal('window', {
     dia: {
       getProjectsFolder: async () => projectsFolder,
       pickDirectory,
       registerProject: register
-    }
+    },
+    dispatchEvent
   })
-  return { pickDirectory, register }
+  return { pickDirectory, register, dispatchEvent }
 }
 
 afterEach(() => {
@@ -59,5 +71,27 @@ describe('registerProject', () => {
 
     expect(result).toBeUndefined()
     expect(register).not.toHaveBeenCalled()
+  })
+
+  it('announces the registered project with its id and directory', async () => {
+    const { register, dispatchEvent } = stubDia('F:/Dev', 'F:/Dev/dia')
+
+    await registerProject()
+
+    const [event] = dispatchEvent.mock.calls[0]
+    expect(event).toBeInstanceOf(CustomEvent)
+    expect(event.type).toBe(PROJECT_REGISTERED_EVENT)
+    expect(event instanceof CustomEvent && event.detail).toEqual({
+      projectId: register.mock.calls[0][0],
+      directory: 'F:/Dev/dia'
+    })
+  })
+
+  it('announces nothing when the Host refuses the directory', async () => {
+    const { dispatchEvent } = stubDia('F:/Dev', 'F:/Dev/dia', refusal)
+
+    await registerProject()
+
+    expect(dispatchEvent).not.toHaveBeenCalled()
   })
 })

@@ -32,7 +32,8 @@ import { WorkspaceProblems } from '../services/workspace-problems'
  *
  * Every command is applied at most once per `commandId` within its target (pane, project, or
  * `'app'`), drops with a warning when its target does not exist, and never fails the RPC:
- * failures are logged. `RegisterProject`, `RemoveProject`, `ArchiveTab`, `DeleteTab`,
+ * failures are logged. `RegisterProject`, `ListImportableSessions`, `ImportSessions`,
+ * `RemoveProject`, `ArchiveTab`, `DeleteTab`,
  * `UnarchiveTab` and the workspace problem calls return their typed errors.
  */
 export const makeDiaRpcHandlers = Effect.gen(function* () {
@@ -167,6 +168,8 @@ export const makeDiaRpcHandlers = Effect.gen(function* () {
       ),
     GetWorkspace: () => workspace.getWorkspace,
     RegisterProject: ({ projectId, directory }) => workspace.registerProject(projectId, directory),
+    ListImportableSessions: ({ projectId }) => workspace.listImportableSessions(projectId),
+    ImportSessions: ({ projectId, sessionIds }) => workspace.importSessions(projectId, sessionIds),
     RemoveProject: ({ projectId, force }) => workspace.removeProject(projectId, force),
     ArchiveTab: ({ paneId }) => workspace.archiveTab(paneId).pipe(treatGoneTabAsDone('ArchiveTab')),
     DeleteTab: ({ paneId }) => workspace.deleteTab(paneId).pipe(treatGoneTabAsDone('DeleteTab')),

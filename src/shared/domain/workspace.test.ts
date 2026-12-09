@@ -6,6 +6,7 @@ import { AgentName, EMPTY_WORKSPACE, type Project, ProjectId, type Tab, Workspac
 import {
   addProject,
   addTab,
+  addTabs,
   archiveTab,
   claimTab,
   deleteTab,
@@ -164,28 +165,6 @@ describe('addProject', () => {
 
     expect(ok(addProject(workspace, project(1)))).toBe(workspace)
   })
-
-  it('adds the given tabs to the new project in their order', () => {
-    const result = ok(addProject(workspaceOf([[1, []]]), project(2), [tab(3), tab(2)]))
-
-    expect(result.projects[1]?.tabs.map((t) => t.config.paneId)).toEqual([paneId(3), paneId(2)])
-  })
-
-  it('leaves out a tab whose session another tab holds', () => {
-    const held = { ...tab(1), sessionId: SessionId.make('s-held') }
-    const duplicate = { ...tab(2), sessionId: SessionId.make('s-held') }
-    const free = { ...tab(3), sessionId: SessionId.make('s-free') }
-
-    const result = ok(addProject(workspaceOf([[1, [held]]]), project(2), [duplicate, free]))
-
-    expect(result.projects[1]?.tabs.map((t) => t.config.paneId)).toEqual([paneId(3)])
-  })
-
-  it('keeps the visible tab when it adds tabs', () => {
-    const result = ok(addProject(workspaceOf([[1, [tab(1)]]], paneId(1)), project(2), [tab(2)]))
-
-    expect(result.visibleTab).toBe(paneId(1))
-  })
 })
 
 describe('moveProject', () => {
@@ -337,6 +316,59 @@ describe('addTab', () => {
 
   it('fails for a project that is not registered', () => {
     expect(failureTag(addTab(EMPTY_WORKSPACE, projectId(1), tab(1)))).toBe('ProjectNotFoundError')
+  })
+})
+
+describe('addTabs', () => {
+  const withSession = (n: number, session: string): Tab => ({
+    ...tab(n),
+    sessionId: SessionId.make(session)
+  })
+
+  it('appends the tabs in their order and leaves the visible tab', () => {
+    const result = ok(
+      addTabs(workspaceOf([[1, [tab(1)]]], paneId(1)), projectId(1), [
+        withSession(3, 's-3'),
+        withSession(2, 's-2')
+      ])
+    )
+
+    expect(result).toEqual(
+      workspaceOf([[1, [tab(1), withSession(3, 's-3'), withSession(2, 's-2')]]], paneId(1))
+    )
+  })
+
+  it('leaves out a tab whose session a tab of another project holds', () => {
+    const workspace = workspaceOf([
+      [1, []],
+      [2, [withSession(1, 's-1')]]
+    ])
+
+    const result = ok(
+      addTabs(workspace, projectId(1), [withSession(2, 's-1'), withSession(3, 's-3')])
+    )
+
+    expect(result.projects[0].tabs).toEqual([withSession(3, 's-3')])
+  })
+
+  it('leaves out a later tab with the same session as an earlier one', () => {
+    const result = ok(
+      addTabs(workspaceOf([[1, []]]), projectId(1), [withSession(2, 's-1'), withSession(3, 's-1')])
+    )
+
+    expect(result.projects[0].tabs).toEqual([withSession(2, 's-1')])
+  })
+
+  it('returns the same workspace when it adds no tab', () => {
+    const workspace = workspaceOf([[1, [withSession(1, 's-1')]]])
+
+    expect(ok(addTabs(workspace, projectId(1), [withSession(1, 's-1')]))).toBe(workspace)
+  })
+
+  it('fails for a project that is not registered', () => {
+    expect(failureTag(addTabs(EMPTY_WORKSPACE, projectId(1), [tab(1)]))).toBe(
+      'ProjectNotFoundError'
+    )
   })
 })
 

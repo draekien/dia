@@ -11,11 +11,15 @@ import {
   defaultThreadTarget,
   deleteTab,
   discardDraft,
+  importSessions,
+  listImportableSessions,
   moveProject,
   newThread,
   openDraft,
   openPage,
   openPluginsPage,
+  PROJECT_REGISTERED_EVENT,
+  type ProjectRegistered,
   REGISTER_PROJECT_REFUSAL_TEXT,
   registerProject,
   removeProject,
@@ -115,6 +119,8 @@ export const actions = {
   openPage,
   closePage,
   registerProject,
+  listImportableSessions,
+  importSessions,
   moveProject,
   renameTab,
   archiveTab,
@@ -267,4 +273,4 @@ export {
 } from './lib/turn-steps'
 export { usageLimitResumeAtom } from './lib/usage-limit-resume-atom'
 export { cn } from './lib/utils'
-export { REGISTER_PROJECT_REFUSAL_TEXT }
+export { PROJECT_REGISTERED_EVENT, type ProjectRegistered, REGISTER_PROJECT_REFUSAL_TEXT }

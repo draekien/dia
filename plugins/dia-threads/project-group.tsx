@@ -36,6 +36,7 @@ interface ProjectGroupProps {
   readonly onToggle: () => void
   readonly onRename: (paneId: PaneId | null) => void
   readonly onRetire: (paneId: PaneId, retirement: Retirement) => void
+  readonly onImport: () => void
   readonly onRemove: () => void
 }
 
@@ -55,6 +56,7 @@ export function ProjectGroup({
   onToggle,
   onRename,
   onRetire,
+  onImport,
   onRemove
 }: ProjectGroupProps) {
   const { project } = group
@@ -148,6 +150,7 @@ export function ProjectGroup({
             <ContextMenuItem onClick={() => void actions.revealProject(project.directory)}>
               Reveal in Explorer
             </ContextMenuItem>
+            <ContextMenuItem onClick={onImport}>Import existing sessions…</ContextMenuItem>
           </ContextMenuGroup>
           <ContextMenuSeparator />
           <ContextMenuGroup>
