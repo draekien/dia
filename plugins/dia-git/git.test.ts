@@ -389,6 +389,58 @@ describe('makeGit', { timeout: 30_000 }, () => {
     )
   )
 
+  it.live('deletes exactly the named refs and keeps every other ref', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory } = yield* committedRepo
+        yield* git.snapshot(
+          directory,
+          ['refs/dia/test/1/start', 'refs/dia/test/1/end', 'refs/dia/test/2/start'],
+          'Fix it'
+        )
+
+        yield* git.deleteRefs(directory, ['refs/dia/test/1/start', 'refs/dia/test/2/start'])
+
+        const names = (yield* git.refs(directory, 'refs/dia/test/')).map((ref) => ref.name)
+        assert.deepStrictEqual(names, ['refs/dia/test/1/end'])
+      })
+    )
+  )
+
+  it.live('treats a ref that does not exist as deleted', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory } = yield* committedRepo
+        yield* git.snapshot(directory, ['refs/dia/test/1/start'], 'Fix it')
+
+        yield* git.deleteRefs(directory, ['refs/dia/test/1/start', 'refs/dia/test/9/start'])
+
+        assert.deepStrictEqual(yield* git.refs(directory, 'refs/dia/test/'), [])
+      })
+    )
+  )
+
+  it.live('deletes no ref when one ref of the batch cannot be deleted', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory, fs, path } = yield* committedRepo
+        yield* git.snapshot(directory, ['refs/dia/test/1/start', 'refs/dia/test/2/start'], 'Fix it')
+        yield* fs.writeFileString(
+          path.join(directory, '.git', 'refs', 'dia', 'test', '2', 'start.lock'),
+          ''
+        )
+
+        const result = yield* Effect.result(
+          git.deleteRefs(directory, ['refs/dia/test/1/start', 'refs/dia/test/2/start'])
+        )
+
+        assert.isTrue(Result.isFailure(result))
+        const names = (yield* git.refs(directory, 'refs/dia/test/')).map((ref) => ref.name)
+        assert.deepStrictEqual(names, ['refs/dia/test/1/start', 'refs/dia/test/2/start'])
+      })
+    )
+  )
+
   it.live('reads the branch the remote HEAD names, short form', () =>
     live(
       Effect.gen(function* () {

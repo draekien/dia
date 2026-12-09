@@ -29,6 +29,7 @@ const scopeOf = (runId: string): ToolScope => ({ runId, labels: [], context: und
 const info = (runId: string, overrides: Partial<RunInfo> = {}): RunInfo => ({
   runId,
   cwd: `/repo/${runId}`,
+  sourceDirectory: `/repo/${runId}`,
   model: 'opus',
   backend: 'dia-claude-code',
   thinkingLevel: 'high',
@@ -136,6 +137,7 @@ const makeWorld = (runList: ReadonlyArray<RunInfo>) =>
       close: nothing,
       retire: nothing,
       list: Effect.succeed(runList),
+      runIds: Effect.succeed(Option.none()),
       openInTab: nothing,
       changes: Stream.empty,
       discoverSessions: () => Effect.succeed([]),

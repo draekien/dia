@@ -1,5 +1,5 @@
 import type { Git, GitError, GitFileChange, GitRef } from '@dia/plugin'
-import { Effect, Option } from 'effect'
+import { Array as Arr, Effect, Option } from 'effect'
 import {
   ChangesUnavailable,
   type Comparison,
@@ -29,6 +29,12 @@ const runFolder = (runId: string) => `${REF_ROOT}/${runId}/`
 const refOf = (runId: string, turn: number, edge: Edge) => `${runFolder(runId)}${turn}/${edge}`
 
 const workingTreeRef = (runId: string) => `${runFolder(runId)}working-tree`
+
+const runIdOf = (ref: string): Option.Option<string> => {
+  const rest = ref.slice(`${REF_ROOT}/`.length)
+  const slash = rest.indexOf('/')
+  return slash > 0 ? Option.some(rest.slice(0, slash)) : Option.none()
+}
 
 const LOCAL_BASE_BRANCHES = ['main', 'master'] as const
 
@@ -103,6 +109,16 @@ export interface Checkpoints {
     comparison: Comparison,
     path: string
   ) => Effect.Effect<string, GitError | ChangesUnavailable>
+  /** Deletes every record of run `runId` from the repository of `cwd`. */
+  readonly forget: (runId: string, cwd: string) => Effect.Effect<void, GitError>
+  /**
+   * Deletes the records of every run in the repository of `cwd` whose id is not in `keep`, and logs
+   * the deleted run ids at info level. All or none: a `GitError` leaves every record in place.
+   */
+  readonly forgetAllExcept: (
+    cwd: string,
+    keep: ReadonlySet<string>
+  ) => Effect.Effect<void, GitError>
 }
 
 /** Builds {@link Checkpoints} over `git`. It keeps each finished turn's file list in memory. */
@@ -164,7 +180,34 @@ export const makeCheckpoints = (git: Git): Checkpoints => {
     return [record.start, record.end]
   })
 
+  const deleteAll = (cwd: string, names: ReadonlyArray<string>) =>
+    Arr.isReadonlyArrayNonEmpty(names) ? git.deleteRefs(cwd, names) : Effect.void
+
   return {
+    forget: Effect.fnUntraced(function* (runId, cwd) {
+      const refs = yield* git.refs(cwd, runFolder(runId))
+      yield* deleteAll(
+        cwd,
+        refs.map((ref) => ref.name)
+      )
+      yield* Effect.logDebug('Deleted the records of a run', { runId, refs: refs.length })
+    }),
+    forgetAllExcept: Effect.fnUntraced(function* (cwd, keep) {
+      const orphaned = (yield* git.refs(cwd, `${REF_ROOT}/`)).flatMap((ref) =>
+        Option.match(runIdOf(ref.name), {
+          onNone: () => [],
+          onSome: (runId) => (keep.has(runId) ? [] : [{ name: ref.name, runId }])
+        })
+      )
+      yield* deleteAll(
+        cwd,
+        orphaned.map((ref) => ref.name)
+      )
+      const runIds = Arr.dedupe(orphaned.map((ref) => ref.runId))
+      if (runIds.length > 0) {
+        yield* Effect.logInfo('Deleted the records of deleted runs', { cwd, runIds })
+      }
+    }),
     beginTurn: Effect.fnUntraced(function* (runId, cwd, prompt) {
       const last = (yield* records(runId, cwd)).at(-1)
       const turn = (last?.turn ?? 0) + 1

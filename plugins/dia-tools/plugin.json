@@ -1,6 +1,6 @@
 {
   "name": "dia-tools",
-  "api": "0.0.56",
+  "api": "0.0.57",
   "category": "feature",
   "host": "host.ts",
   "renderer": "renderer.ts",

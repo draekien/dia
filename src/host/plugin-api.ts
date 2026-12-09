@@ -153,6 +153,7 @@ export {
   QuestionAnswer,
   RunAnswer,
   RunChange,
+  RunDeleted,
   type RunInfo,
   RunNotFoundError,
   RunPermissionModeChanged,

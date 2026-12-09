@@ -26,6 +26,7 @@ const permission = (requestId: string) =>
 const runInfo = (runId: string, cwd: string): RunInfo => ({
   runId,
   cwd,
+  sourceDirectory: cwd,
   model: 'sonnet',
   backend: 'dia-claude-code',
   thinkingLevel: 'off',
@@ -58,6 +59,7 @@ const fakeRuns = (requests: SubscriptionRef.SubscriptionRef<ReadonlyArray<RunReq
     close: nothing,
     retire: nothing,
     list: Effect.succeed([runInfo(TABLESS_RUN, '/repo/a'), runInfo(TAB_RUN, '/repo/b')]),
+    runIds: Effect.succeed(Option.none()),
     openInTab: nothing,
     changes: Stream.empty,
     discoverSessions: () => Effect.succeed([]),

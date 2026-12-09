@@ -94,6 +94,12 @@ export const makeRunRows = Effect.gen(function* () {
     Effect.orElseSucceed((): ReadonlyArray<RunRow> => [])
   )
 
+  const ids = sql<{ readonly run_id: string }>`SELECT run_id FROM runs`.pipe(
+    Effect.map((rows) => Option.some(rows.map((row) => row.run_id))),
+    logged('ids', '*'),
+    Effect.orElseSucceed(() => Option.none<ReadonlyArray<string>>())
+  )
+
   const write = (operation: string, runId: string, statement: Effect.Effect<unknown, unknown>) =>
     statement.pipe(
       logged(operation, runId),
@@ -185,6 +191,7 @@ export const makeRunRows = Effect.gen(function* () {
   return {
     get,
     list,
+    ids,
     upsert,
     setSpec,
     setStatus,

@@ -1,10 +1,13 @@
 import {
   Attention,
   type CommittedEvent,
+  type Git,
   GitKey,
   type HostPluginContext,
   PaneEvents,
   type PluginSetup,
+  type RunChange,
+  RunDeleted,
   type RunEvents,
   RunEventsKey,
   type RunInfo,
@@ -17,7 +20,19 @@ import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
 import { PLUGIN_API_VERSION, type PluginManifest } from '@shared/plugin/manifest'
 import { makePluginRegistry } from '@shared/plugin/plugin-registry'
-import { Effect, FileSystem, Option, Path, PubSub, Queue, Result, Schema, Stream } from 'effect'
+import {
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  PubSub,
+  Queue,
+  Result,
+  Schedule,
+  Schema,
+  type Scope,
+  Stream
+} from 'effect'
 import {
   callPlugin,
   servePluginCall,
@@ -42,10 +57,13 @@ import setup from './host'
 const CHECKPOINTS = 'dia-checkpoints'
 const FAKES = 'fake-services'
 const RUN = 'aaaaaaaa-0000-4000-8000-000000000001'
+const OTHER = 'bbbbbbbb-0000-4000-8000-000000000002'
+const DELETED = 'cccccccc-0000-4000-8000-000000000003'
 
-const runInfo = (cwd: string): RunInfo => ({
-  runId: RUN,
+const runInfo = (cwd: string, runId = RUN, sourceDirectory = cwd): RunInfo => ({
+  runId,
   cwd,
+  sourceDirectory,
   model: 'sonnet',
   backend: 'dia-claude-code',
   thinkingLevel: 'off',
@@ -55,7 +73,11 @@ const runInfo = (cwd: string): RunInfo => ({
   live: true
 })
 
-const fakeRuns = (cwd: string): Runs => {
+const fakeRuns = (
+  list: ReadonlyArray<RunInfo>,
+  changes: PubSub.PubSub<RunChange>,
+  ids?: ReadonlyArray<string>
+): Runs => {
   const nothing = () => Effect.void
   return {
     open: () => Effect.die('not used'),
@@ -77,9 +99,10 @@ const fakeRuns = (cwd: string): Runs => {
     isLive: () => Effect.succeed(true),
     close: nothing,
     retire: nothing,
-    list: Effect.succeed([runInfo(cwd)]),
+    list: Effect.succeed(list),
+    runIds: Effect.succeed(Option.some(ids ?? list.map((run) => run.runId))),
     openInTab: nothing,
-    changes: Stream.empty,
+    changes: Stream.fromPubSub(changes),
     discoverSessions: () => Effect.succeed([]),
     defaultSelection: Effect.succeed(Option.none())
   }
@@ -112,7 +135,39 @@ const decodeView = Schema.decodeUnknownSync(WorkingTreeChanges)
 
 const encodeView = Schema.encodeSync(WorkingTreeView)
 
-const startPlugin = Effect.fnUntraced(function* (options: { readonly repository: boolean }) {
+const recordsOf = (git: Git, directory: string) =>
+  Effect.map(git.refs(directory, 'refs/dia/checkpoints/'), (refs) => refs.map((ref) => ref.name))
+
+const pollUntil = (
+  read: Effect.Effect<ReadonlyArray<string>, unknown>,
+  done: (names: ReadonlyArray<string>) => boolean
+) =>
+  read.pipe(
+    Effect.repeat({ until: done, schedule: Schedule.spaced('20 millis') }),
+    Effect.timeout('5 seconds')
+  )
+
+const refsUntil = (git: Git, directory: string, done: (names: ReadonlyArray<string>) => boolean) =>
+  pollUntil(recordsOf(git, directory), done)
+
+const lacks = (runId: string) => (names: ReadonlyArray<string>) =>
+  names.every((name) => !name.includes(runId))
+
+const recordTurn = (git: Git, directory: string, runId: string) =>
+  git.snapshot(
+    directory,
+    [`refs/dia/checkpoints/${runId}/1/start`, `refs/dia/checkpoints/${runId}/1/end`],
+    'Turn'
+  )
+
+interface StartOptions {
+  readonly repository: boolean
+  readonly runs?: (directory: string) => ReadonlyArray<RunInfo>
+  readonly runIds?: ReadonlyArray<string>
+  readonly before?: (git: Git, directory: string) => Effect.Effect<void, unknown>
+}
+
+const startPlugin = Effect.fnUntraced(function* (options: StartOptions) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const git = yield* makeGit
@@ -123,6 +178,8 @@ const startPlugin = Effect.fnUntraced(function* (options: { readonly repository:
     yield* fs.writeFileString(path.join(directory, 'a.txt'), 'one\n')
     yield* git.commitAll(directory, { message: 'init', author: { name: 'dia', email: 'dia@x' } })
   }
+  if (options.before !== undefined) yield* options.before(git, directory)
+  const changes = yield* PubSub.unbounded<RunChange>()
 
   const committed = yield* PubSub.unbounded<CommittedEvent>()
   let sequence = 0
@@ -130,7 +187,10 @@ const startPlugin = Effect.fnUntraced(function* (options: { readonly repository:
     PubSub.publish(committed, { runId: RUN, sequence: ++sequence, event })
   const provideFakes: PluginSetup<HostPluginContext> = (ctx) =>
     Effect.gen(function* () {
-      yield* ctx.provide(RunsKey, fakeRuns(directory))
+      yield* ctx.provide(
+        RunsKey,
+        fakeRuns(options.runs?.(directory) ?? [runInfo(directory)], changes, options.runIds)
+      )
       yield* ctx.provide(RunEventsKey, fakeRunEvents(committed))
       yield* ctx.provide(GitKey, git)
     })
@@ -181,7 +241,9 @@ const startPlugin = Effect.fnUntraced(function* (options: { readonly repository:
       payload: { runId: RUN, comparison, path },
       call: { id: `diff-${path}`, resent: false }
     })
-  return { updates, publish, write, followView, fileDiff }
+  const deleteRun = (runId: string, sourceDirectory: string) =>
+    PubSub.publish(changes, RunDeleted.make({ runId, sourceDirectory }))
+  return { updates, publish, write, followView, fileDiff, deleteRun, git, directory }
 })
 
 describe('dia-checkpoints host entry', { timeout: 30_000 }, () => {
@@ -323,6 +385,173 @@ describe('dia-checkpoints host entry', { timeout: 30_000 }, () => {
       )
 
       assert.isTrue(Result.isFailure(result) && result.failure._tag === 'PluginCallInvalid')
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+})
+
+describe('dia-checkpoints record pruning', { timeout: 30_000 }, () => {
+  const deletedUntil = (
+    started: Effect.Success<ReturnType<typeof startPlugin>>,
+    runId: string,
+    sourceDirectory: string
+  ) =>
+    pollUntil(
+      Effect.andThen(
+        started.deleteRun(runId, sourceDirectory),
+        recordsOf(started.git, started.directory)
+      ),
+      lacks(runId)
+    )
+
+  const recordsAfterDeletionAt = (
+    unusable: (
+      repository: string
+    ) => Effect.Effect<string, unknown, Scope.Scope | FileSystem.FileSystem>
+  ) =>
+    Effect.gen(function* () {
+      const started = yield* startPlugin({ repository: true })
+      yield* started.deleteRun(OTHER, yield* unusable(started.directory))
+
+      yield* started.publish(
+        PaneEvents.PaneUserMessagesSent.make({ paneId: RUN, messages: [{ id: 'm1', text: 'Go' }] })
+      )
+
+      return yield* refsUntil(started.git, started.directory, (current) => current.length > 0)
+    })
+
+  it.live("deletes every record of a deleted run and keeps another run's records", () =>
+    Effect.gen(function* () {
+      const started = yield* startPlugin({
+        repository: true,
+        runs: (directory) => [runInfo(directory, RUN), runInfo(directory, OTHER)]
+      })
+      yield* recordTurn(started.git, started.directory, RUN)
+      yield* recordTurn(started.git, started.directory, OTHER)
+      yield* started.git.snapshot(
+        started.directory,
+        [`refs/dia/checkpoints/${RUN}/working-tree`],
+        'Working tree'
+      )
+
+      const names = yield* deletedUntil(started, RUN, started.directory)
+
+      assert.deepStrictEqual(names, [
+        `refs/dia/checkpoints/${OTHER}/1/end`,
+        `refs/dia/checkpoints/${OTHER}/1/start`
+      ])
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live('keeps recording after a deleted run names a directory that does not exist', () =>
+    Effect.gen(function* () {
+      const names = yield* recordsAfterDeletionAt((repository) =>
+        Effect.succeed(`${repository}-gone`)
+      )
+
+      assert.deepStrictEqual(names, [`refs/dia/checkpoints/${RUN}/1/start`])
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live('keeps recording after a deleted run names a directory outside any repository', () =>
+    Effect.gen(function* () {
+      const names = yield* recordsAfterDeletionAt(() =>
+        Effect.flatMap(FileSystem.FileSystem, (fs) =>
+          fs.makeTempDirectoryScoped({ prefix: 'dia-checkpoints-plain-' })
+        )
+      )
+
+      assert.deepStrictEqual(names, [`refs/dia/checkpoints/${RUN}/1/start`])
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live('deletes at load the records of every run id that has no row', () =>
+    Effect.gen(function* () {
+      const started = yield* startPlugin({
+        repository: true,
+        before: (git, directory) =>
+          Effect.all([
+            recordTurn(git, directory, RUN),
+            recordTurn(git, directory, OTHER),
+            recordTurn(git, directory, DELETED)
+          ]),
+        runs: (directory) => [
+          runInfo(directory, RUN),
+          { ...runInfo(directory, OTHER), status: 'archived', live: false }
+        ]
+      })
+
+      const names = yield* refsUntil(started.git, started.directory, lacks(DELETED))
+
+      assert.deepStrictEqual(names, [
+        `refs/dia/checkpoints/${RUN}/1/end`,
+        `refs/dia/checkpoints/${RUN}/1/start`,
+        `refs/dia/checkpoints/${OTHER}/1/end`,
+        `refs/dia/checkpoints/${OTHER}/1/start`
+      ])
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live('keeps at load the records of a run whose row the run list leaves out', () =>
+    Effect.gen(function* () {
+      const started = yield* startPlugin({
+        repository: true,
+        before: (git, directory) =>
+          Effect.all([
+            recordTurn(git, directory, RUN),
+            recordTurn(git, directory, OTHER),
+            recordTurn(git, directory, DELETED)
+          ]),
+        runs: (directory) => [runInfo(directory, RUN)],
+        runIds: [RUN, OTHER]
+      })
+
+      const names = yield* refsUntil(started.git, started.directory, lacks(DELETED))
+
+      assert.deepStrictEqual(names, [
+        `refs/dia/checkpoints/${RUN}/1/end`,
+        `refs/dia/checkpoints/${RUN}/1/start`,
+        `refs/dia/checkpoints/${OTHER}/1/end`,
+        `refs/dia/checkpoints/${OTHER}/1/start`
+      ])
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live("sweeps through a worktree run's source directory when its worktree is gone", () =>
+    Effect.gen(function* () {
+      const started = yield* startPlugin({
+        repository: true,
+        before: (git, directory) =>
+          Effect.all([recordTurn(git, directory, RUN), recordTurn(git, directory, DELETED)]),
+        runs: (directory) => [runInfo(`${directory}-trees/calm-otter`, RUN, directory)]
+      })
+
+      const names = yield* refsUntil(started.git, started.directory, lacks(DELETED))
+
+      assert.deepStrictEqual(names, [
+        `refs/dia/checkpoints/${RUN}/1/end`,
+        `refs/dia/checkpoints/${RUN}/1/start`
+      ])
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live('keeps the records in a repository that no row names', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const git = yield* makeGit
+      const unnamed = yield* fs.makeTempDirectoryScoped({ prefix: 'dia-checkpoints-unnamed-' })
+      yield* Effect.addFinalizer(() => git.stopFsmonitor(unnamed))
+      yield* git.init(unnamed)
+      yield* recordTurn(git, unnamed, DELETED)
+      const started = yield* startPlugin({
+        repository: true,
+        before: (git, directory) => recordTurn(git, directory, DELETED)
+      })
+      yield* refsUntil(started.git, started.directory, (current) => current.length === 0)
+
+      assert.deepStrictEqual(yield* recordsOf(git, unnamed), [
+        `refs/dia/checkpoints/${DELETED}/1/end`,
+        `refs/dia/checkpoints/${DELETED}/1/start`
+      ])
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   )
 })
