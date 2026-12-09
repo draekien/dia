@@ -16,6 +16,7 @@ import { useAtomValue } from '@effect/atom-react'
 import { DateTime, Option, Result } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { RefreshCwIcon } from 'lucide-react'
+import { useState } from 'react'
 
 /** Makes the atoms that follow each adapter's plan usage, served by `dia-agent-adapters`; one atom per adapter id. */
 export const makePlanUsageAtoms = () =>
@@ -131,16 +132,11 @@ function AdapterPlanLimits({
   readonly refresh: (adapter: string) => void
 }): React.JSX.Element | null {
   const result = useAtomValue(planUsageAtoms(adapter))
+  // @effect-diagnostics-next-line globalDate:off -- the card shows reset times against the wall clock; no Effect runtime exists in the renderer.
+  const [nowMs] = useState(() => Date.now())
   const usage = AsyncResult.isSuccess(result) ? Option.getOrUndefined(result.value) : undefined
   if (usage === undefined) return null
-  return (
-    <PlanLimitsView
-      usage={usage}
-      // @effect-diagnostics-next-line globalDate:off -- the card shows reset times against the wall clock; no Effect runtime exists in the renderer.
-      nowMs={Date.now()}
-      onRefresh={() => refresh(adapter)}
-    />
-  )
+  return <PlanLimitsView usage={usage} nowMs={nowMs} onRefresh={() => refresh(adapter)} />
 }
 
 /**
