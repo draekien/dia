@@ -11,7 +11,7 @@ import {
 } from '@dia/renderer-plugin'
 import { FollowPlanUsage } from '@dia-plugin/dia-agent-adapters/calls'
 import type { PlanLimits, PlanUsage, PlanWindow } from '@dia-plugin/dia-agent-adapters/plan-usage'
-import { fractionColor } from '@dia-plugin/dia-chat/context-meter'
+import { fractionColor } from '@dia-plugin/dia-chat/meter-color'
 import { useAtomValue } from '@effect/atom-react'
 import { DateTime, Option, Result } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
