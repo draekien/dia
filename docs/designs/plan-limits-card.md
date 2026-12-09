@@ -123,11 +123,20 @@ The registry does not cache plan usage. `FollowPlanUsage` resolves the backend p
 /** Longest a usage read may take before it counts as failed. */
 export const PLAN_USAGE_TIMEOUT = Duration.seconds(30)
 
+/** Reads the raw reply of the usage call once. */
+export type PlanUsageRead = Effect.Effect<unknown, PlanUsageReadFailed>
+
+/** Calls the experimental usage method of `query` with `{ skipBehaviors: true }`; fails when it is missing, throws or times out. */
+export const usageOf: (query: object) => PlanUsageRead
+
+/** The read against the install `install` resolves, as `withIdleQuery(path, cwd, usageOf)`. */
+export const readPlanUsage: (install: ClaudeInstall, cwd: string) => PlanUsageRead
+
 /**
- * Claude Code's plan usage for the install `install` resolves, read in `cwd`: the experimental
- * usage call on a query that starts no turn, plus the rate limit events of every session.
+ * Claude Code's plan usage: `read` gives the account's limits, and each session's rate limit
+ * events update them between reads.
  */
-export const makeClaudePlanUsage: (install: ClaudeInstall, cwd: string) =>
+export const makeClaudePlanUsage: (read: PlanUsageRead) =>
   Effect.Effect<ClaudePlanUsage, never, Scope.Scope>
 
 /** {@link PlanUsageSource} plus the hook a session feeds; only the session receives this type. */
@@ -141,7 +150,7 @@ export interface ClaudePlanUsage extends PlanUsageSource {
 }
 ```
 
-- **Wiring:** `host.ts` builds it with `ctx.dataDir` as `cwd` (as the model probe and `health.ts` do). `makeClaudeCodeBackend` deps gain `planUsage: ClaudePlanUsage`; the backend exposes it as `planUsage` typed `PlanUsageSource`. `openClaudeCodeSession(options, install, reportStartupFailure, planUsage)` gains a fourth parameter, and its `Stream.runForEach(events, …)` loop (`session.ts:653`) calls `planUsage.observe(event)` for each event. The test callers in `session-queue.test.ts`, `session-rewind.test.ts` and the other session tests pass a no-op `observe`.
+- **Wiring:** `host.ts` builds it as `makeClaudePlanUsage(readPlanUsage(install, ctx.dataDir))` (the data directory is the model probe's `cwd` too), as `makeModelCatalog(ctx, probeModels(install))` takes its probe. `makeClaudeCodeBackend` deps gain `planUsage: ClaudePlanUsage`; the backend exposes only `changes` and `refresh` as `planUsage`. `openClaudeCodeSession(options, install, reportStartupFailure, observe)` gains a fourth parameter, carried in `SessionLaunch.observe`, and its `Stream.runForEach(events, …)` loop calls `launch.observe(event)` for each event. The test callers in `session-queue.test.ts`, `session-rewind.test.ts` and the other session tests pass a no-op `observe`.
 - **State,** created in `makeClaudePlanUsage` and shared by every subscriber and session: `state: SubscriptionRef<{ reading: PlanUsage, refreshing: boolean }>`, where a stored `PlanLimits` always has `refreshing: false`, and `flight: Ref<{ lastStart: Option<number>, running: Option<Deferred<void>> }>`. `changes()` calls `requestRead(false)`, then emits `SubscriptionRef.changes(state)` mapped with `reading._tag === 'PlanLimits' ? { ...reading, refreshing } : reading`, then `Stream.changesWith((a, b) => Equal.equals(a, b))`.
 - **`requestRead(force)`** reads `Clock.currentTimeMillis`, then one `Ref.modify(flight, …)` decides: `Join(deferred)` when `running` is set; `Start(deferred)` when `force` or `PLAN_USAGE_MIN_INTERVAL` has passed since `lastStart` (setting `lastStart` and `running` in the same step); `Skip` otherwise. Only `Start` forks a read. Two subscribers, or a subscriber and a `result`, therefore never start two reads. `refresh()` is `requestRead(true)` followed by awaiting the `Deferred`. The forked read sets `refreshing` true when it starts and, in `Effect.onExit` (success, failure or interruption), sets `refreshing` false, clears `running` and completes the `Deferred`.
 - **Read:** started reads are forked into the `Scope` given to `makeClaudePlanUsage`, so `observe` never holds up the session's event loop (`session.ts:653`) and closing the plugin interrupts a running read. `install.resolve` gives the path; with none, the read fails with `NOT_INSTALLED_REASON` (as `model-catalog.ts:73`). `withIdleQuery(path, cwd, …)` calls `usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true })` with `PLAN_USAGE_TIMEOUT`. The method is looked up with `Predicate.hasProperty` and `Predicate.isFunction`; when missing, the read fails with the reason `Claude Code has no usage call`. Reads never overlap: a request during a read joins it (a `Deferred` held in a `Ref`). Log: `logDebug` at read start; `logInfo` at success with the window count; `logWarning` at failure with the reason.
@@ -245,6 +254,10 @@ Neither is in the official docs (https://code.claude.com/docs/en/agent-sdk/types
 - *Project rules (minor)* — version rules stated (no bumps, with the rule cited).
 - *Correctness (minor)* — an event on `NoPlanLimits` and its `readAt` are stated and tested.
 - *Wording (minor)* — the disabled button is display only; the guarantee is in `requestRead`.
+
+### Implementation
+
+- *Testability* — `makeClaudePlanUsage` takes the read as a parameter instead of `(install, cwd)`, following `makeModelCatalog(ctx, probeModels(install))`, so tests drive it with a fake read and never start `claude`. The missing-method check moved into `usageOf(query)`.
 
 ### Round 1 (rejected)
 
