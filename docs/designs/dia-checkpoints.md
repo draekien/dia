@@ -24,7 +24,7 @@ D4. **File lists and diffs are computed between a turn's two snapshot commits on
 
 D5. **A turn without an end is shown as open, with no files** ("Changes show when this turn ends"). An interrupted turn stays open until the next turn starts. Diffing an open turn would need a snapshot per view. Alternative: diff the start snapshot against the live working tree (rejected: `git diff <commit>` omits untracked files). A working-tree view (D10–D16) diffs a fresh snapshot instead, because the user asks for the working tree now; an open turn stays without files.
 
-D6. **Records are not deleted.** A deleted run's refs stay in its repository, and every snapshot's objects stay reachable until a later step prunes them. Alternative: delete them on `Runs.retire(…, 'deleted')` (rejected: no change stream reports a deletion).
+D6. **A deleted run's records are deleted; an archived run's stay.** When `Runs.retire(runId, 'deleted')` removes a run's row, `dia-checkpoints` deletes every record of that run (turn snapshots and the working-tree snapshot) from the repository the run was opened in (`sourceDirectory`, D18), and each time the plugin's services are provided (app load or plugin reload) it deletes, in each repository some row names, the records of every run id that has no row (D17–D21, #344); a second dia profile that uses the same repository loses its records to this sweep (D19). `git gc` then prunes the snapshots' objects once they have been unreachable for `gc.pruneExpire` (two weeks by default; unverified here) and a `git gc` runs. An archived run keeps its row, so its records stay.
 
 D7. **A run whose directory is not in a git repository has no records**; its snapshot fails with `GitError`, logged at debug level. `FollowRunChanges` reports `NotARepository` when reading the run's refs fails with a `GitError` whose stderr contains `not a git repository` (git's message, which t3code matches the same way in `GitVcsDriverCore.ts`), and the panel shows `Not a git repository`; any other `GitError` reports no turns and the panel shows `No changes yet`. A git installation whose messages are translated reports no turns instead. Runs that share one directory (no worktree) each see the other's changes in their diffs.
 
@@ -287,6 +287,109 @@ D16. **Refresh re-subscribes** — a new subscription already takes a new readin
 - `plugins/dia-checkpoints/host.test.ts`: criterion 5 for each view; a publish for the run re-emits the view; `GetFileDiff` with a `reading` of `--output=x` fails with `PluginCallInvalid`; an unknown run id reports `ViewUnavailable`.
 - `plugins/dia-checkpoints/changes-panel.test.ts`: existing pure-function tests stay.
 
+## Pruning deleted runs' records (#344)
+
+Issue: draekien/dia#344 (replaces #138). Before this change D6 kept every run's refs: on 2026-12-05 the main dia checkout held 213 refs under `refs/dia/checkpoints`, which `git gc` keeps and `git log --all` lists. Scope: `dia-runs` (`run-registry.ts`), the `Runs` and `Git` kernel seams, `dia-git` and `dia-checkpoints`. No user-facing surface.
+
+### Success criteria
+
+1. `Runs.retire(runId, 'deleted')` publishes `RunDeleted { runId, sourceDirectory }` on `Runs.changes` after the row is removed; `retire(runId, 'archived')` and `retire(unknownId, 'deleted')` publish no `RunDeleted`. (Test: `plugins/dia-runs/run-registry.test.ts`.)
+2. `Git.deleteRefs(cwd, refs)` deletes exactly the named refs and leaves every other ref. (Test: `plugins/dia-git/git.test.ts` over a real repo.)
+3. A `RunDeleted` for run A deletes every ref under `refs/dia/checkpoints/A/` that exists when it is handled, turn snapshots and `working-tree` alike; run B's refs in the same repository stay. (Test: `plugins/dia-checkpoints/host.test.ts` over a real repo.)
+4. The refs of a deleted run that worked in a worktree are deleted through `sourceDirectory` after the worktree directory is gone. (Test: `host.test.ts`, a run whose `cwd` is a removed directory and whose `sourceDirectory` is the repo.)
+5. A `RunDeleted` whose `sourceDirectory` does not exist, or is not in a git repository, is logged at debug level, and the next event is still recorded. (Test: `host.test.ts`.)
+6. At load, in each repository named by a row's `sourceDirectory`, the refs of every run id under `refs/dia/checkpoints/` that has no row are deleted, and the refs of every run with a row (archived included) stay; a repository that no row's `sourceDirectory` names keeps its refs. (Test: `host.test.ts`.)
+7. In the app, deleting a thread that ran one turn in the fixture repo leaves `git -C <fixture> for-each-ref refs/dia/checkpoints/<runId>/` printing nothing. (verify-in-app.)
+
+### Interface
+
+#### Runs seam (`src/host/services/runs-seam.ts`)
+
+```ts
+export interface RunInfo {
+  // …existing fields
+  /** The directory the run was opened at (its spec's `sourceCwd`). Equals `cwd` unless the run works in a worktree; then it is the repository the worktree was made from, which outlives the run. */
+  readonly sourceDirectory: string
+}
+
+/**
+ * Run `runId`'s row was deleted (`Runs.retire(runId, 'deleted')`). `sourceDirectory` is the
+ * directory the run was opened at (see `RunInfo.sourceDirectory`); it may no longer exist.
+ */
+export const RunDeleted = Schema.TaggedStruct('RunDeleted', {
+  runId: Schema.String,
+  sourceDirectory: Schema.String
+})
+/** A change to a run that plugins follow through `Runs.changes`. */
+export const RunChange = Schema.Union([RunSessionChanged, RunPermissionModeChanged, RunTabRequested, RunDeleted])
+```
+
+- `run-registry.ts` `list` sets `sourceDirectory: row.spec.sourceCwd`; `retire(…, 'deleted')` reads the row before `rows.remove` and publishes `RunDeleted` after it. A run with no row publishes nothing.
+- `pane-workspace.ts` `followRunChange` is an exhaustive `switch`; it gains a `RunDeleted` case that does nothing, because the tab owner already removed or never had the tab.
+- Test fakes of `Runs` define `changes: Stream.empty` and need no change.
+- `RunDeleted` and its type are exported from `src/host/plugin-api.ts` beside `RunTabRequested`.
+
+#### Git seam (`src/host/services/git-seam.ts`)
+
+```ts
+interface Git {
+  // …existing members
+  /** Deletes every ref in `refs` from `cwd`'s repository, all or none; a ref that does not exist is not an error. */
+  readonly deleteRefs: (cwd: string, refs: Arr.NonEmptyReadonlyArray<string>) => Effect.Effect<void, GitError>
+}
+```
+
+- `plugins/dia-git/git.ts`: one `git update-ref --stdin` whose input is one `delete <ref>` line per ref. git applies a `--stdin` batch with no `start` command as one transaction (git-update-ref docs; unverified by a run until `git.test.ts` covers a failing batch). A missing ref exits 0 (run on git 2.47.1). `GIT_MEMBERS` gains `'deleteRefs'`; `docs/designs/dia-git.md` records it.
+- `PLUGIN_API_VERSION` and every `plugin.json` `api` field go from `0.0.56` to `0.0.57`.
+
+#### Checkpoints (`plugins/dia-checkpoints/checkpoints.ts`)
+
+```ts
+interface Checkpoints {
+  // …existing members
+  /** Deletes every record of run `runId` from the repository of `cwd`. */
+  readonly forget: (runId: string, cwd: string) => Effect.Effect<void, GitError>
+  /** Deletes the records of every run in the repository of `cwd` whose id is not in `keep`, and logs the deleted run ids at info level. All or none: a `GitError` leaves every record in place. */
+  readonly forgetAllExcept: (cwd: string, keep: ReadonlySet<string>) => Effect.Effect<void, GitError>
+}
+```
+
+Both list `refs/dia/checkpoints/` (one run, or every run) with `Git.refs`, and call `Git.deleteRefs` only when the list is not empty. `forgetAllExcept` takes a ref's run id from its name `refs/dia/checkpoints/<id>/<rest>`; a ref under the root with no `/` after the id is left in place.
+
+#### Host (`plugins/dia-checkpoints/host.ts`)
+
+Inside `ctx.whenProvided([RunsKey, RunEventsKey, GitKey])`, one fiber:
+
+1. subscribes to `RunEvents.subscribe`, which holds every event committed from then on;
+2. runs one sequential `Stream.runForEach` over `Stream.merge(Stream.concat(Stream.make(Sweep), committedEvents), deletions)`, where `deletions` is `Runs.changes` filtered to `RunDeleted`:
+   - `Sweep` reads `Runs.list` and, for each distinct `sourceDirectory`, calls `forgetAllExcept(directory, ids of all rows)` as `forgetAllExcept(...).pipe(Effect.timeout(Duration.seconds(30)), Effect.catchTags({ GitError, TimeoutError }))`, both logged at debug level, so neither ends the fiber;
+   - a committed event records a snapshot as before;
+   - a `RunDeleted` calls `forget(runId, sourceDirectory)`.
+
+`Runs.changes` is `Stream.fromPubSub` and subscribes on its first pull (`docs/reasoning/2026-11-13-pubsub-stream-subscribes-on-first-pull.md`). `Stream.merge` starts pulling `deletions` when the merged stream starts, in parallel with the `Sweep` branch, so a `RunDeleted` published during the sweep is received and handled before or after `Sweep`; either order deletes the run's records. A `RunDeleted` published before that first pull is not received, and the next sweep deletes that run's records. `Runs.changes`'s JSDoc changes from "Every {@link RunChange} from now on" to "Every {@link RunChange} published after the stream is first pulled", which is what `Stream.fromPubSub` does. Alternative: a `Runs.subscribeChanges` that subscribes at once, as `RunEvents.subscribe` does (rejected: a further seam member for a window the next sweep covers).
+
+A `GitError` from the sweep or from `forget` is logged at debug level with the directory and run id, and the fiber continues.
+
+### Decisions
+
+D17. **Deletion is announced on `Runs.changes`** — `dia-runs` owns run rows (ADR-0074), so it is the only module that knows a row was deleted. A `RunDeleted` change reuses the existing change stream instead of a new `Runs` member. Alternative: `dia-checkpoints` diffs `Runs.list` periodically (rejected: polling, and it cannot tell a deleted run from one never seen).
+
+D18. **Refs are deleted through the source directory** — refs outside `refs/worktree/` are shared by every worktree of a repository (D2), and retiring a worktree run removes its worktree, so `cwd` may not exist; `sourceDirectory` is the project directory, which outlives the run.
+
+D19. **The sweep deletes refs of every run id with no row, in each known repository, each time `Runs`, `RunEvents` and `Git` are provided** — chosen by the user in Understand to remove refs of runs deleted before #344. Accepted risk: dia profiles that keep separate run rows (installed `dia`, `dia-dev`, `dia-nightly`) and open the same repository each delete the other's refs at load, so the other profile's Changes panel shows `No changes yet` for those runs. A repository in which no row remains is not swept.
+
+D20. **Turn snapshots, deletions and the sweep run in one fiber** — a `RunDeleted` cannot interleave with a turn snapshot of the same run (D8). A turn snapshot handled after the deletion finds no row through `Runs.list` and is skipped. The sweep runs before the first committed event is handled because it reads the run ids once: a run created after that read, whose first snapshot landed before `forgetAllExcept` listed the refs, would lose its refs as an id with no row. A slow `git` call in the sweep delays every run's recording until it ends, so each directory's sweep is interrupted after 30 s. Interrupting kills git with SIGTERM and waits for it to exit (`makeGit` sets no `forceKillAfter`), so the delay is bounded only while git honours SIGTERM. A working-tree read (D13) runs in the panel's call fiber, so a read that passed its row lookup before the deletion can write the `working-tree` ref after `forget`; the next load's sweep deletes it. The same read can rewrite a live run's `working-tree` ref that a sweep deleted, which is the ref's normal state.
+
+D21. **`Checkpoints` owns which refs belong to a run** — `forget` and `forgetAllExcept` keep the ref layout (D2, D13) inside `checkpoints.ts`; `host.ts` passes run ids and directories only.
+
+### Tests
+
+- `plugins/dia-runs/run-registry.test.ts`: criterion 1; `list` reports `sourceDirectory` for a worktree run.
+- `plugins/dia-checkpoints/host.test.ts`, `plugins/dia-inbox/host.test.ts`, `plugins/dia-run-messaging/messaging.test.ts`: their `RunInfo` fixtures gain `sourceDirectory`.
+- `plugins/dia-git/git.test.ts`: criterion 2; a missing ref is not an error; a batch with one ref that cannot be deleted leaves the other refs.
+- `plugins/dia-checkpoints/checkpoints.test.ts`: `forgetAllExcept` leaves a ref `refs/dia/checkpoints/x` with no run folder.
+- `plugins/dia-checkpoints/host.test.ts`: criteria 3–6 over real temporary repos.
+
 ## Refinement Record
 
 **Round 1 (subagent) — applied**
@@ -344,3 +447,28 @@ D16. **Refresh re-subscribes** — a new subscription already takes a new readin
 - 4: criterion 6 for `NoCommits`; `host.test.ts` covers `ViewUnavailable` for an unknown run, and a bad reading reports `PluginCallInvalid`.
 
 Rounds ended: budget of 3 spent; round 3 left no blocker.
+
+**#344 round 1 — applied**
+- F1 (blocker): `Runs.changes` subscribes on first pull, so subscribing "before the sweep" was not possible; the Host section now states the window (refined in round 2).
+- F2 (major): working-tree reads run outside the recording fiber and can rewrite `working-tree` after `forget`; D20 states it and the next sweep covers it.
+- F3 (major): `RunInfo` fixtures in three test files gain `sourceDirectory`.
+- F4 (major): `sourceDirectory` JSDoc names the spec's `sourceCwd`; `RunDeleted` says the directory "may" no longer exist.
+- F5–F8 (minor): unnamed repositories keep refs (criterion 6); D6 states the cross-profile loss; `forgetAllExcept` is all or none; D6 no longer names the ref layout; criterion 1 covers retiring an unknown run.
+
+**#344 round 1 — partly applied**
+- F1's proposed `Stream.merge(Stream.make(Sweep), …)` order: rejected as stated, because a merge branch is pulled in its own fiber and the order gave no guarantee; round 2 replaced it.
+
+**#344 round 2 — applied**
+- 1 (major): D20 states why the sweep precedes snapshots, and the sweep has a per-directory timeout.
+- 2 (major): the gap covered the whole sweep; `deletions` is now a top-level `Stream.merge` branch that pulls during the sweep, and `Runs.changes`'s JSDoc is corrected.
+- 3–6 (minor): `forgetAllExcept` returns `void` and logs (Command-Query Separation); stray refs under the root are left; the all-or-none batch is marked unverified with a test; D6 drops the reopened-panel claim; D19 says "each time … are provided".
+
+**#344 round 3 — applied (minor only; rounds stopped)**
+- 1: the 30 s bound holds only while git honours SIGTERM.
+- 2: `TimeoutError` and `GitError` are caught per directory.
+- 3: D6 cites `gc.pruneExpire` instead of "its own schedule".
+- 4: D6 says the sweep repeats on plugin reload.
+- Verified in round 3: Effect v4 `Stream.merge` forks both sides (`Channel.merge`), and `Effect.timeout` closes `makeGit.run`'s scope, which kills the child process.
+
+**#344 escalated — settled by the user in Understand**
+- D19: a second dia profile on the same repository loses its records to the sweep. The user chose the startup sweep knowing this.
