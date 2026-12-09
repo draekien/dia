@@ -43,5 +43,5 @@ export const makeClaudeCodeBackend = (deps: {
   slashCommands: listSlashCommands(deps.install),
   attachmentTypes: () => Effect.succeed(CLAUDE_CODE_ATTACHMENT_TYPES),
   discoverSessions,
-  planUsage: { changes: deps.planUsage.changes, refresh: deps.planUsage.refresh }
+  planUsage: deps.planUsage
 })

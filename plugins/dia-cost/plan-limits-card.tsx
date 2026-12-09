@@ -7,16 +7,16 @@ import {
   TooltipContent,
   TooltipTrigger,
   tabOf,
+  useNow,
   useWorkspace
 } from '@dia/renderer-plugin'
 import { FollowPlanUsage } from '@dia-plugin/dia-agent-adapters/calls'
 import type { PlanLimits, PlanUsage, PlanWindow } from '@dia-plugin/dia-agent-adapters/plan-usage'
 import { fractionColor } from '@dia-plugin/dia-chat/meter-color'
 import { useAtomValue } from '@effect/atom-react'
-import { DateTime, Option, Result } from 'effect'
+import { DateTime, Duration, Option, Result } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { RefreshCwIcon } from 'lucide-react'
-import { useState } from 'react'
 
 /** Makes the atoms that follow each adapter's plan usage, served by `dia-agent-adapters`; one atom per adapter id. */
 export const makePlanUsageAtoms = () =>
@@ -30,8 +30,6 @@ export type PlanUsageAtoms = ReturnType<typeof makePlanUsageAtoms>
 const timeOf = (time: DateTime.Utc, nowMs: number): string =>
   formatResetTime(DateTime.toEpochMillis(time), nowMs)
 
-const shownPercent = (usedPercent: number): number => Math.round(usedPercent)
-
 function WindowRow({
   label,
   window,
@@ -41,7 +39,7 @@ function WindowRow({
   readonly window: PlanWindow
   readonly nowMs: number
 }): React.JSX.Element {
-  const percent = shownPercent(window.usedPercent)
+  const percent = Math.round(window.usedPercent)
   const resets = window.resetsAt === null ? null : `Resets ${timeOf(window.resetsAt, nowMs)}`
   return (
     <div className="flex flex-col gap-1">
@@ -132,8 +130,7 @@ function AdapterPlanLimits({
   readonly refresh: (adapter: string) => void
 }): React.JSX.Element | null {
   const result = useAtomValue(planUsageAtoms(adapter))
-  // @effect-diagnostics-next-line globalDate:off -- the card shows reset times against the wall clock; no Effect runtime exists in the renderer.
-  const [nowMs] = useState(() => Date.now())
+  const nowMs = useNow(Duration.minutes(1))
   const usage = AsyncResult.isSuccess(result) ? Option.getOrUndefined(result.value) : undefined
   if (usage === undefined) return null
   return <PlanLimitsView usage={usage} nowMs={nowMs} onRefresh={() => refresh(adapter)} />

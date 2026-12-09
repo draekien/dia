@@ -226,6 +226,7 @@ export { useDisabledPermissionModes } from './hooks/use-disabled-permission-mode
 export { type ModelCatalog, useModelCatalog } from './hooks/use-model-catalog'
 export { type ModelCatalogStateJson, useModelCatalogs } from './hooks/use-model-catalogs'
 export { useModelPreferences } from './hooks/use-model-preferences'
+export { useNow } from './hooks/use-now'
 export { usePluginList } from './hooks/use-plugin-list'
 export { type OverrideRejection, usePlugins } from './hooks/use-plugins'
 export { useUpdateStatus } from './hooks/use-update-status'

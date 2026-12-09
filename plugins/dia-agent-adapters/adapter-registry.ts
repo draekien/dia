@@ -204,9 +204,12 @@ export const makeAgentAdapterRegistry = Effect.fn('AgentAdapterRegistry.make')(f
       )
     )
 
+  const sourceOf = (current: ReadonlyMap<string, Registration>, id: string) =>
+    current.get(id)?.adapter.backend.planUsage
+
   const planUsageOf = (id: string): Stream.Stream<PlanUsage> =>
     SubscriptionRef.changes(registrations).pipe(
-      Stream.map((current) => current.get(id)?.adapter.backend.planUsage),
+      Stream.map((current) => sourceOf(current, id)),
       Stream.changes,
       Stream.switchMap((source) =>
         source === undefined ? Stream.make(NoPlanLimits.make({})) : source.changes()
@@ -215,7 +218,7 @@ export const makeAgentAdapterRegistry = Effect.fn('AgentAdapterRegistry.make')(f
 
   const refreshPlanUsage = (id: string): Effect.Effect<void> =>
     Effect.flatMap(SubscriptionRef.get(registrations), (current) => {
-      const source = current.get(id)?.adapter.backend.planUsage
+      const source = sourceOf(current, id)
       return source === undefined
         ? Effect.logDebug('No plan usage to refresh', { adapter: id })
         : source.refresh()
