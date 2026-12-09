@@ -30,6 +30,7 @@ import {
   Result,
   Schedule,
   Schema,
+  type Scope,
   Stream
 } from 'effect'
 import {
@@ -132,11 +133,20 @@ const encodeView = Schema.encodeSync(WorkingTreeView)
 const recordsOf = (git: Git, directory: string) =>
   Effect.map(git.refs(directory, 'refs/dia/checkpoints/'), (refs) => refs.map((ref) => ref.name))
 
-const refsUntil = (git: Git, directory: string, done: (names: ReadonlyArray<string>) => boolean) =>
-  recordsOf(git, directory).pipe(
+const pollUntil = (
+  read: Effect.Effect<ReadonlyArray<string>, unknown>,
+  done: (names: ReadonlyArray<string>) => boolean
+) =>
+  read.pipe(
     Effect.repeat({ until: done, schedule: Schedule.spaced('20 millis') }),
     Effect.timeout('5 seconds')
   )
+
+const refsUntil = (git: Git, directory: string, done: (names: ReadonlyArray<string>) => boolean) =>
+  pollUntil(recordsOf(git, directory), done)
+
+const lacks = (runId: string) => (names: ReadonlyArray<string>) =>
+  names.every((name) => !name.includes(runId))
 
 const recordTurn = (git: Git, directory: string, runId: string) =>
   git.snapshot(
@@ -377,16 +387,31 @@ describe('dia-checkpoints record pruning', { timeout: 30_000 }, () => {
   const deletedUntil = (
     started: Effect.Success<ReturnType<typeof startPlugin>>,
     runId: string,
-    sourceDirectory: string,
-    done: (names: ReadonlyArray<string>) => boolean
+    sourceDirectory: string
   ) =>
-    Effect.andThen(
-      started.deleteRun(runId, sourceDirectory),
-      recordsOf(started.git, started.directory)
-    ).pipe(
-      Effect.repeat({ until: done, schedule: Schedule.spaced('20 millis') }),
-      Effect.timeout('5 seconds')
+    pollUntil(
+      Effect.andThen(
+        started.deleteRun(runId, sourceDirectory),
+        recordsOf(started.git, started.directory)
+      ),
+      lacks(runId)
     )
+
+  const recordsAfterDeletionAt = (
+    unusable: (
+      repository: string
+    ) => Effect.Effect<string, unknown, Scope.Scope | FileSystem.FileSystem>
+  ) =>
+    Effect.gen(function* () {
+      const started = yield* startPlugin({ repository: true })
+      yield* started.deleteRun(OTHER, yield* unusable(started.directory))
+
+      yield* started.publish(
+        PaneEvents.PaneUserMessagesSent.make({ paneId: RUN, messages: [{ id: 'm1', text: 'Go' }] })
+      )
+
+      return yield* refsUntil(started.git, started.directory, (current) => current.length > 0)
+    })
 
   it.live("deletes every record of a deleted run and keeps another run's records", () =>
     Effect.gen(function* () {
@@ -402,9 +427,7 @@ describe('dia-checkpoints record pruning', { timeout: 30_000 }, () => {
         'Working tree'
       )
 
-      const names = yield* deletedUntil(started, RUN, started.directory, (current) =>
-        current.every((name) => !name.includes(RUN))
-      )
+      const names = yield* deletedUntil(started, RUN, started.directory)
 
       assert.deepStrictEqual(names, [
         `refs/dia/checkpoints/${OTHER}/1/end`,
@@ -415,38 +438,22 @@ describe('dia-checkpoints record pruning', { timeout: 30_000 }, () => {
 
   it.live('keeps recording after a deleted run names a directory that does not exist', () =>
     Effect.gen(function* () {
-      const started = yield* startPlugin({ repository: true })
-      yield* started.deleteRun(OTHER, `${started.directory}-gone`)
-
-      yield* started.publish(
-        PaneEvents.PaneUserMessagesSent.make({ paneId: RUN, messages: [{ id: 'm1', text: 'Go' }] })
+      const names = yield* recordsAfterDeletionAt((repository) =>
+        Effect.succeed(`${repository}-gone`)
       )
 
-      const names = yield* refsUntil(
-        started.git,
-        started.directory,
-        (current) => current.length > 0
-      )
       assert.deepStrictEqual(names, [`refs/dia/checkpoints/${RUN}/1/start`])
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   )
 
   it.live('keeps recording after a deleted run names a directory outside any repository', () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const plain = yield* fs.makeTempDirectoryScoped({ prefix: 'dia-checkpoints-plain-' })
-      const started = yield* startPlugin({ repository: true })
-      yield* started.deleteRun(OTHER, plain)
-
-      yield* started.publish(
-        PaneEvents.PaneUserMessagesSent.make({ paneId: RUN, messages: [{ id: 'm1', text: 'Go' }] })
+      const names = yield* recordsAfterDeletionAt(() =>
+        Effect.flatMap(FileSystem.FileSystem, (fs) =>
+          fs.makeTempDirectoryScoped({ prefix: 'dia-checkpoints-plain-' })
+        )
       )
 
-      const names = yield* refsUntil(
-        started.git,
-        started.directory,
-        (current) => current.length > 0
-      )
       assert.deepStrictEqual(names, [`refs/dia/checkpoints/${RUN}/1/start`])
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   )
@@ -467,9 +474,7 @@ describe('dia-checkpoints record pruning', { timeout: 30_000 }, () => {
         ]
       })
 
-      const names = yield* refsUntil(started.git, started.directory, (current) =>
-        current.every((name) => !name.includes(DELETED))
-      )
+      const names = yield* refsUntil(started.git, started.directory, lacks(DELETED))
 
       assert.deepStrictEqual(names, [
         `refs/dia/checkpoints/${RUN}/1/end`,
@@ -489,9 +494,7 @@ describe('dia-checkpoints record pruning', { timeout: 30_000 }, () => {
         runs: (directory) => [runInfo(`${directory}-trees/calm-otter`, RUN, directory)]
       })
 
-      const names = yield* refsUntil(started.git, started.directory, (current) =>
-        current.every((name) => !name.includes(DELETED))
-      )
+      const names = yield* refsUntil(started.git, started.directory, lacks(DELETED))
 
       assert.deepStrictEqual(names, [
         `refs/dia/checkpoints/${RUN}/1/end`,

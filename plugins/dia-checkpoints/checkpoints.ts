@@ -180,26 +180,30 @@ export const makeCheckpoints = (git: Git): Checkpoints => {
     return [record.start, record.end]
   })
 
-  const deleteAll = (cwd: string, refs: ReadonlyArray<GitRef>) =>
-    Arr.isReadonlyArrayNonEmpty(refs)
-      ? git.deleteRefs(
-          cwd,
-          Arr.map(refs, (ref) => ref.name)
-        )
-      : Effect.void
+  const deleteAll = (cwd: string, names: ReadonlyArray<string>) =>
+    Arr.isReadonlyArrayNonEmpty(names) ? git.deleteRefs(cwd, names) : Effect.void
 
   return {
     forget: Effect.fnUntraced(function* (runId, cwd) {
       const refs = yield* git.refs(cwd, runFolder(runId))
-      yield* deleteAll(cwd, refs)
+      yield* deleteAll(
+        cwd,
+        refs.map((ref) => ref.name)
+      )
       yield* Effect.logDebug('Deleted the records of a run', { runId, refs: refs.length })
     }),
     forgetAllExcept: Effect.fnUntraced(function* (cwd, keep) {
-      const orphaned = (yield* git.refs(cwd, `${REF_ROOT}/`)).filter((ref) =>
-        Option.match(runIdOf(ref.name), { onNone: () => false, onSome: (id) => !keep.has(id) })
+      const orphaned = (yield* git.refs(cwd, `${REF_ROOT}/`)).flatMap((ref) =>
+        Option.match(runIdOf(ref.name), {
+          onNone: () => [],
+          onSome: (runId) => (keep.has(runId) ? [] : [{ name: ref.name, runId }])
+        })
       )
-      yield* deleteAll(cwd, orphaned)
-      const runIds = Arr.dedupe(Arr.getSomes(orphaned.map((ref) => runIdOf(ref.name))))
+      yield* deleteAll(
+        cwd,
+        orphaned.map((ref) => ref.name)
+      )
+      const runIds = Arr.dedupe(orphaned.map((ref) => ref.runId))
       if (runIds.length > 0) {
         yield* Effect.logInfo('Deleted the records of deleted runs', { cwd, runIds })
       }

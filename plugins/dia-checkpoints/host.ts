@@ -1,13 +1,15 @@
-import type {
-  CommittedEvent,
-  GitError,
-  HostPluginContext,
-  PluginSetup,
-  RunChange,
-  Runs
-} from '@dia/plugin'
-import { GitKey, RunEventsKey, RunsKey } from '@dia/plugin'
-import { Array as Arr, Duration, Effect, Option, PubSub, Stream, SubscriptionRef } from 'effect'
+import type { CommittedEvent, GitError, HostPluginContext, PluginSetup, Runs } from '@dia/plugin'
+import { GitKey, RunDeleted, RunEventsKey, RunsKey } from '@dia/plugin'
+import {
+  Array as Arr,
+  Duration,
+  Effect,
+  Option,
+  PubSub,
+  Schema,
+  Stream,
+  SubscriptionRef
+} from 'effect'
 import { type Boundary, boundaryOf } from './boundaries'
 import {
   ChangesUnavailable,
@@ -82,15 +84,13 @@ const sweep = (services: Services) =>
             Effect.logDebug('Sweeping the records of deleted runs timed out', { directory })
           )
         ),
-      { discard: true }
+      { concurrency: 4, discard: true }
     )
   })
 
-type RunDeleted = Extract<RunChange, { readonly _tag: 'RunDeleted' }>
+const isRunDeleted = Schema.is(RunDeleted)
 
-const isRunDeleted = (change: RunChange): change is RunDeleted => change._tag === 'RunDeleted'
-
-const forget = (services: Services, { runId, sourceDirectory }: RunDeleted) =>
+const forget = (services: Services, { runId, sourceDirectory }: typeof RunDeleted.Type) =>
   services.checkpoints.forget(runId, sourceDirectory).pipe(
     Effect.catchTag('GitError', (error) =>
       Effect.logDebug('Could not delete the records of a deleted run', {

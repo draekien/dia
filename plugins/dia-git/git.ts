@@ -415,16 +415,7 @@ export const makeGit = Effect.gen(function* () {
       ),
     deleteRefs: (cwd, refs) =>
       runOk(cwd, ['update-ref', '--stdin'], {
-        stdin: Stream.encodeText(
-          Stream.make(
-            refs
-              .map(
-                (ref) => `delete ${ref}
-`
-              )
-              .join('')
-          )
-        )
+        stdin: Stream.fromIterable(refs.map((ref) => `delete ${ref}\n`)).pipe(Stream.encodeText)
       }).pipe(Effect.asVoid),
     changedFiles: (cwd, from, to) =>
       runOk(cwd, ['diff', '--raw', '--numstat', '-z', '--no-renames', from, to]).pipe(

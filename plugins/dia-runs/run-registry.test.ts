@@ -326,7 +326,7 @@ describe('run registry', () => {
 
   const firstDeletion = (runs: Runs) =>
     runs.changes.pipe(
-      Stream.filter((change: RunChange) => change._tag === 'RunDeleted'),
+      Stream.filter(Schema.is(RunDeleted)),
       Stream.runHead,
       Effect.forkScoped({ startImmediately: true })
     )
@@ -361,7 +361,7 @@ describe('run registry', () => {
         yield* runs.retire(STARTED, 'deleted')
 
         const first = Option.getOrThrow(yield* Fiber.join(deleted))
-        assert.strictEqual(first._tag === 'RunDeleted' ? first.runId : first._tag, STARTED)
+        assert.strictEqual(first.runId, STARTED)
       })
     )
   )
