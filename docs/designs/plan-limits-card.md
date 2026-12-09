@@ -116,7 +116,7 @@ The registry does not cache plan usage. `FollowPlanUsage` resolves the backend p
     Read 2:14 pm                   [↻]
     ```
 
-    Reset and read times use `formatResetTime(DateTime.toEpochMillis(time), Date.now())` from `@dia/renderer-plugin` (React render code, not Effect code) (time on the same local day, weekday and time otherwise). A window with `resetsAt: null` shows no reset text. Each meter uses the `role="meter"` markup of `plugins/dia-chat/context-card.tsx` and the colour `fractionColor(usedPercent / 100)`. The footer's icon button, labelled `Refresh plan limits`, calls `refresh(adapter)` (the `RefreshPlanUsage` call); while `refreshing` it is disabled and its icon spins (off under reduced motion). Disabling is for display only: a second request joins the running read in `requestRead`, which is where the one-read guarantee is tested.
+    Reset and read times use `formatResetTime(DateTime.toEpochMillis(time), nowMs)` from `@dia/renderer-plugin`, where `nowMs` is `useNow(Duration.minutes(1))` from `@dia/renderer-plugin` (time on the same local day, weekday and time otherwise). A window with `resetsAt: null` shows no reset text. Each meter uses the `role="meter"` markup of `plugins/dia-chat/context-card.tsx` and the colour `fractionColor(usedPercent / 100)`. The footer's icon button, labelled `Refresh plan limits`, calls `refresh(adapter)` (the `RefreshPlanUsage` call); while `refreshing` it is disabled and its icon spins (off under reduced motion). Disabling is for display only: a second request joins the running read in `requestRead`, which is where the one-read guarantee is tested.
 - `plugins/dia-chat/context-meter.ts` gains the export `fractionColor(fraction: number, redAt = 0.9): string`, the existing neutral → amber → red blend. `contextColor` calls it with `contextFraction(usage)` and its auto-compact red end. `context-meter.ts` is added to `dia-chat`'s `plugin.json` `exports`.
 - `plugins/dia-cost/renderer.ts` adds `{ id: 'plan-limits', order: 60, title: 'Plan limits', component: ({ paneId }) => createElement(PlanLimitsCard, { paneId, planUsageAtoms, refresh: refreshPlanUsage }) }` to `RailCardsSlot`, after Usage (order 50).
 
@@ -263,7 +263,7 @@ Neither is in the official docs (https://code.claude.com/docs/en/agent-sdk/types
 - *Testability* — `makeClaudePlanUsage` takes the read as a parameter instead of `(install, cwd)`, following `makeModelCatalog(ctx, probeModels(install))`, so tests drive it with a fake read and never start `claude`. The missing-method check moved into `usageOf(query)`.
 
 - *DESIGN.md No Middle Dot Rule* — the labels `Weekly · Fable` used a middle dot; rows are labelled `Session`, `Weekly, all models` and `Weekly, <model>`, with the reset time on its own line.
-- *Renderer rule* — the card takes `nowMs` from `Date.now()` at render with a `globalDate` diagnostic directive, as `plugins/dia-threads/thread-row.tsx` does; `PlanLimitsView` takes `usage`, `nowMs` and `onRefresh` so tests render it without the workspace.
+- *Renderer rule* — the card takes `nowMs` from `useNow(Duration.minutes(1))`, so the times stay current while the card is shown; `PlanLimitsView` takes `usage`, `nowMs` and `onRefresh` so tests render it without the workspace.
 
 ### Round 1 (rejected)
 

@@ -264,10 +264,13 @@ export interface ClaudePlanUsage extends PlanUsageSource {
   readonly observe: (message: SDKMessage) => Effect.Effect<void>
 }
 
-type ReadRequest =
-  | { readonly _tag: 'Join'; readonly done: Deferred.Deferred<void> }
-  | { readonly _tag: 'Start'; readonly done: Deferred.Deferred<void> }
-  | { readonly _tag: 'Skip' }
+type ReadRequest = Data.TaggedEnum<{
+  Join: { readonly done: Deferred.Deferred<void> }
+  Start: { readonly done: Deferred.Deferred<void> }
+  Skip: Record<never, never>
+}>
+
+const ReadRequest = Data.taggedEnum<ReadRequest>()
 
 interface Flight {
   readonly lastStart: Option.Option<number>
@@ -325,7 +328,7 @@ export const makeClaudePlanUsage = Effect.fn('ClaudePlanUsage.make')(function* (
     const fresh = yield* Deferred.make<void>()
     const request = yield* Ref.modify(flight, (current): readonly [ReadRequest, Flight] => {
       if (Option.isSome(current.running)) {
-        return [{ _tag: 'Join', done: current.running.value }, current]
+        return [ReadRequest.Join({ done: current.running.value }), current]
       }
       const due =
         force ||
@@ -335,10 +338,10 @@ export const makeClaudePlanUsage = Effect.fn('ClaudePlanUsage.make')(function* (
         })
       return due
         ? [
-            { _tag: 'Start', done: fresh },
+            ReadRequest.Start({ done: fresh }),
             { lastStart: Option.some(now), running: Option.some(fresh) }
           ]
-        : [{ _tag: 'Skip' }, current]
+        : [ReadRequest.Skip(), current]
     })
     if (request._tag === 'Start') yield* Effect.forkIn(runRead(request.done), scope)
     return request
@@ -354,11 +357,15 @@ export const makeClaudePlanUsage = Effect.fn('ClaudePlanUsage.make')(function* (
 
   const observeRateLimit = (info: unknown) =>
     Effect.gen(function* () {
-      const { reading } = yield* SubscriptionRef.get(state)
-      const next = yield* foldEvent(reading, info)
-      if (Option.isNone(next)) return
-      yield* SubscriptionRef.update(state, (current) => ({ ...current, reading: next.value }))
-      yield* Effect.logDebug('A rate limit event changed the Claude Code plan usage')
+      const changed = yield* SubscriptionRef.modifySomeEffect(state, (current) =>
+        Effect.map(foldEvent(current.reading, info), (next) =>
+          Option.match(next, {
+            onNone: () => [false, Option.none()] as const,
+            onSome: (reading) => [true, Option.some({ ...current, reading })] as const
+          })
+        )
+      )
+      if (changed) yield* Effect.logDebug('A rate limit event changed the Claude Code plan usage')
     })
 
   return {
