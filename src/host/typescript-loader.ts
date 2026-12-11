@@ -20,10 +20,9 @@ const startEsbuildWorkerThread = Effect.gen(function* () {
 
 /**
  * Registers tsx's TypeScript loader, so the Host can import `.ts` plugin entries. When main
- * passed {@link ESBUILD_BINARY_PATH_ENV}, esbuild uses that binary on this thread, on the worker
- * thread its synchronous API runs on, and on a tsx loader thread, and afterwards `process.env` holds neither that variable nor dia's
- * `ESBUILD_BINARY_PATH`; an `ESBUILD_BINARY_PATH` set before keeps its value. Run it once, before
- * importing any `.ts` module. Dies when esbuild or tsx cannot be loaded or registered.
+ * passed {@link ESBUILD_BINARY_PATH_ENV}, every esbuild call the Host makes uses that binary, and
+ * afterwards `process.env` holds neither that variable nor dia's `ESBUILD_BINARY_PATH`; an
+ * `ESBUILD_BINARY_PATH` set before keeps its value. Run it once, before importing any `.ts` module. Dies when esbuild or tsx cannot be loaded or registered.
  */
 export const registerTypeScriptLoader: Effect.Effect<void> = Effect.gen(function* () {
   const binaryPath = process.env[ESBUILD_BINARY_PATH_ENV]
