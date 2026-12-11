@@ -72,7 +72,7 @@ describe('releasing a clean worktree whose directory a process holds open', () =
   )
 })
 
-describe('releaseWorktree against a real repository', () => {
+describe('releaseWorktree against a real repository', { timeout: 30_000 }, () => {
   it.live('removes a clean worktree, deletes its directory and keeps its branch', () =>
     Effect.gen(function* () {
       const { fs, repo, gitOps, info } = yield* setup()
@@ -159,7 +159,7 @@ describe('releaseWorktree against a real repository', () => {
   )
 })
 
-describe('forceRemoveWorktree against a real repository', () => {
+describe('forceRemoveWorktree against a real repository', { timeout: 30_000 }, () => {
   it.live('deletes a dirty worktree directory and keeps its branch', () =>
     Effect.gen(function* () {
       const { fs, path, repo, gitOps, info } = yield* setup()
