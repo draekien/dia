@@ -12,15 +12,13 @@ import {
   callHost,
   Popover,
   PopoverContent,
-  Skeleton,
-  toast
+  Skeleton
 } from '@dia/renderer-plugin'
 import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { Cause, Duration, Effect, Fiber, Option, Result, Schema } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  DeleteLeftover,
   EndLockHolder,
   FindLockHolders,
   type HoldKind,
@@ -171,20 +169,25 @@ function HolderFacts({
 /**
  * A popover card, opened below `anchor`, listing the programs holding the folder of the `Leftover`
  * worktree `entry`. Each program that is not part of dia has an End button that arms into Confirm
- * and ends it on the second press; once no program is left, the popover deletes the files again.
- * Mount it after Delete files failed because the file system rejected the delete, and remount it
- * (a new `key`) for a fresh lookup. It calls `onClose` when dismissed, once the files are deleted,
- * or when the row leaves `Leftover`. `ctx` is the `worktrees` renderer entry.
+ * and ends it on the second press; once no program is left, it calls `onDeleteAgain`, and shows
+ * that the files are being deleted while `deleting` is true. Mount it after Delete files failed
+ * because the file system rejected the delete, and remount it (a new `key`) for a fresh lookup. It
+ * calls `onClose` when dismissed or when the row leaves `Leftover`. `ctx` is the `worktrees`
+ * renderer entry.
  */
 export function LockHoldersPopover({
   ctx,
   entry,
   anchor,
+  deleting,
+  onDeleteAgain,
   onClose
 }: {
   readonly ctx: Pick<PluginServices, 'name'>
   readonly entry: LedgerEntry
   readonly anchor: RefObject<HTMLElement | null>
+  readonly deleting: boolean
+  readonly onDeleteAgain: () => void
   readonly onClose: () => void
 }) {
   const path = entry.info.path
@@ -205,9 +208,9 @@ export function LockHoldersPopover({
   const reload = useAtomRefresh(holdersAtom)
   const lookup = lookupOf(useAtomValue(holdersAtom))
   const [armed, setArmed] = useState<number | undefined>(undefined)
-  const [busy, setBusy] = useState<number | 'deleting' | undefined>(undefined)
+  const [ending, setEnding] = useState<number | undefined>(undefined)
   const retryWhenClear = useRef(false)
-  const [errors, setErrors] = useState<ReadonlyMap<number, string>>(new Map())
+  const [error, setError] = useState<{ readonly pid: number; readonly message: string }>()
 
   useEffect(() => {
     if (lookup._tag === 'Gone' || entry.state._tag !== 'Leftover') onClose()
@@ -223,42 +226,17 @@ export function LockHoldersPopover({
     }
   }, [armed])
 
-  const deleteAgain = async () => {
-    setBusy('deleting')
-    const result = await Effect.runPromise(
-      Effect.result(callHost(ctx, DeleteLeftover, { path }))
-    ).finally(() => setBusy(undefined))
-    if (Result.isSuccess(result)) {
-      onClose()
-      return
-    }
-    const failure = result.failure
-    if (failure._tag === 'LeftoverNotDeleted') return
-    onClose()
-    if (failure._tag === 'LedgerStateChanged') return
-    toast.add({
-      title: `Could not delete the files of ${entry.info.branch}`,
-      description:
-        'reason' in failure ? <span className="font-mono">{failure.reason}</span> : failure.message,
-      type: 'error'
-    })
-  }
-
   const noHoldersLeft = lookup._tag === 'Found' && lookup.found.holders.length === 0
   useEffect(() => {
     if (!retryWhenClear.current || !noHoldersLeft) return
     retryWhenClear.current = false
-    void deleteAgain()
+    onDeleteAgain()
   })
 
   const end = async (holder: LockHolder) => {
     setArmed(undefined)
-    setBusy(holder.pid)
-    setErrors((current) => {
-      const next = new Map(current)
-      next.delete(holder.pid)
-      return next
-    })
+    setEnding(holder.pid)
+    setError(undefined)
     try {
       const result = await Effect.runPromise(
         Effect.result(
@@ -277,10 +255,10 @@ export function LockHoldersPopover({
       }
       const message =
         failure._tag === 'LockHolderNotEnded' ? notEndedMessage(failure) : failure.message
-      setErrors((current) => new Map(current).set(holder.pid, message))
+      setError({ pid: holder.pid, message })
       reload()
     } finally {
-      setBusy(undefined)
+      setEnding(undefined)
     }
   }
 
@@ -309,12 +287,10 @@ export function LockHoldersPopover({
             </CardName>
             <CardDescription>dia could not delete the folder while these run.</CardDescription>
           </CardSubject>
-          {lookup._tag === 'Loading' || busy === 'deleting' ? (
+          {lookup._tag === 'Loading' || deleting ? (
             <div className="flex flex-col gap-related" aria-busy="true">
               <p className="text-muted-foreground text-xs">
-                {busy === 'deleting'
-                  ? 'Deleting the files…'
-                  : 'Looking for programs using this folder…'}
+                {deleting ? 'Deleting the files…' : 'Looking for programs using this folder…'}
               </p>
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
@@ -327,7 +303,7 @@ export function LockHoldersPopover({
               </p>
             </LookAgain>
           ) : null}
-          {noHoldersLeft && busy !== 'deleting' ? (
+          {noHoldersLeft && !deleting ? (
             <LookAgain onClick={reload}>
               <p className="text-muted-foreground text-xs">
                 No program dia can see is using this folder. A program running as administrator may
@@ -335,14 +311,14 @@ export function LockHoldersPopover({
               </p>
             </LookAgain>
           ) : null}
-          {lookup._tag === 'Found' && lookup.found.holders.length > 0 && busy !== 'deleting' ? (
+          {lookup._tag === 'Found' && lookup.found.holders.length > 0 && !deleting ? (
             <ul aria-label="Programs using this folder" className="flex flex-col gap-related">
               {lookup.found.holders.map((holder) => (
                 <HolderFacts
                   key={holder.pid}
                   holder={holder}
                   armed={armed === holder.pid}
-                  error={errors.get(holder.pid)}
+                  error={error?.pid === holder.pid ? error.message : undefined}
                   action={
                     holder.partOfDia ? (
                       <span className="text-muted-foreground text-xs">Part of dia</span>
@@ -350,8 +326,8 @@ export function LockHoldersPopover({
                       <EndButton
                         holder={holder}
                         armed={armed === holder.pid}
-                        ending={busy === holder.pid}
-                        disabled={busy !== undefined}
+                        ending={ending === holder.pid}
+                        disabled={ending !== undefined}
                         onArm={() => setArmed(holder.pid)}
                         onDisarm={() => setArmed(undefined)}
                         onConfirm={() => void end(holder)}

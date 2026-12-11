@@ -80,21 +80,36 @@ const installHost = (replies: Replies) => {
   return call
 }
 
-function Harness({ onClose }: { readonly onClose: () => void }) {
+function Harness({
+  onClose,
+  onDeleteAgain,
+  deleting
+}: {
+  readonly onClose: () => void
+  readonly onDeleteAgain: () => void
+  readonly deleting: boolean
+}) {
   const anchor = useRef<HTMLButtonElement>(null)
   return (
     <Toaster>
       <button type="button" ref={anchor}>
         Delete files
       </button>
-      <LockHoldersPopover ctx={ctx} entry={ENTRY} anchor={anchor} onClose={onClose} />
+      <LockHoldersPopover
+        ctx={ctx}
+        entry={ENTRY}
+        anchor={anchor}
+        deleting={deleting}
+        onDeleteAgain={onDeleteAgain}
+        onClose={onClose}
+      />
     </Toaster>
   )
 }
 
-const renderPopover = () => {
+const renderPopover = (onDeleteAgain: () => void = vi.fn(), deleting = false) => {
   const onClose = vi.fn()
-  render(<Harness onClose={onClose} />)
+  render(<Harness onClose={onClose} onDeleteAgain={onDeleteAgain} deleting={deleting} />)
   return onClose
 }
 
@@ -211,31 +226,40 @@ describe('LockHoldersPopover', () => {
 
   it('ends the program on Confirm and deletes the files once no program is left', async () => {
     const call = installHost({ FindLockHolders: [found([NODE]), found([])] })
-    const onClose = renderPopover()
+    const onDeleteAgain = vi.fn()
+    renderPopover(onDeleteAgain)
     await screen.findByText('node.exe')
 
     fireEvent.click(endOf('node.exe'))
     fireEvent.click(screen.getByRole('button', { name: 'End node.exe (PID 11188)' }))
 
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(onDeleteAgain).toHaveBeenCalledTimes(1))
     expect(call.mock.calls.map(([, tag, payload]) => [tag, payload])).toEqual([
       ['FindLockHolders', { path: ENTRY.info.path }],
       ['EndLockHolder', { path: ENTRY.info.path, pid: NODE.pid, startedAt: NODE.startedAt }],
-      ['FindLockHolders', { path: ENTRY.info.path }],
-      ['DeleteLeftover', { path: ENTRY.info.path }]
+      ['FindLockHolders', { path: ENTRY.info.path }]
     ])
+  })
+
+  it('shows that the files are being deleted instead of the list while deleting', async () => {
+    installHost({ FindLockHolders: [found([NODE])] })
+    renderPopover(vi.fn(), true)
+
+    expect(await screen.findByText('Deleting the files…')).toBeTruthy()
+    expect(screen.queryByRole('list', { name: 'Programs using this folder' })).toBeNull()
   })
 
   it('does not delete while another program still holds the folder', async () => {
     const call = installHost({ FindLockHolders: [found([NODE, EXPLORER]), found([EXPLORER])] })
-    const onClose = renderPopover()
+    const onDeleteAgain = vi.fn()
+    renderPopover(onDeleteAgain)
     await screen.findByText('node.exe')
 
     fireEvent.click(endOf('node.exe'))
     fireEvent.click(screen.getByRole('button', { name: 'End node.exe (PID 11188)' }))
     await waitFor(() => expect(screen.queryByText('node.exe')).toBeNull())
 
-    expect([tagsCalled(call), onClose.mock.calls.length]).toEqual([
+    expect([tagsCalled(call), onDeleteAgain.mock.calls.length]).toEqual([
       ['FindLockHolders', 'EndLockHolder', 'FindLockHolders'],
       0
     ])

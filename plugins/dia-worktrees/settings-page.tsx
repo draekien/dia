@@ -240,7 +240,7 @@ function WorktreeRow({
     const outcome = await Effect.runPromise(runAction(ctx, action, entry))
       .catch(() => undefined)
       .finally(() => setPending(false))
-    if (outcome === 'Locked') setHoldersLookup((count) => (count ?? 0) + 1)
+    setHoldersLookup((count) => (outcome === 'Locked' ? (count ?? 0) + 1 : undefined))
   }
   const decidable = entry.state._tag === 'NeedsDecision'
   const discardable = decidable || entry.state._tag === 'Kept'
@@ -316,6 +316,8 @@ function WorktreeRow({
           ctx={ctx}
           entry={entry}
           anchor={deleteButton}
+          deleting={pending}
+          onDeleteAgain={() => void act(DeleteLeftover)}
           onClose={closeHolders}
         />
       )}
