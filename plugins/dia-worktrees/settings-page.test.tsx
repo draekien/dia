@@ -10,9 +10,10 @@ import {
   type LedgerState,
   LedgerStateChanged,
   NeedsDecision,
-  Removed
+  Removed,
+  type WorktreesFolder
 } from './calls'
-import { makeWorktreesAtom, WorktreesSettings } from './settings-page'
+import { makeWorktreesAtom, makeWorktreesFolderAtom, WorktreesSettings } from './settings-page'
 
 const ctx = { name: 'worktrees' }
 
@@ -26,22 +27,62 @@ const entry = (name: string, label: string, state: LedgerState): LedgerEntry => 
   updatedAt: 0
 })
 
+const DEFAULT_FOLDER: WorktreesFolder = { path: 'C:\\dia\\trees', chosen: false }
+
+type FolderAnswer =
+  | { readonly _tag: 'Serves'; readonly folder: WorktreesFolder }
+  | { readonly _tag: 'Pending' }
+  | { readonly _tag: 'NotServing' }
+  | { readonly _tag: 'Fails' }
+
+const subscriptionFailure = (error: unknown) => ({ _tag: 'PluginSubscriptionFailure', error })
+
+const answerFolder = (
+  answer: FolderAnswer,
+  onValue: (v: unknown) => void,
+  onEnd: (end: unknown) => void
+) => {
+  if (answer._tag === 'Serves') onValue(answer.folder)
+  if (answer._tag === 'NotServing')
+    onEnd(
+      subscriptionFailure({
+        _tag: 'PluginNotServing',
+        plugin: 'worktrees',
+        tag: 'FollowWorktreesFolder',
+        message: 'not loaded'
+      })
+    )
+  if (answer._tag === 'Fails')
+    onEnd(subscriptionFailure({ _tag: 'PluginCallFailed', error: 'host exploded' }))
+}
+
 const installHost = (
   list: ReadonlyArray<LedgerEntry>,
-  reply: () => unknown = () => ({ _tag: 'Success', value: null })
+  reply: () => unknown = () => ({ _tag: 'Success', value: null }),
+  {
+    folder = { _tag: 'Serves', folder: DEFAULT_FOLDER },
+    picked = null
+  }: { readonly folder?: FolderAnswer; readonly picked?: string | null } = {}
 ) => {
   const watchers = new Set<(value: unknown) => void>()
   const call = vi.fn(async (_plugin: string, _tag: string, _payload: unknown) => reply())
+  const pickDirectory = vi.fn(async (_startIn: string | null) => picked)
   Object.assign(window, {
     dia: {
+      pickDirectory,
       plugins: {
         call,
         subscribe: (
           _plugin: string,
-          _tag: string,
+          tag: string,
           _payload: unknown,
-          onValue: (v: unknown) => void
+          onValue: (v: unknown) => void,
+          onEnd: (end: unknown) => void
         ) => {
+          if (tag === 'FollowWorktreesFolder') {
+            queueMicrotask(() => answerFolder(folder, onValue, onEnd))
+            return () => {}
+          }
           watchers.add(onValue)
           queueMicrotask(() => onValue(encodeList(list)))
           return () => watchers.delete(onValue)
@@ -52,6 +93,7 @@ const installHost = (
   })
   return {
     call,
+    pickDirectory,
     push: (next: ReadonlyArray<LedgerEntry>) =>
       act(() => {
         for (const watcher of watchers) watcher(encodeList(next))
@@ -62,7 +104,11 @@ const installHost = (
 const renderPage = async () => {
   render(
     <Toaster>
-      <WorktreesSettings ctx={ctx} worktreesAtom={makeWorktreesAtom(ctx)} />
+      <WorktreesSettings
+        ctx={ctx}
+        worktreesAtom={makeWorktreesAtom(ctx)}
+        folderAtom={makeWorktreesFolderAtom(ctx)}
+      />
     </Toaster>
   )
   await screen.findByRole('list')
@@ -167,5 +213,109 @@ describe('Worktrees settings page', () => {
 
     expect(await screen.findByText('dia/a is now in use')).toBeTruthy()
     await waitFor(() => expect(trigger('dia/a')).toBeNull())
+  })
+})
+
+const ONE_WORKTREE = [entry('a', 'l', Active.make({}))]
+
+describe('Worktree folder section', () => {
+  const chooseButton = () => screen.queryByRole('button', { name: 'Choose…' })
+  const resetButton = () => screen.getByRole('button', { name: 'Reset' })
+
+  it('shows the folder in use, with Reset disabled while no folder is chosen', async () => {
+    installHost(ONE_WORKTREE)
+    await renderPage()
+
+    expect(await screen.findByText(DEFAULT_FOLDER.path)).toBeTruthy()
+    expect(resetButton().hasAttribute('disabled')).toBe(true)
+  })
+
+  it('opens the picker at the folder in use and saves the folder picked', async () => {
+    const host = installHost(ONE_WORKTREE, undefined, { picked: 'F:\\Dev\\.worktrees\\dia' })
+    await renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose…' }))
+
+    await waitFor(() =>
+      expect(host.call.mock.calls).toEqual([
+        ['worktrees', 'SetWorktreesFolder', { folder: 'F:\\Dev\\.worktrees\\dia' }]
+      ])
+    )
+    expect(host.pickDirectory.mock.calls).toEqual([[DEFAULT_FOLDER.path]])
+  })
+
+  it('saves nothing when the picker is cancelled', async () => {
+    const host = installHost(ONE_WORKTREE, undefined, { picked: null })
+    await renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose…' }))
+
+    await waitFor(() => expect(host.pickDirectory).toHaveBeenCalledOnce())
+    expect(host.call).not.toHaveBeenCalled()
+  })
+
+  it('clears a chosen folder with Reset', async () => {
+    const host = installHost(ONE_WORKTREE, undefined, {
+      folder: { _tag: 'Serves', folder: { path: 'F:\\Dev\\.worktrees\\dia', chosen: true } }
+    })
+    await renderPage()
+    await screen.findByText('F:\\Dev\\.worktrees\\dia')
+
+    fireEvent.click(resetButton())
+
+    await waitFor(() =>
+      expect(host.call.mock.calls).toEqual([['worktrees', 'SetWorktreesFolder', { folder: null }]])
+    )
+  })
+
+  it('shows an error toast when the folder cannot be saved', async () => {
+    installHost(
+      ONE_WORKTREE,
+      () => ({
+        _tag: 'Failure',
+        error: {
+          _tag: 'PluginNotServing',
+          plugin: 'worktrees',
+          tag: 'SetWorktreesFolder',
+          message: 'gone'
+        }
+      }),
+      { picked: 'F:\\Dev\\.worktrees\\dia' }
+    )
+    await renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose…' }))
+
+    expect(await screen.findByText('Could not change the worktree folder')).toBeTruthy()
+  })
+
+  it('shows a placeholder and no buttons before the folder arrives', async () => {
+    installHost(ONE_WORKTREE, undefined, { folder: { _tag: 'Pending' } })
+    await renderPage()
+
+    expect(
+      document.querySelector('[aria-labelledby="worktree-folder-heading"] [aria-busy="true"]')
+    ).not.toBeNull()
+    expect(chooseButton()).toBeNull()
+  })
+
+  it('says the host entry is not loaded and offers no buttons when it is not serving', async () => {
+    installHost(ONE_WORKTREE, undefined, { folder: { _tag: 'NotServing' } })
+    await renderPage()
+
+    expect(await screen.findByText("The worktrees plugin's host entry is not loaded.")).toBeTruthy()
+    expect(chooseButton()).toBeNull()
+  })
+
+  it('shows the error and no buttons when following the folder fails', async () => {
+    installHost(ONE_WORKTREE, undefined, { folder: { _tag: 'Fails' } })
+    await renderPage()
+
+    await waitFor(() =>
+      expect(
+        document.querySelector('[aria-labelledby="worktree-folder-heading"] .text-error')
+      ).not.toBeNull()
+    )
+    expect(chooseButton()).toBeNull()
   })
 })

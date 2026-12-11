@@ -11,18 +11,19 @@ import {
   ProjectWorkspaceSection,
   WorkspaceDefaultsSection
 } from './new-thread-settings'
-import { makeWorktreesAtom, WorktreesSettings } from './settings-page'
+import { makeWorktreesAtom, makeWorktreesFolderAtom, WorktreesSettings } from './settings-page'
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
     const worktreesAtom = makeWorktreesAtom(ctx)
+    const folderAtom = makeWorktreesFolderAtom(ctx)
     const settingsAtom = makeWorkspaceSettingsAtom(ctx)
     yield* addEntry(ctx, SettingsPagesSlot, {
       id: 'worktrees',
       order: 46,
       label: 'Worktrees',
       icon: GitBranchIcon,
-      component: () => createElement(WorktreesSettings, { ctx, worktreesAtom })
+      component: () => createElement(WorktreesSettings, { ctx, worktreesAtom, folderAtom })
     })
     yield* addEntry(ctx, ThreadsSettingsSectionsSlot, {
       id: 'new-threads',
