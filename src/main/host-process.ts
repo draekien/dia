@@ -16,6 +16,7 @@ import {
 import type { HostConnection } from '@shared/ipc/contract'
 import {
   type CaptureHtml,
+  ESBUILD_BINARY_PATH_ENV,
   type HostInit,
   HostShutdown,
   HostToMainMessage,
@@ -108,7 +109,7 @@ export const startHostProcess = Effect.fn('HostProcess.start')(function* (option
             env: {
               ...process.env,
               ...(options.esbuildBinaryPath !== undefined
-                ? { ESBUILD_BINARY_PATH: options.esbuildBinaryPath }
+                ? { [ESBUILD_BINARY_PATH_ENV]: options.esbuildBinaryPath }
                 : {})
             }
           })

@@ -5,6 +5,13 @@ import { PluginStartupEvent } from '../domain/startup'
 import { PathsMoved } from '../plugin/paths-moved'
 
 /**
+ * Name of the environment variable main sets on the Host to the unpacked esbuild binary in a
+ * packaged build. Absent when running unpackaged. The Host removes it at startup, so no process
+ * the Host starts inherits it.
+ */
+export const ESBUILD_BINARY_PATH_ENV = 'DIA_ESBUILD_BINARY_PATH'
+
+/**
  * First message the Host sends: it has registered its module loader and is listening on
  * `parentPort`. Main replies with {@link HostInit} only after receiving it, because a message
  * posted earlier could be lost.

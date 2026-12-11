@@ -1,7 +1,7 @@
 import { Effect, Exit } from 'effect'
+import { registerTypeScriptLoader } from './typescript-loader'
 
-const { register } = await import('tsx/esm/api')
-register()
+await Effect.runPromise(registerTypeScriptLoader)
 
 const { runHost } = await import('./host-main')
 
