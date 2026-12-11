@@ -13,6 +13,7 @@ const NOT_REACHED = 'not reached'
 let savedEnv: Record<string, string | undefined> = {}
 let pathAtImport: string | undefined
 let pathAtRegister: string | undefined
+let pathAtWorkerStart: string | undefined
 
 const setEnv = (name: string, value: string | undefined) => {
   if (value === undefined) delete process.env[name]
@@ -22,6 +23,12 @@ const setEnv = (name: string, value: string | undefined) => {
 const runLoader = (registerFails = false) =>
   Effect.gen(function* () {
     vi.resetModules()
+    vi.doMock('esbuild', () => ({
+      transformSync: () => {
+        pathAtWorkerStart = process.env.ESBUILD_BINARY_PATH
+        return { code: '' }
+      }
+    }))
     vi.doMock('tsx/esm/api', () => {
       pathAtImport = process.env.ESBUILD_BINARY_PATH
       return {
@@ -42,9 +49,11 @@ beforeEach(() => {
   }
   pathAtImport = NOT_REACHED
   pathAtRegister = NOT_REACHED
+  pathAtWorkerStart = NOT_REACHED
 })
 
 afterEach(() => {
+  vi.doUnmock('esbuild')
   vi.doUnmock('tsx/esm/api')
   for (const [name, value] of Object.entries(savedEnv)) setEnv(name, value)
 })
@@ -69,6 +78,17 @@ describe('registerTypeScriptLoader', () => {
       yield* runLoader()
 
       assert.strictEqual(pathAtRegister, DIA_BINARY)
+    })
+  )
+
+  it.effect("starts esbuild's sync worker thread while the path is set", () =>
+    Effect.gen(function* () {
+      setEnv('ESBUILD_BINARY_PATH', undefined)
+      setEnv(ESBUILD_BINARY_PATH_ENV, DIA_BINARY)
+
+      yield* runLoader()
+
+      assert.strictEqual(pathAtWorkerStart, DIA_BINARY)
     })
   )
 
