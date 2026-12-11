@@ -8,26 +8,31 @@ import { afterEach, beforeEach, vi } from 'vitest'
 const DIA_BINARY =
   'C:\\dia\\resources\\app.asar.unpacked\\node_modules\\@esbuild\\win32-x64\\esbuild.exe'
 const USER_BINARY = 'C:\\tools\\esbuild.exe'
-const NOT_LOADED = 'esbuild was not loaded'
+const NOT_REACHED = 'not reached'
 
 let savedEnv: Record<string, string | undefined> = {}
-let pathSeenByEsbuild: string | undefined
+let pathAtImport: string | undefined
+let pathAtRegister: string | undefined
 
 const setEnv = (name: string, value: string | undefined) => {
   if (value === undefined) delete process.env[name]
   else process.env[name] = value
 }
 
-const runLoader = (esbuildFails = false) =>
+const runLoader = (registerFails = false) =>
   Effect.gen(function* () {
     vi.resetModules()
-    vi.doMock('esbuild', () => {
-      pathSeenByEsbuild = process.env.ESBUILD_BINARY_PATH ?? 'unset'
-      if (esbuildFails) throw new Error('esbuild failed to load')
-      return { version: '0.28.2' }
+    vi.doMock('tsx/esm/api', () => {
+      pathAtImport = process.env.ESBUILD_BINARY_PATH
+      return {
+        register: () => {
+          pathAtRegister = process.env.ESBUILD_BINARY_PATH
+          if (registerFails) throw new Error('tsx could not register its loader')
+        }
+      }
     })
-    const { loadEsbuildBinary } = yield* Effect.promise(() => import('./esbuild-binary-path'))
-    return yield* Effect.exit(loadEsbuildBinary)
+    const { registerTypeScriptLoader } = yield* Effect.promise(() => import('./typescript-loader'))
+    return yield* Effect.exit(registerTypeScriptLoader)
   })
 
 beforeEach(() => {
@@ -35,27 +40,39 @@ beforeEach(() => {
     ESBUILD_BINARY_PATH: process.env.ESBUILD_BINARY_PATH,
     [ESBUILD_BINARY_PATH_ENV]: process.env[ESBUILD_BINARY_PATH_ENV]
   }
-  pathSeenByEsbuild = NOT_LOADED
+  pathAtImport = NOT_REACHED
+  pathAtRegister = NOT_REACHED
 })
 
 afterEach(() => {
-  vi.doUnmock('esbuild')
+  vi.doUnmock('tsx/esm/api')
   for (const [name, value] of Object.entries(savedEnv)) setEnv(name, value)
 })
 
-describe('loadEsbuildBinary', () => {
-  it.effect('loads esbuild with the path main passed', () =>
+describe('registerTypeScriptLoader', () => {
+  it.effect('loads tsx and its esbuild with the path main passed', () =>
     Effect.gen(function* () {
       setEnv('ESBUILD_BINARY_PATH', undefined)
       setEnv(ESBUILD_BINARY_PATH_ENV, DIA_BINARY)
 
       yield* runLoader()
 
-      assert.strictEqual(pathSeenByEsbuild, DIA_BINARY)
+      assert.strictEqual(pathAtImport, DIA_BINARY)
     })
   )
 
-  it.effect('removes both variables once esbuild has loaded', () =>
+  it.effect('keeps the path set while tsx starts its loader thread', () =>
+    Effect.gen(function* () {
+      setEnv('ESBUILD_BINARY_PATH', undefined)
+      setEnv(ESBUILD_BINARY_PATH_ENV, DIA_BINARY)
+
+      yield* runLoader()
+
+      assert.strictEqual(pathAtRegister, DIA_BINARY)
+    })
+  )
+
+  it.effect('removes both variables once the loader is registered', () =>
     Effect.gen(function* () {
       setEnv('ESBUILD_BINARY_PATH', undefined)
       setEnv(ESBUILD_BINARY_PATH_ENV, DIA_BINARY)
@@ -67,32 +84,34 @@ describe('loadEsbuildBinary', () => {
     })
   )
 
-  it.effect("leaves the user's own ESBUILD_BINARY_PATH alone when main passed no path", () =>
-    Effect.gen(function* () {
-      setEnv('ESBUILD_BINARY_PATH', USER_BINARY)
-      setEnv(ESBUILD_BINARY_PATH_ENV, undefined)
+  it.effect(
+    "registers the loader and leaves the user's own ESBUILD_BINARY_PATH alone when main passed no path",
+    () =>
+      Effect.gen(function* () {
+        setEnv('ESBUILD_BINARY_PATH', USER_BINARY)
+        setEnv(ESBUILD_BINARY_PATH_ENV, undefined)
 
-      yield* runLoader()
+        yield* runLoader()
 
-      assert.strictEqual(pathSeenByEsbuild, NOT_LOADED)
-      assert.strictEqual(process.env.ESBUILD_BINARY_PATH, USER_BINARY)
-    })
+        assert.strictEqual(pathAtRegister, USER_BINARY)
+        assert.strictEqual(process.env.ESBUILD_BINARY_PATH, USER_BINARY)
+      })
   )
 
-  it.effect("loads with dia's path and then restores the user's own ESBUILD_BINARY_PATH", () =>
+  it.effect("registers with dia's path and then restores the user's own ESBUILD_BINARY_PATH", () =>
     Effect.gen(function* () {
       setEnv('ESBUILD_BINARY_PATH', USER_BINARY)
       setEnv(ESBUILD_BINARY_PATH_ENV, DIA_BINARY)
 
       yield* runLoader()
 
-      assert.strictEqual(pathSeenByEsbuild, DIA_BINARY)
+      assert.strictEqual(pathAtRegister, DIA_BINARY)
       assert.strictEqual(process.env.ESBUILD_BINARY_PATH, USER_BINARY)
       assert.isFalse(ESBUILD_BINARY_PATH_ENV in process.env)
     })
   )
 
-  it.effect('dies and still removes both variables when esbuild fails to load', () =>
+  it.effect('dies and still removes both variables when tsx cannot register', () =>
     Effect.gen(function* () {
       setEnv('ESBUILD_BINARY_PATH', undefined)
       setEnv(ESBUILD_BINARY_PATH_ENV, DIA_BINARY)

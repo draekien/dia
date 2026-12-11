@@ -1,10 +1,7 @@
 import { Effect, Exit } from 'effect'
-import { loadEsbuildBinary } from './esbuild-binary-path'
+import { registerTypeScriptLoader } from './typescript-loader'
 
-await Effect.runPromise(loadEsbuildBinary)
-
-const { register } = await import('tsx/esm/api')
-register()
+await Effect.runPromise(registerTypeScriptLoader)
 
 const { runHost } = await import('./host-main')
 
