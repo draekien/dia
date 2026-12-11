@@ -388,7 +388,8 @@ describe('NewThreadPage command completion', () => {
 
 const worktreeByDefault: WorkspaceSettings = {
   defaults: { workspace: 'Worktree', base: RepositoryDefaultBase.make({}) },
-  projects: {}
+  projects: {},
+  worktreesFolder: null
 }
 
 describe('NewThreadPage workspace defaults', () => {
@@ -420,7 +421,8 @@ describe('NewThreadPage workspace defaults', () => {
   it("works in the checkout when the project overrides dia's Worktree default with Checkout", () => {
     git.settings = {
       ...worktreeByDefault,
-      projects: { [PROJECT]: { workspace: 'Checkout', base: null } }
+      projects: { [PROJECT]: { workspace: 'Checkout', base: null } },
+      worktreesFolder: null
     }
     state.drafts = [projectDraft()]
     render(<NewThreadPage draftId={DRAFT} />)

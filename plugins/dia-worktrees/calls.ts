@@ -1,5 +1,5 @@
 import { ProjectId, WorktreeInfo, WorktreeOwner } from '@dia/plugin'
-import { Schema } from 'effect'
+import { Effect, Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 /** A worktree whose session runs in it now. */
@@ -97,18 +97,53 @@ export const ProjectWorkspaceOverride = Schema.Struct({
 })
 export type ProjectWorkspaceOverride = typeof ProjectWorkspaceOverride.Type
 
-/** Every saved new-thread workspace default: dia's, and the override of each project that has one. */
+/**
+ * A folder the user chose for new worktrees, as the native folder picker returns it: it begins with
+ * a drive letter and separator, or with a separator. Surrounding spaces are rejected, not trimmed.
+ */
+export const ChosenWorktreesFolder = Schema.String.check(
+  Schema.isPattern(/^(?:[A-Za-z]:[\\/]|[\\/])/),
+  Schema.isTrimmed()
+)
+
+/**
+ * Every saved `dia-worktrees` setting: dia's new-thread workspace default, the override of each
+ * project that has one, and the folder the user chose for new worktrees (null while none is chosen).
+ */
 export const WorkspaceSettings = Schema.Struct({
   defaults: WorkspaceDefaults,
-  projects: Schema.Record(ProjectId, ProjectWorkspaceOverride)
+  projects: Schema.Record(ProjectId, ProjectWorkspaceOverride),
+  worktreesFolder: Schema.NullOr(ChosenWorktreesFolder).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(null))
+  )
 })
 export type WorkspaceSettings = typeof WorkspaceSettings.Type
 
 /** The settings while none are saved: every new thread works in the checkout. */
 export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   defaults: { workspace: 'Checkout', base: RepositoryDefaultBase.make({}) },
-  projects: {}
+  projects: {},
+  worktreesFolder: null
 }
+
+/** The folder new worktrees are created in, and whether the user chose it. */
+export const WorktreesFolder = Schema.Struct({
+  path: Schema.String,
+  chosen: Schema.Boolean
+})
+export type WorktreesFolder = typeof WorktreesFolder.Type
+
+/** Streams the {@link WorktreesFolder} now, then after each change. */
+export const FollowWorktreesFolder = Rpc.make('FollowWorktreesFolder', {
+  payload: {},
+  success: WorktreesFolder,
+  stream: true
+})
+
+/** Saves `folder` as the folder for new worktrees; null goes back to the default folder. */
+export const SetWorktreesFolder = Rpc.make('SetWorktreesFolder', {
+  payload: { folder: Schema.NullOr(ChosenWorktreesFolder) }
+})
 
 /** Streams the saved {@link WorkspaceSettings}: the current settings, then the settings after each change. */
 export const FollowWorkspaceSettings = Rpc.make('FollowWorkspaceSettings', {

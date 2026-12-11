@@ -1,13 +1,14 @@
 import type { ProjectId } from '@dia/plugin'
-import { Effect, FileSystem, Path, Schema, Semaphore, type Stream, SubscriptionRef } from 'effect'
+import { Effect, FileSystem, Path, Schema, Semaphore, Stream, SubscriptionRef } from 'effect'
 import {
   DEFAULT_WORKSPACE_SETTINGS,
   type ProjectWorkspaceOverride,
   type WorkspaceDefaults,
-  WorkspaceSettings
+  WorkspaceSettings,
+  WorktreesFolder
 } from './calls'
 
-/** The saved {@link WorkspaceSettings}: follow them and change them. */
+/** The saved `dia-worktrees` {@link WorkspaceSettings}: follow them and change them. */
 export interface WorkspaceSettingsStore {
   /** The settings now, then after each change. */
   readonly follow: Stream.Stream<WorkspaceSettings>
@@ -21,6 +22,15 @@ export interface WorkspaceSettingsStore {
     projectId: ProjectId,
     override: ProjectWorkspaceOverride
   ) => Effect.Effect<void>
+  /** The folder new worktrees are created in: the saved folder, else `<dataDir>/trees`. */
+  readonly worktreesFolder: Effect.Effect<string>
+  /** The {@link WorktreesFolder} now, then after each change. */
+  readonly followWorktreesFolder: Stream.Stream<WorktreesFolder>
+  /**
+   * Saves `folder`, a value decoded with `ChosenWorktreesFolder`, or clears it with null; a failed
+   * write is logged and nothing changes.
+   */
+  readonly setWorktreesFolder: (folder: string | null) => Effect.Effect<void>
 }
 
 const SettingsFile = Schema.fromJsonString(WorkspaceSettings)
@@ -43,7 +53,7 @@ const withOverride = (
 }
 
 /**
- * Opens the new-thread workspace settings kept in `<dataDir>/settings.json`. A missing file reads as
+ * Opens the `dia-worktrees` settings kept in `<dataDir>/settings.json`. A missing file reads as
  * {@link DEFAULT_WORKSPACE_SETTINGS} and logs at info; an undecodable one reads the same and logs a
  * warning. Call it once per plugin entry.
  */
@@ -85,8 +95,22 @@ export const makeWorkspaceSettings = Effect.fnUntraced(function* (
       )
     )
 
+  const folderOf = (chosen: string | null) => chosen ?? path.join(dataDir, 'trees')
+
   return {
     follow: SubscriptionRef.changes(ref),
+    worktreesFolder: SubscriptionRef.get(ref).pipe(
+      Effect.map((settings) => folderOf(settings.worktreesFolder))
+    ),
+    followWorktreesFolder: SubscriptionRef.changes(ref).pipe(
+      Stream.map((settings) => settings.worktreesFolder),
+      Stream.changes,
+      Stream.map((chosen) =>
+        WorktreesFolder.make({ path: folderOf(chosen), chosen: chosen !== null })
+      )
+    ),
+    setWorktreesFolder: (worktreesFolder) =>
+      update((settings) => ({ ...settings, worktreesFolder })),
     setDefaults: (defaults) => update((settings) => ({ ...settings, defaults })),
     setProjectOverride: (projectId, override) =>
       update((settings) => withOverride(settings, projectId, override))

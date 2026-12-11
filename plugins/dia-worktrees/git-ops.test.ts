@@ -13,6 +13,7 @@ import {
   Option,
   Path,
   PlatformError,
+  Ref,
   Result,
   Sink,
   Stream
@@ -80,6 +81,7 @@ interface TestSetupOptions {
   readonly directoryEntries?: ReadonlyArray<string>
   readonly remove?: FileSystem.FileSystem['remove']
   readonly readDirectory?: FileSystem.FileSystem['readDirectory']
+  readonly worktreesFolder?: Effect.Effect<string>
 }
 
 function makeTestSetup(
@@ -89,6 +91,7 @@ function makeTestSetup(
     registeredWorktrees = [],
     directoryEntries = [],
     remove = () => Effect.die('remove not expected'),
+    worktreesFolder = Effect.succeed(WORKTREES_ROOT),
     readDirectory = () =>
       worktreeExists
         ? Effect.succeed([...directoryEntries])
@@ -123,7 +126,7 @@ function makeTestSetup(
   const testLayer = Layer.provide(
     Layer.effect(
       TestGitOps,
-      Effect.flatMap(makeGit, (git) => makeGitOps(WORKTREES_ROOT, git))
+      Effect.flatMap(makeGit, (git) => makeGitOps(worktreesFolder, git))
     ),
     Layer.mergeAll(spawnerLayer, fsLayer, Path.layer)
   )
@@ -705,6 +708,58 @@ describe('createWorktree with a name hint', () => {
       const info = yield* create('!!!', (command) => (isRevParse(command) ? 1 : 0))
 
       assert.match(info.branch, /^dia\/[a-z]+-[a-z]+$/)
+    })
+  )
+})
+
+describe('makeGitOps worktree folder', () => {
+  it.effect('creates each worktree in the folder current at its createWorktree call', () =>
+    Effect.gen(function* () {
+      const folder = yield* Ref.make('/one')
+      const { testLayer, loggerLayer } = makeTestSetup((command) => (isRevParse(command) ? 1 : 0), {
+        worktreesFolder: Ref.get(folder)
+      })
+
+      const paths = yield* Effect.gen(function* () {
+        const gitOps = yield* TestGitOps
+        const first = yield* gitOps.createWorktree('/repo', OWNER, Option.some('first'))
+        yield* Ref.set(folder, '/two')
+        const second = yield* gitOps.createWorktree('/repo', OWNER, Option.some('second'))
+        return [first.path, second.path]
+      }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
+
+      assert.deepStrictEqual(paths, ['/one/first', '/two/second'])
+    })
+  )
+
+  it.effect('releases a worktree at its recorded path after the folder has changed', () =>
+    Effect.gen(function* () {
+      const commands: ChildProcess.Command[] = []
+      const { testLayer, loggerLayer } = makeTestSetup(
+        (command) => {
+          commands.push(command)
+          return 0
+        },
+        { worktreesFolder: Effect.succeed('/two') }
+      )
+      const createdInOldFolder: WorktreeInfo = {
+        path: '/one/first',
+        branch: 'dia/first',
+        sourceRepo: '/repo'
+      }
+
+      yield* Effect.gen(function* () {
+        const gitOps = yield* TestGitOps
+        yield* gitOps.releaseWorktree(createdInOldFolder, PANE_ID)
+      }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
+
+      const removes = commands
+        .map(argsOf)
+        .filter((args) => args[0] === 'worktree' && args[1] === 'remove')
+      assert.deepStrictEqual(
+        removes.map((args) => args.includes('/one/first')),
+        [true]
+      )
     })
   )
 })

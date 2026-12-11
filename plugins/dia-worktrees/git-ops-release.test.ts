@@ -27,7 +27,7 @@ const setup = Effect.fn('setup')(function* () {
   yield* fs.writeFileString(path.join(repo, 'a.txt'), 'one')
   yield* git(repo, 'add', '.')
   yield* git(repo, 'commit', '-q', '-m', 'init')
-  const gitOps = yield* makeGitOps(root, yield* makeGit)
+  const gitOps = yield* makeGitOps(Effect.succeed(root), yield* makeGit)
   const info = yield* gitOps.createWorktree(repo, OWNER, Option.some('Fix login'))
   return { fs, path, repo, gitOps, info }
 })

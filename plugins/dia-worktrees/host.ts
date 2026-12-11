@@ -7,13 +7,15 @@ import {
 } from '@dia/plugin'
 import { makeGit } from '@dia-plugin/dia-git/git'
 import * as NodeServices from '@effect/platform-node/NodeServices'
-import { Effect, Path } from 'effect'
+import { Effect } from 'effect'
 import {
   DiscardWorktree,
   FollowWorkspaceSettings,
+  FollowWorktreesFolder,
   KeepWorktree,
   SetProjectWorkspaceOverride,
   SetWorkspaceDefaults,
+  SetWorktreesFolder,
   WatchWorktrees
 } from './calls'
 import { repairWorktrees } from './folder-move'
@@ -47,7 +49,6 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
         yield* repairWorktrees(yield* ledger.movePaths(move), yield* makeGit)
       }).pipe(Effect.provide(NodeServices.layer))
     )
-    const root = (yield* Path.Path).join(ctx.dataDir, 'trees')
     yield* ctx.serve(WatchWorktrees, () => ledger.changes)
     yield* ctx.serve(KeepWorktree, ({ path }) => ledger.keep(path))
     const settings = yield* makeWorkspaceSettings(ctx.dataDir)
@@ -56,14 +57,18 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     yield* ctx.serve(SetProjectWorkspaceOverride, ({ projectId, override }) =>
       settings.setProjectOverride(projectId, override)
     )
+    yield* ctx.serve(FollowWorktreesFolder, () => settings.followWorktreesFolder)
+    yield* ctx.serve(SetWorktreesFolder, ({ folder }) => settings.setWorktreesFolder(folder))
     yield* ctx.whenProvided([GitKey], ({ git: provided }) =>
       Effect.gen(function* () {
-        const git = yield* makeGitOps(root, provided).pipe(Effect.provide(NodeServices.layer))
+        const git = yield* makeGitOps(settings.worktreesFolder, provided).pipe(
+          Effect.provide(NodeServices.layer)
+        )
         yield* ctx.serve(DiscardWorktree, ({ path }) =>
           ledger.discard(path, git.forceRemoveWorktree)
         )
         yield* ctx.provide(WorktreesKey, recordingGitOps(git, ledger))
-        yield* Effect.logInfo('Worktrees service provided', { plugin: ctx.name, root })
+        yield* Effect.logInfo('Worktrees service provided', { plugin: ctx.name })
       })
     )
   }).pipe(Effect.provide(NodeServices.layer))

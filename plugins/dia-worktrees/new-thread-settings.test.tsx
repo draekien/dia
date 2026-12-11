@@ -59,7 +59,8 @@ beforeEach(() => {
   host.calls = []
   host.settings = {
     defaults: { workspace: 'Worktree', base: RepositoryDefaultBase.make({}) },
-    projects: {}
+    projects: {},
+    worktreesFolder: null
   } satisfies WorkspaceSettings
 })
 
@@ -84,7 +85,8 @@ describe('WorkspaceDefaultsSection', () => {
   it('saves a typed branch name as the default base on Enter, trimmed', async () => {
     host.settings = {
       defaults: { workspace: 'Worktree', base: NamedBase.make({ name: 'origin/main' }) },
-      projects: {}
+      projects: {},
+      worktreesFolder: null
     } satisfies WorkspaceSettings
     render(<WorkspaceDefaultsSection settingsAtom={atom()} />)
     const field = await screen.findByDisplayValue('origin/main')
@@ -100,7 +102,8 @@ describe('WorkspaceDefaultsSection', () => {
   it('puts back the saved branch name and saves nothing when the field is left empty', async () => {
     host.settings = {
       defaults: { workspace: 'Worktree', base: NamedBase.make({ name: 'origin/main' }) },
-      projects: {}
+      projects: {},
+      worktreesFolder: null
     } satisfies WorkspaceSettings
     render(<WorkspaceDefaultsSection settingsAtom={atom()} />)
     const field = await screen.findByDisplayValue('origin/main')
@@ -133,7 +136,8 @@ describe('ProjectWorkspaceSection', () => {
   it('says when the saved branch is not in the project', async () => {
     host.settings = {
       defaults: { workspace: 'Worktree', base: RepositoryDefaultBase.make({}) },
-      projects: { [PROJECT]: { workspace: null, base: NamedBase.make({ name: 'origin/gone' }) } }
+      projects: { [PROJECT]: { workspace: null, base: NamedBase.make({ name: 'origin/gone' }) } },
+      worktreesFolder: null
     } satisfies WorkspaceSettings
     render(<ProjectWorkspaceSection project={project(true)} settingsAtom={atom()} />)
 
