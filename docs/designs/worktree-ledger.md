@@ -31,7 +31,7 @@ Out of scope: merged-branch tracking and PR delivery; the Executive assistant se
 6. Only issues the scheduler picks get a worktree: with cap 3 and 20 `todo` issues, at most 3 worktrees exist after the first pass.
 7. When an issue is in neither the org's startable nor started set (Finish, `objective_stop`, triage, reassignment away from the org) its worktree is released: clean → directory removed, branch kept, ledger `Removed`; modified or untracked files → directory kept, ledger `NeedsDecision{changedFiles}`.
 8. Closing a pane or quitting dia with modified or untracked files in a pane worktree leaves the directory and sets the row `NeedsDecision`. Archiving or deleting a tab, and Remove Project without `force`, treat that as success: the tab or project is removed and the worktree is listed on Settings › Worktrees. Archive keeps `tab.config.worktree`, so unarchive reattaches it.
-9. Settings › Worktrees lists `Active`, `NeedsDecision`, `Kept` rows and `Removed` rows younger than 7 days. Each `NeedsDecision` row has an action menu with **Keep** and **Remove**; each `Kept` row has one with **Remove**.
+9. Settings › Worktrees lists `Active`, `NeedsDecision`, `Kept`, `Leftover` rows and `Removed` rows younger than 7 days. Each `NeedsDecision` row has an action menu with **Keep** and **Remove**; each `Kept` row has one with **Remove**; each `Leftover` row has one with **Delete files** (`docs/designs/worktree-leftovers.md`).
 9b. Discard or Keep on a row a pane reattached to `Active` after the page rendered fails with `LedgerStateChanged`, and the page shows the current state.
 9c. `Removed` rows older than 7 days are deleted at plugin start (tested with `TestClock`); a plugin that stays loaded for weeks does not prune again until the next start, which is accepted.
 10. Reattaching a worktree whose row is `Removed`, `Kept` or `NeedsDecision`, or that has no row, re-adds it if needed and sets the row `Active`.
@@ -67,7 +67,7 @@ export interface GitOps {
 
 - `createWorktree`: `nameHint` is free text; the plugin slugifies it (lowercase, `[a-z0-9-]`, at most 40 characters), appends `-<4 hex>` when a directory or branch with that name exists, and generates adjective-noun when `None`. Branch `dia/<slug>`, directory under the plugin's root. Writes the row `Active`.
 - `reattachWorktree`: today's contract. Writes the row `Active`, adopting a worktree with no row under label `Pane <paneId>`.
-- `releaseWorktree` replaces `removeWorktree`. It runs `git worktree remove <path>` without `--force`; git refuses a tree with modified or untracked files (exit 128, `contains modified or untracked files`; probed on git 2.47.1), so the check and the removal are one step. On a non-zero exit it runs `git status --porcelain` in the path: one or more lines → `WorktreeKept{changedFiles}`; no lines or a failing `git status` (an empty unregistered leftover, `docs/reasoning/2026-10-24-…`) → today's prune and leftover-directory steps → `WorktreeReleased`. A missing path → `WorktreeReleased`. A `NeedsDecision` or `Kept` row is returned as `WorktreeKept` with the stored `changedFiles` and not changed, so `Kept` never returns to `NeedsDecision`. A `Removed` row whose directory is gone is returned as `WorktreeReleased` and not changed; a `Removed` row whose directory is still on disk is released again, as an `Active` row is. It never fails.
+- `releaseWorktree` replaces `removeWorktree`. It asks `git worktree list` whether git lists the path, then runs `git -c core.fsmonitor=false worktree remove <path>` without `--force`; git refuses a tree with modified or untracked files (exit 128, `contains modified or untracked files`; probed on git 2.47.1), so the check and the removal are one step. A non-zero exit is routed by whether git listed the path before and after the remove; `docs/designs/worktree-leftovers.md` holds the routing table. A tree git still lists → `WorktreeKept{changedFiles}`. A tree git unregistered but could not delete (a process holds a file) → the row becomes `Leftover` with the reason, and the outcome is `WorktreeReleased`. A missing path → `WorktreeReleased`. A `NeedsDecision` or `Kept` row is returned as `WorktreeKept` with the stored `changedFiles` and not changed, so `Kept` never returns to `NeedsDecision`. A `Removed` row whose directory is gone is returned as `WorktreeReleased` and not changed; a `Removed` row whose directory is still on disk is released again, as an `Active` row is. A `Leftover` row retries the delete and returns `WorktreeReleased`. It never fails.
 - `gitOperations` / `hasGitOperations` swap `removeWorktree` for `releaseWorktree`.
 - Every ledger write for one path runs under that path's lock (one `Semaphore` per path, held in the plugin; entries are never removed, one per worktree path seen in this run).
 
@@ -77,7 +77,7 @@ export interface GitOps {
 
 ```ts
 WatchWorktrees: {} → Stream<ReadonlyArray<LedgerEntry>>
-DiscardWorktree({ path }): NeedsDecision | Kept → git worktree remove --force; on a non-zero exit (for example a missing directory) the prune and leftover-directory steps; never deletes the branch → Removed
+DiscardWorktree({ path }): NeedsDecision | Kept → git worktree remove --force; never deletes the branch → Removed, or Leftover when git unregistered the tree but files stay; fails with WorktreeNotDiscarded, row unchanged, when git still lists it
 KeepWorktree({ path }): NeedsDecision → Kept
 ```
 
@@ -116,13 +116,14 @@ export interface IssueWorkspace {
 export const Active = Schema.TaggedStruct('Active', {})
 export const NeedsDecision = Schema.TaggedStruct('NeedsDecision', { changedFiles: Schema.Int })
 export const Kept = Schema.TaggedStruct('Kept', { changedFiles: Schema.Int })
+export const Leftover = Schema.TaggedStruct('Leftover', { reason: Schema.String })
 export const Removed = Schema.TaggedStruct('Removed', {})
-export const LedgerState = Schema.Union([Active, NeedsDecision, Kept, Removed])
+export const LedgerState = Schema.Union([Active, NeedsDecision, Kept, Leftover, Removed])
 export const LedgerEntry = Schema.Struct({ info: WorktreeInfo, owner: WorktreeOwner, state: LedgerState, updatedAt: Schema.Number })
 export type LedgerEntry = typeof LedgerEntry.Type
 ```
 
-Ledger table: `worktrees(path PRIMARY KEY, branch, source_repo, pane_id, label, state, changed_files, updated_at)`; `changed_files` is non-null exactly for `NeedsDecision` and `Kept` (CHECK constraint).
+Ledger table: `worktrees(path PRIMARY KEY, branch, source_repo, pane_id, label, state, changed_files, reason, updated_at)`; `changed_files` is non-null exactly for `NeedsDecision` and `Kept`, and `reason` exactly for `Leftover` (CHECK constraints).
 
 Org: `project_worktrees(project_id PRIMARY KEY)` (presence = on); `issue_worktrees(issue_id PRIMARY KEY, path, branch, source_repo, released INTEGER NOT NULL DEFAULT 0)`.
 
@@ -158,11 +159,11 @@ Decisions the code made where this spec was silent or could not be followed as w
 - `open` returns `IssueWaiting` when `projectOf` is `None`. `ServiceWithdrawnError` never reaches `open`: `whenProvided` closes its scope before the provider closes, so the held `GitOps` is `None` and `open` returns `IssueWaiting` for a missing plugin.
 - The missing-branch case matches the cause string `Branch <branch> no longer exists` exactly; any other `WorktreeReattachError` is `IssueWaiting`.
 - `retain` passes the issue id as `releaseWorktree`'s `paneId`. The ledger finds rows by path, so the id appears only in logs.
-- `releaseWorktree` on a missing path takes the normal path (non-zero remove, failing `git status`, prune) and returns `WorktreeReleased`; there is no separate existence check.
+- `releaseWorktree` on a missing path takes the normal path (non-zero remove, git does not list the path, nothing to delete) and returns `WorktreeReleased`; there is no separate existence check.
 - `releaseWorktree` with no ledger row writes nothing for `WorktreeReleased` and adopts the row as `NeedsDecision` with label `Pane <paneId>` for `WorktreeKept`.
 - `DiscardWorktree` and `KeepWorktree` on a path with no row fail with `LedgerStateChanged{ state: Removed }`.
 - `makePaneWorkspaceLive(worktreesRoot)` is now the constant layer `PaneWorkspaceLive`.
-- Known limit: when `git worktree remove` fails for a reason other than changed files (for example a locked file on Windows) and the directory still holds files, the row becomes `Removed` while the directory stays. No file is deleted: the leftover step deletes only an empty directory.
+- A directory git unregistered but could not delete (for example a file a process holds open on Windows) becomes a `Leftover` row with the reason; `docs/designs/worktree-leftovers.md` describes how it is retried and deleted.
 
 ## Rejected Alternatives
 

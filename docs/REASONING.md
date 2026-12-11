@@ -116,3 +116,4 @@ This is an index of non-obvious decisions, gotchas, and learnings recorded durin
 ## Adding a new entry
 
 Copy `template.md` to `YYYY-MM-DD-short-slug.md`, fill it in, and add a row to the index above. Only add entries for genuinely non-obvious findings — not routine implementation notes.
+| 2026-12-11 | [`git worktree remove` unregisters a worktree whose directory it could not delete](reasoning/2026-12-11-git-worktree-remove-unregisters-after-failed-delete.md) | git checks the tree clean, then deletes the files and then the admin directory even when deleting the files failed; a path git listed before a failed non-forced remove and not after holds no uncommitted work, so dia records it as `Leftover` and can delete it. |
