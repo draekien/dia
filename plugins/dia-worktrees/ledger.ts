@@ -32,7 +32,7 @@ import {
   type LeftoverNotDeleted,
   NeedsDecision,
   Removed,
-  WorktreeNotDiscarded
+  type WorktreeNotDiscarded
 } from './calls'
 import type { GitDiscard, GitRelease, RemoveDirectory } from './git-ops'
 
@@ -156,7 +156,10 @@ export interface Ledger {
    */
   readonly discard: (
     path: string,
-    forceRemove: (info: WorktreeInfo, paneId: PaneId) => Effect.Effect<GitDiscard>
+    forceRemove: (
+      info: WorktreeInfo,
+      paneId: PaneId
+    ) => Effect.Effect<GitDiscard, WorktreeNotDiscarded>
   ) => Effect.Effect<void, LedgerStateChanged | WorktreeNotDiscarded>
   /**
    * Runs `remove` on a `Leftover` worktree and marks it `Removed`. When `remove` fails, the row
@@ -343,27 +346,16 @@ export const makeLedger = (sql: SqlClient.SqlClient) =>
         yield* write(infoOf(row), ownerOf(row), next)
       })
 
-    const discardedState = (
-      row: Row,
-      outcome: GitDiscard
-    ): Effect.Effect<LedgerState, WorktreeNotDiscarded> => {
-      switch (outcome._tag) {
-        case 'WorktreeReleased':
-          return Effect.succeed(Removed.make({}))
-        case 'LeftOnDisk':
-          return Effect.succeed(Leftover.make({ reason: outcome.reason }))
-        case 'StillListed':
-          return Effect.fail(new WorktreeNotDiscarded({ path: row.path, reason: outcome.reason }))
-      }
-    }
+    const discardedState = (outcome: GitDiscard): LedgerState =>
+      outcome._tag === 'WorktreeReleased'
+        ? Removed.make({})
+        : Leftover.make({ reason: outcome.reason })
 
     const discard: Ledger['discard'] = (path, forceRemove) =>
       withLock(
         path,
         changeState(path, ['NeedsDecision', 'Kept'], (row) =>
-          forceRemove(infoOf(row), row.pane_id).pipe(
-            Effect.flatMap((outcome) => discardedState(row, outcome))
-          )
+          forceRemove(infoOf(row), row.pane_id).pipe(Effect.map(discardedState))
         )
       )
 

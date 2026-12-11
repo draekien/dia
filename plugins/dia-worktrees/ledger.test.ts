@@ -15,13 +15,7 @@ import {
   Removed,
   WorktreeNotDiscarded
 } from './calls'
-import {
-  type GitCommands,
-  type GitRelease,
-  LeftOnDisk,
-  type RemoveDirectory,
-  StillListed
-} from './git-ops'
+import { type GitCommands, type GitRelease, LeftOnDisk, type RemoveDirectory } from './git-ops'
 import { recordingGitOps } from './host'
 import { type Ledger, makeLedger, worktreeMigrations } from './ledger'
 
@@ -456,7 +450,9 @@ describe('worktree ledger', () => {
       )
 
       const result = yield* Effect.result(
-        ledger.discard(A.path, () => Effect.succeed(StillListed.make({ reason: 'exit 128' })))
+        ledger.discard(A.path, () =>
+          Effect.fail(new WorktreeNotDiscarded({ path: A.path, reason: 'exit 128' }))
+        )
       )
 
       assert.deepStrictEqual(

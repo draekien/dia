@@ -119,6 +119,18 @@ describe('toastNewLeftovers', () => {
     expect(screen.queryByText('Worktree folder still on disk')).not.toBeNull()
   })
 
+  it('closes the toast once the worktree is no longer Leftover', async () => {
+    const host = installHost([])
+    follow()
+    await waitFor(() => expect(host.subscribed()).toBe(true))
+    await host.push([entry('a', Leftover.make({ reason: LOCKED }))])
+    await screen.findByText('Worktree folder still on disk')
+
+    await host.push([entry('a', Removed.make({}))])
+
+    await waitFor(() => expect(screen.queryByText('Worktree folder still on disk')).toBeNull())
+  })
+
   it('does not toast the Leftover rows already in the first list', async () => {
     const host = installHost([entry('a', Leftover.make({ reason: LOCKED }))])
     follow()

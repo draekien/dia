@@ -11,8 +11,8 @@ The `worktrees` plugin tracks every worktree directory that git has released but
 In scope:
 
 - `plugins/dia-git/git.ts`: `removeWorktree` runs `git -c core.fsmonitor=false worktree remove …`, so the `git status` that git runs inside a non-forced remove does not start the fsmonitor daemon (precedent `SNAPSHOT_INDEX_CONFIG`, `git.ts:51`).
-- `plugins/dia-worktrees/git-ops.ts`: stop the worktree's fsmonitor daemon before each remove; list the worktrees before each remove and route a failed remove by whether git still lists the path; `LeftOnDisk`, `StillListed`, `GitRelease`, `GitDiscard`, `RemoveDirectory`; the guarded recursive delete `deleteWorktreeDirectory`; `forceRemoveWorktree` returns `GitDiscard`.
-- `plugins/dia-worktrees/ledger.ts`: the `Leftover` state and `reason` column, migration `2_add_leftover`; `release` takes `remove` and writes `Leftover`; `discard` writes `Leftover` for `LeftOnDisk` and fails with `WorktreeNotDiscarded` for `StillListed`; new `deleteLeftover` and `retryLeftovers`; `movePaths` returns only `Active`, `NeedsDecision` and `Kept` rows.
+- `plugins/dia-worktrees/git-ops.ts`: stop the worktree's fsmonitor daemon before each remove; list the worktrees before each remove and route a failed remove by whether git still lists the path; `LeftOnDisk`, `GitRelease`, `GitDiscard`, `RemoveDirectory`; the guarded recursive delete `deleteWorktreeDirectory`; `forceRemoveWorktree` returns `GitDiscard` or fails with `WorktreeNotDiscarded`.
+- `plugins/dia-worktrees/ledger.ts`: the `Leftover` state and `reason` column, migration `2_add_leftover`; `release` takes `remove` and writes `Leftover`; `discard` writes `Leftover` for `LeftOnDisk` and passes on `forceRemoveWorktree`'s `WorktreeNotDiscarded`; new `deleteLeftover` and `retryLeftovers`; `movePaths` returns only `Active`, `NeedsDecision` and `Kept` rows.
 - `plugins/dia-worktrees/calls.ts`: `Leftover`, `LeftoverNotDeleted`, `WorktreeNotDiscarded`, the `DeleteLeftover` RPC; `DiscardWorktree`'s error becomes `Schema.Union([LedgerStateChanged, WorktreeNotDiscarded])`.
 - `plugins/dia-worktrees/host.ts`: `recordingGitOps` passes `git.deleteWorktreeDirectory` to `ledger.release`; `DeleteLeftover` is served as `ledger.deleteLeftover(path, git.deleteWorktreeDirectory)` inside the `whenProvided([GitKey])` block; `ledger.retryLeftovers(git.deleteWorktreeDirectory)` runs there with `Effect.forkScoped`.
 - `plugins/dia-worktrees/settings-page.tsx`: the `Leftover` row (reason, "Delete files"); the toasts `Could not delete the files of <branch>` and `Could not remove <branch>`.
@@ -85,14 +85,11 @@ export const DeleteLeftover = Rpc.make('DeleteLeftover', {
 /** git no longer lists the worktree, and its directory still holds files dia may delete. */
 export const LeftOnDisk = Schema.TaggedStruct('LeftOnDisk', { reason: Schema.String })
 
-/** git refused the forced remove and still lists the worktree, or could not be asked; nothing was deleted. */
-export const StillListed = Schema.TaggedStruct('StillListed', { reason: Schema.String })
-
 /** What {@link GitCommands.releaseWorktree} reports: a {@link ReleaseOutcome}, or files left on disk. */
 export type GitRelease = ReleaseOutcome | typeof LeftOnDisk.Type
 
 /** What {@link GitCommands.forceRemoveWorktree} reports. */
-export type GitDiscard = WorktreeReleased | typeof LeftOnDisk.Type | typeof StillListed.Type
+export type GitDiscard = WorktreeReleased | typeof LeftOnDisk.Type
 
 /** Deletes the directory of a released worktree; supplied by git-ops, which owns the file system. */
 export type RemoveDirectory = (info: WorktreeInfo) => Effect.Effect<void, LeftoverNotDeleted>
@@ -103,8 +100,8 @@ export interface GitCommands extends Omit<GitOps, 'releaseWorktree'> {
    * unknown; `LeftOnDisk` when git unregistered it but its files could not all be deleted.
    */
   readonly releaseWorktree: (info: WorktreeInfo, paneId: PaneId) => Effect.Effect<GitRelease>
-  /** The user's Discard: removes the tree even with changes; `LeftOnDisk` when files stay, `StillListed` when git refused. */
-  readonly forceRemoveWorktree: (info: WorktreeInfo, paneId: PaneId) => Effect.Effect<GitDiscard>
+  /** The user's Discard: removes the tree even with changes; `LeftOnDisk` when files stay; fails with `WorktreeNotDiscarded` when git refused. */
+  readonly forceRemoveWorktree: (info: WorktreeInfo, paneId: PaneId) => Effect.Effect<GitDiscard, WorktreeNotDiscarded>
   /**
    * Deletes the directory at `info.path` and everything in it, waiting up to 3 s for a process to
    * release it; a missing path succeeds. Fails with {@link LeftoverNotDeleted}, deleting nothing,
@@ -125,9 +122,9 @@ export interface GitCommands extends Omit<GitOps, 'releaseWorktree'> {
 | yes | yes or unknown | `WorktreeKept { changedFiles }` (status count, 0 when status fails) |
 | no or unknown | — | path missing → `WorktreeReleased`; empty directory → delete with the 3 s wait → `WorktreeReleased`, or `LeftOnDisk` when the delete fails; entries present → `WorktreeKept { changedFiles: 0 }` |
 
-`forceRemoveWorktree`: exit 0 → `WorktreeReleased`; `listed` after is `no` → `deleteWorktreeDirectory` (→ `WorktreeReleased` or `LeftOnDisk`); `yes` or `unknown` → `StillListed` with reason `git worktree remove --force exited with code N`.
+`forceRemoveWorktree`: exit 0 → `WorktreeReleased`; `listed` after is `no` → `deleteWorktreeDirectory` (→ `WorktreeReleased` or `LeftOnDisk`); `yes` or `unknown` → fail with `WorktreeNotDiscarded`, reason `git worktree remove --force exited with code N`.
 
-Both stop the fsmonitor daemon immediately before `git worktree remove`, after any `git status` dia runs (with `core.fsmonitor=true`, `git status` starts the daemon). `LeftOnDisk`, `StillListed` and `Leftover` values are built with `.make`. The failed-remove routing is its own function, so `releaseWorktree` reads as: stop daemon, list, remove, route.
+Both stop the fsmonitor daemon (`releaseWorktree` concurrently with its first listing) before `git worktree remove`, after any `git status` dia runs (with `core.fsmonitor=true`, `git status` starts the daemon). `LeftOnDisk` and `Leftover` values are built with `.make`. The failed-remove routing is its own function, so `releaseWorktree` reads as: stop daemon, list, remove, route.
 
 The listing guard in `deleteWorktreeDirectory` is a second check. The primary proof is the row's state: only a `LeftOnDisk` outcome writes `Leftover`. A path that git prints differently (8.3 short name, junction) compares as "not listed", which is why the guard does not stand alone.
 
@@ -148,7 +145,7 @@ interface Ledger {
   /**
    * Runs `forceRemove` on a `NeedsDecision` or `Kept` worktree and marks it `Removed`, or
    * `Leftover` for `LeftOnDisk`. Fails with {@link LedgerStateChanged} when the row is in any
-   * other state or absent, and with `WorktreeNotDiscarded` for `StillListed`, leaving the row unchanged.
+   * other state or absent, and with `forceRemove`'s `WorktreeNotDiscarded`, leaving the row unchanged.
    */
   readonly discard: (path: string, forceRemove: (info: WorktreeInfo, paneId: PaneId) => Effect.Effect<GitDiscard>) => Effect.Effect<void, LedgerStateChanged | WorktreeNotDiscarded>
   /**
@@ -181,7 +178,7 @@ export const newLeftovers: (previous: ReadonlyArray<LedgerEntry> | undefined, ne
 export const toastNewLeftovers: (ctx: Pick<PluginServices, 'name'>) => Effect.Effect<void, never, Scope.Scope>
 ```
 
-Toast: title `Worktree folder still on disk`, `timeout: 0` (it stays until dismissed, so a user who returns later still sees it), description `<branch> (<owner label>)` (the reason, often a long path, stays on the Settings row: the toast's action sits beside the description and leaves it about 110 px wide), `actionProps: { children: 'Open Worktrees settings', onClick }` (as `plugins/dia-threads/background-retirement.ts:109` uses it) calling `openSettings({ plugin: WORKTREES_PLUGIN, id: 'worktrees' })`.
+Toast: title `Worktree folder still on disk`, `timeout: 0` (it stays until dismissed or until the row leaves `Leftover`, when the follower closes it, so a user who returns later still sees it), description `<branch> (<owner label>)` (the reason, often a long path, stays on the Settings row: the toast's action sits beside the description and leaves it about 110 px wide), `actionProps: { children: 'Open Worktrees settings', onClick }` (as `plugins/dia-threads/background-retirement.ts:109` uses it) calling `openSettings({ plugin: WORKTREES_PLUGIN, id: 'worktrees' })`.
 
 ### `settings-page.tsx`
 
@@ -212,7 +209,7 @@ State transitions added or changed by this spec:
 | --- | --- | --- |
 | `Active`, no row, `Removed` on disk | release → `LeftOnDisk` | `Leftover` |
 | `NeedsDecision`, `Kept` | Discard → `LeftOnDisk` | `Leftover` |
-| `NeedsDecision`, `Kept` | Discard → `StillListed` | unchanged; `WorktreeNotDiscarded` |
+| `NeedsDecision`, `Kept` | Discard, git still lists it | unchanged; `WorktreeNotDiscarded` |
 | `Leftover` | Delete files, retry, or release succeeds | `Removed` |
 | `Leftover` | Delete files, retry, or release fails | `Leftover` (new `reason`) |
 | `Leftover` | Discard or Keep | unchanged; `LedgerStateChanged` |
@@ -244,7 +241,7 @@ Every new operation logs through Effect's logger: the routing branch taken, each
 
 **`deleteLeftover` writes the new reason before failing.** The row then always shows the latest error, whether it came from the user's action, a release, or a retry. It writes and fails under one lock, the same reason `release` both writes and returns.
 
-**`forceRemoveWorktree` reports `LeftOnDisk` and `StillListed` as values.** The ledger decides what each means for the row; an error channel that `discard` always catches would describe an outcome as a failure.
+**`forceRemoveWorktree` reports `LeftOnDisk` as a value and a tree git still lists as the `WorktreeNotDiscarded` failure.** Every caller passes the refusal on to the user unchanged, so it is a failure, not an outcome for the ledger to interpret.
 
 **`movePaths` skips `Leftover` rows.** Their directories are unregistered, so `git worktree repair` on them would fail and could fail the call for the other paths.
 

@@ -18,7 +18,7 @@ export const newLeftovers = (
   )
 }
 
-const toastLeftover = (entry: LedgerEntry) => {
+const toastLeftover = (entry: LedgerEntry): string =>
   toast.add({
     title: 'Worktree folder still on disk',
     description: (
@@ -32,29 +32,39 @@ const toastLeftover = (entry: LedgerEntry) => {
       onClick: () => openSettings({ plugin: WORKTREES_PLUGIN, id: 'worktrees' })
     }
   })
-}
+
+const isLeftoverIn = (list: ReadonlyArray<LedgerEntry>, path: string): boolean =>
+  list.some((entry) => entry.info.path === path && entry.state._tag === 'Leftover')
 
 /**
  * Forks, in the surrounding scope, a follower of `WatchWorktrees` for `ctx`, and returns at once.
  * `None` emissions keep the previous list; the first `Some` list is the baseline and toasts
- * nothing. A stream failure is logged at warning level and ends the follower.
+ * nothing. A toast closes once its worktree is no longer `Leftover`. A stream failure is logged
+ * at warning level and ends the follower.
  */
 export const toastNewLeftovers = (
   ctx: Pick<PluginServices, 'name'>
 ): Effect.Effect<void, never, Scope.Scope> => {
   let previous: ReadonlyArray<LedgerEntry> | undefined
+  const shown = new Map<string, string>()
   return followHost(ctx, WatchWorktrees, {}).pipe(
     Stream.runForEach((list) =>
       Effect.gen(function* () {
         if (Option.isNone(list)) return
         const fresh = newLeftovers(previous, list.value)
         previous = list.value
+        for (const [path, id] of shown) {
+          if (isLeftoverIn(list.value, path)) continue
+          yield* Effect.logInfo('Worktree folder no longer left on disk', { path })
+          toast.close(id)
+          shown.delete(path)
+        }
         for (const entry of fresh) {
           yield* Effect.logInfo('Worktree folder still on disk', {
             path: entry.info.path,
             branch: entry.info.branch
           })
-          toastLeftover(entry)
+          shown.set(entry.info.path, toastLeftover(entry))
         }
       })
     ),

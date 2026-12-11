@@ -25,8 +25,8 @@ import {
 } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 import { TestClock } from 'effect/testing'
-import { LeftoverNotDeleted } from './calls'
-import { type GitCommands, LeftOnDisk, makeGitOps, StillListed, slugify } from './git-ops'
+import { LeftoverNotDeleted, WorktreeNotDiscarded } from './calls'
+import { type GitCommands, LeftOnDisk, makeGitOps, slugify } from './git-ops'
 
 class TestGitOps extends Context.Service<TestGitOps, GitCommands>()('TestGitOps') {}
 
@@ -342,9 +342,9 @@ describe('makeGitOps', () => {
   const failingRemove = (exitCode: number) => (command: ChildProcess.Command) =>
     isWorktreeRemove(command) ? exitCode : 0
 
-  const withGitOps = <A>(
+  const withGitOps = <A, E = never>(
     setup: ReturnType<typeof makeTestSetup>,
-    use: (gitOps: GitCommands) => Effect.Effect<A>
+    use: (gitOps: GitCommands) => Effect.Effect<A, E>
   ) =>
     Effect.gen(function* () {
       const gitOps = yield* TestGitOps
@@ -537,22 +537,29 @@ describe('makeGitOps', () => {
     })
   )
 
-  it.effect('forceRemoveWorktree reports StillListed and deletes nothing when git refuses', () =>
-    Effect.gen(function* () {
-      const setup = makeTestSetup(failingRemove(128), {
-        worktreeExists: true,
-        registeredWorktrees: [RELEASED_INFO.path]
+  it.effect(
+    'forceRemoveWorktree fails with WorktreeNotDiscarded and deletes nothing when git refuses',
+    () =>
+      Effect.gen(function* () {
+        const setup = makeTestSetup(failingRemove(128), {
+          worktreeExists: true,
+          registeredWorktrees: [RELEASED_INFO.path]
+        })
+
+        const outcome = yield* withGitOps(setup, (gitOps) =>
+          Effect.result(gitOps.forceRemoveWorktree(RELEASED_INFO, PANE_ID))
+        )
+
+        assert.deepStrictEqual(
+          outcome,
+          Result.fail(
+            new WorktreeNotDiscarded({
+              path: RELEASED_INFO.path,
+              reason: 'git worktree remove --force exited with code 128'
+            })
+          )
+        )
       })
-
-      const outcome = yield* withGitOps(setup, (gitOps) =>
-        gitOps.forceRemoveWorktree(RELEASED_INFO, PANE_ID)
-      )
-
-      assert.deepStrictEqual(
-        outcome,
-        StillListed.make({ reason: 'git worktree remove --force exited with code 128' })
-      )
-    })
   )
 
   it.effect('forceRemoveWorktree deletes the directory once git no longer lists it', () =>
