@@ -261,10 +261,22 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
         ? Effect.void
         : refuseDeletion(info, "The folder is not inside dia's worktrees folder")
 
-    const removeDirectory = Effect.fnUntraced(function* (info: WorktreeInfo) {
-      yield* fs.remove(info.path, { recursive: true, force: true }).pipe(
-        Effect.retry({ schedule: DELETE_WAIT }),
-        Effect.catch((error) =>
+    const requireUnlisted = Effect.fnUntraced(function* (info: WorktreeInfo) {
+      const listed = yield* listedIn(info)
+      if (listed === 'yes') return yield* refuseDeletion(info, 'git still lists this worktree')
+      if (listed === 'unknown') {
+        return yield* refuseDeletion(info, 'Could not ask git whether it still lists this worktree')
+      }
+    })
+
+    const deleteWorktreeDirectory = Effect.fn('GitOps.deleteWorktreeDirectory')(function* (
+      info: WorktreeInfo
+    ) {
+      yield* requireInsideRoot(info)
+      yield* requireUnlisted(info).pipe(
+        Effect.andThen(fs.remove(info.path, { recursive: true, force: true })),
+        Effect.retry({ schedule: DELETE_WAIT, while: (error) => error._tag === 'PlatformError' }),
+        Effect.catchTag('PlatformError', (error) =>
           Effect.logWarning('Could not delete a worktree directory', {
             path: info.path,
             cause: error
@@ -280,21 +292,8 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
       yield* Effect.logInfo('Deleted a worktree directory', { path: info.path })
     })
 
-    const deleteWorktreeDirectory = Effect.fn('GitOps.deleteWorktreeDirectory')(function* (
-      info: WorktreeInfo
-    ) {
-      yield* requireInsideRoot(info)
-      const listed = yield* listedIn(info)
-      if (listed === 'yes') return yield* refuseDeletion(info, 'git still lists this worktree')
-      if (listed === 'unknown') {
-        return yield* refuseDeletion(info, 'Could not ask git whether it still lists this worktree')
-      }
-      yield* removeDirectory(info)
-    })
-
     const deleteReleasedDirectory = (info: WorktreeInfo) =>
-      requireInsideRoot(info).pipe(
-        Effect.andThen(removeDirectory(info)),
+      deleteWorktreeDirectory(info).pipe(
         Effect.as<GitDiscard>(WorktreeReleased.make({})),
         Effect.catch((error) => Effect.succeed(LeftOnDisk.make({ reason: error.reason })))
       )
@@ -319,11 +318,13 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
         return WorktreeReleased.make({})
       }
       if (outcome.failure._tag === 'DirectoryNotEmpty') {
+        const changedFiles = yield* countChangedFiles(info)
         yield* Effect.logWarning('Kept a directory git does not list, for the user to decide', {
           paneId,
-          path: info.path
+          path: info.path,
+          changedFiles
         })
-        return WorktreeKept.make({ changedFiles: 0 })
+        return WorktreeKept.make({ changedFiles })
       }
       yield* Effect.logWarning('Could not remove the empty worktree directory', {
         paneId,
@@ -390,6 +391,19 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
       return yield* routeFailedRemove(info, paneId, listedBefore)
     })
 
+    const listedAfterPrune = Effect.fnUntraced(function* (info: WorktreeInfo) {
+      const listed = yield* listedIn(info)
+      if (listed !== 'yes') return listed
+      yield* git
+        .pruneWorktrees(info.sourceRepo)
+        .pipe(
+          Effect.catch((error) =>
+            Effect.logWarning('Could not prune worktrees', { repo: info.sourceRepo, cause: error })
+          )
+        )
+      return yield* listedIn(info)
+    })
+
     const forceRemoveWorktree = Effect.fn('GitOps.forceRemoveWorktree')(function* (
       info: WorktreeInfo,
       paneId: PaneId
@@ -400,7 +414,7 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
         yield* Effect.logInfo('Force-removed worktree', { paneId, path: info.path })
         return WorktreeReleased.make({})
       }
-      const listedAfter = yield* listedIn(info)
+      const listedAfter = yield* listedAfterPrune(info)
       yield* Effect.logWarning('Forced worktree remove failed', {
         paneId,
         path: info.path,

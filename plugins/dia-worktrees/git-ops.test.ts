@@ -40,7 +40,8 @@ type Registered = ReadonlyArray<string> | 'unavailable'
 
 function makeFakeSpawner(
   exitCodeFor: (command: ChildProcess.Command) => number,
-  registeredNow: () => Registered
+  registeredNow: () => Registered,
+  statusOutput: string
 ): ChildProcessSpawner.ChildProcessSpawner['Service'] {
   const unused = () => Effect.die('not used by makeGit')
   const text = (value: string) => Stream.encodeText(Stream.make(value))
@@ -57,10 +58,11 @@ function makeFakeSpawner(
         })
       )
     }
-    const stdout =
+    const listing =
       isWorktreeList && registeredWorktrees !== 'unavailable'
         ? registeredWorktrees.map((path) => `worktree ${path}\nHEAD abc\n`).join('\n')
         : ''
+    const stdout = argsOf(command)[0] === 'status' ? statusOutput : listing
     return Effect.succeed(
       ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
@@ -91,6 +93,7 @@ interface TestSetupOptions {
   readonly remove?: FileSystem.FileSystem['remove']
   readonly readDirectory?: FileSystem.FileSystem['readDirectory']
   readonly worktreesFolder?: Effect.Effect<string>
+  readonly statusOutput?: string
 }
 
 function makeTestSetup(
@@ -99,6 +102,7 @@ function makeTestSetup(
     worktreeExists = false,
     registeredWorktrees = [],
     directoryEntries = [],
+    statusOutput = '',
     remove = () => Effect.die('remove not expected'),
     worktreesFolder = Effect.succeed(WORKTREES_ROOT),
     readDirectory = () =>
@@ -119,8 +123,11 @@ function makeTestSetup(
 } {
   const spawnerLayer = Layer.succeed(
     ChildProcessSpawner.ChildProcessSpawner,
-    makeFakeSpawner(exitCodeFor, () =>
-      typeof registeredWorktrees === 'function' ? registeredWorktrees() : registeredWorktrees
+    makeFakeSpawner(
+      exitCodeFor,
+      () =>
+        typeof registeredWorktrees === 'function' ? registeredWorktrees() : registeredWorktrees,
+      statusOutput
     )
   )
   const fsLayer = FileSystem.layerNoop({
@@ -424,6 +431,23 @@ describe('makeGitOps', () => {
     })
   )
 
+  it.effect('releaseWorktree counts the changes of a kept tree git could not be asked about', () =>
+    Effect.gen(function* () {
+      const setup = makeTestSetup(failingRemove(128), {
+        worktreeExists: true,
+        directoryEntries: ['a.ts', 'b.ts'],
+        registeredWorktrees: 'unavailable',
+        statusOutput: ' M a.ts\0?? b.ts\0'
+      })
+
+      const outcome = yield* withGitOps(setup, (gitOps) =>
+        gitOps.releaseWorktree(RELEASED_INFO, PANE_ID)
+      )
+
+      assert.deepStrictEqual(outcome, WorktreeKept.make({ changedFiles: 2 }))
+    })
+  )
+
   it.effect('releaseWorktree keeps a worktree git still lists after the remove failed', () =>
     Effect.gen(function* () {
       const setup = makeTestSetup(failingRemove(128), {
@@ -691,6 +715,54 @@ describe('makeGitOps', () => {
       })
 
       assert.deepStrictEqual([result, removed], [Result.succeed(undefined), [RELEASED_INFO.path]])
+    })
+  )
+
+  it.effect('deleteWorktreeDirectory stops retrying once git lists the path again', () =>
+    Effect.gen(function* () {
+      let listings = 0
+      const attempts: Array<string> = []
+      const busy = PlatformError.systemError({
+        _tag: 'Busy',
+        module: 'FileSystem',
+        method: 'remove'
+      })
+
+      const { result } = yield* deletion(RELEASED_INFO, {
+        registeredWorktrees: () => (++listings === 1 ? [] : [RELEASED_INFO.path]),
+        remove: (path) =>
+          Effect.sync(() => void attempts.push(path)).pipe(Effect.andThen(Effect.fail(busy)))
+      })
+
+      assert.deepStrictEqual(
+        [result, attempts],
+        [refusal(RELEASED_INFO, 'git still lists this worktree'), [RELEASED_INFO.path]]
+      )
+    })
+  )
+
+  it.effect('forceRemoveWorktree deletes the directory once a prune unregisters it', () =>
+    Effect.gen(function* () {
+      let pruned = false
+      const removed: Array<string> = []
+      const setup = makeTestSetup(
+        (command) => {
+          const args = argsOf(command)
+          if (args[0] === 'worktree' && args[1] === 'prune') pruned = true
+          return isWorktreeRemove(command) ? 128 : 0
+        },
+        {
+          worktreeExists: true,
+          registeredWorktrees: () => (pruned ? [] : [RELEASED_INFO.path]),
+          remove: (path) => Effect.sync(() => void removed.push(path))
+        }
+      )
+
+      const outcome = yield* withGitOps(setup, (gitOps) =>
+        gitOps.forceRemoveWorktree(RELEASED_INFO, PANE_ID)
+      )
+
+      assert.deepStrictEqual([outcome, removed], [WorktreeReleased.make({}), [RELEASED_INFO.path]])
     })
   )
 

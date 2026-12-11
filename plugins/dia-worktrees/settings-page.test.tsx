@@ -230,6 +230,18 @@ describe('Worktrees settings page', () => {
     expect(screen.getByText('EPERM: still held')).toBeTruthy()
   })
 
+  it('names the Keep action in the toast when keeping fails', async () => {
+    installHost([entry('a', 'l', NeedsDecision.make({ changedFiles: 2 }))], () => ({
+      _tag: 'Failure',
+      error: { _tag: 'PluginNotServing', plugin: 'worktrees' }
+    }))
+    await renderPage()
+
+    await choose('dia/a', 'Keep')
+
+    expect(await screen.findByText('Could not keep dia/a')).toBeTruthy()
+  })
+
   it('sends KeepWorktree with the worktree path', async () => {
     const host = installHost([entry('a', 'l', NeedsDecision.make({ changedFiles: 2 }))])
     await renderPage()

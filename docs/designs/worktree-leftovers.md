@@ -120,13 +120,13 @@ export interface GitCommands extends Omit<GitOps, 'releaseWorktree'> {
 | --- | --- | --- |
 | yes | no | `deleteWorktreeDirectory` → `WorktreeReleased`, or `LeftOnDisk` with its reason |
 | yes | yes or unknown | `WorktreeKept { changedFiles }` (status count, 0 when status fails) |
-| no or unknown | — | path missing → `WorktreeReleased`; empty directory → delete with the 3 s wait → `WorktreeReleased`, or `LeftOnDisk` when the delete fails; entries present → `WorktreeKept { changedFiles: 0 }` |
+| no or unknown | — | path missing → `WorktreeReleased`; empty directory → delete with the 3 s wait → `WorktreeReleased`, or `LeftOnDisk` when the delete fails; entries present → `WorktreeKept { changedFiles }`, counted with `git status` (0 when it fails) |
 
-`forceRemoveWorktree`: exit 0 → `WorktreeReleased`; `listed` after is `no` → `deleteWorktreeDirectory` (→ `WorktreeReleased` or `LeftOnDisk`); `yes` or `unknown` → fail with `WorktreeNotDiscarded`, reason `git worktree remove --force exited with code N`.
+`forceRemoveWorktree`: exit 0 → `WorktreeReleased`; `listed` after is `yes` → run `git worktree prune` (it unregisters a tree whose `.git` file is gone) and list again; `listed` after that is `no` → `deleteWorktreeDirectory` (→ `WorktreeReleased` or `LeftOnDisk`); `yes` or `unknown` → fail with `WorktreeNotDiscarded`, reason `git worktree remove --force exited with code N`.
 
 Both stop the fsmonitor daemon (`releaseWorktree` concurrently with its first listing) before `git worktree remove`, after any `git status` dia runs (with `core.fsmonitor=true`, `git status` starts the daemon). `LeftOnDisk` and `Leftover` values are built with `.make`. The failed-remove routing is its own function, so `releaseWorktree` reads as: stop daemon, list, remove, route.
 
-The listing guard in `deleteWorktreeDirectory` is a second check. The primary proof is the row's state: only a `LeftOnDisk` outcome writes `Leftover`. A path that git prints differently (8.3 short name, junction) compares as "not listed", which is why the guard does not stand alone.
+The listing guard in `deleteWorktreeDirectory` runs before every delete attempt, including each retry within the 3 s wait, so a `git worktree add` into the path during the wait stops the delete. It is a second check. The primary proof is the row's state: only a `LeftOnDisk` outcome writes `Leftover`. A path that git prints differently (8.3 short name, junction) compares as "not listed", which is why the guard does not stand alone.
 
 ### `ledger.ts`
 

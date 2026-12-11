@@ -71,10 +71,11 @@ const changedFiles = (state: LedgerState): string =>
 
 type Action = typeof DiscardWorktree | typeof KeepWorktree | typeof DeleteLeftover
 
-const failureTitle = (action: Action, branch: string): string =>
-  action === DeleteLeftover
-    ? `Could not delete the files of ${branch}`
-    : `Could not remove ${branch}`
+const failureTitle = (action: Action, branch: string): string => {
+  if (action === DeleteLeftover) return `Could not delete the files of ${branch}`
+  if (action === KeepWorktree) return `Could not keep ${branch}`
+  return `Could not remove ${branch}`
+}
 
 const runAction = (ctx: Pick<PluginServices, 'name'>, action: Action, entry: LedgerEntry) =>
   Effect.gen(function* () {
