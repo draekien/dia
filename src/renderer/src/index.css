@@ -141,7 +141,9 @@
   --radius-floor: calc(var(--radius) * 0.6);
   --radius-panel: calc(var(--radius) * 3.4);
   --spacing-hit-coarse: 2.75rem;
+  --spacing-hit-coarse-gap: 1.25rem;
   --spacing-hit-min: 1.5rem;
+  --spacing-hit-outset: 0.625rem;
   --spacing-related: 0.5rem;
   --spacing-row: 2.75rem;
   --spacing-row-inset: 0.5rem;
@@ -167,8 +169,12 @@
   --transition-duration-quick: 150ms;
   --ease-out: cubic-bezier(0, 0, 0.2, 1);
   --z-index-popover: 50;
+  --z-index-raised: 1;
   --container-abbreviate: 48rem;
   --container-hide: 40rem;
+  --container-card-abbreviate: 16rem;
+  --container-card-hide: 13rem;
+  --card-aside-max: 33cqw;
 }
 
 .typeset-docs {

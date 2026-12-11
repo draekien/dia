@@ -28,7 +28,7 @@ import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { Cause, Effect, Option, Result, Schema } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { EllipsisIcon } from 'lucide-react'
-import { Fragment, useCallback, useState } from 'react'
+import { Fragment, useCallback, useRef, useState } from 'react'
 import {
   ChosenWorktreesFolder,
   DeleteLeftover,
@@ -41,7 +41,7 @@ import {
   WatchWorktrees,
   type WorktreesFolder
 } from './calls'
-import { isWindows, LockHoldersPanel } from './lock-holders-panel'
+import { isWindows, LockHoldersPopover } from './lock-holders-popover'
 
 /** Makes the atom that follows the ledger's rows for the `worktrees` renderer entry `ctx`. */
 export const makeWorktreesAtom = (ctx: Pick<PluginServices, 'name'>) =>
@@ -232,14 +232,15 @@ function WorktreeRow({
   readonly entry: LedgerEntry
 }) {
   const [pending, setPending] = useState(false)
-  const [showingHolders, setShowingHolders] = useState(false)
-  const closeHolders = useCallback(() => setShowingHolders(false), [])
+  const [holdersLookup, setHoldersLookup] = useState<number | undefined>(undefined)
+  const closeHolders = useCallback(() => setHoldersLookup(undefined), [])
+  const deleteButton = useRef<HTMLButtonElement>(null)
   const act = async (action: Action) => {
     setPending(true)
     const outcome = await Effect.runPromise(runAction(ctx, action, entry))
       .catch(() => undefined)
       .finally(() => setPending(false))
-    if (outcome === 'Locked') setShowingHolders(true)
+    if (outcome === 'Locked') setHoldersLookup((count) => (count ?? 0) + 1)
   }
   const decidable = entry.state._tag === 'NeedsDecision'
   const discardable = decidable || entry.state._tag === 'Kept'
@@ -268,7 +269,20 @@ function WorktreeRow({
           </ListRowFact>
         )}
       </ListRowLink>
-      {discardable || leftover !== undefined ? (
+      {leftover === undefined ? null : (
+        <ListRowAction>
+          <Button
+            ref={deleteButton}
+            size="sm"
+            variant="outline"
+            disabled={pending}
+            onClick={() => void act(DeleteLeftover)}
+          >
+            {pending ? 'Deleting…' : 'Delete files'}
+          </Button>
+        </ListRowAction>
+      )}
+      {discardable ? (
         <ListRowAction>
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -288,21 +302,23 @@ function WorktreeRow({
                 {decidable ? (
                   <DropdownMenuItem onClick={() => void act(KeepWorktree)}>Keep</DropdownMenuItem>
                 ) : null}
-                {leftover === undefined ? (
-                  <DropdownMenuItem variant="destructive" onClick={() => void act(DiscardWorktree)}>
-                    Remove
-                  </DropdownMenuItem>
-                ) : (
-                  <DropdownMenuItem variant="destructive" onClick={() => void act(DeleteLeftover)}>
-                    Delete files
-                  </DropdownMenuItem>
-                )}
+                <DropdownMenuItem variant="destructive" onClick={() => void act(DiscardWorktree)}>
+                  Remove
+                </DropdownMenuItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         </ListRowAction>
       ) : null}
-      {showingHolders ? <LockHoldersPanel ctx={ctx} entry={entry} onClose={closeHolders} /> : null}
+      {holdersLookup === undefined ? null : (
+        <LockHoldersPopover
+          key={holdersLookup}
+          ctx={ctx}
+          entry={entry}
+          anchor={deleteButton}
+          onClose={closeHolders}
+        />
+      )}
     </ListRow>
   )
 }

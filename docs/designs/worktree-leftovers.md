@@ -182,7 +182,7 @@ Toast: title `Worktree folder still on disk`, `timeout: 0` (it stays until dismi
 
 ### `settings-page.tsx`
 
-`STATE_VIEW.Leftover = { name: 'Files left', word: 'left on disk', fill: 'half' }`. The reason shows in the row's fact column (truncated, full text in `title`). The actions menu shows for `Leftover` with one item, "Delete files". A `LeftoverNotDeleted` failure toasts `Could not delete the files of <branch>` with the reason; a `WorktreeNotDiscarded` failure toasts `Could not remove <branch>` with the reason. The impeccable and shadcn skills run before this UI work (`src/renderer/CLAUDE.md`).
+`STATE_VIEW.Leftover = { name: 'Files left', word: 'left on disk', fill: 'half' }`. The reason shows in the row's fact column (truncated, full text in `title`). The actions menu shows for `Leftover` with one item, "Delete files"; `docs/designs/worktree-lock-holders.md` replaces that menu with a "Delete files" button on the row. A `LeftoverNotDeleted` failure toasts `Could not delete the files of <branch>` with the reason; a `WorktreeNotDiscarded` failure toasts `Could not remove <branch>` with the reason. The impeccable and shadcn skills run before this UI work (`src/renderer/CLAUDE.md`).
 
 ### `pane-workspace.ts`
 

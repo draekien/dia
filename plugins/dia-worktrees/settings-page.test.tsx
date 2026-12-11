@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Toaster } from '@dia/renderer-plugin'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -139,6 +139,12 @@ const actionsOf = async (branch: string) => {
   return items
 }
 
+const deleteFiles = (branch: string) => {
+  const row = rowOf(branch)
+  if (row === null) throw new Error(`No row for ${branch}`)
+  fireEvent.click(within(row).getByRole('button', { name: 'Delete files' }))
+}
+
 const choose = async (branch: string, action: string) => {
   const items = await openActions(branch)
   const item = items.find((candidate) => candidate.textContent === action)
@@ -174,7 +180,7 @@ describe('Worktrees settings page', () => {
 
     await renderPage()
 
-    expect(rowOf('dia/held')?.textContent).toBe(`dia/heldTab: diaFiles left${LOCKED}`)
+    expect(rowOf('dia/held')?.textContent).toBe(`dia/heldTab: diaFiles left${LOCKED}Delete files`)
   })
 
   it('offers Keep and Discard for NeedsDecision, only Discard for Kept, and no action menu otherwise', async () => {
@@ -192,7 +198,15 @@ describe('Worktrees settings page', () => {
     for (const branch of ['dia/a', 'dia/b', 'dia/c', 'dia/d', 'dia/e'])
       offered.push(await actionsOf(branch))
 
-    expect(offered).toEqual([['Keep', 'Remove'], ['Remove'], [], [], ['Delete files']])
+    const deleteButtons = ['dia/a', 'dia/b', 'dia/e'].map(
+      (branch) =>
+        within(rowOf(branch) as HTMLElement).queryByRole('button', { name: 'Delete files' }) !==
+        null
+    )
+    expect([offered, deleteButtons]).toEqual([
+      [['Keep', 'Remove'], ['Remove'], [], [], []],
+      [false, false, true]
+    ])
   })
 
   it('sends DiscardWorktree with the worktree path', async () => {
@@ -210,7 +224,7 @@ describe('Worktrees settings page', () => {
     const host = installHost([entry('a', 'l', Leftover.make({ reason: LOCKED }))])
     await renderPage()
 
-    await choose('dia/a', 'Delete files')
+    deleteFiles('dia/a')
 
     await waitFor(() =>
       expect(host.call.mock.calls).toEqual([['worktrees', 'DeleteLeftover', { path: '/trees/a' }]])
@@ -229,13 +243,13 @@ describe('Worktrees settings page', () => {
     }))
     await renderPage()
 
-    await choose('dia/a', 'Delete files')
+    deleteFiles('dia/a')
 
     expect(await screen.findByText('Could not delete the files of dia/a')).toBeTruthy()
     expect(screen.getByText('EPERM: still held')).toBeTruthy()
   })
 
-  it('lists the programs under the row instead of a toast when Windows rejected the delete', async () => {
+  it('opens the programs popover instead of a toast when Windows rejected the delete', async () => {
     onWindows()
     const host = installHost([entry('a', 'l', Leftover.make({ reason: LOCKED }))], () => ({
       _tag: 'Failure',
@@ -248,13 +262,11 @@ describe('Worktrees settings page', () => {
     }))
     await renderPage()
 
-    await choose('dia/a', 'Delete files')
+    deleteFiles('dia/a')
 
-    const panel = await screen.findByRole('region', { name: 'Programs using dia/a' })
-    expect([
-      panel.closest('li')?.textContent?.startsWith('dia/a'),
-      screen.queryAllByRole('dialog').length
-    ]).toEqual([true, 0])
+    expect(
+      (await screen.findByRole('heading', { name: 'Programs using dia/a' })).closest('li')
+    ).toBeNull()
     expect(screen.queryByText('Could not delete the files of dia/a')).toBeNull()
     await waitFor(() =>
       expect(host.call.mock.calls.map(([, tag]) => tag)).toEqual([
@@ -264,7 +276,7 @@ describe('Worktrees settings page', () => {
     )
   })
 
-  it('shows the toast, not the programs list, when dia refused the delete on Windows', async () => {
+  it('shows the toast, not the programs popover, when dia refused the delete on Windows', async () => {
     onWindows()
     installHost([entry('a', 'l', Leftover.make({ reason: LOCKED }))], () => ({
       _tag: 'Failure',
@@ -277,12 +289,12 @@ describe('Worktrees settings page', () => {
     }))
     await renderPage()
 
-    await choose('dia/a', 'Delete files')
+    deleteFiles('dia/a')
 
     expect(await screen.findByText('Could not delete the files of dia/a')).toBeTruthy()
     expect([
       screen.getByText('git still lists this worktree').textContent,
-      screen.queryByRole('region', { name: 'Programs using dia/a' })
+      screen.queryByRole('heading', { name: 'Programs using dia/a' })
     ]).toEqual(['git still lists this worktree', null])
   })
 
