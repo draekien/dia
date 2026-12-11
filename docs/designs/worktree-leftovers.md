@@ -19,7 +19,7 @@ In scope:
 - `plugins/dia-worktrees/leftover-toasts.ts` (new) and `renderer.ts`: the toast when a row becomes `Leftover`.
 - `src/host/services/pane-workspace.ts`: `removeWorktree` returns success for every `ReleaseOutcome`.
 - `src/host/services/worktrees-seam.ts`: the `releaseWorktree` JSDoc states what `WorktreeReleased` promises.
-- Tests: `git.test.ts` (the `-c` argument), `git-ops.test.ts` and `git-ops-release.test.ts` (the empty-only and prune cases are rewritten; routing, guard and delete cases added; a Windows-only case holds the directory open), `ledger.test.ts`, `pane-workspace.test.ts` (the cases at `:1380` and `:1596` asserting "still on disk"), `leftover-toasts.test.ts`, `settings-page.test.tsx`.
+- Tests: `git-ops.test.ts` (including the `-c` argument, through the real `git.ts`) and `git-ops-release.test.ts` (the empty-only and prune cases are rewritten; routing, guard and delete cases added; a Windows-only case holds the directory open), `ledger.test.ts`, `pane-workspace.test.ts` (the cases at `:1380` and `:1596` asserting "still on disk"), `leftover-toasts.test.tsx`, `settings-page.test.tsx`.
 - Docs: `docs/designs/worktree-ledger.md` (lines 34, 80, 120, 125, 162, 165 and the `releaseWorktree` bullets); `.impeccable/design-full.md` (the Worktrees settings page: the `Leftover` row, "Delete files", the toast; line 261: archive no longer fails on a locked file); the Implication of `docs/reasoning/2026-10-24-worktree-remove-fails-on-quit-leaves-empty-directory.md`; a new entry `docs/reasoning/2026-12-11-git-worktree-remove-unregisters-after-failed-delete.md` with its `docs/REASONING.md` line.
 
 Out of scope: naming or ending the process that holds a file (PR 2); `DiaRpcs` and `PROTOCOL_VERSION`; the `GitOps` seam's types and `PLUGIN_API_VERSION`; deleting branches; Remove Project with `force`, which skips worktree items (`pane-workspace.ts:619`); unarchiving a thread whose worktree is `Leftover`, which fails with `WorktreeNotRestoredError` (reattach into a non-empty unregistered directory, `git-ops.ts:332-338`) until Delete files or a retry removes the directory.
@@ -164,7 +164,7 @@ interface Ledger {
 
 `release`'s `Leftover` branch and `deleteLeftover` share one helper that runs `remove` under the caller's lock and writes `Removed` or the new reason; `changeState` cannot express "write, then fail". `write` always writes `reason` (null unless `Leftover`). `Row`, `stateOf` and `write` gain the `reason` column.
 
-### `leftover-toasts.ts` (renderer)
+### `leftover-toasts.tsx` (renderer)
 
 ```ts
 /**

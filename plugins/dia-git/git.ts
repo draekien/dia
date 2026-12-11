@@ -385,7 +385,14 @@ export const makeGit = Effect.gen(function* () {
       runOptional(cwd, ['symbolic-ref', '--quiet', '--short', `refs/remotes/${remote}/HEAD`], 1),
     switchBranch: (cwd, branch) => runOk(cwd, ['switch', branch]).pipe(Effect.asVoid),
     removeWorktree: (repo, path, { force }) =>
-      runOk(repo, ['worktree', 'remove', ...(force ? ['--force'] : []), path]).pipe(Effect.asVoid),
+      runOk(repo, [
+        '-c',
+        'core.fsmonitor=false',
+        'worktree',
+        'remove',
+        ...(force ? ['--force'] : []),
+        path
+      ]).pipe(Effect.asVoid),
     pruneWorktrees: (repo) => runOk(repo, ['worktree', 'prune']).pipe(Effect.asVoid),
     listWorktrees: (repo) =>
       runOk(repo, ['worktree', 'list', '--porcelain']).pipe(

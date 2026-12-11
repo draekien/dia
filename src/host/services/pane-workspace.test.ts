@@ -1377,9 +1377,9 @@ describe('PaneWorkspace.removeProject', () => {
       })
   )
 
-  it.effect('reports a worktree whose directory is still on disk after removal as failed', () =>
+  it.effect('drops the project when its released worktree leaves a folder on disk', () =>
     Effect.gen(function* () {
-      const stubborn: GitOps = {
+      const leavesFolder: GitOps = {
         createWorktree: () => Effect.die('not called'),
         reattachWorktree: () => Effect.die('not called'),
         findIncludedFiles: () => Effect.die('not called'),
@@ -1389,43 +1389,15 @@ describe('PaneWorkspace.removeProject', () => {
       const harness = makeHarness({
         persisted: removable(),
         files: [worktree.path],
-        gitOps: () => stubborn
+        gitOps: () => leavesFolder
       })
 
       const progress = yield* run(harness, removeAll(PROJECT_1))
 
-      assert.include(tags(progress), 'RemoveFailed WorktreeItem')
-    })
-  )
-
-  it.effect('retries a failed worktree on the next removal and then drops the project', () =>
-    Effect.gen(function* () {
-      let attempts = 0
-      const removesOnSecondAttempt = (existing: Set<string>): GitOps => ({
-        createWorktree: () => Effect.die('not called'),
-        reattachWorktree: () => Effect.die('not called'),
-        findIncludedFiles: () => Effect.die('not called'),
-        copyIncludedFiles: () => Effect.die('not called'),
-        releaseWorktree: (info) =>
-          Effect.sync(() => {
-            attempts += 1
-            if (attempts > 1) existing.delete(info.path)
-          }).pipe(Effect.as(WorktreeReleased.make({})))
-      })
-      const harness = makeHarness({
-        persisted: removable(),
-        files: [worktree.path],
-        gitOps: removesOnSecondAttempt
-      })
-
-      const [first, second] = yield* run(
-        harness,
-        Effect.all([removeAll(PROJECT_1), removeAll(PROJECT_1)])
+      assert.deepStrictEqual(
+        [tags(progress).at(-1), harness.existing.has(worktree.path)],
+        ['ProjectRemoved', true]
       )
-
-      assert.include(tags(first), 'RemoveFailed WorktreeItem')
-      assert.notInclude(tags(first), 'ProjectRemoved')
-      assert.include(tags(second), 'ProjectRemoved')
     })
   )
 
@@ -1513,7 +1485,7 @@ describe('PaneWorkspace.archiveTab and deleteTab', () => {
     releaseWorktree: (info) =>
       Effect.sync(() => void existing.delete(info.path)).pipe(Effect.as(WorktreeReleased.make({})))
   })
-  const stubbornGitOps = (): GitOps => ({
+  const leavesFolderGitOps = (): GitOps => ({
     createWorktree: () => Effect.die('not called'),
     reattachWorktree: () => Effect.die('not called'),
     findIncludedFiles: () => Effect.die('not called'),
@@ -1593,21 +1565,29 @@ describe('PaneWorkspace.archiveTab and deleteTab', () => {
     })
   )
 
-  it.effect('leaves the tab unchanged when its worktree is still on disk afterwards', () =>
+  it.effect('archives a tab whose released worktree leaves a folder on disk', () =>
     Effect.gen(function* () {
-      const harness = withWorktree(stubbornGitOps)
+      const harness = withWorktree(leavesFolderGitOps)
 
-      const [archiveError, deleteError, workspace] = yield* run(
-        harness,
-        Effect.all([Effect.flip(archive(PANE_A)), Effect.flip(remove(PANE_A)), current])
-      )
+      const workspace = yield* run(harness, archive(PANE_A).pipe(Effect.andThen(current)))
 
       assert.deepStrictEqual(
-        [archiveError._tag, deleteError._tag],
-        ['WorktreeNotRemovedError', 'WorktreeNotRemovedError']
+        [workspace.projects[0].tabs[0].archived, harness.existing.has(worktree.path)],
+        [true, true]
       )
-      assert.deepStrictEqual(workspace, persisted())
-      assert.strictEqual(harness.saves.length, 0)
+    })
+  )
+
+  it.effect('deletes a tab whose released worktree leaves a folder on disk', () =>
+    Effect.gen(function* () {
+      const harness = withWorktree(leavesFolderGitOps)
+
+      const workspace = yield* run(harness, remove(PANE_A).pipe(Effect.andThen(current)))
+
+      assert.deepStrictEqual(
+        [tabsOf(workspace), harness.existing.has(worktree.path)],
+        [[PANE_B], true]
+      )
     })
   )
 
@@ -1668,7 +1648,10 @@ describe('PaneWorkspace.archiveTab and deleteTab', () => {
         const harness = makeHarness({
           persisted: archivedPersisted(),
           files: [worktree.path],
-          gitOps: stubbornGitOps
+          gitOps: () => ({
+            ...leavesFolderGitOps(),
+            releaseWorktree: () => Effect.die('releaseWorktree must not run for an archived tab')
+          })
         })
 
         const workspace = yield* run(harness, remove(PANE_A).pipe(Effect.andThen(current)))

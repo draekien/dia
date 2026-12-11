@@ -62,7 +62,9 @@ export interface IncludedFileFailure {
  * branch no longer exists (cause `Branch <branch> no longer exists`). `releaseWorktree` frees a
  * worktree the caller no longer runs in: a tree with no modified or untracked files is removed and
  * its branch kept (`WorktreeReleased`), and a tree with any is left on disk for the user to decide
- * (`WorktreeKept`); it never fails, because teardown must not block on it.
+ * (`WorktreeKept`); it never fails, because teardown must not block on it. After either outcome
+ * the caller has nothing left to do: files a process kept from being deleted stay on disk and the
+ * provider tracks them.
  *
  * `findIncludedFiles` returns `None` when `sourceRepo` has no `.worktreeinclude`, otherwise the
  * repo-relative paths (forward slashes) of the untracked files that match it and are gitignored;

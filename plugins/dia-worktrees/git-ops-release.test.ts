@@ -34,6 +34,44 @@ const setup = Effect.fn('setup')(function* () {
 
 const branches = (repo: string) => git(repo, 'branch', '--list', 'dia/*')
 
+const listsWorktree = (repo: string, worktree: string) =>
+  git(repo, 'worktree', 'list', '--porcelain').pipe(
+    Effect.map((output) => output.includes(worktree.split(/[\\/]/).at(-1) ?? worktree))
+  )
+
+const holdOpen = Effect.fnUntraced(function* (directory: string) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  yield* spawner.spawn(
+    ChildProcess.make(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { cwd: directory })
+  )
+})
+
+const setupHeld = Effect.fnUntraced(function* () {
+  const context = yield* setup()
+  const held = context.path.join(context.info.path, 'held')
+  yield* context.fs.makeDirectory(held)
+  yield* holdOpen(held)
+  return { ...context, held }
+})
+
+describe('releasing a clean worktree whose directory a process holds open', () => {
+  it.live.skipIf(process.platform !== 'win32')(
+    'git unregisters the worktree and the directory is reported as left on disk',
+    () =>
+      Effect.gen(function* () {
+        const { fs, repo, gitOps, info } = yield* setupHeld()
+
+        const outcome = yield* gitOps.releaseWorktree(info, PANE_ID)
+
+        assert.deepStrictEqual(
+          [outcome._tag, yield* listsWorktree(repo, info.path), yield* fs.exists(info.path)],
+          ['LeftOnDisk', false, true]
+        )
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    30_000
+  )
+})
+
 describe('releaseWorktree against a real repository', () => {
   it.live('removes a clean worktree, deletes its directory and keeps its branch', () =>
     Effect.gen(function* () {

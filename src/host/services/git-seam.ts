@@ -181,7 +181,7 @@ export interface Git {
   readonly switchBranch: (cwd: string, branch: string) => Effect.Effect<void, GitError>
   /**
    * Removes the worktree at `path`. Without `force` it fails when the tree has modified or
-   * untracked files.
+   * untracked files. It does not start the `git fsmonitor--daemon` for the tree.
    */
   readonly removeWorktree: (
     repo: string,
