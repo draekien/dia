@@ -10,6 +10,7 @@ import {
   type LedgerState,
   LedgerStateChanged,
   Leftover,
+  LeftoverDeletionRefused,
   LeftoverNotDeleted,
   NeedsDecision,
   Removed,
@@ -22,6 +23,7 @@ const ctx = { name: 'worktrees' }
 const encodeList = Schema.encodeSync(Schema.toCodecJson(Schema.Array(LedgerEntry)))
 const encodeChanged = Schema.encodeSync(Schema.toCodecJson(LedgerStateChanged))
 const encodeNotDeleted = Schema.encodeSync(Schema.toCodecJson(LeftoverNotDeleted))
+const encodeRefused = Schema.encodeSync(Schema.toCodecJson(LeftoverDeletionRefused))
 const LOCKED = 'EBUSY: resource busy or locked, rmdir'
 
 const entry = (name: string, label: string, state: LedgerState): LedgerEntry => ({
@@ -147,7 +149,10 @@ const choose = async (branch: string, action: string) => {
 afterEach(() => {
   cleanup()
   Reflect.deleteProperty(window, 'dia')
+  vi.restoreAllMocks()
 })
+
+const onWindows = () => vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32')
 
 describe('Worktrees settings page', () => {
   it('lists each worktree with its label and state', async () => {
@@ -228,6 +233,53 @@ describe('Worktrees settings page', () => {
 
     expect(await screen.findByText('Could not delete the files of dia/a')).toBeTruthy()
     expect(screen.getByText('EPERM: still held')).toBeTruthy()
+  })
+
+  it('opens the programs dialog instead of a toast when Windows rejected the delete', async () => {
+    onWindows()
+    const host = installHost([entry('a', 'l', Leftover.make({ reason: LOCKED }))], () => ({
+      _tag: 'Failure',
+      error: {
+        _tag: 'PluginCallFailed',
+        error: encodeNotDeleted(
+          new LeftoverNotDeleted({ path: '/trees/a', reason: 'EPERM: still held' })
+        )
+      }
+    }))
+    await renderPage()
+
+    await choose('dia/a', 'Delete files')
+
+    expect((await screen.findByText('Programs using')).textContent).toBe('Programs using dia/a')
+    expect(screen.queryByText('Could not delete the files of dia/a')).toBeNull()
+    await waitFor(() =>
+      expect(host.call.mock.calls.map(([, tag]) => tag)).toEqual([
+        'DeleteLeftover',
+        'FindLockHolders'
+      ])
+    )
+  })
+
+  it('shows the toast, not the programs dialog, when dia refused the delete on Windows', async () => {
+    onWindows()
+    installHost([entry('a', 'l', Leftover.make({ reason: LOCKED }))], () => ({
+      _tag: 'Failure',
+      error: {
+        _tag: 'PluginCallFailed',
+        error: encodeRefused(
+          new LeftoverDeletionRefused({ path: '/trees/a', reason: 'git still lists this worktree' })
+        )
+      }
+    }))
+    await renderPage()
+
+    await choose('dia/a', 'Delete files')
+
+    expect(await screen.findByText('Could not delete the files of dia/a')).toBeTruthy()
+    expect([
+      screen.getByText('git still lists this worktree').textContent,
+      screen.queryByText('Programs using')
+    ]).toEqual(['git still lists this worktree', null])
   })
 
   it('names the Keep action in the toast when keeping fails', async () => {

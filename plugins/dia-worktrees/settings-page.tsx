@@ -28,7 +28,7 @@ import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { Cause, Effect, Option, Result, Schema } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { EllipsisIcon } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { Fragment, useCallback, useState } from 'react'
 import {
   ChosenWorktreesFolder,
   DeleteLeftover,
@@ -41,6 +41,7 @@ import {
   WatchWorktrees,
   type WorktreesFolder
 } from './calls'
+import { isWindows, LockHoldersDialog } from './lock-holders-dialog'
 
 /** Makes the atom that follows the ledger's rows for the `worktrees` renderer entry `ctx`. */
 export const makeWorktreesAtom = (ctx: Pick<PluginServices, 'name'>) =>
@@ -87,6 +88,7 @@ const runAction = (ctx: Pick<PluginServices, 'name'>, action: Action, entry: Led
       reason: result.failure._tag
     })
     const failure = result.failure
+    if (failure._tag === 'LeftoverNotDeleted' && isWindows()) return 'Locked'
     if (failure._tag === 'LedgerStateChanged') {
       toast.add({
         title: `${entry.info.branch} is now ${STATE_VIEW[failure.state._tag].word}`,
@@ -230,74 +232,86 @@ function WorktreeRow({
   readonly entry: LedgerEntry
 }) {
   const [pending, setPending] = useState(false)
+  const [showingHolders, setShowingHolders] = useState(false)
+  const closeHolders = useCallback(() => setShowingHolders(false), [])
   const act = async (action: Action) => {
     setPending(true)
-    await Effect.runPromise(runAction(ctx, action, entry))
+    const outcome = await Effect.runPromise(runAction(ctx, action, entry))
       .catch(() => undefined)
       .finally(() => setPending(false))
+    if (outcome === 'Locked') setShowingHolders(true)
   }
   const decidable = entry.state._tag === 'NeedsDecision'
   const discardable = decidable || entry.state._tag === 'Kept'
   const leftover = entry.state._tag === 'Leftover' ? entry.state.reason : undefined
 
   return (
-    <ListRow value={entry.info.path}>
-      <ListRowLink render={<div />} title={entry.info.path}>
-        <ListRowSubject>
-          <ListRowName className="font-mono">{entry.info.branch}</ListRowName>
-          <ListRowDescription>{entry.owner.label}</ListRowDescription>
-        </ListRowSubject>
-        <ListRowFact>
-          <Status>
-            <StatusMedia fill={STATE_VIEW[entry.state._tag].fill} />
-            <StatusName>{STATE_VIEW[entry.state._tag].name}</StatusName>
-          </Status>
-        </ListRowFact>
-        {leftover === undefined ? (
-          <ListRowFact narrow="hide" className="text-ink-muted">
-            {changedFiles(entry.state)}
+    <>
+      <ListRow value={entry.info.path}>
+        <ListRowLink render={<div />} title={entry.info.path}>
+          <ListRowSubject>
+            <ListRowName className="font-mono">{entry.info.branch}</ListRowName>
+            <ListRowDescription>{entry.owner.label}</ListRowDescription>
+          </ListRowSubject>
+          <ListRowFact>
+            <Status>
+              <StatusMedia fill={STATE_VIEW[entry.state._tag].fill} />
+              <StatusName>{STATE_VIEW[entry.state._tag].name}</StatusName>
+            </Status>
           </ListRowFact>
-        ) : (
-          <ListRowFact narrow="hide" className="font-mono text-ink-muted" title={leftover}>
-            <span className="truncate">{leftover}</span>
-          </ListRowFact>
-        )}
-      </ListRowLink>
-      {discardable || leftover !== undefined ? (
-        <ListRowAction>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              disabled={pending}
-              render={
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={`Actions for ${entry.info.branch}`}
-                />
-              }
-            >
-              <EllipsisIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuGroup>
-                {decidable ? (
-                  <DropdownMenuItem onClick={() => void act(KeepWorktree)}>Keep</DropdownMenuItem>
-                ) : null}
-                {leftover === undefined ? (
-                  <DropdownMenuItem variant="destructive" onClick={() => void act(DiscardWorktree)}>
-                    Remove
-                  </DropdownMenuItem>
-                ) : (
-                  <DropdownMenuItem variant="destructive" onClick={() => void act(DeleteLeftover)}>
-                    Delete files
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </ListRowAction>
-      ) : null}
-    </ListRow>
+          {leftover === undefined ? (
+            <ListRowFact narrow="hide" className="text-ink-muted">
+              {changedFiles(entry.state)}
+            </ListRowFact>
+          ) : (
+            <ListRowFact narrow="hide" className="font-mono text-ink-muted" title={leftover}>
+              <span className="truncate">{leftover}</span>
+            </ListRowFact>
+          )}
+        </ListRowLink>
+        {discardable || leftover !== undefined ? (
+          <ListRowAction>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                disabled={pending}
+                render={
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={`Actions for ${entry.info.branch}`}
+                  />
+                }
+              >
+                <EllipsisIcon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuGroup>
+                  {decidable ? (
+                    <DropdownMenuItem onClick={() => void act(KeepWorktree)}>Keep</DropdownMenuItem>
+                  ) : null}
+                  {leftover === undefined ? (
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => void act(DiscardWorktree)}
+                    >
+                      Remove
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => void act(DeleteLeftover)}
+                    >
+                      Delete files
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </ListRowAction>
+        ) : null}
+      </ListRow>
+      {showingHolders ? <LockHoldersDialog ctx={ctx} entry={entry} onClose={closeHolders} /> : null}
+    </>
   )
 }
 
