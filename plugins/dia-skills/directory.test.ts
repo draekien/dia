@@ -27,6 +27,12 @@ const follow = <A>(stream: Stream.Stream<A, never, FileSystem.FileSystem | Path.
 
 const next = <A>(emitted: Queue.Queue<A>) => Queue.take(emitted).pipe(Effect.timeout(WAIT))
 
+const nextMatching = <A>(emitted: Queue.Queue<A>, matches: (value: A) => boolean) =>
+  Stream.fromQueue(emitted).pipe(Stream.filter(matches), Stream.runHead, Effect.timeout(WAIT))
+
+const hasWrittenSkill = (list: ReadonlyArray<{ readonly description: string }>) =>
+  list.some((skill) => skill.description !== '')
+
 const userSkills = (directory: string) => ({
   directory,
   group: 'Your skills',
@@ -116,11 +122,7 @@ describe('directorySkills', () => {
 
       yield* writeSkill(directory, 'review', '---\ndescription: Reviews a diff\n---\n')
 
-      const skills = yield* Stream.fromQueue(emitted).pipe(
-        Stream.filter((list) => list.length > 0),
-        Stream.runHead,
-        Effect.timeout(WAIT)
-      )
+      const skills = yield* nextMatching(emitted, hasWrittenSkill)
       assert.deepStrictEqual(
         skills,
         Option.some([{ name: 'review', description: 'Reviews a diff', group: 'Your skills' }])
@@ -139,18 +141,10 @@ describe('directorySkills after removal', () => {
       yield* next(emitted)
 
       yield* fs.remove(directory, { recursive: true })
-      yield* Stream.fromQueue(emitted).pipe(
-        Stream.filter((list) => list.length === 0),
-        Stream.runHead,
-        Effect.timeout(WAIT)
-      )
+      yield* nextMatching(emitted, (list) => list.length === 0)
       yield* writeSkill(directory, 'review', '---\ndescription: Reviews a diff\n---\n')
 
-      const skills = yield* Stream.fromQueue(emitted).pipe(
-        Stream.filter((list) => list.length > 0),
-        Stream.runHead,
-        Effect.timeout(WAIT)
-      )
+      const skills = yield* nextMatching(emitted, hasWrittenSkill)
       assert.deepStrictEqual(
         skills,
         Option.some([{ name: 'review', description: 'Reviews a diff', group: 'Your skills' }])
