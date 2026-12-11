@@ -235,7 +235,7 @@ describe('Worktrees settings page', () => {
     expect(screen.getByText('EPERM: still held')).toBeTruthy()
   })
 
-  it('opens the programs dialog instead of a toast when Windows rejected the delete', async () => {
+  it('lists the programs under the row instead of a toast when Windows rejected the delete', async () => {
     onWindows()
     const host = installHost([entry('a', 'l', Leftover.make({ reason: LOCKED }))], () => ({
       _tag: 'Failure',
@@ -250,7 +250,11 @@ describe('Worktrees settings page', () => {
 
     await choose('dia/a', 'Delete files')
 
-    expect((await screen.findByText('Programs using')).textContent).toBe('Programs using dia/a')
+    const panel = await screen.findByRole('region', { name: 'Programs using dia/a' })
+    expect([
+      panel.closest('li')?.textContent?.startsWith('dia/a'),
+      screen.queryAllByRole('dialog').length
+    ]).toEqual([true, 0])
     expect(screen.queryByText('Could not delete the files of dia/a')).toBeNull()
     await waitFor(() =>
       expect(host.call.mock.calls.map(([, tag]) => tag)).toEqual([
@@ -260,7 +264,7 @@ describe('Worktrees settings page', () => {
     )
   })
 
-  it('shows the toast, not the programs dialog, when dia refused the delete on Windows', async () => {
+  it('shows the toast, not the programs list, when dia refused the delete on Windows', async () => {
     onWindows()
     installHost([entry('a', 'l', Leftover.make({ reason: LOCKED }))], () => ({
       _tag: 'Failure',
@@ -278,7 +282,7 @@ describe('Worktrees settings page', () => {
     expect(await screen.findByText('Could not delete the files of dia/a')).toBeTruthy()
     expect([
       screen.getByText('git still lists this worktree').textContent,
-      screen.queryByText('Programs using')
+      screen.queryByRole('region', { name: 'Programs using dia/a' })
     ]).toEqual(['git still lists this worktree', null])
   })
 

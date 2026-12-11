@@ -12,9 +12,9 @@ When **Delete files** on a `Leftover` worktree fails on Windows, dia shows which
 - `plugins/dia-worktrees/git-ops.ts`: `deleteWorktreeDirectory` fails with `LeftoverDeletionRefused` for the three guard refusals (`requireInsideRoot`; git lists the folder; git's listing is unknown) and keeps `LeftoverNotDeleted` for a delete the file system rejected. `RemoveDirectory`'s error widens to `LeftoverNotDeleted | LeftoverDeletionRefused`.
 - `plugins/dia-worktrees/ledger.ts`: `deleteLeftover` writes the reason for both errors, and its error type and the `DeleteLeftover` JSDoc in `calls.ts` widen to include `LeftoverDeletionRefused`; new `requireLeftover(path): Effect<void, LedgerStateChanged>`.
 - `plugins/dia-worktrees/host.ts`: serves the two RPCs.
-- `plugins/dia-worktrees/lock-holders-dialog.tsx` (new, renderer) and `settings-page.tsx`: the dialog, opened when `DeleteLeftover` fails with `LeftoverNotDeleted` on Windows.
-- Tests: `lock-holders.test.ts`, `lock-holders-dialog.test.tsx`, `settings-page.test.tsx`, `git-ops.test.ts`, `ledger.test.ts`.
-- Docs: `.impeccable/design-full.md` (the dialog); `docs/designs/worktree-leftovers.md` criterion 5 points to this spec's criterion 16; `docs/reasoning/2026-12-12-restart-manager-misses-current-directory.md` and its index line, which records the probe's access mask, offsets and results; `.probe/` is deleted before the PR.
+- `plugins/dia-worktrees/lock-holders-panel.tsx` (new, renderer) and `settings-page.tsx`: the panel under the worktree's row, shown when `DeleteLeftover` fails with `LeftoverNotDeleted` on Windows.
+- Tests: `lock-holders.test.ts`, `lock-holders-panel.test.tsx`, `settings-page.test.tsx`, `git-ops.test.ts`, `ledger.test.ts`.
+- Docs: `.impeccable/design-full.md` (the panel, and the Destructive button rule); `docs/designs/worktree-leftovers.md` criterion 5 points to this spec's criterion 16; `docs/reasoning/2026-12-12-restart-manager-misses-current-directory.md` and its index line, which records the probe's access mask, offsets and results; `.probe/` is deleted before the PR.
 
 Out of scope: lock lookup on macOS and Linux (they keep the PR 1 error toast); processes dia cannot open (elevated, other users) beyond saying they may exist; 32-bit processes' current directory; `dia-terminals` ending a run's terminals on archive (follow-up issue); `DiaRpcs` and `PROTOCOL_VERSION` (plugin RPCs only).
 
@@ -22,18 +22,18 @@ Out of scope: lock lookup on macOS and Linux (they keep the PR 1 error toast); p
 
 Numbered after PR 1's criteria 1–11.
 
-12. When Delete files fails on Windows because the file system rejected the delete, a dialog lists each process that holds a file in the folder or has the folder as its current directory: name, PID, and what it holds.
-13. **End process** on a holder asks for confirmation naming the process and PID; on confirm dia ends it and retries Delete files. Success closes the dialog and the row becomes `Removed`; failure reloads the list.
+12. When Delete files fails on Windows because the file system rejected the delete, a list under the worktree's row in Settings › Worktrees shows each process that holds a file in the folder or has the folder as its current directory: name, PID, and what it holds.
+13. **End process** on a holder asks for confirmation naming the process and PID; on confirm dia ends it and retries Delete files. Success hides the list and the row becomes `Removed`; failure reloads the list.
 14. A holder that is one of dia's app processes (dia's main process, or a direct child of it running the same executable as the main process: renderer, GPU, Host) is listed with no End action.
 15. `EndLockHolder` ends only a process that the latest lookup of that row's folder reported, identified by PID and start time, and that is not one of dia's app processes. When that process has already exited, `EndLockHolder` succeeds without ending anything.
-16. Supersedes PR 1 criterion 5: a delete refused by a guard (outside the worktrees folder, still listed by git, git's listing unknown) fails with `LeftoverDeletionRefused`, shows the PR 1 error toast, and does not open the dialog.
+16. Supersedes PR 1 criterion 5: a delete refused by a guard (outside the worktrees folder, still listed by git, git's listing unknown) fails with `LeftoverDeletionRefused`, shows the PR 1 error toast, and does not show the list.
 
 ## User journey
 
 1. **Settings › Worktrees, `Files left` row.** The user picks **Delete files**.
-2. **The delete fails.** Instead of the error toast, the dialog `Programs using dia/clever-lantern` opens and shows `Looking for programs using this folder…`, then a list: `node.exe` · `PID 11188` · `Current folder`; `Code.exe` · `PID 4412` · `Has a file open`; `dia.exe` · `PID 9020` · `Part of dia`. Information the user needs: which program to close, so they can close it themselves or end it here.
-3. **End process.** An alert dialog: `End node.exe (PID 11188)?` / `Unsaved work in it is lost.` / `Cancel` · destructive `End process`.
-4. **Retry.** dia ends it and retries Delete files. Success: the dialog closes, the row shows `Removed`. Failure: the list reloads with what still holds the folder.
+2. **The delete fails.** Instead of the error toast, the row `dia/clever-lantern` expands and shows `Looking for programs using this folder…`, then a list: `node.exe` · `PID 11188` · `Current folder`; `Code.exe` · `PID 4412` · `Has a file open`; `dia.exe` · `PID 9020` · `Part of dia`. Information the user needs: which program to close, so they can close it themselves or end it here.
+3. **End process.** The row confirms in place: `End node.exe (PID 11188)? Unsaved work in it is lost.` with `Cancel` and a destructive `End process` where the button was.
+4. **Retry.** dia ends it and retries Delete files. Success: the list hides, the row shows `Removed`. Failure: the list reloads with what still holds the folder.
 5. **Nothing found.** The list is empty: `No program dia can see is using this folder. A program running as administrator may hold it.` with **Look again**.
 
 ## Interface
@@ -132,30 +132,29 @@ export const makeLockHolderLookup: (host: LookupHost) =>
 
 Ledger rows are keyed by path (`ledger.ts:228`), and dia writes only paths under its worktrees folder, so the payload path reaches the script only when it names a `Leftover` row.
 
-## The dialog
+## The panel
 
-`LockHoldersDialog({ ctx, entry, onClose })`, a `Dialog` (not an alert dialog: it is a working surface). The settings page mounts it only while it is open. It reads `FindLockHolders` through an atom, and **Look again** refreshes that atom:
+`LockHoldersPanel({ ctx, entry, onClose })`, a `<section>` labelled `Programs using <branch>` that spans the worktree row's grid (`col-span-full`) inside that row's `ListRow` in Settings › Worktrees. It is not a dialog: Settings is already a dialog, and a dialog over it, with an alert dialog over that, stacks three overlays (removed after review of the first build). The settings page mounts it only while it is shown. It reads `FindLockHolders` through an atom, and **Look again** refreshes that atom:
 
-- Title `Programs using <branch in mono>`; description `dia could not delete <path in mono>.`
 - Loading: `Looking for programs using this folder…` over two `Skeleton` rows.
-- List (Record list `List`): `ListRowName` = name (mono); a `ListRowFact` `PID 11188` and a `ListRowFact` with the holds joined: `Current folder`, `Has a file open`, both drawn at every width (`ListRowDescription` and `narrow="hide"` are hidden below 640px, and the dialog is narrower); `ListRowAction`: outline `sm` **End process**, or muted text `Part of dia` for `partOfDia`.
+- Found: the muted line `These programs are using the folder, so dia could not delete it.`, then a nested Record list `List` (its own list for keyboard movement): `ListRowName` = name (mono); a `ListRowFact` `PID 11188` and a `ListRowFact` with the holds joined: `Current folder`, `Has a file open`, both drawn at every width (`ListRowDescription` and `narrow="hide"` are hidden below 640px); `ListRowAction`: outline `sm` **End process**, or muted text `Part of dia` for `partOfDia`.
 - `complete: false`: a muted line under the list, `Some programs may be missing from this list.`
 - Empty: the text in journey step 5 and an outline **Look again**.
 - `LockLookupFailed`: `Could not look up programs: <reason in mono>` in Error Red, and **Look again**.
-- Footer: **Delete files again** (re-runs `DeleteLeftover`) and **Close**.
-- End process opens an `AlertDialog`: title `End <name> (PID <pid>)?`, description `Unsaved work in it is lost.`, `Cancel` and destructive **End process**. For `explorer.exe` the description is `This closes the taskbar and every File Explorer window. Windows starts it again.` While ending and retrying, the row's button shows `Ending…` and every End button is disabled.
-- After `EndLockHolder` succeeds: `DeleteLeftover`; success closes the dialog; `LeftoverNotDeleted` reloads the list. `LockHolderNotEnded` shows under the row in Error Red and reloads the list: `NotEndable` → `This list is out of date.`; `WindowsRefused` → `Windows refused: <detail in mono>`; `LookupFailed` → `Could not end the program: <detail in mono>`.
-- **Delete files again** has the same outcomes as the retry after End: success closes the dialog, `LeftoverNotDeleted` reloads the list.
-- `LedgerStateChanged` from any call closes the dialog; the row already shows the new state. `LeftoverDeletionRefused` closes the dialog and shows the PR 1 toast.
+- Under the list: `sm` **Delete files again** (re-runs `DeleteLeftover`) and ghost `sm` **Hide** (calls `onClose`).
+- End process confirms inside its row: the button is replaced by outline `sm` **Cancel** (focused) and destructive `sm` **End process**, and a line under the row reads `End <name in mono> (PID <pid>)?` then, muted, `Unsaved work in it is lost.` For `explorer.exe` the muted text is `This closes the taskbar and every File Explorer window. Windows starts it again.` Escape in the row cancels. While ending and retrying, the row's button shows `Ending…` and every End button is disabled.
+- After `EndLockHolder` succeeds: `DeleteLeftover`; success closes the panel; `LeftoverNotDeleted` reloads the list. `LockHolderNotEnded` shows under the row in Error Red and reloads the list: `NotEndable` → `This list is out of date.`; `WindowsRefused` → `Windows refused: <detail in mono>`; `LookupFailed` → `Could not end the program: <detail in mono>`.
+- **Delete files again** has the same outcomes as the retry after End: success closes the panel, `LeftoverNotDeleted` reloads the list.
+- `LedgerStateChanged` from any call closes the panel; the row already shows the new state. `LeftoverDeletionRefused` closes the panel and shows the PR 1 toast.
 
-`settings-page.tsx`: on `DeleteLeftover` failing with `LeftoverNotDeleted` and `isWindows` (`/^win/i.test(navigator.platform)`, written in the dialog's module the way `plugins/dia-chat/pane.tsx:379` tests `/mac/i` against `navigator.platform`), opens the dialog instead of the toast. Every other failure keeps its PR 1 toast.
+`settings-page.tsx`: on `DeleteLeftover` failing with `LeftoverNotDeleted` and `isWindows` (`/^win/i.test(navigator.platform)`, written in the panel's module the way `plugins/dia-chat/pane.tsx:379` tests `/mac/i` against `navigator.platform`), shows the panel under the row instead of the toast. Every other failure keeps its PR 1 toast.
 
 ## Tests
 
 - `lock-holders.test.ts`: the decode, timeout and failure paths against a fake `ChildProcessSpawner` (no Claude, no PowerShell); `end` refuses a PID the latest `find` did not report and one marked `partOfDia`; the bootstrap stays under 30,000 characters and the script is ASCII only; a real-process case in a temp folder whose name contains `é日本`, under `it.skipIf(process.platform !== 'win32')` that starts a child Node with its current directory in a temp folder and another holding a file open, then asserts `find` lists both with the right `holds` and `end` ends one.
 - `git-ops.test.ts`: each guard refusal fails with `LeftoverDeletionRefused`.
-- `lock-holders-dialog.test.tsx`: loading, list, `Part of dia` has no End, empty, failed, `complete: false`, End confirm → `EndLockHolder` then `DeleteLeftover`, each `LockHolderNotEnded` reason.
-- `settings-page.test.tsx`: `LeftoverNotDeleted` on Windows opens the dialog; `LeftoverDeletionRefused` shows the toast.
+- `lock-holders-panel.test.tsx`: list, `Part of dia` has no End, empty, failed, `complete: false`, the in-row confirm (no dialog, Cancel focused, Cancel and Escape end nothing) → `EndLockHolder` then `DeleteLeftover`, `Hide`, `WindowsRefused`.
+- `settings-page.test.tsx`: `LeftoverNotDeleted` on Windows shows the panel inside the row and opens no dialog; `LeftoverDeletionRefused` shows the toast.
 
 ## Decisions
 
@@ -167,7 +166,7 @@ Ledger rows are keyed by path (`ledger.ts:228`), and dia writes only paths under
 
 **`find` records its result.** The record is what `end` checks against. The alternative, `end` re-scanning the folder, cost 2.4–3.4 s per 20,100 files in the probe.
 
-**`LeftoverDeletionRefused` is split out.** A guard refusal has no lock to look up; the dialog opens only for a delete the file system rejected.
+**`LeftoverDeletionRefused` is split out.** A guard refusal has no lock to look up; the list shows only for a delete the file system rejected.
 
 **Windows PowerShell 5.1 through a stdin bootstrap.** It is present on every supported Windows; `pwsh` is not. A native module was rejected for its packaging cost (see `docs/reasoning/2026-11-13-node-pty-in-the-packaged-host.md`).
 

@@ -41,7 +41,7 @@ import {
   WatchWorktrees,
   type WorktreesFolder
 } from './calls'
-import { isWindows, LockHoldersDialog } from './lock-holders-dialog'
+import { isWindows, LockHoldersPanel } from './lock-holders-panel'
 
 /** Makes the atom that follows the ledger's rows for the `worktrees` renderer entry `ctx`. */
 export const makeWorktreesAtom = (ctx: Pick<PluginServices, 'name'>) =>
@@ -246,72 +246,64 @@ function WorktreeRow({
   const leftover = entry.state._tag === 'Leftover' ? entry.state.reason : undefined
 
   return (
-    <>
-      <ListRow value={entry.info.path}>
-        <ListRowLink render={<div />} title={entry.info.path}>
-          <ListRowSubject>
-            <ListRowName className="font-mono">{entry.info.branch}</ListRowName>
-            <ListRowDescription>{entry.owner.label}</ListRowDescription>
-          </ListRowSubject>
-          <ListRowFact>
-            <Status>
-              <StatusMedia fill={STATE_VIEW[entry.state._tag].fill} />
-              <StatusName>{STATE_VIEW[entry.state._tag].name}</StatusName>
-            </Status>
+    <ListRow value={entry.info.path}>
+      <ListRowLink render={<div />} title={entry.info.path}>
+        <ListRowSubject>
+          <ListRowName className="font-mono">{entry.info.branch}</ListRowName>
+          <ListRowDescription>{entry.owner.label}</ListRowDescription>
+        </ListRowSubject>
+        <ListRowFact>
+          <Status>
+            <StatusMedia fill={STATE_VIEW[entry.state._tag].fill} />
+            <StatusName>{STATE_VIEW[entry.state._tag].name}</StatusName>
+          </Status>
+        </ListRowFact>
+        {leftover === undefined ? (
+          <ListRowFact narrow="hide" className="text-ink-muted">
+            {changedFiles(entry.state)}
           </ListRowFact>
-          {leftover === undefined ? (
-            <ListRowFact narrow="hide" className="text-ink-muted">
-              {changedFiles(entry.state)}
-            </ListRowFact>
-          ) : (
-            <ListRowFact narrow="hide" className="font-mono text-ink-muted" title={leftover}>
-              <span className="truncate">{leftover}</span>
-            </ListRowFact>
-          )}
-        </ListRowLink>
-        {discardable || leftover !== undefined ? (
-          <ListRowAction>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                disabled={pending}
-                render={
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={`Actions for ${entry.info.branch}`}
-                  />
-                }
-              >
-                <EllipsisIcon />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuGroup>
-                  {decidable ? (
-                    <DropdownMenuItem onClick={() => void act(KeepWorktree)}>Keep</DropdownMenuItem>
-                  ) : null}
-                  {leftover === undefined ? (
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onClick={() => void act(DiscardWorktree)}
-                    >
-                      Remove
-                    </DropdownMenuItem>
-                  ) : (
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onClick={() => void act(DeleteLeftover)}
-                    >
-                      Delete files
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </ListRowAction>
-        ) : null}
-      </ListRow>
-      {showingHolders ? <LockHoldersDialog ctx={ctx} entry={entry} onClose={closeHolders} /> : null}
-    </>
+        ) : (
+          <ListRowFact narrow="hide" className="font-mono text-ink-muted" title={leftover}>
+            <span className="truncate">{leftover}</span>
+          </ListRowFact>
+        )}
+      </ListRowLink>
+      {discardable || leftover !== undefined ? (
+        <ListRowAction>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              disabled={pending}
+              render={
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`Actions for ${entry.info.branch}`}
+                />
+              }
+            >
+              <EllipsisIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuGroup>
+                {decidable ? (
+                  <DropdownMenuItem onClick={() => void act(KeepWorktree)}>Keep</DropdownMenuItem>
+                ) : null}
+                {leftover === undefined ? (
+                  <DropdownMenuItem variant="destructive" onClick={() => void act(DiscardWorktree)}>
+                    Remove
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem variant="destructive" onClick={() => void act(DeleteLeftover)}>
+                    Delete files
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </ListRowAction>
+      ) : null}
+      {showingHolders ? <LockHoldersPanel ctx={ctx} entry={entry} onClose={closeHolders} /> : null}
+    </ListRow>
   )
 }
 

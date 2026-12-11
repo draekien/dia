@@ -13,7 +13,7 @@ import {
   LockLookupFailed,
   Removed
 } from './calls'
-import { LockHoldersDialog } from './lock-holders-dialog'
+import { LockHoldersPanel } from './lock-holders-panel'
 
 const ctx = { name: 'worktrees' }
 
@@ -79,11 +79,11 @@ const installHost = (replies: Replies) => {
   return call
 }
 
-const renderDialog = () => {
+const renderPanel = () => {
   const onClose = vi.fn()
   render(
     <Toaster>
-      <LockHoldersDialog ctx={ctx} entry={ENTRY} onClose={onClose} />
+      <LockHoldersPanel ctx={ctx} entry={ENTRY} onClose={onClose} />
     </Toaster>
   )
   return onClose
@@ -91,17 +91,17 @@ const renderDialog = () => {
 
 const tagsCalled = (call: ReturnType<typeof installHost>) => call.mock.calls.map(([, tag]) => tag)
 
-const rowOf = (name: string) => screen.getByText(name).closest('li') as HTMLElement
+const rowOf = (name: string) => screen.getAllByText(name)[0]?.closest('li') as HTMLElement
 
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
 })
 
-describe('LockHoldersDialog', () => {
+describe('LockHoldersPanel', () => {
   it('lists each holder with its PID and what it holds', async () => {
     installHost({ FindLockHolders: [found([NODE, EXPLORER])] })
-    renderDialog()
+    renderPanel()
 
     await screen.findByText('node.exe')
 
@@ -114,7 +114,7 @@ describe('LockHoldersDialog', () => {
 
   it('offers no End process for a holder that is part of dia', async () => {
     installHost({ FindLockHolders: [found([DIA, NODE])] })
-    renderDialog()
+    renderPanel()
 
     await screen.findByText('dia.exe')
 
@@ -127,7 +127,7 @@ describe('LockHoldersDialog', () => {
 
   it('says when no program it can see holds the folder', async () => {
     installHost({ FindLockHolders: [found([])] })
-    renderDialog()
+    renderPanel()
 
     expect(
       await screen.findByText(
@@ -138,7 +138,7 @@ describe('LockHoldersDialog', () => {
 
   it('says some programs may be missing when the lookup did not check every file', async () => {
     installHost({ FindLockHolders: [found([NODE], false)] })
-    renderDialog()
+    renderPanel()
 
     expect(await screen.findByText('Some programs may be missing from this list.')).toBeTruthy()
   })
@@ -152,7 +152,7 @@ describe('LockHoldersDialog', () => {
         found([NODE])
       ]
     })
-    renderDialog()
+    renderPanel()
 
     expect(await screen.findByText('PowerShell exited with code 1')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Look again' }))
@@ -169,21 +169,20 @@ describe('LockHoldersDialog', () => {
         )
       ]
     })
-    const onClose = renderDialog()
+    const onClose = renderPanel()
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
   })
 
   it('confirms naming the process, ends it, deletes the files again and closes', async () => {
     const call = installHost({ FindLockHolders: [found([NODE])] })
-    const onClose = renderDialog()
+    const onClose = renderPanel()
     await screen.findByText('node.exe')
 
     fireEvent.click(within(rowOf('node.exe')).getByRole('button', { name: 'End process' }))
-    const confirm = await screen.findByRole('alertdialog')
-    expect(confirm.textContent).toContain('End node.exe (PID 11188)?')
-    expect(confirm.textContent).toContain('Unsaved work in it is lost.')
-    fireEvent.click(within(confirm).getByRole('button', { name: 'End process' }))
+    const row = rowOf('node.exe')
+    expect(row.textContent).toContain('End node.exe (PID 11188)? Unsaved work in it is lost.')
+    fireEvent.click(within(row).getByRole('button', { name: 'End process' }))
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     expect(call.mock.calls.map(([, tag, payload]) => [tag, payload])).toEqual([
@@ -195,12 +194,12 @@ describe('LockHoldersDialog', () => {
 
   it('warns that ending explorer.exe closes the taskbar', async () => {
     installHost({ FindLockHolders: [found([EXPLORER])] })
-    renderDialog()
+    renderPanel()
     await screen.findByText('explorer.exe')
 
     fireEvent.click(within(rowOf('explorer.exe')).getByRole('button', { name: 'End process' }))
 
-    expect((await screen.findByRole('alertdialog')).textContent).toContain(
+    expect(rowOf('explorer.exe').textContent).toContain(
       'This closes the taskbar and every File Explorer window. Windows starts it again.'
     )
   })
@@ -220,18 +219,63 @@ describe('LockHoldersDialog', () => {
         )
       ]
     })
-    const onClose = renderDialog()
+    const onClose = renderPanel()
     await screen.findByText('node.exe')
 
     fireEvent.click(within(rowOf('node.exe')).getByRole('button', { name: 'End process' }))
-    fireEvent.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'End process' })
-    )
+    fireEvent.click(within(rowOf('node.exe')).getByRole('button', { name: 'End process' }))
 
     expect(await screen.findByText('Windows refused: Access is denied')).toBeTruthy()
     expect([tagsCalled(call), onClose.mock.calls.length]).toEqual([
       ['FindLockHolders', 'EndLockHolder', 'FindLockHolders'],
       0
     ])
+  })
+
+  it('confirms inside the row, with no dialog, and Cancel ends nothing', async () => {
+    const call = installHost({ FindLockHolders: [found([NODE])] })
+    renderPanel()
+    await screen.findByText('node.exe')
+
+    fireEvent.click(within(rowOf('node.exe')).getByRole('button', { name: 'End process' }))
+    const shown = {
+      dialogs: screen.queryAllByRole('alertdialog').length + screen.queryAllByRole('dialog').length,
+      cancelFocused: document.activeElement?.textContent
+    }
+    fireEvent.click(within(rowOf('node.exe')).getByRole('button', { name: 'Cancel' }))
+
+    expect({
+      ...shown,
+      confirmGone: !rowOf('node.exe').textContent?.includes('End node.exe (PID 11188)?'),
+      tags: tagsCalled(call)
+    }).toEqual({
+      dialogs: 0,
+      cancelFocused: 'Cancel',
+      confirmGone: true,
+      tags: ['FindLockHolders']
+    })
+  })
+
+  it('cancels the confirm on Escape', async () => {
+    installHost({ FindLockHolders: [found([NODE])] })
+    renderPanel()
+    await screen.findByText('node.exe')
+
+    fireEvent.click(within(rowOf('node.exe')).getByRole('button', { name: 'End process' }))
+    fireEvent.keyDown(within(rowOf('node.exe')).getByRole('button', { name: 'Cancel' }), {
+      key: 'Escape'
+    })
+
+    expect(within(rowOf('node.exe')).queryByRole('button', { name: 'Cancel' })).toBeNull()
+  })
+
+  it('hides on request without deleting anything', async () => {
+    const call = installHost({ FindLockHolders: [found([NODE])] })
+    const onClose = renderPanel()
+    await screen.findByText('node.exe')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
+
+    expect([onClose.mock.calls.length, tagsCalled(call)]).toEqual([1, ['FindLockHolders']])
   })
 })
