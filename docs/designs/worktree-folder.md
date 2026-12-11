@@ -14,7 +14,7 @@ The user chooses the folder where `dia-worktrees` creates new git worktrees. Unt
 3. Reattach and release of an existing worktree use its recorded `info.path`, whatever folder is saved.
 4. The saved folder is read back from `settings.json` after a restart.
 5. A `settings.json` written before this change (no `worktreesFolder` key) decodes without a warning, as "no folder saved".
-6. Settings › Worktrees shows a "Worktree folder" section above the list: the folder in use, **Choose…** and **Reset**. Reset is disabled while no folder is saved.
+6. Settings › Worktrees shows a "Worktree folder" section above the list: the folder in use, **Choose…** and **Use default**. Use default is disabled while no folder is saved.
 
 ## Contract
 
@@ -110,14 +110,16 @@ The existing callers `git-ops.test.ts:126`, `git-ops-release.test.ts:30` and `wo
 
 `settings-page.tsx` exports `makeWorktreesFolderAtom(ctx)` (`Atom.make(followHost(ctx, FollowWorktreesFolder, {}))`) and its `WorktreesFolderAtom` type, beside `makeWorktreesAtom`. `WorktreesSettings` gains a `folderAtom: WorktreesFolderAtom` prop; its callers `renderer.ts` and the `renderPage` helper in `settings-page.test.tsx` pass it.
 
-`WorktreesSettings` renders a `WorktreeFolderSection` component above the list, following `ProjectsFolder` in `plugins/dia-threads/projects-settings.tsx`:
+`WorktreesSettings` renders a `WorktreeFolderSection` component above the list, laid out like the Projects page (`plugins/dia-threads/projects-settings.tsx`): the page separates its sections by `gap-8`, and the worktree list and its heading form their own `section` with `gap-4`.
 
 - Heading "Worktree folder", note "New worktrees are created here. Existing worktrees stay where they are."
-- The `path` in monospace, truncated with the full path in `title`.
+- The full `path` in monospace. It wraps after a path separator (a `<wbr>` after each `\` or `/`), so a long default path such as `<AppData>\dia\plugins\dia-worktrees\trees` shows its last folders instead of being cut off.
 - **Choose…** calls `window.dia.pickDirectory(path)` and, on a non-null result, `SetWorktreesFolder({ folder })`.
-- **Reset** calls `SetWorktreesFolder({ folder: null })`; disabled while `chosen` is false.
+- **Use default** calls `SetWorktreesFolder({ folder: null })`; disabled while `chosen` is false. The label names the result, the default folder.
+- A picked folder that fails `ChosenWorktreesFolder` (a network share) is not sent; an error toast says "dia cannot create worktrees in a network folder. Choose a folder on a local drive."
 - A failed picker logs `Could not open the worktree folder picker` at warning; a failed `SetWorktreesFolder` logs `Could not save the worktree folder` at warning and shows an error toast.
 - Before the first value the section shows a `Skeleton`; on failure it shows the error message; on `None` (host entry not loaded) it shows "The worktrees plugin's host entry is not loaded." and no buttons. The list's own states stay independent.
+
 ## Logging
 
 - `setWorktreesFolder` is built on the store's `update`, which logs `Changed the workspace settings` with the new settings, including `worktreesFolder`. No extra log.
@@ -135,10 +137,10 @@ The existing callers `git-ops.test.ts:126`, `git-ops-release.test.ts:30` and `wo
 
 ## Tests
 
-- `workspace-settings.test.ts`: a file without the key reads as the default folder with no warning; a set folder is read back after reopening; Reset makes the default folder current; a failed write leaves the folder unchanged; a file whose `worktreesFolder` is relative falls back to the defaults with a warning; changing the defaults emits no second `WorktreesFolder`.
+- `workspace-settings.test.ts`: a file without the key reads as the default folder with no warning; a set folder is read back after reopening; clearing the folder makes the default folder current; a failed write leaves the folder unchanged; a file whose `worktreesFolder` is relative falls back to the defaults with a warning; changing the defaults emits no second `WorktreesFolder`.
 - `git-ops.test.ts`: two `createWorktree` calls with a folder Effect that changes between them create each worktree in the folder read at that call; releasing a worktree created before the folder changed removes it from its recorded path.
 - `calls.test.ts`: `ChosenWorktreesFolder` accepts `F:\x`, `F:/x` and `/x`, and rejects `''`, `foo`, `F:x`, `\x`, `\\srv\s` and `' /x'`. `isAbsolutePath` (`src/shared/local-image.ts`, exported from `@dia/plugin`) is the one definition of an absolute local path; it rejects a UNC path so dia does not open a network share.
-- `settings-page.test.tsx`: the folder section shows a skeleton before the first value and the error message on failure; a failed `SetWorktreesFolder` shows an error toast; Choose… saves the picked folder; cancelling saves nothing; Reset is disabled while `chosen` is false; with the host entry not loaded, neither button renders.
+- `settings-page.test.tsx`: the folder section shows a skeleton before the first value and the error message on failure; a failed `SetWorktreesFolder` shows an error toast; Choose… saves the picked folder; cancelling saves nothing; Use default is disabled while `chosen` is false; a network-share pick shows the toast and saves nothing; with the host entry not loaded, neither button renders.
 
 `host.ts` has no test file; its wiring of the two RPCs is checked in the running app (success criteria 2 and 6).
 
@@ -176,3 +178,4 @@ The existing callers `git-ops.test.ts:126`, `git-ops-release.test.ts:30` and `wo
 | 3 | `WorktreeFolder` component vs `WorktreesFolder` schema; type-name mismatch | minor | applied: `WorktreeFolderSection`; follow-up rename noted |
 | 3 | Section states and host wiring untested | minor | applied: UI tests added; host wiring verified in app |
 | impl | `ChosenWorktreesFolder` re-implemented `isAbsolutePath` with a private regex (`/simplify` reuse and altitude passes) | major | applied: built on `isAbsolutePath`; a UNC path and `\x` are now rejected |
+| impl | `impeccable` layout and clarify passes on the rendered page | major | applied: `gap-8` between sections and a `section` around the list; full path wrapped at separators instead of truncated; Reset renamed Use default; the network-folder toast states the reason |

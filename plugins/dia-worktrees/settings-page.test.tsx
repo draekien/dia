@@ -220,9 +220,9 @@ const ONE_WORKTREE = [entry('a', 'l', Active.make({}))]
 
 describe('Worktree folder section', () => {
   const chooseButton = () => screen.queryByRole('button', { name: 'Choose…' })
-  const resetButton = () => screen.getByRole('button', { name: 'Reset' })
+  const resetButton = () => screen.getByRole('button', { name: 'Use default' })
 
-  it('shows the folder in use, with Reset disabled while no folder is chosen', async () => {
+  it('shows the folder in use, with Use default disabled while no folder is chosen', async () => {
     installHost(ONE_WORKTREE)
     await renderPage()
 
@@ -254,7 +254,7 @@ describe('Worktree folder section', () => {
     expect(host.call).not.toHaveBeenCalled()
   })
 
-  it('clears a chosen folder with Reset', async () => {
+  it('goes back to the default folder with Use default', async () => {
     const host = installHost(ONE_WORKTREE, undefined, {
       folder: { _tag: 'Serves', folder: { path: 'F:\\Dev\\.worktrees\\dia', chosen: true } }
     })
@@ -295,7 +295,11 @@ describe('Worktree folder section', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Choose…' }))
 
-    expect(await screen.findByText('Choose a folder on a local drive.')).toBeTruthy()
+    expect(
+      await screen.findByText(
+        'dia cannot create worktrees in a network folder. Choose a folder on a local drive.'
+      )
+    ).toBeTruthy()
     expect(host.call).not.toHaveBeenCalled()
   })
 

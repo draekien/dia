@@ -28,7 +28,7 @@ import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { Cause, Effect, Option, Result, Schema } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { EllipsisIcon } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import {
   ChosenWorktreesFolder,
   DiscardWorktree,
@@ -117,10 +117,19 @@ const savePickedFolder = (ctx: Pick<PluginServices, 'name'>, picked: string) =>
         yield* Effect.logWarning('Picked a worktree folder that is not a local path', { picked })
         toast.add({
           title: 'Could not change the worktree folder',
-          description: 'Choose a folder on a local drive.',
+          description:
+            'dia cannot create worktrees in a network folder. Choose a folder on a local drive.',
           type: 'error'
         })
       })
+
+const pathSegments = (path: string) => {
+  let through = ''
+  return path.split(/(?<=[\\/])/).map((segment) => {
+    through += segment
+    return { through, segment }
+  })
+}
 
 function FolderControls({
   ctx,
@@ -140,8 +149,13 @@ function FolderControls({
       )
   return (
     <div className="flex items-center justify-between gap-4">
-      <span className="min-w-0 truncate font-mono text-xs text-ink" title={folder.path}>
-        {folder.path}
+      <span className="min-w-0 font-mono text-xs wrap-anywhere text-ink">
+        {pathSegments(folder.path).map(({ through, segment }) => (
+          <Fragment key={through}>
+            {segment}
+            <wbr />
+          </Fragment>
+        ))}
       </span>
       <div className="flex shrink-0 gap-2">
         <Button size="sm" variant="outline" onClick={choose}>
@@ -153,7 +167,7 @@ function FolderControls({
           disabled={!folder.chosen}
           onClick={() => void Effect.runPromise(saveFolder(ctx, null))}
         >
-          Reset
+          Use default
         </Button>
       </div>
     </div>
@@ -268,7 +282,7 @@ function WorktreeRow({
  * it serves and its state. A worktree left with modified or untracked files offers Keep
  * and Remove; a kept one offers Remove. It follows `worktreesAtom` while
  * shown; `ctx` is the `worktrees` renderer entry the actions go through. Above the list,
- * `folderAtom` shows the folder new worktrees are created in, with Choose… and Reset.
+ * `folderAtom` shows the folder new worktrees are created in, with Choose… and Use default.
  */
 export function WorktreesSettings({
   ctx,
@@ -283,38 +297,40 @@ export function WorktreesSettings({
   const retry = useAtomRefresh(worktreesAtom)
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-6">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-6">
       <WorktreeFolderSection ctx={ctx} folderAtom={folderAtom} />
-      <SettingsSectionHeading id="worktrees-heading">Worktrees</SettingsSectionHeading>
-      {AsyncResult.match(result, {
-        onInitial: () => <Skeleton className="h-24 w-full" aria-busy="true" />,
-        onFailure: ({ cause }) => (
-          <div className="flex flex-col items-start gap-3">
-            <p className="text-sm text-error">{Cause.prettyErrors(cause)[0]?.message}</p>
-            <Button size="sm" variant="outline" onClick={retry}>
-              Try again
-            </Button>
-          </div>
-        ),
-        onSuccess: ({ value }) =>
-          Option.match(value, {
-            onNone: () => (
-              <p className="text-sm text-ink-muted">
-                The worktrees plugin's host entry is not loaded.
-              </p>
-            ),
-            onSome: (entries) =>
-              entries.length === 0 ? (
-                <p className="text-sm text-ink-muted">dia has not created a worktree yet.</p>
-              ) : (
-                <List aria-labelledby="worktrees-heading">
-                  {entries.map((entry) => (
-                    <WorktreeRow key={entry.info.path} ctx={ctx} entry={entry} />
-                  ))}
-                </List>
-              )
-          })
-      })}
+      <section className="flex flex-col gap-4" aria-labelledby="worktrees-heading">
+        <SettingsSectionHeading id="worktrees-heading">Worktrees</SettingsSectionHeading>
+        {AsyncResult.match(result, {
+          onInitial: () => <Skeleton className="h-24 w-full" aria-busy="true" />,
+          onFailure: ({ cause }) => (
+            <div className="flex flex-col items-start gap-3">
+              <p className="text-sm text-error">{Cause.prettyErrors(cause)[0]?.message}</p>
+              <Button size="sm" variant="outline" onClick={retry}>
+                Try again
+              </Button>
+            </div>
+          ),
+          onSuccess: ({ value }) =>
+            Option.match(value, {
+              onNone: () => (
+                <p className="text-sm text-ink-muted">
+                  The worktrees plugin's host entry is not loaded.
+                </p>
+              ),
+              onSome: (entries) =>
+                entries.length === 0 ? (
+                  <p className="text-sm text-ink-muted">dia has not created a worktree yet.</p>
+                ) : (
+                  <List aria-labelledby="worktrees-heading">
+                    {entries.map((entry) => (
+                      <WorktreeRow key={entry.info.path} ctx={ctx} entry={entry} />
+                    ))}
+                  </List>
+                )
+            })
+        })}
+      </section>
     </div>
   )
 }
