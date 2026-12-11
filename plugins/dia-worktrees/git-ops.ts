@@ -119,8 +119,8 @@ export interface GitCommands extends Omit<GitOps, 'releaseWorktree'> {
   /**
    * Deletes the directory at `info.path` and everything in it, waiting up to 3 s for a process to
    * release it; a missing path succeeds. Fails with {@link LeftoverNotDeleted}, deleting nothing,
-   * when the path is not a strict descendant of the worktrees root, or when git lists it or
-   * cannot say whether it does.
+   * when the path is a drive root, is the source repository or contains it, or when git lists it
+   * or cannot say whether it does. Pass only a path the ledger recorded for a worktree dia created.
    */
   readonly deleteWorktreeDirectory: RemoveDirectory
 }
@@ -244,22 +244,23 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
       return repoExists ? 'unknown' : 'no'
     })
 
-    const isInsideRoot = (directory: string): boolean => {
-      const root = `${comparablePath(path.resolve(worktreesRoot))}/`
-      const target = comparablePath(path.resolve(directory))
-      return target.startsWith(root) && target.length > root.length
-    }
-
     const refuseDeletion = (info: WorktreeInfo, reason: string) =>
       Effect.logWarning('Refused to delete a worktree directory', {
         path: info.path,
         reason
       }).pipe(Effect.andThen(Effect.fail(new LeftoverNotDeleted({ path: info.path, reason }))))
 
-    const requireInsideRoot = (info: WorktreeInfo) =>
-      isInsideRoot(info.path)
-        ? Effect.void
-        : refuseDeletion(info, "The folder is not inside dia's worktrees folder")
+    const requireNotProtected = (info: WorktreeInfo) => {
+      const resolved = path.resolve(info.path)
+      if (path.parse(resolved).root === resolved) {
+        return refuseDeletion(info, 'The folder is the root of a drive')
+      }
+      const target = comparablePath(resolved)
+      const repo = comparablePath(path.resolve(info.sourceRepo))
+      return repo === target || repo.startsWith(`${target}/`)
+        ? refuseDeletion(info, "The folder is the project's repository or contains it")
+        : Effect.void
+    }
 
     const requireUnlisted = Effect.fnUntraced(function* (info: WorktreeInfo) {
       const listed = yield* listedIn(info)
@@ -272,7 +273,7 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
     const deleteWorktreeDirectory = Effect.fn('GitOps.deleteWorktreeDirectory')(function* (
       info: WorktreeInfo
     ) {
-      yield* requireInsideRoot(info)
+      yield* requireNotProtected(info)
       yield* requireUnlisted(info).pipe(
         Effect.andThen(fs.remove(info.path, { recursive: true, force: true })),
         Effect.retry({ schedule: DELETE_WAIT, while: (error) => error._tag === 'PlatformError' }),

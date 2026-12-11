@@ -634,7 +634,7 @@ describe('makeGitOps', () => {
   const refusal = (info: WorktreeInfo, reason: string) =>
     Result.fail(new LeftoverNotDeleted({ path: info.path, reason }))
 
-  it.effect('deleteWorktreeDirectory deletes an unlisted directory under the worktrees root', () =>
+  it.effect('deleteWorktreeDirectory deletes an unlisted worktree directory', () =>
     Effect.gen(function* () {
       const { result, removed } = yield* deletion(RELEASED_INFO, {})
 
@@ -642,41 +642,53 @@ describe('makeGitOps', () => {
     })
   )
 
-  it.effect('deleteWorktreeDirectory refuses a path outside the worktrees root', () =>
-    Effect.gen(function* () {
-      const outside = { ...RELEASED_INFO, path: '/repo/src' }
+  it.effect(
+    'deleteWorktreeDirectory deletes a worktree in a folder other than the current one',
+    () =>
+      Effect.gen(function* () {
+        const elsewhere = { ...RELEASED_INFO, path: '/elsewhere/wt/pane-1' }
 
-      const { result, removed } = yield* deletion(outside, {})
+        const { result, removed } = yield* deletion(elsewhere, {})
+
+        assert.deepStrictEqual([result, removed], [Result.succeed(undefined), [elsewhere.path]])
+      })
+  )
+
+  it.effect('deleteWorktreeDirectory refuses the source repository itself', () =>
+    Effect.gen(function* () {
+      const repo = { ...RELEASED_INFO, path: RELEASED_INFO.sourceRepo }
+
+      const { result, removed } = yield* deletion(repo, {})
 
       assert.deepStrictEqual(
         [result, removed],
-        [refusal(outside, "The folder is not inside dia's worktrees folder"), []]
+        [refusal(repo, "The folder is the project's repository or contains it"), []]
       )
     })
   )
 
-  it.effect('deleteWorktreeDirectory refuses the worktrees root itself', () =>
+  it.effect('deleteWorktreeDirectory refuses a folder that contains the source repository', () =>
     Effect.gen(function* () {
-      const root = { ...RELEASED_INFO, path: WORKTREES_ROOT }
+      const parent = { ...RELEASED_INFO, path: `${RELEASED_INFO.sourceRepo}/src/../..` }
 
-      const { result, removed } = yield* deletion(root, {})
+      const { result, removed } = yield* deletion(parent, {})
 
       assert.deepStrictEqual(
         [result, removed],
-        [refusal(root, "The folder is not inside dia's worktrees folder"), []]
+        [refusal(parent, "The folder is the project's repository or contains it"), []]
       )
     })
   )
 
-  it.effect('deleteWorktreeDirectory refuses a path that escapes the root through ..', () =>
+  it.effect('deleteWorktreeDirectory refuses a filesystem root', () =>
     Effect.gen(function* () {
-      const escaping = { ...RELEASED_INFO, path: `${WORKTREES_ROOT}/../repo` }
+      const fsRoot = { ...RELEASED_INFO, path: '/', sourceRepo: 'D:/repo' }
 
-      const { result, removed } = yield* deletion(escaping, {})
+      const { result, removed } = yield* deletion(fsRoot, {})
 
       assert.deepStrictEqual(
         [result, removed],
-        [refusal(escaping, "The folder is not inside dia's worktrees folder"), []]
+        [refusal(fsRoot, 'The folder is the root of a drive'), []]
       )
     })
   )
@@ -1070,7 +1082,7 @@ describe('makeGitOps worktree folder', () => {
 
       const removes = commands
         .map(argsOf)
-        .filter((args) => args[0] === 'worktree' && args[1] === 'remove')
+        .filter((args) => args.includes('worktree') && args.includes('remove'))
       assert.deepStrictEqual(
         removes.map((args) => args.includes('/one/first')),
         [true]

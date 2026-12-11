@@ -30,7 +30,7 @@ Out of scope: naming or ending the process that holds a file (PR 2); `DiaRpcs` a
 2. Deleting such a thread and Remove Project (without force) each leave the row `Leftover`. Discard (`DiscardWorktree`) leaves the row `Leftover` when git unregistered the tree but files stay; when git still lists the tree, Discard fails with `WorktreeNotDiscarded` and the row keeps its state. Discard never marks a row `Removed` while its directory is on disk.
 3. When a row becomes `Leftover`, a toast names the branch and the owner label, and its action opens Settings › Worktrees.
 4. A `Leftover` row shows `reason` and a "Delete files" action; once the lock is released, Delete files removes the directory and the row becomes `Removed`.
-5. Delete files on a path that is not a strict descendant of `<dataDir>/trees`, or whose `listed` is `yes` or `unknown`, deletes nothing and fails with `LeftoverNotDeleted`.
+5. Delete files on a path that is a drive root, is the worktree's source repository or contains it, or whose `listed` is `yes` or `unknown`, deletes nothing and fails with `LeftoverNotDeleted`. The guard does not check the worktrees folder: since `docs/designs/worktree-folder.md` a worktree stays in the folder chosen when it was created, so a `Leftover` row can be in any folder the user chose. Every caller passes a path the ledger recorded when dia created the worktree.
 6. Each `Leftover` row is retried once each time the plugin's `Git` dependency becomes provided.
 7. The seven-day cleanup does not delete `Leftover` rows.
 8. `git fsmonitor--daemon stop` runs in the worktree before every `git worktree remove`, and the remove runs with `-c core.fsmonitor=false`.
@@ -105,8 +105,8 @@ export interface GitCommands extends Omit<GitOps, 'releaseWorktree'> {
   /**
    * Deletes the directory at `info.path` and everything in it, waiting up to 3 s for a process to
    * release it; a missing path succeeds. Fails with {@link LeftoverNotDeleted}, deleting nothing,
-   * when the path is not a strict descendant of the worktrees root, or when git lists it or cannot
-   * say whether it does.
+   * when the path is a drive root, is the source repository or contains it, or when git lists it
+   * or cannot say whether it does. Pass only a path the ledger recorded for a worktree dia created.
    */
   readonly deleteWorktreeDirectory: RemoveDirectory
 }
