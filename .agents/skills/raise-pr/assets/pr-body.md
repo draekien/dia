@@ -26,6 +26,8 @@
 | --- | --- |
 | <behaviour with no visible effect> | <quoted value> |
 
+**Design passes:** <for a change with a user-facing surface: the `impeccable` layout and clarify findings from implement-task's **Design pass**, as a `Finding | Before | After` table; otherwise delete this line>.
+
 **Checks:** `pnpm typecheck` exits 0 · `pnpm lint` <result> · `pnpm test` <N> files / <N> tests passed<, new tests; for a bug fix, which were red before the change>.
 
 **Review passes:** `/simplify` and `/code-review medium --fix` ran. Applied: <fixes>. Not fixed:
