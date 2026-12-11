@@ -93,6 +93,8 @@ public static class DiaLockHolders {
   [DllImport("kernel32.dll", SetLastError = true)]
   static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint pid);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+  static extern uint GetLongPathNameW(string shortPath, StringBuilder longPath, uint size);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
   static extern bool Process32FirstW(IntPtr snapshot, ref PROCESSENTRY32 entry);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
   static extern bool Process32NextW(IntPtr snapshot, ref PROCESSENTRY32 entry);
@@ -227,6 +229,17 @@ public static class DiaLockHolders {
     }
   }
 
+  static string LongPath(string path) {
+    if (path.IndexOf('~') < 0) return path;
+    var buffer = new StringBuilder(1024);
+    uint length = GetLongPathNameW(path, buffer, (uint)buffer.Capacity);
+    if (length >= buffer.Capacity) {
+      buffer = new StringBuilder((int)length);
+      length = GetLongPathNameW(path, buffer, (uint)buffer.Capacity);
+    }
+    return length == 0 || length >= buffer.Capacity ? path : buffer.ToString(0, (int)length);
+  }
+
   static bool IsUnder(string path, string root) {
     return (path.TrimEnd('\\') + "\\").StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase);
   }
@@ -276,7 +289,7 @@ public static class DiaLockHolders {
 
   public static DiaLockScan Find(string directory, int mainPid, long budgetMs) {
     var clock = Stopwatch.StartNew();
-    string root = Path.GetFullPath(directory).TrimEnd('\\');
+    string root = LongPath(Path.GetFullPath(directory)).TrimEnd('\\');
     var found = new Dictionary<int, Found>();
     var files = new List<string>();
     bool complete = Walk(root, files, clock, budgetMs);
@@ -292,7 +305,7 @@ public static class DiaLockHolders {
     foreach (int pid in processes.Keys) {
       if (pid == 0 || pid == 4) continue;
       string current = CurrentDirectory(pid);
-      if (current != null && IsUnder(current, root)) Mark(found, pid, 0).CurrentFolder = true;
+      if (current != null && IsUnder(LongPath(current), root)) Mark(found, pid, 0).CurrentFolder = true;
     }
     string diaImage = ImagePathOf(mainPid);
     var holders = new List<DiaLockHolder>();
