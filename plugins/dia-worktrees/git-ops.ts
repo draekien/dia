@@ -24,7 +24,7 @@ import {
   Schedule,
   Schema
 } from 'effect'
-import { LeftoverNotDeleted, WorktreeNotDiscarded } from './calls'
+import { LeftoverDeletionRefused, LeftoverNotDeleted, WorktreeNotDiscarded } from './calls'
 import { generateWorktreeSlug } from './worktree-slug'
 
 const INCLUDE_FILE = '.worktreeinclude'
@@ -78,7 +78,9 @@ export type GitRelease = ReleaseOutcome | LeftOnDisk
 export type GitDiscard = WorktreeReleased | LeftOnDisk
 
 /** Deletes the directory of a released worktree; supplied by git-ops, which owns the file system. */
-export type RemoveDirectory = (info: WorktreeInfo) => Effect.Effect<void, LeftoverNotDeleted>
+export type RemoveDirectory = (
+  info: WorktreeInfo
+) => Effect.Effect<void, LeftoverNotDeleted | LeftoverDeletionRefused>
 
 type Listed = 'yes' | 'no' | 'unknown'
 
@@ -118,9 +120,10 @@ export interface GitCommands extends Omit<GitOps, 'releaseWorktree'> {
   ) => Effect.Effect<GitDiscard, WorktreeNotDiscarded>
   /**
    * Deletes the directory at `info.path` and everything in it, waiting up to 3 s for a process to
-   * release it; a missing path succeeds. Fails with {@link LeftoverNotDeleted}, deleting nothing,
-   * when the path is a drive root, is the source repository or contains it, or when git lists it
-   * or cannot say whether it does. Pass only a path the ledger recorded for a worktree dia created.
+   * release it; a missing path succeeds. Fails with {@link LeftoverDeletionRefused}, deleting
+   * nothing, when the path is a drive root, is the source repository or contains it, or when git
+   * lists it or cannot say whether it does; fails with {@link LeftoverNotDeleted} when the file
+   * system rejected the delete. Pass only a path the ledger recorded for a worktree dia created.
    */
   readonly deleteWorktreeDirectory: RemoveDirectory
 }
@@ -252,7 +255,7 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
       Effect.logWarning('Refused to delete a worktree directory', {
         path: info.path,
         reason
-      }).pipe(Effect.andThen(Effect.fail(new LeftoverNotDeleted({ path: info.path, reason }))))
+      }).pipe(Effect.andThen(Effect.fail(new LeftoverDeletionRefused({ path: info.path, reason }))))
 
     const requireNotProtected = Effect.fnUntraced(function* (info: WorktreeInfo) {
       const resolved = yield* resolvedPath(info.path)

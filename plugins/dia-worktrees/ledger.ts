@@ -29,6 +29,7 @@ import {
   type LedgerState,
   LedgerStateChanged,
   Leftover,
+  type LeftoverDeletionRefused,
   type LeftoverNotDeleted,
   NeedsDecision,
   Removed,
@@ -170,7 +171,12 @@ export interface Ledger {
   readonly deleteLeftover: (
     path: string,
     remove: RemoveDirectory
-  ) => Effect.Effect<void, LedgerStateChanged | LeftoverNotDeleted>
+  ) => Effect.Effect<void, LedgerStateChanged | LeftoverNotDeleted | LeftoverDeletionRefused>
+  /**
+   * Succeeds when the worktree at `path` is `Leftover`; fails with {@link LedgerStateChanged}
+   * otherwise. Call it before acting on a `Leftover` folder outside the ledger.
+   */
+  readonly requireLeftover: (path: string) => Effect.Effect<void, LedgerStateChanged>
   /**
    * Runs {@link Ledger.deleteLeftover} on every `Leftover` row, one row at a time, and never
    * fails; a row whose deletion fails keeps `Leftover` with the new reason.
@@ -359,17 +365,24 @@ export const makeLedger = (sql: SqlClient.SqlClient) =>
         )
       )
 
+    const leftoverRow = Effect.fnUntraced(function* (path: string) {
+      const row = yield* find(path)
+      if (row?.state !== 'Leftover') {
+        return yield* new LedgerStateChanged({
+          path,
+          state: row === undefined ? Removed.make({}) : stateOf(row)
+        })
+      }
+      return row
+    })
+
+    const requireLeftover: Ledger['requireLeftover'] = (path) => Effect.asVoid(leftoverRow(path))
+
     const deleteLeftover: Ledger['deleteLeftover'] = (path, remove) =>
       withLock(
         path,
         Effect.gen(function* () {
-          const row = yield* find(path)
-          if (row?.state !== 'Leftover') {
-            return yield* new LedgerStateChanged({
-              path,
-              state: row === undefined ? Removed.make({}) : stateOf(row)
-            })
-          }
+          const row = yield* leftoverRow(path)
           const removed = yield* removeLeftover(row, remove)
           if (Result.isFailure(removed)) return yield* removed.failure
         })
@@ -425,6 +438,7 @@ export const makeLedger = (sql: SqlClient.SqlClient) =>
       release,
       discard,
       deleteLeftover,
+      requireLeftover,
       retryLeftovers,
       keep,
       movePaths,

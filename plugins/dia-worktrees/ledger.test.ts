@@ -509,6 +509,26 @@ describe('worktree ledger', () => {
     }).pipe(Effect.scoped, Effect.provide(platform))
   )
 
+  it.effect('requireLeftover accepts a Leftover row and refuses an Active or absent one', () =>
+    Effect.gen(function* () {
+      const { ledger } = yield* open
+      yield* ledger.release(A, PANE, leftOver('EBUSY: held'), neverRemove)
+      yield* ledger.recordCreated(info('b'), OWNER)
+
+      const results = [
+        yield* Effect.result(ledger.requireLeftover(A.path)),
+        yield* Effect.result(ledger.requireLeftover(info('b').path)),
+        yield* Effect.result(ledger.requireLeftover('/trees/absent'))
+      ]
+
+      assert.deepStrictEqual(results, [
+        Result.succeed(undefined),
+        Result.fail(new LedgerStateChanged({ path: info('b').path, state: Active.make({}) })),
+        Result.fail(new LedgerStateChanged({ path: '/trees/absent', state: Removed.make({}) }))
+      ])
+    }).pipe(Effect.scoped, Effect.provide(platform))
+  )
+
   it.effect('refuses to discard or keep a Leftover worktree', () =>
     Effect.gen(function* () {
       const { ledger } = yield* open

@@ -25,7 +25,7 @@ import {
 } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 import { TestClock } from 'effect/testing'
-import { LeftoverNotDeleted, WorktreeNotDiscarded } from './calls'
+import { LeftoverDeletionRefused, WorktreeNotDiscarded } from './calls'
 import { type GitCommands, LeftOnDisk, makeGitOps, slugify } from './git-ops'
 
 class TestGitOps extends Context.Service<TestGitOps, GitCommands>()('TestGitOps') {}
@@ -635,7 +635,7 @@ describe('makeGitOps', () => {
   }
 
   const refusal = (info: WorktreeInfo, reason: string) =>
-    Result.fail(new LeftoverNotDeleted({ path: info.path, reason }))
+    Result.fail(new LeftoverDeletionRefused({ path: info.path, reason }))
 
   it.effect('deleteWorktreeDirectory deletes an unlisted worktree directory', () =>
     Effect.gen(function* () {
