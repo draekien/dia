@@ -19,15 +19,14 @@ export const newLeftovers = (
 }
 
 const toastLeftover = (entry: LedgerEntry) => {
-  const reason = entry.state._tag === 'Leftover' ? entry.state.reason : ''
   toast.add({
     title: 'Worktree folder still on disk',
     description: (
       <>
-        <span className="font-mono">{entry.info.branch}</span> ({entry.owner.label}):{' '}
-        <span className="font-mono">{reason}</span>
+        <span className="font-mono">{entry.info.branch}</span> ({entry.owner.label})
       </>
     ),
+    timeout: 0,
     actionProps: {
       children: 'Open Worktrees settings',
       onClick: () => openSettings({ plugin: WORKTREES_PLUGIN, id: 'worktrees' })

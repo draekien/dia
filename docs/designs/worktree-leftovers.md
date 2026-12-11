@@ -181,7 +181,7 @@ export const newLeftovers: (previous: ReadonlyArray<LedgerEntry> | undefined, ne
 export const toastNewLeftovers: (ctx: Pick<PluginServices, 'name'>) => Effect.Effect<void, never, Scope.Scope>
 ```
 
-Toast: title `Worktree folder still on disk`, description `<branch> (<owner label>): <reason>`, `actionProps: { children: 'Open Worktrees settings', onClick }` (as `plugins/dia-threads/background-retirement.ts:109` uses it) calling `openSettings({ plugin: WORKTREES_PLUGIN, id: 'worktrees' })`.
+Toast: title `Worktree folder still on disk`, `timeout: 0` (it stays until dismissed, so a user who returns later still sees it), description `<branch> (<owner label>)` (the reason, often a long path, stays on the Settings row: the toast's action sits beside the description and leaves it about 110 px wide), `actionProps: { children: 'Open Worktrees settings', onClick }` (as `plugins/dia-threads/background-retirement.ts:109` uses it) calling `openSettings({ plugin: WORKTREES_PLUGIN, id: 'worktrees' })`.
 
 ### `settings-page.tsx`
 

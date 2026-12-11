@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { Toaster } from '@dia/renderer-plugin'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { Effect, Fiber, Schema } from 'effect'
-import { afterEach, describe, expect, it } from 'vitest'
+import { Duration, Effect, Fiber, Schema } from 'effect'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Active, Kept, LedgerEntry, type LedgerState, Leftover, Removed } from './calls'
 import { newLeftovers, toastNewLeftovers } from './leftover-toasts'
 
@@ -87,6 +87,7 @@ const follow = () => {
 }
 
 afterEach(async () => {
+  vi.useRealTimers()
   if (follower !== undefined) await Effect.runPromise(Fiber.interrupt(follower))
   follower = undefined
   cleanup()
@@ -94,7 +95,7 @@ afterEach(async () => {
 })
 
 describe('toastNewLeftovers', () => {
-  it('toasts a worktree whose folder stays on disk, naming its branch, owner and reason', async () => {
+  it('toasts a worktree whose folder stays on disk, naming its branch and owner', async () => {
     const host = installHost([entry('a', Active.make({}))])
     follow()
     await waitFor(() => expect(host.subscribed()).toBe(true))
@@ -102,7 +103,20 @@ describe('toastNewLeftovers', () => {
     await host.push([entry('a', Leftover.make({ reason: LOCKED }))])
 
     expect(await screen.findByText('Worktree folder still on disk')).toBeTruthy()
-    expect(screen.getByText('dia/a').parentElement?.textContent).toBe(`dia/a (Tab: a): ${LOCKED}`)
+    expect(screen.getByText('dia/a').parentElement?.textContent).toBe('dia/a (Tab: a)')
+  })
+
+  it('keeps the toast until it is dismissed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const host = installHost([])
+    follow()
+    await waitFor(() => expect(host.subscribed()).toBe(true))
+    await host.push([entry('a', Leftover.make({ reason: LOCKED }))])
+    await screen.findByText('Worktree folder still on disk')
+
+    await act(() => vi.advanceTimersByTimeAsync(Duration.toMillis(Duration.minutes(1))))
+
+    expect(screen.queryByText('Worktree folder still on disk')).not.toBeNull()
   })
 
   it('does not toast the Leftover rows already in the first list', async () => {
