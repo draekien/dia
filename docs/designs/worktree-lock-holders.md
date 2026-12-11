@@ -27,7 +27,7 @@ Numbered after PR 1's criteria 1–11.
 13. **End** on a holder turns into **Confirm** in place, whose accessible name names the process and PID; on Confirm dia ends it and reloads the list. When no holder is left, dia retries Delete files; success closes the popover and the row becomes `Removed`.
 14. A holder that is one of dia's app processes (dia's main process, or a direct child of it running the same executable as the main process: renderer, GPU, Host) is listed with no End action.
 15. `EndLockHolder` ends only a process that the latest lookup of that row's folder reported, identified by PID and start time, and that is not one of dia's app processes. When that process has already exited, `EndLockHolder` succeeds without ending anything.
-16. Supersedes PR 1 criterion 5: a delete refused by a guard (outside the worktrees folder, still listed by git, git's listing unknown) fails with `LeftoverDeletionRefused`, shows the PR 1 error toast, and does not open the popover.
+16. Supersedes PR 1 criterion 5: a delete refused by a guard (a drive root, the source repository or a folder containing it, still listed by git, git's listing unknown) fails with `LeftoverDeletionRefused`, shows the PR 1 error toast, and does not open the popover.
 
 ## User journey
 
@@ -67,7 +67,7 @@ export class LockHolderNotEnded extends Schema.TaggedError<LockHolderNotEnded>()
   detail: Schema.optional(Schema.String)
 }) {}
 
-/** dia refused to delete a Leftover folder before trying: it is outside the worktrees folder, or git still lists it or could not say. */
+/** dia refused to delete a Leftover folder before trying: it is a drive root, is the source repository or contains it, or git still lists it or could not say. */
 export class LeftoverDeletionRefused extends Schema.TaggedError<LeftoverDeletionRefused>()('LeftoverDeletionRefused', { path: Schema.String, reason: Schema.String }) {}
 
 /** The processes holding a Leftover worktree's folder. Fails with LedgerStateChanged unless the row is Leftover. */
@@ -131,7 +131,7 @@ export const makeLockHolderLookup: (host: LookupHost) =>
 | `EndLockHolder` | `Leftover` | `ledger.requireLeftover(path)`, then `lookup.end(path, pid, startedAt)` |
 | `EndLockHolder` | other or absent | `LedgerStateChanged` |
 
-Ledger rows are keyed by path (`ledger.ts:228`), and dia writes only paths under its worktrees folder, so the payload path reaches the script only when it names a `Leftover` row.
+Ledger rows are keyed by path (`ledger.ts:228`), and dia writes only the paths of worktrees it created, so the payload path reaches the script only when it names a `Leftover` row.
 
 ## The popover
 

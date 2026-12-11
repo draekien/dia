@@ -56,8 +56,9 @@ export class LeftoverNotDeleted extends Schema.TaggedError<LeftoverNotDeleted>()
 ) {}
 
 /**
- * dia refused to delete the files of the worktree at `path` before trying: the folder is outside
- * dia's worktrees folder, or git still lists it or could not say; `reason` says which.
+ * dia refused to delete the files of the worktree at `path` before trying: the folder is a drive
+ * root, is the source repository or contains it, or git still lists it or could not say; `reason`
+ * says which.
  */
 export class LeftoverDeletionRefused extends Schema.TaggedError<LeftoverDeletionRefused>()(
   'LeftoverDeletionRefused',
