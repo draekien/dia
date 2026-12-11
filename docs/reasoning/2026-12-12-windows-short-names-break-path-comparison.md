@@ -16,4 +16,4 @@ CI on `windows-2025-vs2026` failed `git-ops-release.test.ts` (`expected [ 'Workt
 
 ## Implication
 
-Compare two Windows paths only after `FileSystem.realPath` on each, falling back to `path.resolve` when the path does not exist. `git-ops.ts` does this through `resolvedPath`/`canonicalPath` in `listedIn` and `requireNotProtected`. `isRegisteredWorktree` (reattach) still compares unresolved paths.
+Compare two Windows paths only after `FileSystem.realPath` on each, falling back to `path.resolve` when the path does not exist. `git-ops.ts` does this through `resolvedPath`/`canonicalPath` in `listedIn`, `requireNotProtected` and `isRegisteredWorktree` (reattach).

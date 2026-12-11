@@ -931,6 +931,32 @@ describe('makeGitOps', () => {
     })
   )
 
+  it.effect('reattachWorktree matches a registered path given by its short name', () =>
+    Effect.gen(function* () {
+      const commands: ChildProcess.Command[] = []
+      const shortName: WorktreeInfo = { ...WORKTREE_INFO, path: '/repo/.dia/WORKTR~1/pane-1' }
+      const setup = makeTestSetup(
+        (command) => {
+          commands.push(command)
+          return 0
+        },
+        {
+          worktreeExists: true,
+          registeredWorktrees: ['/repo', WORKTREE_INFO.path],
+          directoryEntries: ['file.ts'],
+          realPath: (value) => Effect.succeed(value.replace('/WORKTR~1/', '/worktrees/'))
+        }
+      )
+
+      const result = yield* Effect.result(reattach(setup, shortName))
+
+      assert.deepStrictEqual(
+        [result, commands.filter(isWorktreeAdd).length],
+        [Result.succeed(shortName), 0]
+      )
+    })
+  )
+
   it.effect(
     'reattachWorktree re-adds the worktree into an existing empty unregistered directory',
     () =>

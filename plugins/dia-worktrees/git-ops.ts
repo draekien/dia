@@ -442,8 +442,9 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
         .pipe(
           Effect.mapError((cause) => new WorktreeReattachError({ paneId, path: info.path, cause }))
         )
-      const target = comparablePath(info.path)
-      return worktrees.some((worktree) => comparablePath(worktree) === target)
+      const target = yield* canonicalPath(info.path)
+      const registered = yield* Effect.forEach(worktrees, canonicalPath)
+      return registered.includes(target)
     })
 
     const reattachWorktree = Effect.fn('GitOps.reattachWorktree')(function* (
