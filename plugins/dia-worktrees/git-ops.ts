@@ -232,13 +232,17 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
       return { path: worktreePath, branch, sourceRepo }
     })
 
+    const resolvedPath = (value: string) =>
+      fs.realPath(value).pipe(Effect.orElseSucceed(() => path.resolve(value)))
+
+    const canonicalPath = (value: string) => Effect.map(resolvedPath(value), comparablePath)
+
     const listedIn = Effect.fnUntraced(function* (info: WorktreeInfo): Effect.fn.Return<Listed> {
       const listing = yield* git.listWorktrees(info.sourceRepo).pipe(Effect.result)
       if (Result.isSuccess(listing)) {
-        const target = comparablePath(info.path)
-        return listing.success.some((worktree) => comparablePath(worktree) === target)
-          ? 'yes'
-          : 'no'
+        const target = yield* canonicalPath(info.path)
+        const listed = yield* Effect.forEach(listing.success, canonicalPath)
+        return listed.includes(target) ? 'yes' : 'no'
       }
       const repoExists = yield* fs.exists(info.sourceRepo).pipe(Effect.orElseSucceed(() => true))
       return repoExists ? 'unknown' : 'no'
@@ -250,17 +254,17 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
         reason
       }).pipe(Effect.andThen(Effect.fail(new LeftoverNotDeleted({ path: info.path, reason }))))
 
-    const requireNotProtected = (info: WorktreeInfo) => {
-      const resolved = path.resolve(info.path)
+    const requireNotProtected = Effect.fnUntraced(function* (info: WorktreeInfo) {
+      const resolved = yield* resolvedPath(info.path)
       if (path.parse(resolved).root === resolved) {
-        return refuseDeletion(info, 'The folder is the root of a drive')
+        return yield* refuseDeletion(info, 'The folder is the root of a drive')
       }
       const target = comparablePath(resolved)
-      const repo = comparablePath(path.resolve(info.sourceRepo))
-      return repo === target || repo.startsWith(`${target}/`)
-        ? refuseDeletion(info, "The folder is the project's repository or contains it")
-        : Effect.void
-    }
+      const repo = yield* canonicalPath(info.sourceRepo)
+      if (repo === target || repo.startsWith(`${target}/`)) {
+        return yield* refuseDeletion(info, "The folder is the project's repository or contains it")
+      }
+    })
 
     const requireUnlisted = Effect.fnUntraced(function* (info: WorktreeInfo) {
       const listed = yield* listedIn(info)

@@ -94,6 +94,7 @@ interface TestSetupOptions {
   readonly readDirectory?: FileSystem.FileSystem['readDirectory']
   readonly worktreesFolder?: Effect.Effect<string>
   readonly statusOutput?: string
+  readonly realPath?: FileSystem.FileSystem['realPath']
 }
 
 function makeTestSetup(
@@ -103,6 +104,7 @@ function makeTestSetup(
     registeredWorktrees = [],
     directoryEntries = [],
     statusOutput = '',
+    realPath,
     remove = () => Effect.die('remove not expected'),
     worktreesFolder = Effect.succeed(WORKTREES_ROOT),
     readDirectory = () =>
@@ -133,7 +135,8 @@ function makeTestSetup(
   const fsLayer = FileSystem.layerNoop({
     exists: () => Effect.succeed(worktreeExists),
     readDirectory,
-    remove
+    remove,
+    ...(realPath === undefined ? {} : { realPath })
   })
 
   const capturedLogs: unknown[] = []
@@ -689,6 +692,38 @@ describe('makeGitOps', () => {
       assert.deepStrictEqual(
         [result, removed],
         [refusal(fsRoot, 'The folder is the root of a drive'), []]
+      )
+    })
+  )
+
+  const expandShortNames: FileSystem.FileSystem['realPath'] = (value) =>
+    Effect.succeed(value.replace('/WORKTR~1', WORKTREES_ROOT).replace('/REPO~1', '/repo'))
+
+  it.effect('deleteWorktreeDirectory refuses a directory git lists under its long name', () =>
+    Effect.gen(function* () {
+      const shortName = { ...RELEASED_INFO, path: '/WORKTR~1/pane-1' }
+
+      const { result, removed } = yield* deletion(shortName, {
+        registeredWorktrees: [RELEASED_INFO.path],
+        realPath: expandShortNames
+      })
+
+      assert.deepStrictEqual(
+        [result, removed],
+        [refusal(shortName, 'git still lists this worktree'), []]
+      )
+    })
+  )
+
+  it.effect('deleteWorktreeDirectory refuses the source repository named by its short name', () =>
+    Effect.gen(function* () {
+      const repoShortName = { ...RELEASED_INFO, path: '/REPO~1' }
+
+      const { result, removed } = yield* deletion(repoShortName, { realPath: expandShortNames })
+
+      assert.deepStrictEqual(
+        [result, removed],
+        [refusal(repoShortName, "The folder is the project's repository or contains it"), []]
       )
     })
   )
