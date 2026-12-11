@@ -74,12 +74,13 @@ export const makeLockHolderLookup = Effect.fnUntraced(function* (host: LookupHos
   const latest = yield* Ref.make(new Map<string, LockHolders>())
 
   const runScript = <A>(
-    powershell: string,
     input: object,
     decode: (stdout: string) => Effect.Effect<A, Schema.SchemaError>
   ) =>
     Effect.scoped(
       Effect.gen(function* () {
+        const powershell = host.powershell
+        if (powershell === undefined) return yield* new ScriptFailed({ reason: WINDOWS_ONLY })
         const script = yield* fs.readFileString(scriptPath)
         const handle = yield* spawner.spawn(
           ChildProcess.make(
@@ -134,9 +135,7 @@ export const makeLockHolderLookup = Effect.fnUntraced(function* (host: LookupHos
     })
 
   const lookUp = Effect.fnUntraced(function* (directory: string) {
-    if (host.powershell === undefined) return yield* new ScriptFailed({ reason: WINDOWS_ONLY })
     const output = yield* runScript(
-      host.powershell,
       { command: 'find', directory, mainPid: host.mainPid },
       Schema.decodeUnknownEffect(FindOutput)
     )
@@ -164,12 +163,12 @@ export const makeLockHolderLookup = Effect.fnUntraced(function* (host: LookupHos
   })
 
   const terminate = Effect.fnUntraced(function* (pid: number, startedAt: number) {
-    if (host.powershell === undefined) return yield* new ScriptFailed({ reason: WINDOWS_ONLY })
-    return yield* runScript(
-      host.powershell,
+    const output = yield* runScript(
       { command: 'end', pid, startedAt },
       Schema.decodeUnknownEffect(EndOutput)
     )
+    if ('error' in output) return yield* new ScriptFailed({ reason: output.error })
+    return output
   })
 
   const end = Effect.fn('LockHolderLookup.end')(function* (
@@ -202,9 +201,6 @@ export const makeLockHolderLookup = Effect.fnUntraced(function* (host: LookupHos
         reason: 'WindowsRefused',
         detail: output.refused
       })
-    }
-    if ('error' in output) {
-      return yield* new LockHolderNotEnded({ pid, reason: 'LookupFailed', detail: output.error })
     }
     yield* Effect.logInfo(
       output.ended ? 'Ended a process holding a folder' : 'The process had already exited',

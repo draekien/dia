@@ -29,7 +29,7 @@ import {
 import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { Cause, Effect, Option, Result, Schema } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
-import { useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import {
   DeleteLeftover,
   EndLockHolder,
@@ -90,6 +90,23 @@ const endWarning = (holder: LockHolder): string =>
   holder.name.toLowerCase() === 'explorer.exe'
     ? 'This closes the taskbar and every File Explorer window. Windows starts it again.'
     : 'Unsaved work in it is lost.'
+
+function LookAgain({
+  children,
+  onClick
+}: {
+  readonly children: ReactNode
+  readonly onClick: () => void
+}) {
+  return (
+    <div className="flex flex-col items-start gap-3">
+      {children}
+      <Button size="sm" variant="outline" onClick={onClick}>
+        Look again
+      </Button>
+    </div>
+  )
+}
 
 function HolderRow({
   holder,
@@ -256,25 +273,19 @@ export function LockHoldersDialog({
             </div>
           ) : null}
           {lookup._tag === 'Failed' ? (
-            <div className="flex flex-col items-start gap-3">
+            <LookAgain onClick={reload}>
               <p className="text-sm text-error">
                 Could not look up programs: <span className="font-mono">{lookup.reason}</span>
               </p>
-              <Button size="sm" variant="outline" onClick={reload}>
-                Look again
-              </Button>
-            </div>
+            </LookAgain>
           ) : null}
           {lookup._tag === 'Found' && lookup.found.holders.length === 0 ? (
-            <div className="flex flex-col items-start gap-3">
+            <LookAgain onClick={reload}>
               <p className="text-sm text-ink-muted">
                 No program dia can see is using this folder. A program running as administrator may
                 hold it.
               </p>
-              <Button size="sm" variant="outline" onClick={reload}>
-                Look again
-              </Button>
-            </div>
+            </LookAgain>
           ) : null}
           {lookup._tag === 'Found' && lookup.found.holders.length > 0 ? (
             <div className="flex flex-col gap-2">

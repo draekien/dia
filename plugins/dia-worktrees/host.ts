@@ -59,7 +59,6 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     yield* ctx.serve(WatchWorktrees, () => ledger.changes)
     yield* ctx.serve(KeepWorktree, ({ path }) => ledger.keep(path))
     const systemRoot = yield* Config.String('SystemRoot').pipe(
-      Config.withDefault('C:\\Windows'),
       Effect.orElseSucceed(() => 'C:\\Windows')
     )
     const lockHolders = yield* makeLockHolderLookup({
