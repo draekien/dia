@@ -138,7 +138,7 @@ Ledger rows are keyed by path (`ledger.ts:228`), and dia writes only paths under
 
 - Title `Programs using <branch in mono>`; description `dia could not delete <path in mono>.`
 - Loading: `Looking for programs using this folder…` over two `Skeleton` rows.
-- List (Record list `List`): `ListRowName` = name (mono), `ListRowDescription` = `PID 11188`; a `ListRowFact` with the holds joined: `Current folder`, `Has a file open`; `ListRowAction`: outline `sm` **End process**, or muted text `Part of dia` for `partOfDia`.
+- List (Record list `List`): `ListRowName` = name (mono); a `ListRowFact` `PID 11188` and a `ListRowFact` with the holds joined: `Current folder`, `Has a file open`, both drawn at every width (`ListRowDescription` and `narrow="hide"` are hidden below 640px, and the dialog is narrower); `ListRowAction`: outline `sm` **End process**, or muted text `Part of dia` for `partOfDia`.
 - `complete: false`: a muted line under the list, `Some programs may be missing from this list.`
 - Empty: the text in journey step 5 and an outline **Look again**.
 - `LockLookupFailed`: `Could not look up programs: <reason in mono>` in Error Red, and **Look again**.

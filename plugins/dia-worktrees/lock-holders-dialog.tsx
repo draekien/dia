@@ -19,7 +19,6 @@ import {
   List,
   ListRow,
   ListRowAction,
-  ListRowDescription,
   ListRowFact,
   ListRowLink,
   ListRowName,
@@ -110,9 +109,9 @@ function HolderRow({
       <ListRowLink render={<div />}>
         <ListRowSubject>
           <ListRowName className="font-mono">{holder.name}</ListRowName>
-          <ListRowDescription className="tabular-nums">PID {holder.pid}</ListRowDescription>
         </ListRowSubject>
-        <ListRowFact narrow="hide" className="text-ink-muted">
+        <ListRowFact className="tabular-nums">PID {holder.pid}</ListRowFact>
+        <ListRowFact className="text-ink-muted">
           {holder.holds.map((hold) => HOLD_LABEL[hold]).join(', ')}
         </ListRowFact>
       </ListRowLink>
