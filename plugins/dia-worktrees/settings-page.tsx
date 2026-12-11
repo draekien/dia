@@ -25,11 +25,12 @@ import {
   toast
 } from '@dia/renderer-plugin'
 import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
-import { Cause, Effect, Option, Result } from 'effect'
+import { Cause, Effect, Option, Result, Schema } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { EllipsisIcon } from 'lucide-react'
 import { useState } from 'react'
 import {
+  ChosenWorktreesFolder,
   DiscardWorktree,
   FollowWorktreesFolder,
   KeepWorktree,
@@ -107,6 +108,20 @@ const saveFolder = (ctx: Pick<PluginServices, 'name'>, folder: string | null) =>
     })
   })
 
+const isChosenFolder = Schema.is(ChosenWorktreesFolder)
+
+const savePickedFolder = (ctx: Pick<PluginServices, 'name'>, picked: string) =>
+  isChosenFolder(picked)
+    ? saveFolder(ctx, picked)
+    : Effect.gen(function* () {
+        yield* Effect.logWarning('Picked a worktree folder that is not a local path', { picked })
+        toast.add({
+          title: 'Could not change the worktree folder',
+          description: 'Choose a folder on a local drive.',
+          type: 'error'
+        })
+      })
+
 function FolderControls({
   ctx,
   folder
@@ -117,7 +132,9 @@ function FolderControls({
   const choose = () =>
     void window.dia
       .pickDirectory(folder.path)
-      .then((picked) => (picked === null ? undefined : Effect.runPromise(saveFolder(ctx, picked))))
+      .then((picked) =>
+        picked === null ? undefined : Effect.runPromise(savePickedFolder(ctx, picked))
+      )
       .catch((cause: unknown) =>
         Effect.runSync(Effect.logWarning('Could not open the worktree folder picker', { cause }))
       )

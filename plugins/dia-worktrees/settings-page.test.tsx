@@ -289,6 +289,16 @@ describe('Worktree folder section', () => {
     expect(await screen.findByText('Could not change the worktree folder')).toBeTruthy()
   })
 
+  it('asks for a local folder and saves nothing when a network share is picked', async () => {
+    const host = installHost(ONE_WORKTREE, undefined, { picked: '\\\\nas\\dev\\worktrees' })
+    await renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose…' }))
+
+    expect(await screen.findByText('Choose a folder on a local drive.')).toBeTruthy()
+    expect(host.call).not.toHaveBeenCalled()
+  })
+
   it('shows a placeholder and no buttons before the folder arrives', async () => {
     installHost(ONE_WORKTREE, undefined, { folder: { _tag: 'Pending' } })
     await renderPage()
