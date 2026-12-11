@@ -22,3 +22,7 @@ Not verified: whether Linux or macOS emit a `Remove` event for the deletion of t
 ## Implication
 
 Any watch that must survive deletion of its own target needs an explicit end condition on a `Remove` event plus an existence check. Do not rely on the watcher erroring or closing. `plugins/dia-skills/directory.test.ts` covers removal and re-creation of a skills directory.
+
+## Addendum (2026-12-12): reading a skill while its SKILL.md is still empty
+
+When a missing skills directory is created, `pathChanges` starts a new watch on it, and `directorySkills` reads the skills at once, without `DEBOUNCE`. If that read runs after `SKILL.md` is created and before its text is written, it emits the skill with `description: ''`; the write's change event then emits the full skill. CI run `48870462143` failed this way on a test that took the first non-empty list. A test that waits for a skill created in a missing directory must wait for the expected content (`list.some((skill) => skill.description !== '')`), not for the first non-empty list.

@@ -117,7 +117,7 @@ describe('directorySkills', () => {
       yield* writeSkill(directory, 'review', '---\ndescription: Reviews a diff\n---\n')
 
       const skills = yield* Stream.fromQueue(emitted).pipe(
-        Stream.filter((list) => list.length > 0),
+        Stream.filter((list) => list.some((skill) => skill.description !== '')),
         Stream.runHead,
         Effect.timeout(WAIT)
       )
@@ -147,7 +147,7 @@ describe('directorySkills after removal', () => {
       yield* writeSkill(directory, 'review', '---\ndescription: Reviews a diff\n---\n')
 
       const skills = yield* Stream.fromQueue(emitted).pipe(
-        Stream.filter((list) => list.length > 0),
+        Stream.filter((list) => list.some((skill) => skill.description !== '')),
         Stream.runHead,
         Effect.timeout(WAIT)
       )
