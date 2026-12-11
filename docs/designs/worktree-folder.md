@@ -22,11 +22,13 @@ The user chooses the folder where `dia-worktrees` creates new git worktrees. Unt
 
 ```ts
 /**
- * A folder the user chose for new worktrees, as the native folder picker returns it: it begins with
- * a drive letter and separator, or with a separator. Surrounding spaces are rejected, not trimmed.
+ * A folder the user chose for new worktrees: an absolute local path as `isAbsolutePath` defines it,
+ * so a UNC path is rejected. Surrounding spaces are rejected, not trimmed.
  */
 export const ChosenWorktreesFolder = Schema.String.check(
-  Schema.isPattern(/^(?:[A-Za-z]:[\\/]|[\\/])/),
+  Schema.makeFilter((path: string) =>
+    isAbsolutePath(path) ? undefined : 'expected an absolute local path'
+  ),
   Schema.isTrimmed()
 )
 
@@ -135,7 +137,7 @@ The existing callers `git-ops.test.ts:126`, `git-ops-release.test.ts:30` and `wo
 
 - `workspace-settings.test.ts`: a file without the key reads as the default folder with no warning; a set folder is read back after reopening; Reset makes the default folder current; a failed write leaves the folder unchanged; a file whose `worktreesFolder` is relative falls back to the defaults with a warning; changing the defaults emits no second `WorktreesFolder`.
 - `git-ops.test.ts`: two `createWorktree` calls with a folder Effect that changes between them create each worktree in the folder read at that call; releasing a worktree created before the folder changed removes it from its recorded path.
-- `calls.test.ts`: `ChosenWorktreesFolder` accepts `F:\x`, `F:/x`, `/x` and `\\srv\s`, and rejects `''`, `foo`, `F:x` and `' /x'`.
+- `calls.test.ts`: `ChosenWorktreesFolder` accepts `F:\x`, `F:/x` and `/x`, and rejects `''`, `foo`, `F:x`, `\x`, `\\srv\s` and `' /x'`. `isAbsolutePath` (`src/shared/local-image.ts`, exported from `@dia/plugin`) is the one definition of an absolute local path; it rejects a UNC path so dia does not open a network share.
 - `settings-page.test.tsx`: the folder section shows a skeleton before the first value and the error message on failure; a failed `SetWorktreesFolder` shows an error toast; Choose… saves the picked folder; cancelling saves nothing; Reset is disabled while `chosen` is false; with the host entry not loaded, neither button renders.
 
 `host.ts` has no test file; its wiring of the two RPCs is checked in the running app (success criteria 2 and 6).
@@ -173,3 +175,4 @@ The existing callers `git-ops.test.ts:126`, `git-ops-release.test.ts:30` and `wo
 | 3 | `isNonEmpty` and `Trimmed` redundant with the pattern | minor | applied: `String.check(isPattern, isTrimmed)` |
 | 3 | `WorktreeFolder` component vs `WorktreesFolder` schema; type-name mismatch | minor | applied: `WorktreeFolderSection`; follow-up rename noted |
 | 3 | Section states and host wiring untested | minor | applied: UI tests added; host wiring verified in app |
+| impl | `ChosenWorktreesFolder` re-implemented `isAbsolutePath` with a private regex (`/simplify` reuse and altitude passes) | major | applied: built on `isAbsolutePath`; a UNC path and `\x` are now rejected |

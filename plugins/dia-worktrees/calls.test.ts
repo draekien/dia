@@ -8,8 +8,7 @@ describe('ChosenWorktreesFolder', () => {
   it.each([
     ['a Windows drive path with a backslash', 'F:\\Dev\\.worktrees'],
     ['a Windows drive path with a forward slash', 'F:/Dev/.worktrees'],
-    ['a POSIX absolute path', '/home/me/worktrees'],
-    ['a UNC share', '\\\\server\\share\\worktrees']
+    ['a POSIX absolute path', '/home/me/worktrees']
   ])('accepts %s', (_name, folder) => {
     expect(accepts(folder)).toBe(true)
   })
@@ -18,6 +17,8 @@ describe('ChosenWorktreesFolder', () => {
     ['an empty string', ''],
     ['a relative path', 'worktrees'],
     ['a drive-relative path', 'F:worktrees'],
+    ['a path relative to the current drive', '\\Dev\\worktrees'],
+    ['a UNC share', '\\\\server\\share\\worktrees'],
     ['a path with a leading space', ' /home/me/worktrees'],
     ['a path with a trailing space', '/home/me/worktrees ']
   ])('rejects %s', (_name, folder) => {

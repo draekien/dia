@@ -2,12 +2,7 @@ import { ProjectId } from '@dia/plugin'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Fiber, FileSystem, Path, Stream } from 'effect'
-import {
-  DEFAULT_WORKSPACE_SETTINGS,
-  NamedBase,
-  type WorkspaceDefaults,
-  type WorktreesFolder
-} from './calls'
+import { DEFAULT_WORKSPACE_SETTINGS, NamedBase, type WorkspaceDefaults } from './calls'
 import { makeWorkspaceSettings } from './workspace-settings'
 
 const DIA = ProjectId.make('11111111-1111-4111-8111-111111111111')
@@ -36,10 +31,7 @@ const defaultFolder = (dir: string) =>
     return (yield* Path.Path).join(dir, 'trees')
   })
 
-const currentFolder = (follow: Stream.Stream<WorktreesFolder>) =>
-  Stream.runHead(follow).pipe(Effect.map((head) => (head._tag === 'Some' ? head.value : undefined)))
-
-const current = (follow: Stream.Stream<import('./calls').WorkspaceSettings>) =>
+const current = <A>(follow: Stream.Stream<A>) =>
   Stream.runHead(follow).pipe(Effect.map((head) => (head._tag === 'Some' ? head.value : undefined)))
 
 describe('makeWorkspaceSettings', () => {
@@ -118,7 +110,7 @@ describe('makeWorkspaceSettings', () => {
           const settings = yield* makeWorkspaceSettings(dir)
 
           assert.strictEqual(yield* settings.worktreesFolder, yield* defaultFolder(dir))
-          assert.deepStrictEqual(yield* currentFolder(settings.followWorktreesFolder), {
+          assert.deepStrictEqual(yield* current(settings.followWorktreesFolder), {
             path: yield* defaultFolder(dir),
             chosen: false
           })
@@ -152,7 +144,7 @@ describe('makeWorkspaceSettings', () => {
           const reopened = yield* makeWorkspaceSettings(dir)
 
           assert.strictEqual(yield* reopened.worktreesFolder, CHOSEN)
-          assert.deepStrictEqual(yield* currentFolder(reopened.followWorktreesFolder), {
+          assert.deepStrictEqual(yield* current(reopened.followWorktreesFolder), {
             path: CHOSEN,
             chosen: true
           })

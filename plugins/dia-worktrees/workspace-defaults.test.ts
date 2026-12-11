@@ -29,8 +29,7 @@ describe('defaultWorktree', () => {
   it("uses the project's Checkout override over dia's Worktree default", () => {
     const settings: WorkspaceSettings = {
       ...worktreeByDefault,
-      projects: { [SKILLS]: { workspace: 'Checkout', base: null } },
-      worktreesFolder: null
+      projects: { [SKILLS]: { workspace: 'Checkout', base: null } }
     }
 
     expect(defaultWorktree(settings, SKILLS)).toBeNull()
@@ -40,8 +39,7 @@ describe('defaultWorktree', () => {
   it("keeps dia's workspace and uses the project's base when only the base is overridden", () => {
     const settings: WorkspaceSettings = {
       ...worktreeByDefault,
-      projects: { [DIA]: { workspace: null, base: NamedBase.make({ name: 'origin/feat/x' }) } },
-      worktreesFolder: null
+      projects: { [DIA]: { workspace: null, base: NamedBase.make({ name: 'origin/feat/x' }) } }
     }
 
     expect(defaultWorktree(settings, DIA)).toEqual({ base: 'origin/feat/x' })

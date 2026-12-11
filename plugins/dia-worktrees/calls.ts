@@ -1,4 +1,4 @@
-import { ProjectId, WorktreeInfo, WorktreeOwner } from '@dia/plugin'
+import { isAbsolutePath, ProjectId, WorktreeInfo, WorktreeOwner } from '@dia/plugin'
 import { Effect, Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -98,11 +98,13 @@ export const ProjectWorkspaceOverride = Schema.Struct({
 export type ProjectWorkspaceOverride = typeof ProjectWorkspaceOverride.Type
 
 /**
- * A folder the user chose for new worktrees, as the native folder picker returns it: it begins with
- * a drive letter and separator, or with a separator. Surrounding spaces are rejected, not trimmed.
+ * A folder the user chose for new worktrees: an absolute local path as `isAbsolutePath` defines it,
+ * so a UNC path is rejected. Surrounding spaces are rejected, not trimmed.
  */
 export const ChosenWorktreesFolder = Schema.String.check(
-  Schema.isPattern(/^(?:[A-Za-z]:[\\/]|[\\/])/),
+  Schema.makeFilter((path: string) =>
+    isAbsolutePath(path) ? undefined : 'expected an absolute local path'
+  ),
   Schema.isTrimmed()
 )
 
