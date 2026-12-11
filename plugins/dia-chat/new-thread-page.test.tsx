@@ -388,7 +388,8 @@ describe('NewThreadPage command completion', () => {
 
 const worktreeByDefault: WorkspaceSettings = {
   defaults: { workspace: 'Worktree', base: RepositoryDefaultBase.make({}) },
-  projects: {}
+  projects: {},
+  worktreesFolder: null
 }
 
 describe('NewThreadPage workspace defaults', () => {

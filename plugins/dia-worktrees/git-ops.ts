@@ -76,10 +76,10 @@ export interface GitCommands extends GitOps {
 
 /**
  * Builds the {@link GitCommands} the `worktrees` plugin runs through `git`, the `dia-git` service.
- * New worktrees are created under `worktreesRoot`. Run it with the Node file system and path
- * services provided.
+ * Each `createWorktree` call creates the new worktree in the folder `worktreesFolder` gives at that
+ * moment. Run it with the Node file system and path services provided.
  */
-export const makeGitOps = (worktreesRoot: string, git: Git) =>
+export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
@@ -107,8 +107,9 @@ export const makeGitOps = (worktreesRoot: string, git: Git) =>
         Option.map(slugify),
         Option.filter((slug) => slug !== '')
       )
+      const folder = yield* worktreesFolder
       const candidate = (slug: string) => ({
-        path: path.join(worktreesRoot, slug),
+        path: path.join(folder, slug),
         branch: `dia/${slug}`
       })
       const isFree = Effect.fnUntraced(function* (slug: string) {

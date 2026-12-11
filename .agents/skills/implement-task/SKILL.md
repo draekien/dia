@@ -54,6 +54,23 @@ Invoke the skills the root `CLAUDE.md` mandatory-skill table requires before eac
 
 Completion criterion: every part of the spec is implemented, and the diff contains nothing the spec does not call for except tests and `docs/reasoning/` entries.
 
+## Design pass
+
+Skip this phase when **Understand** recorded no user-facing surface.
+
+Run these steps with the `impeccable` skill on each screen the change adds or alters, after the screen renders in the app:
+
+1. Run `impeccable context --target <changed file>` once, and read `reference/craft-floor.md`.
+2. Load and apply the `layout.md` playbook to the screen's spacing, grouping and hierarchy. Compare the screen with the existing screens of the same kind (for a settings page, the other pages under Settings) and read their computed spacing in the running app through `verify-in-app`'s `cdp-eval.mjs`, not from class names.
+3. Load and apply the `clarify.md` playbook to every string the change adds: headings, notes, button labels, toasts and error messages. A button label names the result of the click ("Use default", not "Reset"); an error message states the cause and the fix.
+4. Run `impeccable detect --json --scope layout` on the changed files.
+5. Check the rendered screen in every state the change adds (loading, empty, error, populated) and at a window width of 800 px: no clipped text, no horizontal scroll, no control outside its container.
+6. Fix each finding, then repeat steps 2–5 once on the fixed screen.
+
+Record each finding with its before and after values (`gap-4` → `gap-8`, "Reset" → "Use default") for the PR body's "Design passes" table. Commit the fixes before **Verify**, so the proof shows the fixed screen.
+
+Completion criterion: every changed screen has a layout and a clarify result (findings or "none"), `detect` reports no finding that was not fixed or recorded with its reason, and the record lists the states and the 800 px width as checked.
+
 ## Test
 
 Invoke the `testing-principles` skill (`/plugin install quality-skills@draekien-skills`, or `npx skills add draekien/skills --skill "testing-principles"`) and write a test for each success criterion a test can observe.
@@ -81,4 +98,5 @@ Completion criterion: the PR URL is reported to the user; for a stacked task, af
 - **Do not skip Design because the change looks small.** A small change still gets a design at method scope; that is the cheapest point to find a broken assumption.
 - **Do not edit on `main`.** The spec `module-design` writes is a file change too.
 - **Rebase and push stack branches only through `gh stack`.** After a commit to any branch of the stack other than the top branch, run `gh stack sync`, which rebases the branches above it and pushes them with a lease. A stack branch pushed with `git push` and then rebased by hand no longer descends from its remote tip: `git push` rejects it, and replacing the remote needs a force push. If that has happened, stop and ask the user before any force push.
+- **Copying an existing component is not a design pass.** A section that reuses the layout and copy of `ProjectsFolder` in `plugins/dia-threads/projects-settings.tsx` still runs **Design pass**: the worktree folder section copied it and still had a page gap of 16 px where the other settings pages use 32 px, a cut-off path, and a "Reset" label that did not name its result.
 - **Record what took effort to establish.** A root cause or library quirk found during the task goes in `docs/reasoning/` per the root `CLAUDE.md`, in the same branch.
