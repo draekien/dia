@@ -93,6 +93,7 @@
     "plugins/dia-terminals/calls.ts",
     "plugins/dia-terminals/font.ts",
     "plugins/dia-terminals/terminals.ts",
+    "plugins/dia-thread-scripts/calls.ts",
     "plugins/dia-files/calls.ts",
     "plugins/dia-files/files.ts",
     "plugins/dia-files/shown-files.ts",
