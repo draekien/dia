@@ -2,7 +2,7 @@ import { tmpdir } from 'node:os'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
 import { Config, Effect, Option } from 'effect'
-import { makeScriptRunner, type ScriptPlace, SPAWN_FAILED_EXIT_CODE } from './runner'
+import { makeScriptRunner, type ScriptPlace, SPAWN_FAILED_EXIT_CODE, scriptShell } from './runner'
 
 const isWindows = process.platform === 'win32'
 
@@ -95,4 +95,32 @@ describe('script runner', () => {
       assert.strictEqual(exitCode, SPAWN_FAILED_EXIT_CODE)
     })
   )
+})
+
+describe('script shell', () => {
+  it('runs a Windows script through PowerShell and then exits with the last command result', () => {
+    const invocation = scriptShell('win32', undefined, 'pnpm install')
+
+    assert.strictEqual(invocation.file, 'powershell.exe')
+    assert.deepStrictEqual(invocation.args, [
+      '-NoLogo',
+      '-NoProfile',
+      '-Command',
+      'pnpm install\nif ($?) { exit 0 } elseif ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 }'
+    ])
+  })
+
+  it('runs a script elsewhere through the SHELL program with -c', () => {
+    const invocation = scriptShell('linux', '/bin/zsh', 'pnpm install')
+
+    assert.strictEqual(invocation.file, '/bin/zsh')
+    assert.deepStrictEqual(invocation.args, ['-c', 'pnpm install'])
+  })
+
+  it('runs a script through /bin/sh when SHELL is not set', () => {
+    const invocation = scriptShell('darwin', undefined, 'pnpm install')
+
+    assert.strictEqual(invocation.file, '/bin/sh')
+    assert.deepStrictEqual(invocation.args, ['-c', 'pnpm install'])
+  })
 })

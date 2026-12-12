@@ -11,7 +11,7 @@ export interface ShellCommand {
  * `shell` (the `SHELL` environment variable) or `/bin/sh`.
  */
 export const shellCommand = (
-  platform: NodeJS.Platform,
+  platform: string,
   shell: string | undefined,
   command?: string
 ): ShellCommand => {

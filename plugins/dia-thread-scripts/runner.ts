@@ -1,4 +1,5 @@
 import type { RunDirectory, RunInfo } from '@dia/plugin'
+import { type ShellCommand, shellCommand } from '@dia-plugin/dia-terminals/shell'
 import { Duration, Effect, Option, Stream } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 
@@ -14,12 +15,6 @@ const OUTPUT_BATCH_WINDOW = Duration.millis(200)
 const WINDOWS_EXIT_CHECK =
   'if ($?) { exit 0 } elseif ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 }'
 
-/** The program that runs a script's command and its arguments. */
-export interface ScriptShell {
-  readonly file: string
-  readonly args: ReadonlyArray<string>
-}
-
 /**
  * The shell that runs `command` on `platform`: `powershell.exe` on Windows, reporting the exit
  * code of the last native program, or 1 when the last cmdlet failed; `shell` (the `SHELL`
@@ -29,13 +24,12 @@ export const scriptShell = (
   platform: NodeJS.Platform,
   shell: string | undefined,
   command: string
-): ScriptShell =>
-  platform === 'win32'
-    ? {
-        file: 'powershell.exe',
-        args: ['-NoLogo', '-NoProfile', '-Command', `${command}\n${WINDOWS_EXIT_CHECK}`]
-      }
-    : { file: shell || '/bin/sh', args: ['-c', command] }
+): ShellCommand =>
+  shellCommand(
+    platform,
+    shell,
+    platform === 'win32' ? `${command}\n${WINDOWS_EXIT_CHECK}` : command
+  )
 
 /**
  * Where a script of run `runId` runs: `directory`, the run's working directory, which is
