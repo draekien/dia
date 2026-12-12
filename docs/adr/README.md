@@ -108,6 +108,10 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0098](0098-one-appdata-folder-for-every-build.md) | Keep every build's profile under `%APPDATA%/dia`, with one dev profile per worktree | accepted |
 | [0099](0099-renderer-entries-for-folder-plugins.md) | The Host compiles a folder plugin's renderer entry with esbuild, and the renderer runs it with an injected `require` | accepted |
 | [0100](0100-update-shipped-meta-skills-by-three-way-merge.md) | Update the shipped skills in an existing meta repo by a three-way merge, and resolve conflicts in a Creator thread | accepted |
+| [0101](0101-thread-worktrees-live-until-the-thread-ends.md) | A thread's worktree stays on disk until the thread is archived or deleted | accepted |
+| [0102](0102-plugin-transcript-items.md) | A plugin adds a stored item to a thread's transcript, and `dia-chat` draws it with the plugin's view | accepted |
+| [0103](0103-run-lifecycle-hooks-and-run-holds.md) | `Runs` calls plugin hooks when a run's directory is created and before its thread ends, and lets a plugin hold a run's turns | accepted |
+| [0104](0104-thread-scripts-plugin.md) | `dia-thread-scripts` runs a project's setup and teardown scripts, configured in dia settings | accepted |
 
 ## Adding a new ADR
 
