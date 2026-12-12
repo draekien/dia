@@ -151,6 +151,8 @@ const harness = (scripts: ProjectScripts, missing: ReadonlySet<string> = new Set
     }).pipe(Scope.provide(pluginScope))
 
     const runScope = yield* Scope.make()
+    const closeScope = (scope: Scope.Closeable) =>
+      Scope.close(scope, Exit.void).pipe(Effect.andThen(Effect.sync(() => (live = false))))
     const awaitBatch = (batchId: string, done: (record: BatchRecord) => boolean) =>
       batches
         .follow(batchId)
@@ -189,11 +191,8 @@ const harness = (scripts: ProjectScripts, missing: ReadonlySet<string> = new Set
           yield* lifecycle.hook.opened(directory).pipe(Scope.provide(scope))
           return scope
         }),
-      closeScope: (scope: Scope.Closeable) =>
-        Scope.close(scope, Exit.void).pipe(Effect.andThen(Effect.sync(() => (live = false)))),
-      closeRun: Scope.close(runScope, Exit.void).pipe(
-        Effect.andThen(Effect.sync(() => (live = false)))
-      ),
+      closeScope,
+      closeRun: closeScope(runScope),
       closePlugin: Scope.close(pluginScope, Exit.void),
       awaitBatch,
       awaitState,

@@ -357,6 +357,23 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
     return prior.value.directoryCreated
   })
 
+  const runScopedHooks = (
+    hooks: ReadonlyArray<RunLifecycleHook>,
+    call: (hook: RunLifecycleHook) => Effect.Effect<void, never, Scope.Scope>,
+    scope: Scope.Scope,
+    failure: string,
+    runId: string
+  ) =>
+    Effect.forEach(
+      hooks,
+      (hook) =>
+        call(hook).pipe(
+          Effect.provideService(Scope.Scope, scope),
+          Effect.catchCause((cause) => Effect.logError(failure, { runId, cause }))
+        ),
+      { discard: true }
+    )
+
   const runOpenedHooks = Effect.fnUntraced(function* (
     hooks: ReadonlyArray<RunLifecycleHook>,
     directory: RunDirectory,
@@ -366,16 +383,12 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
       runId: directory.runId,
       hooks: hooks.length
     })
-    yield* Effect.forEach(
+    yield* runScopedHooks(
       hooks,
-      (hook) =>
-        hook.opened(directory).pipe(
-          Effect.provideService(Scope.Scope, scope),
-          Effect.catchCause((cause) =>
-            Effect.logError('A run opened hook failed', { runId: directory.runId, cause })
-          )
-        ),
-      { discard: true }
+      (hook) => hook.opened(directory),
+      scope,
+      'A run opened hook failed',
+      directory.runId
     )
   })
 
@@ -389,19 +402,12 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
       directory: directory.directory,
       hooks: hooks.length
     })
-    yield* Effect.forEach(
+    yield* runScopedHooks(
       hooks,
-      (hook) =>
-        hook.directoryCreated(directory).pipe(
-          Effect.provideService(Scope.Scope, scope),
-          Effect.catchCause((cause) =>
-            Effect.logError('A run directory-created hook failed', {
-              runId: directory.runId,
-              cause
-            })
-          )
-        ),
-      { discard: true }
+      (hook) => hook.directoryCreated(directory),
+      scope,
+      'A run directory-created hook failed',
+      directory.runId
     )
     if (hooks.length > 0) yield* rows.setDirectoryCreated(directory.runId, false)
   })
@@ -712,16 +718,12 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
   })
 
   const replayOpened = Effect.fnUntraced(function* (hook: RunLifecycleHook) {
-    const threads = [...(yield* Ref.get(entriesRef)).values()].filter((entry) =>
-      Option.isSome(entry.tabDirectory)
+    const threads = [...(yield* Ref.get(entriesRef)).values()].flatMap((entry) =>
+      Option.toArray(Option.map(entry.tabDirectory, (directory) => ({ directory, entry })))
     )
     yield* Effect.forEach(
       threads,
-      (entry) =>
-        Option.match(entry.tabDirectory, {
-          onNone: () => Effect.void,
-          onSome: (directory) => runOpenedHooks([hook], directory, entry.scope)
-        }),
+      ({ directory, entry }) => runOpenedHooks([hook], directory, entry.scope),
       { discard: true }
     )
     yield* Effect.logInfo('Replayed the opened hook for live threads', { runs: threads.length })
