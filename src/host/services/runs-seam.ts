@@ -215,15 +215,26 @@ export interface RunDirectory {
 }
 
 /**
- * Work a plugin does when a run's working directory is created and before the run's thread ends.
- * Add one with `Runs.addLifecycleHook` (ADR-0103).
+ * Work a plugin does while a run is open for a tab, when its working directory is created, and
+ * before its thread ends. Add one with `Runs.addLifecycleHook` (ADR-0103, ADR-0105).
  */
 export interface RunLifecycleHook {
   /**
+   * For a run opened for a tab: called each time `open` makes run `directory.runId` live, before
+   * `directoryCreated` and before `open` returns, and, when the hook is added, once for each run
+   * made live that way that is still live. The provided scope is the run's and closes when the run
+   * closes. Add finalizers and return; fork longer work. Must not call `open`, `close`, `end`,
+   * `retire` or `addLifecycleHook`. A hook that dies is logged and does not fail `open` or
+   * `addLifecycleHook`.
+   */
+  readonly opened: (directory: RunDirectory) => Effect.Effect<void, never, Scope.Scope>
+  /**
    * Called once per working directory dia creates for a run that `open` opens for a tab, after the
    * run is live and before an interrupted turn is continued. The provided scope is the run's and
-   * closes when the run closes. Acquire any `holdRun` the hook needs before returning, and fork
-   * longer work. A hook that dies is logged and does not fail `open`.
+   * closes when the run closes. Runs after every hook's `opened` for the same open. Acquire any
+   * `holdRun` the hook needs before returning, and fork longer work. Must not call `open`,
+   * `close`, `end`, `retire` or `addLifecycleHook`. A hook that dies is logged and does not fail
+   * `open`.
    */
   readonly directoryCreated: (directory: RunDirectory) => Effect.Effect<void, never, Scope.Scope>
   /** Called by `Runs.end` after the run is closed and before its working directory is released. */
@@ -310,7 +321,10 @@ export interface Runs {
   readonly isLive: (runId: string) => Effect.Effect<boolean>
   /** Ends run `runId`'s session; its row, status and worktree stay. */
   readonly close: (runId: string) => Effect.Effect<void>
-  /** Adds `hook` until the provided scope closes. Hooks run in the order they were added. */
+  /**
+   * Adds `hook` until the provided scope closes. Hooks run in the order they were added. Calls
+   * the hook's `opened` for each run a tab `open` made live that is still live before returning.
+   */
   readonly addLifecycleHook: (hook: RunLifecycleHook) => Effect.Effect<void, never, Scope.Scope>
   /**
    * Records that run `runId`'s working directory was created outside `open` (an unarchive that

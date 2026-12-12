@@ -112,6 +112,7 @@ const harness = (scripts: ProjectScripts, missing: ReadonlySet<string> = new Set
     const items: Array<string> = []
     const terminalsOpened: Array<{ command: string; env: Record<string, string> }> = []
     let ids = 0
+    let live = true
     const lifecycle = yield* makeLifecycle({
       runs: {
         holdRun: (runId, options) =>
@@ -119,7 +120,7 @@ const harness = (scripts: ProjectScripts, missing: ReadonlySet<string> = new Set
             Effect.sync(() => events.push(`hold ${runId} ${options?.failure ?? 'plain'}`)),
             () => Effect.sync(() => events.push(`release ${runId} ${options?.failure ?? 'plain'}`))
           ).pipe(Effect.asVoid),
-        list: Effect.succeed([runInfo])
+        list: Effect.sync(() => [{ ...runInfo, live }])
       },
       projectOf: (directory) =>
         Effect.succeed(directory === PROJECT_DIR ? Option.some(project) : Option.none()),
@@ -150,6 +151,8 @@ const harness = (scripts: ProjectScripts, missing: ReadonlySet<string> = new Set
     }).pipe(Scope.provide(pluginScope))
 
     const runScope = yield* Scope.make()
+    const closeScope = (scope: Scope.Closeable) =>
+      Scope.close(scope, Exit.void).pipe(Effect.andThen(Effect.sync(() => (live = false))))
     const awaitBatch = (batchId: string, done: (record: BatchRecord) => boolean) =>
       batches
         .follow(batchId)
@@ -173,8 +176,23 @@ const harness = (scripts: ProjectScripts, missing: ReadonlySet<string> = new Set
       terminalsOpened,
       next: Queue.take(started),
       created: (directory: RunDirectory) =>
+        lifecycle.hook
+          .opened(directory)
+          .pipe(
+            Effect.andThen(lifecycle.hook.directoryCreated(directory)),
+            Scope.provide(runScope)
+          ),
+      createdWithoutOpen: (directory: RunDirectory) =>
         lifecycle.hook.directoryCreated(directory).pipe(Scope.provide(runScope)),
-      closeRun: Scope.close(runScope, Exit.void),
+      reopen: (directory: RunDirectory) =>
+        Effect.gen(function* () {
+          const scope = yield* Scope.make()
+          live = true
+          yield* lifecycle.hook.opened(directory).pipe(Scope.provide(scope))
+          return scope
+        }),
+      closeScope,
+      closeRun: closeScope(runScope),
       closePlugin: Scope.close(pluginScope, Exit.void),
       awaitBatch,
       awaitState,
@@ -564,6 +582,82 @@ describe('thread scripts lifecycle', () => {
         'kill install-command',
         `release ${RUN_ID} plain`
       ])
+    })
+  )
+
+  it.effect('a Retry after the thread reopened stops when the thread closes again', () =>
+    Effect.gen(function* () {
+      const t = yield* harness([script('Install', blocking())])
+      yield* t.created(worktreeRun)
+      yield* Deferred.succeed((yield* t.next).exit, 1)
+      yield* t.awaitState(FIRST_BATCH, 'Install', 'ScriptFailed')
+      yield* t.closeRun
+      const reopened = yield* t.reopen(worktreeRun)
+      t.events.length = 0
+
+      yield* t.lifecycle.retrySetup(FIRST_BATCH)
+      yield* t.next
+      yield* t.closeScope(reopened)
+      yield* t.awaitState(SECOND_BATCH, 'Install', 'ScriptStopped')
+
+      assert.deepStrictEqual(t.events, [
+        `hold ${RUN_ID} plain`,
+        'start install-command',
+        'kill install-command',
+        `release ${RUN_ID} plain`
+      ])
+    })
+  )
+
+  it.effect('a Retry after the thread closed, with no reopen, starts nothing', () =>
+    Effect.gen(function* () {
+      const t = yield* harness([script('Install', blocking())])
+      yield* t.created(worktreeRun)
+      yield* Deferred.succeed((yield* t.next).exit, 1)
+      yield* t.awaitState(FIRST_BATCH, 'Install', 'ScriptFailed')
+      yield* t.closeRun
+      t.events.length = 0
+
+      yield* t.lifecycle.retrySetup(FIRST_BATCH)
+
+      assert.deepStrictEqual(t.events, [])
+      assert.deepStrictEqual(t.items, [FIRST_BATCH])
+    })
+  )
+
+  it.effect('a setup batch for a thread that is not open records its scripts stopped', () =>
+    Effect.gen(function* () {
+      const t = yield* harness([script('Install', blocking()), script('Seed', blocking())])
+
+      yield* t.createdWithoutOpen(worktreeRun)
+      const record = yield* t.awaitBatch(FIRST_BATCH, (candidate) =>
+        candidate.batch.scripts.every((run) => run.state._tag === 'ScriptStopped')
+      )
+
+      assert.strictEqual(record.batch.scripts.length, 2)
+      assert.deepStrictEqual(t.events, [`hold ${RUN_ID} plain`, `release ${RUN_ID} plain`])
+    })
+  )
+
+  it.effect('closing an earlier open of a reopened thread leaves its Retry running', () =>
+    Effect.gen(function* () {
+      const t = yield* harness([script('Install', blocking())])
+      yield* t.created(worktreeRun)
+      yield* Deferred.succeed((yield* t.next).exit, 1)
+      yield* t.awaitState(FIRST_BATCH, 'Install', 'ScriptFailed')
+      const reopened = yield* t.reopen(worktreeRun)
+      yield* t.lifecycle.retrySetup(FIRST_BATCH)
+      yield* t.next
+      t.events.length = 0
+
+      yield* t.closeRun
+
+      assert.notInclude(t.events, 'kill install-command')
+      assert.strictEqual(
+        (yield* t.viewOf(SECOND_BATCH)).batch.scripts[0]?.state._tag,
+        'ScriptRunning'
+      )
+      yield* t.closeScope(reopened)
     })
   )
 })
