@@ -346,16 +346,8 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
         requested: requested.backend
       })
     }
+    const { config, setup } = yield* provision(spec)
     const scope = yield* Scope.make()
-    const prepared = yield* provision(spec).pipe(
-      Effect.provideService(Scope.Scope, scope),
-      Effect.result
-    )
-    if (Result.isFailure(prepared)) {
-      yield* Scope.close(scope, Exit.fail(prepared.failure))
-      return yield* prepared.failure
-    }
-    const { config, setup } = prepared.success
     yield* rows.upsert(spec.runId, storedSpec(spec, config), spec.resume, hasTab)
     const runId = spec.runId
 

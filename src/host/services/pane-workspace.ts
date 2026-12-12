@@ -743,7 +743,7 @@ export const PaneWorkspaceLive = Layer.effect(
             ? { name, config, archived: false }
             : { name, config, sessionId, archived: false }
         return WorkspaceOps.addTab(current, projectId, tab)
-      }).pipe(Effect.tapError(() => discardCreatedRun(paneId, config.worktree)))
+      }).pipe(Effect.onError(() => discardCreatedRun(paneId, config.worktree)))
       yield* Effect.logInfo('Created tab', { projectId, paneId, name })
       if (request.firstMessage !== null) {
         const { text, attachments } = request.firstMessage
