@@ -34,7 +34,6 @@ describe('moveScript', () => {
   it('returns the same list when the first script moves up', () => {
     const scripts = [install, seed]
 
-    expect(moveScript(scripts, install.id, -1)).toEqual(Option.some(scripts))
     expect(Option.getOrThrow(moveScript(scripts, install.id, -1))).toBe(scripts)
   })
 
