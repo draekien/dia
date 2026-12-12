@@ -190,8 +190,6 @@ function ScriptRow({
   )
 }
 
-const isHolding = (hold: BatchHold) => hold._tag !== 'NotHolding'
-
 const holdText = (hold: BatchHold): string | undefined => {
   switch (hold._tag) {
     case 'NotHolding':
@@ -208,7 +206,7 @@ function Batch({ view, paneId }: { readonly view: ScriptBatchView; readonly pane
   const threadOpen = workspace !== undefined && Result.isSuccess(tabOf(workspace, paneId))
   const { batch } = view
   const note = holdText(view.hold)
-  const holding = isHolding(view.hold)
+  const holding = view.hold._tag !== 'NotHolding'
   return (
     <Item variant="outline" size="sm" className="flex-col flex-nowrap items-stretch gap-2">
       <div className="flex min-w-0 items-center gap-2">
