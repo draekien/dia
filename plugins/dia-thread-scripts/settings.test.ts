@@ -1,7 +1,7 @@
 import { ProjectId } from '@dia/plugin'
 import { NodeFileSystem, NodePath } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
-import { Effect, FileSystem, Layer, Option, Path } from 'effect'
+import { Effect, FileSystem, Layer, Path } from 'effect'
 import { ManualOnly, type ProjectScripts, ScriptId, type ThreadScript } from './calls'
 import { moveScript, removeScript } from './script-edits'
 import { makeScriptSettings } from './settings'
@@ -78,7 +78,7 @@ describe('ScriptSettingsStore.update', () => {
       const { settings, file, fs } = yield* storeWith([first, second])
       yield* fs.writeFileString(file, 'left untouched')
 
-      yield* settings.update(PROJECT, () => Option.none())
+      yield* settings.update(PROJECT, (scripts) => removeScript(scripts, third.id))
 
       assert.strictEqual(yield* fs.readFileString(file), 'left untouched')
     }).pipe(Effect.provide(platform))
