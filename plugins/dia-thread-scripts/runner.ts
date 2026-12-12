@@ -12,13 +12,16 @@ const OUTPUT_BATCH_SIZE = 256
 
 const OUTPUT_BATCH_WINDOW = Duration.millis(200)
 
+const WINDOWS_UTF8_OUTPUT = '[Console]::OutputEncoding = [Text.Encoding]::UTF8'
+
 const WINDOWS_EXIT_CHECK =
   'if ($?) { exit 0 } elseif ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 }'
 
 /**
- * The shell that runs `command` on `platform`: `powershell.exe` on Windows, reporting the exit
- * code of the last native program, or 1 when the last cmdlet failed; `shell` (the `SHELL`
- * environment variable) or `/bin/sh` elsewhere.
+ * The shell that runs `command` on `platform`: `powershell.exe` on Windows, writing the output of
+ * PowerShell and the console programs it starts as UTF-8 and reporting the exit code of the last
+ * native program, or 1 when the last cmdlet failed; `shell` (the `SHELL` environment variable) or
+ * `/bin/sh` elsewhere.
  */
 export const scriptShell = (
   platform: NodeJS.Platform,
@@ -28,7 +31,7 @@ export const scriptShell = (
   shellCommand(
     platform,
     shell,
-    platform === 'win32' ? `${command}\n${WINDOWS_EXIT_CHECK}` : command
+    platform === 'win32' ? `${WINDOWS_UTF8_OUTPUT}\n${command}\n${WINDOWS_EXIT_CHECK}` : command
   )
 
 /**

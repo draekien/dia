@@ -86,6 +86,30 @@ describe('script runner', () => {
     })
   )
 
+  it.effect.runIf(isWindows)('passes non-ASCII PowerShell output unchanged', () =>
+    Effect.gen(function* () {
+      const { output } = yield* runScript("Write-Output 'café'")
+
+      assert.strictEqual(output.trim(), 'café')
+    })
+  )
+
+  it.effect.runIf(isWindows)('passes non-ASCII PowerShell stderr output unchanged', () =>
+    Effect.gen(function* () {
+      const { output } = yield* runScript("[Console]::Error.WriteLine('café')")
+
+      assert.strictEqual(output.trim(), 'café')
+    })
+  )
+
+  it.effect.runIf(isWindows)('passes non-ASCII output of a console program unchanged', () =>
+    Effect.gen(function* () {
+      const { output } = yield* runScript('cmd /c echo café')
+
+      assert.strictEqual(output.trim(), 'café')
+    })
+  )
+
   it.effect('reports the spawn failure exit code when the folder does not exist', () =>
     Effect.gen(function* () {
       const missing = `${tmpdir()}/dia-thread-scripts-missing-folder`
@@ -98,7 +122,7 @@ describe('script runner', () => {
 })
 
 describe('script shell', () => {
-  it('runs a Windows script through PowerShell and then exits with the last command result', () => {
+  it('runs a Windows script through PowerShell with UTF-8 output, then exits with the last command result', () => {
     const invocation = scriptShell('win32', undefined, 'pnpm install')
 
     assert.strictEqual(invocation.file, 'powershell.exe')
@@ -106,7 +130,7 @@ describe('script shell', () => {
       '-NoLogo',
       '-NoProfile',
       '-Command',
-      'pnpm install\nif ($?) { exit 0 } elseif ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 }'
+      '[Console]::OutputEncoding = [Text.Encoding]::UTF8\npnpm install\nif ($?) { exit 0 } elseif ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 }'
     ])
   })
 
