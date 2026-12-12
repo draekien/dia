@@ -7,7 +7,7 @@ import {
   TabSetup,
   type WorktreeInfo
 } from '@dia/plugin'
-import { Duration, Effect, Exit, Option, Predicate, Ref, type Scope } from 'effect'
+import { Duration, Effect, Exit, Option, Predicate, Ref } from 'effect'
 
 const { CopySetupStep, SessionSetupStep, WorktreeSetupStep } = TabSetup
 type CopySetupStep = TabSetup.CopySetupStep
@@ -70,13 +70,13 @@ export interface WorktreeTabSetupOptions<E> {
   readonly sourceRepo: string
   readonly reattach: boolean
   readonly gitOps: GitOps
-  readonly acquire: Effect.Effect<WorktreeInfo, E, Scope.Scope>
+  readonly acquire: Effect.Effect<WorktreeInfo, E>
   readonly emit: (event: PaneEvents.IpcEvent) => Effect.Effect<void>
 }
 
 /**
  * Sets up a worktree tab and reports each step to `emit` as a {@link PaneSetupProgress}: creates
- * or reattaches the worktree with `acquire` (its release stays in the caller's scope), then copies
+ * or reattaches the worktree with `acquire`, then copies
  * the files the project's `.worktreeinclude` matches. The copy step is left out when the project
  * has no `.worktreeinclude`. Fails with `acquire`'s error, after reporting the worktree step as
  * failed; a copy failure never fails it.

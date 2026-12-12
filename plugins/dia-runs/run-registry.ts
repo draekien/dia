@@ -252,16 +252,6 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
     )
   })
 
-  const releaseWorktree = (gitOps: GitOps, runId: string) => (info: WorktreeInfo) =>
-    gitOps.releaseWorktree(info, runId).pipe(
-      Effect.flatMap((outcome) =>
-        Effect.logInfo('Released the run worktree', { runId, path: info.path, outcome })
-      ),
-      Effect.catchCause((cause) =>
-        Effect.logError('Failed to remove the run worktree', { runId, cause })
-      )
-    )
-
   const provision = Effect.fn('RunRegistry.provision')(function* (spec: RunSpec) {
     const projectConfig: PaneConfig = {
       paneId: spec.runId,
@@ -302,7 +292,7 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
       sourceRepo: spec.sourceCwd,
       reattach: request._tag === 'Reattach',
       gitOps: gitOps.value,
-      acquire: Effect.acquireRelease(acquire, releaseWorktree(gitOps.value, spec.runId)),
+      acquire,
       emit: (event) => appendSignal(spec.runId, event)
     })
     const config: PaneConfig = {
@@ -356,16 +346,8 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
         requested: requested.backend
       })
     }
+    const { config, setup } = yield* provision(spec)
     const scope = yield* Scope.make()
-    const prepared = yield* provision(spec).pipe(
-      Effect.provideService(Scope.Scope, scope),
-      Effect.result
-    )
-    if (Result.isFailure(prepared)) {
-      yield* Scope.close(scope, Exit.fail(prepared.failure))
-      return yield* prepared.failure
-    }
-    const { config, setup } = prepared.success
     yield* rows.upsert(spec.runId, storedSpec(spec, config), spec.resume, hasTab)
     const runId = spec.runId
 

@@ -1,6 +1,7 @@
 import {
   Attention,
   BackgroundTasksChanged,
+  type GitOps,
   NO_SESSION_ADDITIONS,
   type OutboundMessage,
   PermissionAnswer,
@@ -15,7 +16,9 @@ import {
   type SessionToolOptions,
   type TabPlacement,
   type ToolScope,
-  UserMessagesSent
+  UserMessagesSent,
+  type WorktreeInfo,
+  WorktreeReleased
 } from '@dia/plugin'
 import {
   type AgentBackend,
@@ -75,7 +78,8 @@ const makeWorld = (
   rows: RunRows,
   additions: SessionAdditions = NO_SESSION_ADDITIONS,
   diaTools: Option.Option<SessionToolOptions> = Option.none(),
-  registered: ReadonlyArray<string> = ['dia-claude-code']
+  registered: ReadonlyArray<string> = ['dia-claude-code'],
+  gitOps: Option.Option<GitOps> = Option.none()
 ) => {
   const sessions: Array<FakeSession> = []
   const appended: Array<IpcEvent> = []
@@ -141,7 +145,7 @@ const makeWorld = (
       ),
     adapters: Effect.sync(() => [...adapters]),
     runEvents: Effect.succeed(Option.some(runEvents)),
-    gitOps: Effect.succeed(Option.none()),
+    gitOps: Effect.succeed(gitOps),
     additions: Effect.succeed(additions),
     sessionTools: (scope) =>
       Effect.sync(() => {
@@ -364,6 +368,64 @@ describe('run registry', () => {
 
         const first = Option.getOrThrow(yield* Fiber.join(deleted))
         assert.strictEqual(first.runId, STARTED)
+      })
+    )
+  )
+
+  const recordingGitOps = (created: WorktreeInfo, released: Array<string>): GitOps => ({
+    createWorktree: () => Effect.succeed(created),
+    reattachWorktree: (info) => Effect.succeed(info),
+    releaseWorktree: (info) =>
+      Effect.sync(() => {
+        released.push(info.path)
+        return WorktreeReleased.make({})
+      }),
+    findIncludedFiles: () => Effect.succeed(Option.none()),
+    copyIncludedFiles: () => Effect.succeed([])
+  })
+
+  it.live("keeps a worktree run's worktree when the run closes or is retired", () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const released: Array<string> = []
+        const created = { path: '/trees/calm-otter', branch: 'dia/calm-otter', sourceRepo: '/repo' }
+        const world = makeWorld(
+          rows,
+          NO_SESSION_ADDITIONS,
+          Option.none(),
+          ['dia-claude-code'],
+          Option.some(recordingGitOps(created, released))
+        )
+        const { runs } = yield* world.registry
+        yield* runs.open({ ...tabSpec, worktree: { _tag: 'Create', label: 'Tab: repo' } })
+
+        yield* runs.close(RUN)
+        yield* runs.retire(RUN, 'archived')
+
+        assert.deepStrictEqual(released, [])
+      })
+    )
+  )
+
+  it.live('keeps the worktrees of open runs when the registry closes at quit', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const released: Array<string> = []
+        const created = { path: '/trees/calm-otter', branch: 'dia/calm-otter', sourceRepo: '/repo' }
+        const world = makeWorld(
+          rows,
+          NO_SESSION_ADDITIONS,
+          Option.none(),
+          ['dia-claude-code'],
+          Option.some(recordingGitOps(created, released))
+        )
+        const scope = yield* Scope.make()
+        const { runs } = yield* world.registry.pipe(Scope.provide(scope))
+        yield* runs.open({ ...tabSpec, worktree: { _tag: 'Create', label: 'Tab: repo' } })
+
+        yield* Scope.close(scope, Exit.void)
+
+        assert.deepStrictEqual(released, [])
       })
     )
   )

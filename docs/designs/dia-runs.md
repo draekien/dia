@@ -94,7 +94,7 @@ export interface Runs {
   /** Completes when run `runId` has no turn in progress. */
   readonly awaitIdle: (runId: string) => Effect<void>
   readonly isLive: (runId: string) => Effect<boolean>
-  /** Ends the run's session and releases its worktree; the row stays. */
+  /** Ends the run's session; its row and worktree stay. */
   readonly close: (runId: string) => Effect<void>
   /** Closes the run and marks it archived, or deletes its row. */
   readonly retire: (runId: string, as: 'archived' | 'deleted') => Effect<void>

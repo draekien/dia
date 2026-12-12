@@ -906,7 +906,7 @@ describe('makeGitOps', () => {
       assert.deepStrictEqual(info, WORKTREE_INFO)
       assert.strictEqual(commands.filter(isWorktreeAdd).length, 0)
       const logs = setup.capturedLogs.map((log) => String(log))
-      assert.isTrue(logs.some((log) => log.includes('already a registered worktree')))
+      assert.isTrue(logs.some((log) => log.includes('Reused the worktree, which is still on disk')))
     })
   )
 
