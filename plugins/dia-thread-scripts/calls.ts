@@ -164,9 +164,30 @@ export const FollowProjectScripts = Rpc.make('FollowProjectScripts', {
   stream: true
 })
 
-/** Saves project `projectId`'s scripts; an empty list removes them. */
-export const SetProjectScripts = Rpc.make('SetProjectScripts', {
-  payload: { projectId: ProjectId, scripts: ProjectScripts }
+/** One place earlier (`-1`) or later (`1`) in a project's script list. */
+export const MoveDirection = Schema.Literals([-1, 1])
+/** See {@link MoveDirection}. */
+export type MoveDirection = typeof MoveDirection.Type
+
+/**
+ * Moves script `scriptId` of project `projectId` one place by `by` in the saved list. Does nothing
+ * when the move would leave the list or the script is not saved.
+ */
+export const MoveScript = Rpc.make('MoveScript', {
+  payload: { projectId: ProjectId, scriptId: ScriptId, by: MoveDirection }
+})
+
+/** Removes script `scriptId` from project `projectId`'s saved list. Does nothing when it is not saved. */
+export const RemoveScript = Rpc.make('RemoveScript', {
+  payload: { projectId: ProjectId, scriptId: ScriptId }
+})
+
+/**
+ * Replaces the saved script with `script.id` in project `projectId`'s list, or appends `script`
+ * when none has that id.
+ */
+export const SaveScript = Rpc.make('SaveScript', {
+  payload: { projectId: ProjectId, script: ThreadScript }
 })
 
 /** Streams batch `batchId` now, then after each change. Emits nothing for an unknown batch. */

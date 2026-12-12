@@ -1,5 +1,14 @@
 import type { ProjectId } from '@dia/plugin'
-import { Effect, FileSystem, Path, Schema, Semaphore, Stream, SubscriptionRef } from 'effect'
+import {
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Schema,
+  Semaphore,
+  Stream,
+  SubscriptionRef
+} from 'effect'
 import { EMPTY_THREAD_SCRIPTS_SETTINGS, type ProjectScripts, ThreadScriptsSettings } from './calls'
 
 /** The saved thread scripts of every project: read, follow and change them. */
@@ -10,6 +19,16 @@ export interface ScriptSettingsStore {
   readonly follow: (projectId: ProjectId) => Stream.Stream<ProjectScripts>
   /** Saves project `projectId`'s scripts; an empty list removes them. A failed write is logged. */
   readonly save: (projectId: ProjectId, scripts: ProjectScripts) => Effect.Effect<void>
+  /**
+   * Applies `change` to project `projectId`'s current scripts and saves the result; concurrent
+   * calls each see the previous call's result. An empty result removes the project's scripts.
+   * When `change` returns `None` nothing is written and a warning is logged; when it returns the
+   * list it was given, nothing is written. A failed write is logged.
+   */
+  readonly update: (
+    projectId: ProjectId,
+    change: (scripts: ProjectScripts) => Option.Option<ProjectScripts>
+  ) => Effect.Effect<void>
 }
 
 const SettingsFile = Schema.fromJsonString(ThreadScriptsSettings)
@@ -58,10 +77,25 @@ export const makeScriptSettings = Effect.fnUntraced(function* (
   const projectScripts = (settings: ThreadScriptsSettings, projectId: ProjectId) =>
     settings.projects[projectId] ?? NO_SCRIPTS
 
-  const save = (projectId: ProjectId, scripts: ProjectScripts) =>
+  const update = (
+    projectId: ProjectId,
+    change: (scripts: ProjectScripts) => Option.Option<ProjectScripts>
+  ) =>
     lock.withPermits(1)(
       Effect.gen(function* () {
-        const next = withScripts(yield* SubscriptionRef.get(ref), projectId, scripts)
+        const current = yield* SubscriptionRef.get(ref)
+        const before = projectScripts(current, projectId)
+        const changed = change(before)
+        if (Option.isNone(changed)) {
+          return yield* Effect.logWarning('Ignored a change to thread scripts that are not saved', {
+            projectId
+          })
+        }
+        const scripts = changed.value
+        if (scripts === before) {
+          return yield* Effect.logDebug('Left thread scripts unchanged', { projectId })
+        }
+        const next = withScripts(current, projectId, scripts)
         yield* fs.writeFileString(file, yield* Schema.encodeEffect(SettingsFile)(next))
         yield* SubscriptionRef.set(ref, next)
         yield* Effect.logInfo("Saved a project's thread scripts", {
@@ -83,6 +117,7 @@ export const makeScriptSettings = Effect.fnUntraced(function* (
         Stream.map((settings) => projectScripts(settings, projectId)),
         Stream.changes
       ),
-    save
+    save: (projectId, scripts) => update(projectId, () => Option.some(scripts)),
+    update
   }
 })

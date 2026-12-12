@@ -5,6 +5,7 @@ import {
   isRunScope,
   type PluginSetup,
   type Project,
+  type ProjectId,
   RunDeleted,
   RunEventsKey,
   RunsKey,
@@ -35,17 +36,22 @@ import { makeBatchStore } from './batches'
 import {
   FollowProjectScripts,
   FollowScriptBatch,
+  MoveScript,
+  type ProjectScripts,
+  RemoveScript,
   RetrySetup,
   RunScriptInTerminal,
+  SaveScript,
   SCRIPT_BATCH_KIND,
+  type ScriptId,
   SendAnyway,
-  SetProjectScripts,
   StopScript,
   THREAD_SCRIPTS_PLUGIN
 } from './calls'
 import { makeLifecycle, type ThreadScriptsLifecycle } from './lifecycle'
 import { threadScriptsMigrations } from './migrations'
 import { makeScriptRunner } from './runner'
+import { moveScript, removeScript, saveScript } from './script-edits'
 import { makeScriptSettings } from './settings'
 import { threadScriptTools } from './tools'
 
@@ -184,8 +190,22 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
       )
 
     yield* ctx.serve(FollowProjectScripts, ({ projectId }) => settings.follow(projectId))
-    yield* ctx.serve(SetProjectScripts, ({ projectId, scripts }) =>
-      settings.save(projectId, scripts)
+    const edit = (
+      change: string,
+      projectId: ProjectId,
+      scriptId: ScriptId,
+      apply: (scripts: ProjectScripts) => Option.Option<ProjectScripts>
+    ) => settings.update(projectId, apply).pipe(Effect.annotateLogs({ change, scriptId }))
+    yield* ctx.serve(MoveScript, ({ projectId, scriptId, by }) =>
+      edit('MoveScript', projectId, scriptId, (scripts) => moveScript(scripts, scriptId, by))
+    )
+    yield* ctx.serve(RemoveScript, ({ projectId, scriptId }) =>
+      edit('RemoveScript', projectId, scriptId, (scripts) => removeScript(scripts, scriptId))
+    )
+    yield* ctx.serve(SaveScript, ({ projectId, script }) =>
+      edit('SaveScript', projectId, script.id, (scripts) =>
+        Option.some(saveScript(scripts, script))
+      )
     )
     yield* ctx.serve(FollowScriptBatch, ({ batchId }) =>
       SubscriptionRef.changes(lifecycle).pipe(
