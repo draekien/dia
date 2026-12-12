@@ -99,6 +99,13 @@ export interface AgentSession {
    */
   readonly resume: Effect.Effect<void>
   /**
+   * Keeps the session's message queue from starting turns while the scope is open: a send joins the
+   * queue, a resume joins its front, and a queued message sent with `sendQueuedNow` is still sent.
+   * A running turn continues. Holds nest; when the last closes, the queue is sent as one turn, after
+   * the running turn when one runs.
+   */
+  readonly holdTurns: Effect.Effect<void, never, Scope.Scope>
+  /**
    * Completes with why the session ended on its own: `SessionNotFound` when the conversation it
    * resumes does not exist, `SessionFailed` for any other end. Does not complete because of a
    * restart or rewind the session performs itself; it completes if the conversation that restart
@@ -235,7 +242,7 @@ const unavailableSession = (message: string): AgentSession => ({
   editQueuedText: ignored('editQueuedText', message),
   removeQueuedText: ignored('removeQueuedText', message),
   sendQueuedNow: ignored('sendQueuedNow', message),
-  messageQueue: Effect.succeed({ queued: [], held: false }),
+  messageQueue: Effect.succeed({ queued: [], held: false, paused: false }),
   setThinkingLevel: ignored('setThinkingLevel', message),
   setPermissionMode: ignored('setPermissionMode', message),
   setModel: ignored('setModel', message),
@@ -245,6 +252,7 @@ const unavailableSession = (message: string): AgentSession => ({
   interrupt: ignored('interrupt', message),
   rewindToCheckpoint: ignored('rewindToCheckpoint', message),
   resume: ignored('resume', message)(),
+  holdTurns: Effect.void,
   ended: Effect.succeed(SessionFailed.make({ reason: message }))
 })
 

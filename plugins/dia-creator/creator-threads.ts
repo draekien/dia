@@ -100,7 +100,8 @@ export const makeCreatorThreads = (deps: CreatorThreadsDeps): CreatorThreads => 
       .pipe(
         Effect.catchTag(['WorktreeCreateError', 'WorktreeReattachError'], (error) =>
           unavailable('worktree', String(error.cause))
-        )
+        ),
+        Effect.catchTag('RunEndingError', (error) => Effect.die(error))
       )
     if (config.worktree === undefined) {
       yield* runs.retire(runId, 'deleted')

@@ -135,10 +135,11 @@ export const RewindFailed = Schema.TaggedStruct('RewindFailed', {
   cause: RewindFailureCause,
   detail: Schema.optional(Schema.String)
 })
-/** Emitted by a pane's agent session whenever its message queue changes, carrying the whole queue in send order. `held` is true when the queue waits for the next user send instead of the next turn end. */
+/** Emitted by a pane's agent session whenever its message queue changes, carrying the whole queue in send order. `held` is true when the queue waits for something other than the next turn end; `paused` is true while a hold keeps the queue from starting turns. */
 export const MessageQueueChanged = Schema.TaggedStruct('MessageQueueChanged', {
   queued: Schema.Array(OutgoingMessage),
-  held: Schema.Boolean
+  held: Schema.Boolean,
+  paused: Schema.Boolean
 })
 /** Emitted by a pane's agent session when it gives `messages` to the agent as one turn, in order. The renderer adds each to the transcript as a user turn; the Host clears the pane's attention. */
 export const UserMessagesSent = Schema.TaggedStruct('UserMessagesSent', {

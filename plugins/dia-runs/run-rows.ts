@@ -38,6 +38,8 @@ export interface RunRow {
   readonly sessionId: Option.Option<SessionId>
   readonly status: RunStatus
   readonly hasTab: boolean
+  /** Whether the run's working directory was created since its tab last opened the run. */
+  readonly directoryCreated: boolean
 }
 
 const SpecJson = Schema.fromJsonString(StoredSpec)
@@ -48,7 +50,8 @@ const decodeRow = Schema.decodeUnknownOption(
     spec_json: SpecJson,
     session_id: Schema.NullOr(SessionId),
     status: RunStatus,
-    has_tab: Schema.Number
+    has_tab: Schema.Number,
+    directory_created: Schema.Number
   })
 )
 
@@ -58,7 +61,8 @@ const toRow = (raw: unknown): Option.Option<RunRow> =>
     spec: row.spec_json,
     sessionId: Option.fromNullishOr(row.session_id),
     status: row.status,
-    hasTab: row.has_tab === 1
+    hasTab: row.has_tab === 1,
+    directoryCreated: row.directory_created === 1
   }))
 
 /** The working directory of a run with `spec`. */
@@ -148,6 +152,13 @@ export const makeRunRows = Effect.gen(function* () {
   const setHasTab = (runId: string) =>
     write('setHasTab', runId, sql`UPDATE runs SET has_tab = 1 WHERE run_id = ${runId}`)
 
+  const setDirectoryCreated = (runId: string, created: boolean) =>
+    write(
+      'setDirectoryCreated',
+      runId,
+      sql`UPDATE runs SET directory_created = ${created ? 1 : 0} WHERE run_id = ${runId}`
+    )
+
   const remove = (runId: string) =>
     write('remove', runId, sql`DELETE FROM runs WHERE run_id = ${runId}`)
 
@@ -197,6 +208,7 @@ export const makeRunRows = Effect.gen(function* () {
     setStatus,
     setSessionId,
     setHasTab,
+    setDirectoryCreated,
     remove,
     claim,
     getSetting,

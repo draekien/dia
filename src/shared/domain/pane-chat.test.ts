@@ -110,6 +110,7 @@ const queueChanged = (texts: ReadonlyArray<string>, held: boolean) =>
   PaneMessageQueueChanged.make({
     paneId: PANE,
     queued: texts.map((text, index) => ({ id: `q-${index}`, text })),
+    paused: false,
     held
   })
 const foldAll = (state: PaneChatState, events: ReadonlyArray<PaneAgentEvent>) =>

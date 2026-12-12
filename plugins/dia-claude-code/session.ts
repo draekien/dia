@@ -82,6 +82,8 @@ import {
   type QueueAction,
   type QueueState,
   type QueueTransition,
+  paused as queuePaused,
+  released as queueReleased,
   remove,
   resume as resumeQueue,
   rewound,
@@ -701,7 +703,7 @@ const unstartedSession = (
   editQueuedText: ignoredUnstarted('editQueuedText', reason),
   removeQueuedText: ignoredUnstarted('removeQueuedText', reason),
   sendQueuedNow: ignoredUnstarted('sendQueuedNow', reason),
-  messageQueue: Effect.succeed({ queued: [], held: false }),
+  messageQueue: Effect.succeed({ queued: [], held: false, paused: false }),
   setThinkingLevel: ignoredUnstarted('setThinkingLevel', reason),
   setPermissionMode: ignoredUnstarted('setPermissionMode', reason),
   setModel: ignoredUnstarted('setModel', reason),
@@ -714,6 +716,7 @@ const unstartedSession = (
       Effect.andThen(emit(RewindFailed.make({ messageUuid, cause: 'NoLiveSession' })))
     ),
   resume: ignoredUnstarted('resume', reason)(),
+  holdTurns: Effect.void,
   ended: Effect.succeed(SessionFailed.make({ reason }))
 })
 
@@ -966,9 +969,9 @@ export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(functio
             Effect.andThen(interrupt),
             Effect.as(undefined)
           ),
-        QueueChangedAction: ({ queued, held }) =>
-          Effect.logDebug('Message queue changed', { queued: queued.length, held }).pipe(
-            Effect.andThen(emit(MessageQueueChanged.make({ queued, held }))),
+        QueueChangedAction: ({ queued, held, paused }) =>
+          Effect.logDebug('Message queue changed', { queued: queued.length, held, paused }).pipe(
+            Effect.andThen(emit(MessageQueueChanged.make({ queued, held, paused }))),
             Effect.as(undefined)
           )
       })
@@ -1154,6 +1157,23 @@ export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(functio
     yield* performActions(yield* transition(step))
   })
 
+  const holds = yield* Ref.make(0)
+  const holdLock = yield* Semaphore.make(1)
+  const countHold = (delta: 1 | -1) => Ref.updateAndGet(holds, (count) => count + delta)
+  const holdTurns = Effect.acquireRelease(
+    Effect.gen(function* () {
+      const count = yield* countHold(1)
+      yield* Effect.logInfo('Held the message queue', { holds: count })
+      if (count === 1) yield* changeQueue(queuePaused)
+    }).pipe(holdLock.withPermits(1)),
+    () =>
+      Effect.gen(function* () {
+        const count = yield* countHold(-1)
+        yield* Effect.logInfo('Released a hold on the message queue', { holds: count })
+        if (count === 0) yield* changeQueue(queueReleased)
+      }).pipe(holdLock.withPermits(1))
+  )
+
   const resolvePlanReview = Effect.fn('ClaudeCodeSession.resolvePlanReview')(function* (
     requestId: string,
     approved: boolean
@@ -1182,6 +1202,7 @@ export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(functio
     interrupt: () => changeQueue(stopRequested),
     rewindToCheckpoint,
     resume,
+    holdTurns,
     ended: Deferred.await(endedDeferred)
   }
 })

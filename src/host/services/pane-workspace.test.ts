@@ -85,6 +85,7 @@ interface HarnessOptions {
   readonly live?: ReadonlySet<string>
   readonly closeRun?: (runId: string) => Effect.Effect<void>
   readonly retireRun?: (runId: string) => Effect.Effect<void>
+  readonly endRun?: (runId: string) => Effect.Effect<void>
   readonly gitOps?: (existing: Set<string>) => GitOps
   readonly discovered?: ReadonlyArray<DiscoveredSession>
   readonly storedSessionIds?: ReadonlyArray<string>
@@ -140,6 +141,11 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
         Effect.andThen(options.retireRun?.(runId) ?? Effect.void)
       ),
     isLive: (runId) => Effect.succeed(options.live?.has(runId) === true),
+    end: (runId) =>
+      Effect.sync(() => log.push(`end ${runId}`)).pipe(
+        Effect.andThen(options.endRun?.(runId) ?? Effect.void)
+      ),
+    markDirectoryCreated: (runId) => Effect.sync(() => log.push(`markDirectoryCreated ${runId}`)),
     setThinkingLevel: () => Effect.void,
     setPermissionMode: () => Effect.void,
     setModel: () => Effect.void,
@@ -1323,6 +1329,36 @@ describe('PaneWorkspace.removeProject', () => {
       step._tag === 'ProjectRemoved' ? step._tag : `${step._tag} ${step.item._tag}`
     )
 
+  it.effect("ends each tab's run before retiring it, and not an archived tab's run", () =>
+    Effect.gen(function* () {
+      const workspace = removable()
+      const harness = makeHarness({
+        persisted: {
+          ...workspace,
+          projects: [
+            {
+              ...workspace.projects[0],
+              tabs: [
+                ...workspace.projects[0].tabs,
+                tab(PANE_NEW, '/repo', { sessionId: SessionId.make('s-new'), archived: true })
+              ]
+            },
+            workspace.projects[1]
+          ]
+        },
+        files: [worktree.path],
+        gitOps: removingGitOps
+      })
+
+      yield* run(harness, removeAll(PROJECT_1))
+
+      assert.deepStrictEqual(
+        harness.log.filter((line) => /^(end|retire) /.test(line)),
+        [`end ${PANE_A}`, `retire ${PANE_A} deleted`, `retire ${PANE_NEW} deleted`]
+      )
+    })
+  )
+
   it.effect('stops each agent, deletes its worktree, then drops the project', () =>
     Effect.gen(function* () {
       const withGit = makeHarness({
@@ -1588,6 +1624,46 @@ describe('PaneWorkspace.archiveTab and deleteTab', () => {
     })
   )
 
+  it.effect('archiving ends the run after its session stops and before its worktree goes', () =>
+    Effect.gen(function* () {
+      const presentAtEnd: Array<boolean> = []
+      const harness: Harness = makeHarness({
+        persisted: persisted(),
+        files: [worktree.path],
+        gitOps: removingGitOps,
+        endRun: () => Effect.sync(() => void presentAtEnd.push(harness.existing.has(worktree.path)))
+      })
+
+      yield* run(harness, archive(PANE_A))
+
+      const closed = harness.log.indexOf(`close ${PANE_A}`)
+      const ended = harness.log.indexOf(`end ${PANE_A}`)
+      assert.deepStrictEqual([closed !== -1 && ended > closed, presentAtEnd], [true, [true]])
+    })
+  )
+
+  it.effect('deleting an archived tab does not end its run again', () =>
+    Effect.gen(function* () {
+      const harness = makeHarness({
+        persisted: {
+          ...persisted(),
+          projects: [
+            { project: project(PROJECT_1, '/repo'), tabs: [{ ...worktreeTab, archived: true }] },
+            persisted().projects[1]
+          ]
+        },
+        gitOps: removingGitOps
+      })
+
+      yield* run(harness, remove(PANE_A))
+
+      assert.deepStrictEqual(
+        [harness.log.includes(`retire ${PANE_A} deleted`), harness.log.includes(`end ${PANE_A}`)],
+        [true, false]
+      )
+    })
+  )
+
   it.effect('deleting records no archive event', () =>
     Effect.gen(function* () {
       const harness = withWorktree(removingGitOps)
@@ -1832,6 +1908,30 @@ describe('PaneWorkspace.unarchiveTab', () => {
       assert.deepStrictEqual(workspace.projects[0].tabs[0], { ...archivedTab, archived: false })
       assert.strictEqual(workspace.visibleTab, PANE_B)
       assert.deepStrictEqual(harness.saves.at(-1), workspace)
+    })
+  )
+
+  it.effect("marks the run's directory as created when the worktree folder was missing", () =>
+    Effect.gen(function* () {
+      const harness = makeHarness({ persisted: persisted(), gitOps: restoring })
+
+      yield* run(harness, unarchive(PANE_A))
+
+      assert.include(harness.log, `markDirectoryCreated ${PANE_A}`)
+    })
+  )
+
+  it.effect("leaves the run's directory unmarked when the worktree folder was still there", () =>
+    Effect.gen(function* () {
+      const harness = makeHarness({
+        persisted: persisted(),
+        directories: [worktree.path],
+        gitOps: restoring
+      })
+
+      yield* run(harness, unarchive(PANE_A))
+
+      assert.notInclude(harness.log, `markDirectoryCreated ${PANE_A}`)
     })
   )
 

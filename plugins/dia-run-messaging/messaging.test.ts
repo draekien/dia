@@ -82,6 +82,7 @@ const queueChanged = (runId: string, texts: ReadonlyArray<string>, held = false)
   PaneEvents.PaneMessageQueueChanged.make({
     paneId: runId,
     queued: texts.map((text) => ({ id: `queued-${text}`, text })),
+    paused: false,
     held
   })
 
@@ -135,6 +136,10 @@ const makeWorld = (runList: ReadonlyArray<RunInfo>) =>
       awaitIdle: nothing,
       isLive: (runId) => Effect.succeed(runList.find((run) => run.runId === runId)?.live ?? false),
       close: nothing,
+      addLifecycleHook: nothing,
+      markDirectoryCreated: nothing,
+      end: nothing,
+      holdRun: nothing,
       retire: nothing,
       list: Effect.succeed(runList),
       runIds: Effect.succeed(Option.none()),

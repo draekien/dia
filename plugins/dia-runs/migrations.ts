@@ -29,11 +29,20 @@ const createTables = Effect.gen(function* () {
   yield* Effect.logInfo('Created the run tables')
 })
 
+const addDirectoryCreated = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+  yield* sql.unsafe(
+    'ALTER TABLE runs ADD COLUMN directory_created INTEGER NOT NULL DEFAULT 0 CHECK (directory_created IN (0, 1))'
+  )
+  yield* Effect.logInfo('Added the directory_created column to the run rows')
+})
+
 /**
  * The `dia-runs` plugin's migrations, passed to `ctx.database`. `1_create_runs` creates the run
  * rows (`runs`), the ids of session calls already applied (`applied_calls`) and the plugin's
- * settings (`settings`).
+ * settings (`settings`). `2_runs_directory_created` adds the flag `Runs.markDirectoryCreated` sets.
  */
 export const runsMigrations: PluginMigrations = {
-  '1_create_runs': createTables
+  '1_create_runs': createTables,
+  '2_runs_directory_created': addDirectoryCreated
 }

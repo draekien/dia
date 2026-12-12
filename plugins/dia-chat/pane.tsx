@@ -775,6 +775,7 @@ function PaneChat({
                     <QueuedMessages
                       queued={chat.queued}
                       held={chat.queueHeld}
+                      paused={chat.queuePaused}
                       cwd={cwd}
                       onSendNow={(messageId) => {
                         sendQueuedNow(messageId)

@@ -1,7 +1,13 @@
 import type { PaneConfig } from '@shared/domain/pane'
 import { Context, Effect, Layer, Option, Stream } from 'effect'
 import { HostPlugins } from '../plugins/host-plugins'
-import { type RunSpec, type Runs, RunsKey, RunsNotLoadedError } from './runs-seam'
+import {
+  type RunEndingError,
+  type RunSpec,
+  type Runs,
+  RunsKey,
+  RunsNotLoadedError
+} from './runs-seam'
 import type { WorktreeCreateError, WorktreeReattachError } from './worktrees-seam'
 
 const NOT_LOADED = 'The dia-runs plugin is not loaded'
@@ -20,6 +26,8 @@ export class RunsClient extends Context.Service<
     | 'close'
     | 'retire'
     | 'isLive'
+    | 'end'
+    | 'markDirectoryCreated'
     | 'setThinkingLevel'
     | 'setPermissionMode'
     | 'setModel'
@@ -29,7 +37,10 @@ export class RunsClient extends Context.Service<
   > & {
     readonly open: (
       spec: RunSpec
-    ) => Effect.Effect<PaneConfig, WorktreeCreateError | WorktreeReattachError | RunsNotLoadedError>
+    ) => Effect.Effect<
+      PaneConfig,
+      WorktreeCreateError | WorktreeReattachError | RunEndingError | RunsNotLoadedError
+    >
   }
 >()('RunsClient') {}
 
@@ -73,6 +84,16 @@ export const RunsClientLive = Layer.effect(
       close: (runId) => withRuns('close', undefined, (runs) => runs.close(runId)),
       retire: (runId, as) => withRuns('retire', undefined, (runs) => runs.retire(runId, as)),
       isLive: (runId) => withRuns('isLive', false, (runs) => runs.isLive(runId)),
+      end: (runId) =>
+        Effect.flatMap(
+          current,
+          Option.match({
+            onSome: (runs) => runs.end(runId),
+            onNone: () => Effect.logWarning(`${NOT_LOADED}; end did nothing`)
+          })
+        ),
+      markDirectoryCreated: (runId) =>
+        withRuns('markDirectoryCreated', undefined, (runs) => runs.markDirectoryCreated(runId)),
       setThinkingLevel: (runId, level) =>
         withRuns('setThinkingLevel', undefined, (runs) => runs.setThinkingLevel(runId, level)),
       setPermissionMode: (runId, mode) =>

@@ -16,7 +16,7 @@ import {
 import { AgentName, TabOwner } from '@shared/domain/project'
 import type { PermissionRules } from '@shared/domain/session-tools'
 import { ServiceKey } from '@shared/plugin/api'
-import { Data, type Effect, type Option, Predicate, Schema, type Stream } from 'effect'
+import { Data, type Effect, type Option, Predicate, Schema, type Scope, type Stream } from 'effect'
 import type { WorktreeCreateError, WorktreeReattachError } from './worktrees-seam'
 
 /**
@@ -194,10 +194,47 @@ export class RunNotFoundError extends Data.TaggedError('RunNotFoundError')<{
   readonly runId: string
 }> {}
 
+/** `Runs.open` named a run whose thread is ending (`Runs.end` ran and `Runs.retire` has not). */
+export class RunEndingError extends Data.TaggedError('RunEndingError')<{
+  readonly runId: string
+}> {}
+
 /** No loaded plugin provides {@link RunsKey}, so no run can be opened. */
 export class RunsNotLoadedError extends Data.TaggedError('RunsNotLoadedError')<{
   readonly runId: string
 }> {}
+
+/** The working directory of one run, as a {@link RunLifecycleHook} receives it. */
+export interface RunDirectory {
+  readonly runId: string
+  /** The project's directory (`RunSpec.sourceCwd`). */
+  readonly projectDirectory: string
+  /** Where the run works: its worktree's path, or `projectDirectory` for a run with no worktree. */
+  readonly directory: string
+  readonly worktree: Option.Option<WorktreeInfo>
+}
+
+/**
+ * Work a plugin does when a run's working directory is created and before the run's thread ends.
+ * Add one with `Runs.addLifecycleHook` (ADR-0103).
+ */
+export interface RunLifecycleHook {
+  /**
+   * Called once per working directory dia creates for a run that `open` opens for a tab, after the
+   * run is live and before an interrupted turn is continued. The provided scope is the run's and
+   * closes when the run closes. Acquire any `holdRun` the hook needs before returning, and fork
+   * longer work. A hook that dies is logged and does not fail `open`.
+   */
+  readonly directoryCreated: (directory: RunDirectory) => Effect.Effect<void, never, Scope.Scope>
+  /** Called by `Runs.end` after the run is closed and before its working directory is released. */
+  readonly ending: (directory: RunDirectory) => Effect.Effect<void>
+}
+
+/** Options of `Runs.holdRun`. */
+export interface RunHoldOptions {
+  /** Shows the run as failed with this message while the hold is open. */
+  readonly failure?: string
+}
 
 /**
  * Every agent session as a run, as `dia-runs` provides it under {@link RunsKey} (ADR-0074). A run
@@ -214,7 +251,7 @@ export interface Runs {
    */
   readonly open: (
     spec: RunSpec
-  ) => Effect.Effect<PaneConfig, WorktreeCreateError | WorktreeReattachError>
+  ) => Effect.Effect<PaneConfig, WorktreeCreateError | WorktreeReattachError | RunEndingError>
   /** Starts a run with no tab and sends it `options.text` when given; returns its id. */
   readonly start: (options: StartRunOptions) => Effect.Effect<string>
   /**
@@ -273,6 +310,32 @@ export interface Runs {
   readonly isLive: (runId: string) => Effect.Effect<boolean>
   /** Ends run `runId`'s session; its row, status and worktree stay. */
   readonly close: (runId: string) => Effect.Effect<void>
+  /** Adds `hook` until the provided scope closes. Hooks run in the order they were added. */
+  readonly addLifecycleHook: (hook: RunLifecycleHook) => Effect.Effect<void, never, Scope.Scope>
+  /**
+   * Records that run `runId`'s working directory was created outside `open` (an unarchive that
+   * recreated its worktree), so its next `open` for a tab calls `directoryCreated`. Does nothing
+   * for a run with no row.
+   */
+  readonly markDirectoryCreated: (runId: string) => Effect.Effect<void>
+  /**
+   * Closes run `runId`, then runs every hook's `ending` in the order the hooks were added. Until
+   * the provided scope closes, `open`, `send` and every call that would reopen the run leave it
+   * closed, and another `end` runs no hook. Does nothing for a run with no row. Call it before
+   * releasing the run's worktree when its thread is archived or deleted, and close the scope after
+   * `retire`; closing it without `retire` (the worktree was not removed) lets the run open again.
+   */
+  readonly end: (runId: string) => Effect.Effect<void, never, Scope.Scope>
+  /**
+   * Keeps run `runId` from starting a turn from its message queue while the provided scope is
+   * open; a queued message sent with `sendQueuedNow` is still sent. With `options.failure`, the run
+   * also shows as failed with that message until the hold closes. Holds nest; the queue is sent
+   * when the last closes. Does nothing for a run that is not live.
+   */
+  readonly holdRun: (
+    runId: string,
+    options?: RunHoldOptions
+  ) => Effect.Effect<void, never, Scope.Scope>
   /**
    * Closes run `runId` and marks it archived, or deletes its row and publishes {@link RunDeleted}.
    */
@@ -324,6 +387,10 @@ const RUNS_FUNCTIONS = [
   'awaitIdle',
   'isLive',
   'close',
+  'addLifecycleHook',
+  'markDirectoryCreated',
+  'end',
+  'holdRun',
   'retire',
   'openInTab',
   'discoverSessions'

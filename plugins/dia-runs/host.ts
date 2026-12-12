@@ -25,7 +25,7 @@ import {
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import { Crypto, Effect, Option, Stream, SubscriptionRef } from 'effect'
+import { Crypto, Effect, FileSystem, Option, Stream, SubscriptionRef } from 'effect'
 import { SqlClient } from 'effect/sql'
 import {
   EditQueuedMessage,
@@ -128,6 +128,9 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
       Effect.provide(NodeFileSystem.layer)
     )
     const providers = yield* followProviders(ctx)
+    const fs = yield* Effect.service(FileSystem.FileSystem).pipe(
+      Effect.provide(NodeFileSystem.layer)
+    )
     const registered = SubscriptionRef.changes(providers.adapters).pipe(
       Stream.switchMap(
         Option.match({
@@ -189,6 +192,13 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
       adapters: currentAdapters,
       runEvents: SubscriptionRef.get(providers.runEvents),
       gitOps: SubscriptionRef.get(providers.gitOps),
+      pathExists: (path) =>
+        fs.exists(path).pipe(
+          Effect.tapError((cause) =>
+            Effect.logWarning('Could not check whether a run directory exists', { path, cause })
+          ),
+          Effect.orElseSucceed(() => true)
+        ),
       additions: sessionAdditions,
       sessionTools: runTools.sessionTools,
       usageLimitResume: usageLimitResumeOf(rows),

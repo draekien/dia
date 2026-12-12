@@ -70,6 +70,13 @@ export interface LiveRunHandle {
    * cannot move to `Errored`: a parked run, or one already `Errored`.
    */
   readonly markErrored: (error: Attention.PaneError) => Effect.Effect<void>
+  /**
+   * Moves the run from `Errored` back to `Idle` when its current error has `message`; leaves any
+   * other attention unchanged.
+   */
+  readonly clearErrored: (message: string) => Effect.Effect<void>
+  /** Keeps the run's message queue from starting turns while the provided scope is open. */
+  readonly holdTurns: Effect.Effect<void, never, Scope.Scope>
   /** Resumes a parked run (see {@link AgentSession.resume}). Does nothing unless it is parked. */
   readonly resumeParked: Effect.Effect<void>
   /** Sends `continue` to resume a turn a reload or restart cut off. */
@@ -183,7 +190,12 @@ function toIpcEvent(paneId: string, message: OutboundMessage): Option.Option<Ipc
       ),
       Match.tag('MessageQueueChanged', (m) =>
         Option.some<IpcEvent>(
-          PaneEvents.PaneMessageQueueChanged.make({ paneId, queued: m.queued, held: m.held })
+          PaneEvents.PaneMessageQueueChanged.make({
+            paneId,
+            queued: m.queued,
+            held: m.held,
+            paused: m.paused
+          })
         )
       ),
       Match.tag('UserMessagesSent', (m) =>
@@ -614,6 +626,18 @@ export const startLiveRun = Effect.fn('LiveRun.start')(function* (options: LiveR
       ),
     markCrashed: (error) => applyAttention(Attention.Crashed.make({ error })),
     markErrored: (error) => applyAttention(Attention.Errored.make({ error })),
+    clearErrored: (message) =>
+      Ref.get(attentionRef).pipe(
+        Effect.flatMap((attention) =>
+          attention._tag === 'Errored' && attention.error.message === message
+            ? applyAttention(Attention.Idle.make({}))
+            : Effect.logInfo('Kept the run attention; it is not the failure to clear', {
+                runId: config.paneId,
+                attention: attention._tag
+              })
+        )
+      ),
+    holdTurns: session.holdTurns,
     resumeParked: Ref.get(attentionRef).pipe(
       Effect.flatMap((attention) =>
         Attention.isParkedState(attention)

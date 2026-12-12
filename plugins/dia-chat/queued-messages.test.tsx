@@ -30,15 +30,15 @@ const queue = (count: number): ReadonlyArray<OutgoingMessage> =>
 
 const handlers = { onSendNow: vi.fn(), onEdit: vi.fn(), onRemove: vi.fn() }
 
-const stackElement = (queued: ReadonlyArray<OutgoingMessage>, held = false) => (
+const stackElement = (queued: ReadonlyArray<OutgoingMessage>, held = false, paused = false) => (
   <TooltipProvider>
-    <QueuedMessages queued={queued} held={held} cwd="F:/repo" {...handlers} />
+    <QueuedMessages queued={queued} held={held} paused={paused} cwd="F:/repo" {...handlers} />
   </TooltipProvider>
 )
 
-const renderStack = (queued: ReadonlyArray<OutgoingMessage>, held = false) => {
+const renderStack = (queued: ReadonlyArray<OutgoingMessage>, held = false, paused = false) => {
   vi.clearAllMocks()
-  const view = render(stackElement(queued, held))
+  const view = render(stackElement(queued, held, paused))
   return { ...handlers, view }
 }
 
@@ -55,6 +55,11 @@ describe('QueuedMessages marker', () => {
   it('says a held queue sends with the next message', () => {
     renderStack(queue(2), true)
     expect(section().textContent).toContain('2 queued send with your next message')
+  })
+
+  it('says a paused queue sends when setup finishes, even while held', () => {
+    renderStack(queue(2), true, true)
+    expect(section().textContent).toContain('2 queued send when setup finishes')
   })
 })
 
