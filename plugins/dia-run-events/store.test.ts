@@ -36,6 +36,13 @@ const AGENT_B = '22222222-2222-4222-8222-222222222222'
 
 const userMessage = (content: string) => ({ role: 'user' as const, content })
 
+const userTurn = (itemId: string, checkpointUuid: string) =>
+  MessageUpdated.make({
+    itemId,
+    message: { ...userMessage(itemId), checkpointUuid },
+    streaming: false
+  })
+
 const messageUpdated = (itemId: string, content: string, streaming: boolean) =>
   MessageUpdated.make({ itemId, message: { role: 'assistant', content }, streaming })
 
@@ -529,13 +536,6 @@ describe('RunEventStore.readHistory', () => {
 })
 
 describe('RunEventStore projection of a cleared or rewound conversation', () => {
-  const userTurn = (itemId: string, checkpointUuid: string) =>
-    MessageUpdated.make({
-      itemId,
-      message: { ...userMessage(itemId), checkpointUuid },
-      streaming: false
-    })
-
   it.effect('drops every item when the conversation is cleared', () =>
     withStore((store) =>
       Effect.gen(function* () {
@@ -1133,12 +1133,6 @@ describe('RunEventStore plugin items', () => {
     PluginItemAdded.make({ itemId, plugin: 'dia-thread-scripts', kind: 'script-batch' })
   const pluginItem = (itemId: string, position: number) =>
     PluginItem.make({ itemId, position, plugin: 'dia-thread-scripts', kind: 'script-batch' })
-  const userTurn = (itemId: string, checkpointUuid: string) =>
-    MessageUpdated.make({
-      itemId,
-      message: { ...userMessage(itemId), checkpointUuid },
-      streaming: false
-    })
 
   it.effect(
     'reads a plugin item back at the position it was added, after the items before it',

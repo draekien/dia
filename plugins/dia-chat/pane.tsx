@@ -586,8 +586,8 @@ function PaneChat({
   const [paneWidth, setPaneWidth] = useState<number>()
   const rail = useRailLayout(paneWidth, columnMax)
   const historyLoaded = AsyncResult.isSuccess(useAtomValue(paneChatAtom(paneId)))
-  const emptySession =
-    lastConversationMessage(chat.messages) === undefined && !isLoading && chat.queued.length === 0
+  const lastMessage = lastConversationMessage(chat.messages)
+  const emptySession = lastMessage === undefined && !isLoading && chat.queued.length === 0
   const contextCardShown = useRailCardShown(CONTEXT_CARD_KEY)
   const compactFailed = chat.compactionFailure?.reason === 'failed'
   const contextUsage = summary?.contextUsage
@@ -605,7 +605,6 @@ function PaneChat({
     chat.turnStartedAt
   )
   const parkedForUser = summary !== undefined && awaitsUser(summary)
-  const lastMessage = lastConversationMessage(chat.messages)
   const activity = turnActivity(chat, elapsedMs, idleMs)
 
   const pendingInteraction = pendingRequest !== undefined
@@ -619,7 +618,6 @@ function PaneChat({
     if (retryText !== undefined) sendMessage({ text: retryText, mode: 'steer' })
   }
   const showActivity = activity !== null && !pendingInteraction
-  const runningTurn = lastMessage
   const liveSteps: LiveSteps | undefined = showActivity
     ? {
         activity,
@@ -630,9 +628,9 @@ function PaneChat({
     : undefined
   const toolCallViews = useToolCallViews()
   const activityInSteps =
-    runningTurn !== undefined &&
-    isLiveTurn(runningTurn) &&
-    liveSection(turnBlocks(runningTurn.parts, toolCallViews.standsAlone)) !== undefined
+    lastMessage !== undefined &&
+    isLiveTurn(lastMessage) &&
+    liveSection(turnBlocks(lastMessage.parts, toolCallViews.standsAlone)) !== undefined
   const { shown: shownSubagent, show: showSubagent } = useShownSubagent(paneId)
   const subagentPanelShows = useRightPanelShows(paneId, SUBAGENTS_PANEL)
   const subagentRunning = useMemo(() => anySubagentRunning(chat), [chat])
@@ -960,7 +958,7 @@ function PaneChat({
             cwd={cwd}
             paneId={paneId}
             rewind={rewindRowFor(message)}
-            live={message === runningTurn ? liveSteps : undefined}
+            live={message === lastMessage ? liveSteps : undefined}
             nowMs={nowMs}
             subagents={subagents}
           />
