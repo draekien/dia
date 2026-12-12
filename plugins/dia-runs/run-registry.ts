@@ -729,20 +729,19 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
     yield* Effect.logInfo('Replayed the opened hook for live threads', { runs: threads.length })
   })
 
-  const addLifecycleHook = Effect.fnUntraced(function* (hook: RunLifecycleHook) {
-    yield* openLock.withPermits(1)(
-      Ref.update(hooksRef, (hooks) => [...hooks, hook]).pipe(
-        Effect.andThen(Effect.logInfo('Added a run lifecycle hook')),
-        Effect.andThen(replayOpened(hook))
-      )
+  const addLifecycleHook = (hook: RunLifecycleHook) =>
+    openLock.withPermits(1)(
+      Effect.acquireRelease(
+        Ref.update(hooksRef, (hooks) => [...hooks, hook]).pipe(
+          Effect.andThen(Effect.logInfo('Added a run lifecycle hook'))
+        ),
+        () =>
+          Ref.update(hooksRef, (hooks) => {
+            const index = hooks.indexOf(hook)
+            return index === -1 ? hooks : [...hooks.slice(0, index), ...hooks.slice(index + 1)]
+          }).pipe(Effect.andThen(Effect.logInfo('Removed a run lifecycle hook')))
+      ).pipe(Effect.andThen(replayOpened(hook)))
     )
-    yield* Effect.addFinalizer(() =>
-      Ref.update(hooksRef, (hooks) => {
-        const index = hooks.indexOf(hook)
-        return index === -1 ? hooks : [...hooks.slice(0, index), ...hooks.slice(index + 1)]
-      }).pipe(Effect.andThen(Effect.logInfo('Removed a run lifecycle hook')))
-    )
-  })
 
   const end = Effect.fn('RunRegistry.end')(function* (runId: string) {
     const row = yield* rows.get(runId)
