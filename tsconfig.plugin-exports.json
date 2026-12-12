@@ -51,6 +51,7 @@
     "plugins/dia-worktrees/workspace-defaults.ts",
     "plugins/dia-schedules/schedules.ts",
     "plugins/dia-terminals/terminals.ts",
+    "plugins/dia-thread-scripts/calls.ts",
     "plugins/dia-chat/slots.ts",
     "plugins/dia-chat/token-count.ts",
     "plugins/dia-agent-adapters/slots.ts",

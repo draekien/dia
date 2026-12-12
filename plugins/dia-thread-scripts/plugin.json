@@ -1,0 +1,9 @@
+{
+  "name": "dia-thread-scripts",
+  "api": "0.0.59",
+  "category": "feature",
+  "host": "host.ts",
+  "renderer": "renderer.ts",
+  "load": "eager",
+  "exports": ["calls.ts"]
+}

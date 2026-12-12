@@ -37,6 +37,7 @@
     "plugins/**/renderer.ts",
     "plugins/**/hooks/**",
     "plugins/dia-pull-requests/atoms.ts",
+    "plugins/dia-thread-scripts/report.ts",
     "plugins/dia-threads/background-retirement.ts",
     "plugins/dia-chat/composer-action.ts",
     "plugins/dia-chat/composer-settings.ts",
