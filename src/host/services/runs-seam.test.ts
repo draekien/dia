@@ -18,6 +18,10 @@ const MEMBERS = [
   'awaitIdle',
   'isLive',
   'close',
+  'addLifecycleHook',
+  'markDirectoryCreated',
+  'end',
+  'holdRun',
   'retire',
   'openInTab',
   'discoverSessions'

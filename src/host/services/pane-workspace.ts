@@ -167,8 +167,8 @@ export class PaneWorkspace extends Context.Service<
     >
     readonly renameTab: (paneId: PaneId, name: AgentName) => Effect.Effect<void, TabNotFoundError>
     /**
-     * Archives a tab: stops its session, removes its worktree, records that it was archived, and
-     * marks it archived. Its branch, its worktree's path and branch, and its transcripts stay. Fails with `WorktreeNotRemovedError`, leaving the tab unarchived with
+     * Archives a tab: stops its session, ends its run (`Runs.end`), removes its worktree, records
+     * that it was archived, and marks it archived. Its branch, its worktree's path and branch, and its transcripts stay. Fails with `WorktreeNotRemovedError`, leaving the tab unarchived with
      * its session stopped, when the worktree is still on disk afterwards; a later call retries.
      * Fails with `TabNotFoundError` for an unknown tab, one whose project is being removed, or
      * one already being archived or deleted.
@@ -177,8 +177,8 @@ export class PaneWorkspace extends Context.Service<
       paneId: PaneId
     ) => Effect.Effect<void, TabNotFoundError | WorktreeNotRemovedError>
     /**
-     * Deletes a tab: stops its session, removes its worktree, and drops the tab with every record
-     * dia keeps of it. Its branch and transcripts stay with git and the agent harness (ADR-0046).
+     * Deletes a tab: stops its session, ends its run unless the tab is archived, removes its
+     * worktree, and drops the tab with every record dia keeps of it. Its branch and transcripts stay with git and the agent harness (ADR-0046).
      * When it was the visible tab, another tab is shown. Fails as {@link archiveTab} does, leaving
      * the tab in place.
      */
@@ -616,7 +616,10 @@ export const PaneWorkspaceLive = Layer.effect(
       const removalOf = (tab: Tab, item: RemovalItem): Effect.Effect<Option.Option<string>> => {
         switch (item._tag) {
           case 'AgentItem':
-            return runs.retire(item.paneId, 'deleted').pipe(Effect.as(Option.none<string>()))
+            return (tab.archived ? Effect.void : runs.end(item.paneId)).pipe(
+              Effect.andThen(runs.retire(item.paneId, 'deleted')),
+              Effect.as(Option.none<string>())
+            )
           case 'WorktreeItem':
             return tab.config.worktree === undefined
               ? Effect.succeed(Option.none<string>())
@@ -715,23 +718,25 @@ export const PaneWorkspaceLive = Layer.effect(
         return yield* new WorktreeUnavailableError({ projectId })
       }
 
-      const config = yield* runs.open({
-        runId: paneId,
-        sourceCwd: entry.project.directory,
-        model: request.model,
-        backend: request.backend,
-        thinkingLevel: request.thinkingLevel,
-        permissionMode: request.permissionMode,
-        worktree:
-          request.worktree === null
-            ? undefined
-            : {
-                _tag: 'Create',
-                label: `Tab: ${request.name ?? entry.project.displayName}`,
-                ...(request.worktree.base === null ? {} : { base: request.worktree.base })
-              },
-        resume: Option.none()
-      })
+      const config = yield* runs
+        .open({
+          runId: paneId,
+          sourceCwd: entry.project.directory,
+          model: request.model,
+          backend: request.backend,
+          thinkingLevel: request.thinkingLevel,
+          permissionMode: request.permissionMode,
+          worktree:
+            request.worktree === null
+              ? undefined
+              : {
+                  _tag: 'Create',
+                  label: `Tab: ${request.name ?? entry.project.displayName}`,
+                  ...(request.worktree.base === null ? {} : { base: request.worktree.base })
+                },
+          resume: Option.none()
+        })
+        .pipe(Effect.catchTag('RunEndingError', (error) => Effect.die(error)))
 
       const name = yield* nameForTab(request, config.worktree?.branch)
       yield* mutate('addTab', (current, removing) => {
@@ -798,6 +803,7 @@ export const PaneWorkspaceLive = Layer.effect(
           return
         }
         yield* sessionStartLock.withPermits(1)(runs.close(paneId))
+        if (!tab.archived) yield* runs.end(paneId)
         const worktree = tab.archived ? undefined : tab.config.worktree
         if (worktree !== undefined) {
           const failure = yield* removeWorktree(paneId, worktree)
@@ -846,12 +852,14 @@ export const PaneWorkspaceLive = Layer.effect(
         if (!exists) return yield* notRestored(`The working directory ${cwd} no longer exists`)
         return
       }
+      const existed = yield* fs.exists(worktree.path).pipe(Effect.orElseSucceed(() => true))
       const reattached = yield* withGitOps(plugins, (gitOps) =>
         gitOps.reattachWorktree(worktree, paneId)
       ).pipe(Effect.catch((failure) => notRestored(gitOpsFailureText(failure))))
       if (Option.isNone(reattached)) {
         return yield* notRestored('Load the worktrees plugin to restore this worktree')
       }
+      if (!existed) yield* runs.markDirectoryCreated(paneId)
     })
 
     const unarchiveTab = Effect.fn('PaneWorkspace.unarchiveTab')(function* (paneId: PaneId) {

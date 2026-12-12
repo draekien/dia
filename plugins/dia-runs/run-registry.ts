@@ -11,7 +11,11 @@ import {
   type RunAnswer,
   type RunChange,
   RunDeleted,
+  type RunDirectory,
+  RunEndingError,
   type RunEvents,
+  type RunHoldOptions,
+  type RunLifecycleHook,
   RunNotFoundError,
   RunPermissionModeChanged,
   type RunRequest,
@@ -70,6 +74,7 @@ export interface RunRegistryDeps {
   readonly adapters: Effect.Effect<ReadonlyArray<AgentAdapter>>
   readonly runEvents: Effect.Effect<Option.Option<RunEvents>>
   readonly gitOps: Effect.Effect<Option.Option<GitOps>>
+  readonly pathExists: (path: string) => Effect.Effect<boolean>
   readonly additions: Effect.Effect<SessionAdditions>
   readonly sessionTools: RunTools['sessionTools']
   readonly usageLimitResume: Effect.Effect<Parking.UsageLimitResume>
@@ -116,6 +121,13 @@ const withStoredScope = (spec: RunSpec, row: RunRow): RunSpec => ({
   ...(spec.permissions === undefined && row.spec.permissions !== undefined
     ? { permissions: row.spec.permissions }
     : {})
+})
+
+const directoryOfRow = (row: RunRow): RunDirectory => ({
+  runId: row.runId,
+  projectDirectory: row.spec.sourceCwd,
+  directory: cwdOf(row.spec),
+  worktree: Option.fromNullishOr(row.spec.worktree)
 })
 
 const specOfRow = (row: RunRow): RunSpec => ({
@@ -180,6 +192,9 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
   const activityRef = yield* SubscriptionRef.make<ReadonlyMap<string, RunActivity>>(new Map())
   const changes = yield* PubSub.unbounded<RunChange>()
   const openLock = yield* Semaphore.make(1)
+  const hooksRef = yield* Ref.make<ReadonlyArray<RunLifecycleHook>>([])
+  const endingRef = yield* Ref.make<ReadonlySet<string>>(new Set())
+  const isEnding = (runId: string) => Effect.map(Ref.get(endingRef), (ending) => ending.has(runId))
 
   const appendSignal = Effect.fnUntraced(function* (runId: string, event: PaneEvents.IpcEvent) {
     if (!isPaneSignal(event)) {
@@ -331,7 +346,46 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
     return yield* provided.value.record({ runId: config.paneId, cwd: config.cwd, resume })
   })
 
+  const isNewDirectory = Effect.fnUntraced(function* (spec: RunSpec, prior: Option.Option<RunRow>) {
+    if (spec.worktree?._tag === 'Create') return true
+    if (spec.worktree?._tag === 'Reattach' && !(yield* deps.pathExists(spec.worktree.info.path))) {
+      return true
+    }
+    if (Option.isNone(prior)) return Option.isNone(spec.resume)
+    return prior.value.directoryCreated
+  })
+
+  const runDirectoryCreated = Effect.fnUntraced(function* (
+    directory: RunDirectory,
+    scope: Scope.Scope
+  ) {
+    const hooks = yield* Ref.get(hooksRef)
+    yield* Effect.logInfo('Running the directory-created hooks of a run', {
+      runId: directory.runId,
+      directory: directory.directory,
+      hooks: hooks.length
+    })
+    yield* Effect.forEach(
+      hooks,
+      (hook) =>
+        hook.directoryCreated(directory).pipe(
+          Effect.provideService(Scope.Scope, scope),
+          Effect.catchCause((cause) =>
+            Effect.logError('A run directory-created hook failed', {
+              runId: directory.runId,
+              cause
+            })
+          )
+        ),
+      { discard: true }
+    )
+    yield* rows.setDirectoryCreated(directory.runId, false)
+  })
+
   const openRun = Effect.fn('RunRegistry.openRun')(function* (requested: RunSpec, hasTab: boolean) {
+    if (yield* isEnding(requested.runId)) {
+      return yield* new RunEndingError({ runId: requested.runId })
+    }
     const existing = (yield* Ref.get(entriesRef)).get(requested.runId)
     if (existing !== undefined) {
       if (hasTab) yield* rows.setHasTab(requested.runId)
@@ -346,6 +400,7 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
         requested: requested.backend
       })
     }
+    const directoryCreated = hasTab && (yield* isNewDirectory(spec, prior))
     const { config, setup } = yield* provision(spec)
     const scope = yield* Scope.make()
     yield* rows.upsert(spec.runId, storedSpec(spec, config), spec.resume, hasTab)
@@ -460,6 +515,18 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
       Effect.forkDetach
     )
 
+    if (directoryCreated) {
+      yield* runDirectoryCreated(
+        {
+          runId,
+          projectDirectory: spec.sourceCwd,
+          directory: config.cwd,
+          worktree: Option.fromUndefinedOr(config.worktree)
+        },
+        scope
+      )
+    }
+
     if (Option.isSome(prior) && prior.value.status === 'running') {
       if (Option.isSome(spec.resume)) {
         yield* setActivity(runId, { running: true })
@@ -497,6 +564,10 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
       return Option.none<RunEntry>()
     }
     const opened = yield* open(specOfRow(row.value), row.value.hasTab).pipe(Effect.result)
+    if (Result.isFailure(opened) && opened.failure._tag === 'RunEndingError') {
+      yield* Effect.logWarning('Left an ending run closed', { runId })
+      return Option.none<RunEntry>()
+    }
     if (Result.isFailure(opened)) {
       yield* Effect.logError('Failed to open a run', { runId, cause: opened.failure })
       yield* appendSignal(
@@ -524,6 +595,9 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
           return yield* Effect.logWarning(`Dropped ${command} for a run that is not live`, {
             runId
           })
+        }
+        if (yield* isEnding(runId)) {
+          return yield* Effect.logWarning(`Dropped ${command} for an ending run`, { runId })
         }
         yield* op(entry.value.handle).pipe(
           Effect.catchCause((cause) =>
@@ -614,6 +688,64 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
     yield* Effect.logInfo('Asked for a tab for a run', { runId })
   })
 
+  const addLifecycleHook = (hook: RunLifecycleHook) =>
+    Effect.acquireRelease(
+      Ref.update(hooksRef, (hooks) => [...hooks, hook]).pipe(
+        Effect.andThen(Effect.logInfo('Added a run lifecycle hook'))
+      ),
+      () =>
+        Ref.update(hooksRef, (hooks) => hooks.filter((added) => added !== hook)).pipe(
+          Effect.andThen(Effect.logInfo('Removed a run lifecycle hook'))
+        )
+    ).pipe(Effect.asVoid)
+
+  const end = Effect.fn('RunRegistry.end')(function* (runId: string) {
+    const row = yield* rows.get(runId)
+    if (Option.isNone(row)) return yield* Effect.logWarning('No run to end', { runId })
+    const first = yield* Ref.modify(endingRef, (ending): readonly [boolean, ReadonlySet<string>] =>
+      ending.has(runId) ? [false, ending] : [true, new Set(ending).add(runId)]
+    )
+    if (!first) return yield* Effect.logInfo('The run is already ending', { runId })
+    yield* openLock.withPermits(1)(teardown(runId))
+    const directory = directoryOfRow(row.value)
+    const hooks = yield* Ref.get(hooksRef)
+    yield* Effect.logInfo('Running the ending hooks of a run', {
+      runId,
+      directory: directory.directory,
+      hooks: hooks.length
+    })
+    yield* Effect.forEach(
+      hooks,
+      (hook) =>
+        hook
+          .ending(directory)
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.logError('A run ending hook failed', { runId, cause })
+            )
+          ),
+      { discard: true }
+    )
+  })
+
+  const holdRun = Effect.fn('RunRegistry.holdRun')(function* (
+    runId: string,
+    options?: RunHoldOptions
+  ) {
+    const entry = yield* live(runId)
+    if (entry === undefined) {
+      return yield* Effect.logWarning('Skipped a hold on a run that is not live', { runId })
+    }
+    yield* entry.handle.holdTurns
+    const failure = options?.failure
+    if (failure !== undefined) {
+      yield* Effect.acquireRelease(entry.handle.markErrored({ message: failure }), () =>
+        entry.handle.clearErrored(failure)
+      )
+    }
+    yield* Effect.logInfo('Held a run', { runId, failed: failure !== undefined })
+  })
+
   const closeAll = Effect.flatMap(Ref.get(entriesRef), (entries) =>
     Effect.forEach([...entries.keys()], teardown, { discard: true })
   )
@@ -663,11 +795,25 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
       Effect.flatMap(live(runId), (entry) => (entry === undefined ? Effect.void : entry.idle)),
     isLive: (runId) => Effect.map(live(runId), (entry) => entry !== undefined),
     close: (runId) => openLock.withPermits(1)(teardown(runId)),
+    addLifecycleHook,
+    markDirectoryCreated: (runId) =>
+      rows
+        .setDirectoryCreated(runId, true)
+        .pipe(Effect.andThen(Effect.logInfo('Marked a run directory as created', { runId }))),
+    end,
+    holdRun,
     retire: (runId, as) =>
       openLock
         .withPermits(1)(teardown(runId))
         .pipe(
           Effect.andThen(as === 'archived' ? rows.setStatus(runId, 'archived') : deleteRow(runId)),
+          Effect.ensuring(
+            Ref.update(endingRef, (ending) => {
+              const next = new Set(ending)
+              next.delete(runId)
+              return next
+            })
+          ),
           Effect.andThen(Effect.logInfo('Retired a run', { runId, as }))
         ),
     runIds: rows.ids,

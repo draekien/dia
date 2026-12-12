@@ -1,6 +1,6 @@
 {
   "name": "dia-worktrees",
-  "api": "0.0.57",
+  "api": "0.0.58",
   "category": "feature",
   "host": "host.ts",
   "renderer": "renderer.ts",

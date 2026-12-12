@@ -9,6 +9,7 @@ import {
   type RunChange,
   RunDeleted,
   type RunEvents,
+  type RunLifecycleHook,
   type Runs,
   type SessionAdditions,
   SessionId,
@@ -79,7 +80,8 @@ const makeWorld = (
   additions: SessionAdditions = NO_SESSION_ADDITIONS,
   diaTools: Option.Option<SessionToolOptions> = Option.none(),
   registered: ReadonlyArray<string> = ['dia-claude-code'],
-  gitOps: Option.Option<GitOps> = Option.none()
+  gitOps: Option.Option<GitOps> = Option.none(),
+  existingPaths: ReadonlySet<string> = new Set()
 ) => {
   const sessions: Array<FakeSession> = []
   const appended: Array<IpcEvent> = []
@@ -147,6 +149,7 @@ const makeWorld = (
     adapters: Effect.sync(() => [...adapters]),
     runEvents: Effect.succeed(Option.some(runEvents)),
     gitOps: Effect.succeed(gitOps),
+    pathExists: (path) => Effect.sync(() => existingPaths.has(path)),
     additions: Effect.succeed(additions),
     sessionTools: (scope) =>
       Effect.sync(() => {
@@ -1234,6 +1237,372 @@ describe('run rows', () => {
         const resent = yield* rows.claim('call-1', RUN, 'SendMessage')
 
         assert.deepStrictEqual([first, resent], [true, false])
+      })
+    )
+  )
+})
+
+const recordingHook = (name: string, seen: Array<string>): RunLifecycleHook => ({
+  directoryCreated: (directory) =>
+    Effect.sync(
+      () =>
+        void seen.push(
+          `${name}:created:${directory.directory}:${Option.isSome(directory.worktree)}`
+        )
+    ),
+  ending: (directory) => Effect.sync(() => void seen.push(`${name}:ending:${directory.directory}`))
+})
+
+const worktreeWorld = (rows: RunRows, existingPaths: ReadonlySet<string> = new Set()) =>
+  makeWorld(
+    rows,
+    NO_SESSION_ADDITIONS,
+    Option.none(),
+    ['dia-claude-code'],
+    Option.some({
+      createWorktree: () => Effect.succeed(CALM_OTTER),
+      reattachWorktree: (info) => Effect.succeed(info),
+      releaseWorktree: () => Effect.succeed(WorktreeReleased.make({})),
+      findIncludedFiles: () => Effect.succeed(Option.none()),
+      copyIncludedFiles: () => Effect.succeed([])
+    }),
+    existingPaths
+  )
+
+const CALM_OTTER = { path: '/trees/calm-otter', branch: 'dia/calm-otter', sourceRepo: '/repo' }
+
+const attentionsOf = (appended: ReadonlyArray<IpcEvent>) =>
+  appended.flatMap((event) =>
+    event._tag === 'PaneAttentionChanged'
+      ? [
+          event.attention._tag === 'Errored'
+            ? `Errored:${event.attention.error.message}`
+            : event.attention._tag
+        ]
+      : []
+  )
+
+describe('run lifecycle hooks', () => {
+  it.live("calls directoryCreated with the run's directory when a tab opens a new run", () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.addLifecycleHook(recordingHook('scripts', seen))
+
+        yield* runs.open(tabSpec)
+
+        assert.deepStrictEqual(seen, ['scripts:created:/repo:false'])
+      })
+    )
+  )
+
+  it.live("calls directoryCreated with the new worktree's path for a Create request", () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* worktreeWorld(rows).registry
+        yield* runs.addLifecycleHook(recordingHook('scripts', seen))
+
+        yield* runs.open({ ...tabSpec, worktree: { _tag: 'Create', label: 'Tab: repo' } })
+
+        assert.deepStrictEqual(seen, ['scripts:created:/trees/calm-otter:true'])
+      })
+    )
+  )
+
+  it.live('does not call directoryCreated when a run with a row opens again', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.open(tabSpec)
+        yield* runs.close(RUN)
+        yield* runs.addLifecycleHook(recordingHook('scripts', seen))
+
+        yield* runs.open(tabSpec)
+
+        assert.deepStrictEqual(seen, [])
+      })
+    )
+  )
+
+  it.live('does not call directoryCreated when a new tab resumes a session', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.addLifecycleHook(recordingHook('scripts', seen))
+
+        yield* runs.open({ ...tabSpec, resume: Option.some(SESSION) })
+
+        assert.deepStrictEqual(seen, [])
+      })
+    )
+  )
+
+  it.live('calls directoryCreated for a reattached worktree only when its folder was missing', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const present = { ...CALM_OTTER, path: '/trees/present' }
+        const { runs } = yield* worktreeWorld(rows, new Set([present.path])).registry
+        yield* runs.addLifecycleHook(recordingHook('scripts', seen))
+        const reattach = (info: WorktreeInfo, runId: string) =>
+          runs.open({
+            ...tabSpec,
+            runId,
+            resume: Option.some(SESSION),
+            worktree: { _tag: 'Reattach', info }
+          })
+
+        yield* reattach(present, RUN)
+        yield* reattach(CALM_OTTER, STARTED)
+
+        assert.deepStrictEqual(seen, ['scripts:created:/trees/calm-otter:true'])
+      })
+    )
+  )
+
+  it.live('never calls directoryCreated for a run started with no tab', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.addLifecycleHook(recordingHook('scripts', seen))
+
+        yield* runs.start(startOptions)
+
+        assert.deepStrictEqual(seen, [])
+      })
+    )
+  )
+
+  it.live('calls directoryCreated once at the next open after markDirectoryCreated', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.open(tabSpec)
+        yield* runs.retire(RUN, 'archived')
+        yield* runs.addLifecycleHook(recordingHook('scripts', seen))
+
+        yield* runs.markDirectoryCreated(RUN)
+        yield* runs.open(tabSpec)
+        yield* runs.close(RUN)
+        yield* runs.open(tabSpec)
+
+        assert.deepStrictEqual(seen, ['scripts:created:/repo:false'])
+      })
+    )
+  )
+
+  it.live('opens the run and calls the later hooks when a hook dies', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.addLifecycleHook({
+          directoryCreated: () => Effect.die('broken hook'),
+          ending: () => Effect.die('broken hook')
+        })
+        yield* runs.addLifecycleHook(recordingHook('scripts', seen))
+
+        yield* runs.open(tabSpec)
+
+        assert.deepStrictEqual(
+          [yield* runs.isLive(RUN), seen],
+          [true, ['scripts:created:/repo:false']]
+        )
+      })
+    )
+  )
+
+  it.live('stops calling a hook once the scope that added it closes', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* makeWorld(rows).registry
+        const scope = yield* Scope.make()
+        yield* runs.addLifecycleHook(recordingHook('scripts', seen)).pipe(Scope.provide(scope))
+
+        yield* Scope.close(scope, Exit.void)
+        yield* runs.open(tabSpec)
+
+        assert.deepStrictEqual(seen, [])
+      })
+    )
+  )
+
+  it.live('closes the run, then calls every ending hook in the order they were added', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* worktreeWorld(rows).registry
+        yield* runs.open({ ...tabSpec, worktree: { _tag: 'Create', label: 'Tab: repo' } })
+        yield* runs.addLifecycleHook({
+          ...recordingHook('first', seen),
+          ending: (directory) =>
+            Effect.flatMap(runs.isLive(RUN), (live) =>
+              Effect.sync(() => void seen.push(`first:ending:${directory.directory}:live=${live}`))
+            )
+        })
+        yield* runs.addLifecycleHook(recordingHook('second', seen))
+
+        yield* runs.end(RUN)
+
+        assert.deepStrictEqual(seen, [
+          'first:ending:/trees/calm-otter:live=false',
+          'second:ending:/trees/calm-otter'
+        ])
+      })
+    )
+  )
+
+  it.live('runs no ending hook twice when the run is ended again', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.open(tabSpec)
+        yield* runs.addLifecycleHook(recordingHook('scripts', seen))
+
+        yield* runs.end(RUN)
+        yield* runs.end(RUN)
+
+        assert.deepStrictEqual(seen, ['scripts:ending:/repo'])
+      })
+    )
+  )
+
+  it.live('runs no ending hook for a run with no row', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.addLifecycleHook(recordingHook('scripts', seen))
+
+        yield* runs.end(RUN)
+
+        assert.deepStrictEqual(seen, [])
+      })
+    )
+  )
+
+  it.live('leaves an ending run closed when a message is sent to it before it retires', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const world = makeWorld(rows)
+        const { runs } = yield* world.registry
+        yield* runs.open(tabSpec)
+
+        yield* runs.end(RUN)
+        yield* runs.send(RUN, 'are you there?', 'queue')
+        const refused = yield* runs.open(tabSpec).pipe(Effect.flip)
+
+        assert.deepStrictEqual(
+          [
+            yield* runs.isLive(RUN),
+            world.sessions.length,
+            refused._tag,
+            attentionsOf(world.appended)
+          ],
+          [false, 1, 'RunEndingError', []]
+        )
+      })
+    )
+  )
+
+  it.live('opens a run again after it is ended and retired as archived', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.open(tabSpec)
+        yield* runs.end(RUN)
+        yield* runs.retire(RUN, 'archived')
+
+        yield* runs.open(tabSpec)
+
+        assert.isTrue(yield* runs.isLive(RUN))
+      })
+    )
+  )
+})
+
+describe('run holds', () => {
+  it.live("holds the session's turns until the hold's scope closes", () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const world = makeWorld(rows)
+        const { runs } = yield* world.registry
+        yield* runs.open(tabSpec)
+        const scope = yield* Scope.make()
+
+        yield* runs.holdRun(RUN).pipe(Scope.provide(scope))
+        const whileHeld = [...(world.sessions[0]?.calls ?? [])]
+        yield* Scope.close(scope, Exit.void)
+
+        assert.deepStrictEqual(
+          [whileHeld, world.sessions[0]?.calls],
+          [['holdTurns'], ['holdTurns', 'releaseTurns']]
+        )
+      })
+    )
+  )
+
+  it.live('shows the failure while a failing hold is open and clears it when it closes', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const world = makeWorld(rows)
+        const { runs } = yield* world.registry
+        yield* runs.open(tabSpec)
+        const scope = yield* Scope.make()
+
+        yield* runs
+          .holdRun(RUN, { failure: 'Setup failed: install (exit 1)' })
+          .pipe(Scope.provide(scope))
+        yield* Scope.close(scope, Exit.void)
+
+        const attentions = yield* eventually(
+          Effect.sync(() => attentionsOf(world.appended)),
+          (seen) => seen.length >= 2
+        )
+        assert.deepStrictEqual(attentions, ['Errored:Setup failed: install (exit 1)', 'Idle'])
+      })
+    )
+  )
+
+  it.live('keeps a failure another hold set when a later failing hold closes', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const world = makeWorld(rows)
+        const { runs } = yield* world.registry
+        yield* runs.open(tabSpec)
+        const first = yield* Scope.make()
+        const second = yield* Scope.make()
+        yield* runs.holdRun(RUN, { failure: 'Setup failed: install' }).pipe(Scope.provide(first))
+
+        yield* runs.holdRun(RUN, { failure: 'Setup failed: migrate' }).pipe(Scope.provide(second))
+        yield* Scope.close(second, Exit.void)
+
+        const attentions = yield* eventually(
+          Effect.sync(() => attentionsOf(world.appended)),
+          (seen) => seen.length >= 2
+        )
+        assert.deepStrictEqual(attentions, ['Errored:Setup failed: install'])
+      })
+    )
+  )
+
+  it.live('does nothing for a run that is not live', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const world = makeWorld(rows)
+        const { runs } = yield* world.registry
+
+        yield* runs.holdRun(RUN, { failure: 'Setup failed' }).pipe(Effect.scoped)
+
+        assert.deepStrictEqual([world.sessions.length, attentionsOf(world.appended)], [0, []])
       })
     )
   )
