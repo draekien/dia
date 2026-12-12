@@ -107,6 +107,22 @@ describe('thread scripts tools', () => {
     })
   )
 
+  it.effect('set_thread_scripts refuses a list where two scripts share an id, without asking', () =>
+    Effect.gen(function* () {
+      const t = harness('approved')
+      const duplicated = {
+        scripts: [change.scripts[0], { ...change.scripts[1], id: saved[0]?.id }]
+      }
+
+      const input = yield* Schema.decodeUnknownEffect(t.setTool.input)(duplicated)
+      const result = yield* t.setTool.run(input, scope)
+
+      assert.isTrue(result.isError)
+      assert.lengthOf(t.requests, 0)
+      assert.deepStrictEqual(t.stored.get(project.projectId), saved)
+    })
+  )
+
   it.effect('set_thread_scripts leaves the scripts unchanged when the user declines', () =>
     Effect.gen(function* () {
       const t = harness('declined')

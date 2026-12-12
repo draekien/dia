@@ -82,6 +82,8 @@ const setTool = (deps: ScriptToolDeps, tools: Pick<Tools, 'requestApproval'>) =>
           (id): ThreadScript => ({ ...script, id })
         )
       )
+      if (new Set(after.map((script) => script.id)).size !== after.length)
+        return toolError('Each script needs its own id; two scripts in the list share one.')
       const answer = yield* tools.requestApproval(scope, {
         title: `Change ${displayName} thread scripts`,
         before: json(before),

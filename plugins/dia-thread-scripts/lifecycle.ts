@@ -2,13 +2,13 @@ import type { Project, ProjectId, RunDirectory, RunLifecycleHook, Runs } from '@
 import { TerminalOpenError } from '@dia-plugin/dia-terminals/terminals'
 import {
   Array as Arr,
-  Clock,
   Duration,
   Effect,
   Exit,
   Fiber,
   Option,
   Scope,
+  Semaphore,
   Stream,
   SubscriptionRef
 } from 'effect'
@@ -153,6 +153,7 @@ export const makeLifecycle = (deps: LifecycleDeps) =>
     const setupFibers = new Map<string, Set<Fiber.Fiber<void>>>()
     const running = new Map<string, Fiber.Fiber<Option.Option<number>>>()
     const terminalsOf = new Map<string, Set<string>>()
+    const retryLock = yield* Semaphore.make(1)
 
     const swapHold = (batchId: string, next: Option.Option<Hold>) =>
       Effect.gen(function* () {
@@ -212,7 +213,6 @@ export const makeLifecycle = (deps: LifecycleDeps) =>
     ) =>
       Effect.gen(function* () {
         yield* batches.setState(batchId, script.id, ScriptRunning.make({}))
-        const started = yield* Clock.currentTimeMillis
         const process = runner.run(script.command, place, (text) =>
           batches.appendOutput(batchId, script.id, text)
         )
@@ -221,13 +221,17 @@ export const makeLifecycle = (deps: LifecycleDeps) =>
           onSome: (duration) => Effect.timeoutOption(process, duration)
         })
         const key = runningKey(batchId, script.id)
-        const fiber = yield* Effect.forkChild(limited)
-        running.set(key, fiber)
-        const exit = yield* Fiber.await(fiber).pipe(
-          Effect.ensuring(Effect.sync(() => running.delete(key)))
+        const [elapsed, exit] = yield* Effect.timed(
+          Effect.gen(function* () {
+            const fiber = yield* Effect.forkChild(limited)
+            running.set(key, fiber)
+            return yield* Fiber.await(fiber).pipe(
+              Effect.ensuring(Effect.sync(() => running.delete(key)))
+            )
+          })
         )
         const finished = stateOf(exit)
-        const durationMs = (yield* Clock.currentTimeMillis) - started
+        const durationMs = Duration.toMillis(elapsed)
         yield* batches.setState(batchId, script.id, finished, durationMs)
         yield* Effect.logInfo('A thread script finished', {
           batchId,
@@ -284,7 +288,10 @@ export const makeLifecycle = (deps: LifecycleDeps) =>
     ) =>
       Effect.gen(function* () {
         const created = yield* createBatch(place, 'Setup', scripts)
-        if (Option.isNone(created)) return
+        if (Option.isNone(created)) {
+          if (Option.isSome(replaces)) yield* releaseHold(replaces.value)
+          return
+        }
         const batchId = created.value
         if (scripts.some((script) => script.trigger._tag === 'BlockingSetup')) {
           yield* openHold(batchId, place.runId, Option.none())
@@ -386,34 +393,36 @@ export const makeLifecycle = (deps: LifecycleDeps) =>
       )
 
     const retrySetup = (batchId: string) =>
-      Effect.gen(function* () {
-        const record = yield* batches.get(batchId)
-        const { superseded } = yield* SubscriptionRef.get(state)
-        if (Option.isNone(record) || !canRetry(record.value.batch) || superseded.has(batchId)) {
-          return yield* Effect.logWarning('Ignored a retry of a batch that cannot be retried', {
-            batchId
-          })
-        }
-        const { batch } = record.value
-        const run = (yield* runs.list).find((candidate) => candidate.runId === batch.runId)
-        if (run === undefined || !run.live) {
-          return yield* Effect.logWarning('Ignored a retry for a thread that is not open', {
-            batchId,
-            runId: batch.runId
-          })
-        }
-        const place = placeOfRun(run)
-        const from = batch.scripts.findIndex((script) => isRetryable(script.state))
-        const saved = yield* projectScriptsAt(place)
-        const scripts = batch.scripts
-          .slice(from)
-          .flatMap((script) => saved.filter((candidate) => candidate.id === script.scriptId))
-        yield* SubscriptionRef.update(state, (current) => ({
-          ...current,
-          superseded: new Set(current.superseded).add(batchId)
-        }))
-        yield* startSetup(place, scripts, Option.some(batchId))
-      })
+      retryLock.withPermits(1)(
+        Effect.gen(function* () {
+          const record = yield* batches.get(batchId)
+          const { superseded } = yield* SubscriptionRef.get(state)
+          if (Option.isNone(record) || !canRetry(record.value.batch) || superseded.has(batchId)) {
+            return yield* Effect.logWarning('Ignored a retry of a batch that cannot be retried', {
+              batchId
+            })
+          }
+          const { batch } = record.value
+          const run = (yield* runs.list).find((candidate) => candidate.runId === batch.runId)
+          if (run === undefined || !run.live) {
+            return yield* Effect.logWarning('Ignored a retry for a thread that is not open', {
+              batchId,
+              runId: batch.runId
+            })
+          }
+          const place = placeOfRun(run)
+          const from = batch.scripts.findIndex((script) => isRetryable(script.state))
+          const saved = yield* projectScriptsAt(place)
+          const scripts = batch.scripts
+            .slice(from)
+            .flatMap((script) => saved.filter((candidate) => candidate.id === script.scriptId))
+          yield* SubscriptionRef.update(state, (current) => ({
+            ...current,
+            superseded: new Set(current.superseded).add(batchId)
+          }))
+          yield* startSetup(place, scripts, Option.some(batchId))
+        })
+      )
 
     const sendAnyway = (batchId: string) =>
       Effect.gen(function* () {

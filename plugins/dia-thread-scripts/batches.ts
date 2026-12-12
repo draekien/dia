@@ -133,20 +133,21 @@ export const makeBatchStore = Effect.gen(function* () {
       return ref
     })
 
+  const updateLocked = (batchId: string, change: (record: BatchRecord) => BatchRecord) =>
+    Effect.gen(function* () {
+      const ref = yield* refOf(batchId)
+      const current = yield* SubscriptionRef.get(ref)
+      if (Option.isNone(current)) {
+        yield* Effect.logWarning('Ignored a change to an unknown script batch', { batchId })
+        return Option.none<BatchRecord>()
+      }
+      const next = change(current.value)
+      yield* SubscriptionRef.set(ref, Option.some(next))
+      return Option.some(next)
+    })
+
   const update = (batchId: string, change: (record: BatchRecord) => BatchRecord) =>
-    lock.withPermits(1)(
-      Effect.gen(function* () {
-        const ref = yield* refOf(batchId)
-        const current = yield* SubscriptionRef.get(ref)
-        if (Option.isNone(current)) {
-          yield* Effect.logWarning('Ignored a change to an unknown script batch', { batchId })
-          return Option.none<BatchRecord>()
-        }
-        const next = change(current.value)
-        yield* SubscriptionRef.set(ref, Option.some(next))
-        return Option.some(next)
-      })
-    )
+    lock.withPermits(1)(updateLocked(batchId, change))
 
   const create = (batch: ScriptBatch) =>
     lock.withPermits(1)(
@@ -174,18 +175,20 @@ export const makeBatchStore = Effect.gen(function* () {
     state: ScriptRunState,
     durationMs?: number
   ) =>
-    Effect.gen(function* () {
-      const next = yield* update(batchId, (record) => ({
-        ...record,
-        batch: withScript(record.batch, scriptId, (run) => ({
-          ...run,
-          state,
-          ...(durationMs === undefined ? {} : { durationMs })
+    lock.withPermits(1)(
+      Effect.gen(function* () {
+        const next = yield* updateLocked(batchId, (record) => ({
+          ...record,
+          batch: withScript(record.batch, scriptId, (run) => ({
+            ...run,
+            state,
+            ...(durationMs === undefined ? {} : { durationMs })
+          }))
         }))
-      }))
-      if (Option.isSome(next)) yield* writeScripts(next.value.batch)
-      yield* Effect.logDebug('Set a script state', { batchId, scriptId, state: state._tag })
-    })
+        if (Option.isSome(next)) yield* writeScripts(next.value.batch)
+        yield* Effect.logDebug('Set a script state', { batchId, scriptId, state: state._tag })
+      })
+    )
 
   const appendOutput = (batchId: string, scriptId: string, text: string) =>
     Effect.gen(function* () {

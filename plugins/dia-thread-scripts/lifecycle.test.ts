@@ -287,6 +287,22 @@ describe('thread scripts lifecycle', () => {
     })
   )
 
+  it.effect('Retry releases the failed hold when the failed script was removed from settings', () =>
+    Effect.gen(function* () {
+      const scripts = [script('Install', blocking('Stop'))]
+      const t = yield* harness(scripts)
+      yield* t.created(worktreeRun)
+      yield* Deferred.succeed((yield* t.next).exit, 1)
+      yield* t.awaitState(FIRST_BATCH, 'Install', 'ScriptFailed')
+      scripts.length = 0
+
+      yield* t.lifecycle.retrySetup(FIRST_BATCH)
+
+      assert.strictEqual(t.events.at(-1), `release ${RUN_ID} Setup failed: Install (exit 1)`)
+      assert.deepStrictEqual(t.items, [FIRST_BATCH])
+    })
+  )
+
   it.effect('a Continue failure runs the next script', () =>
     Effect.gen(function* () {
       const t = yield* harness([
