@@ -81,7 +81,8 @@ export const TranscriptItemViewsSlot = ListSlot.make<TranscriptItemView>('chat.t
 - **Readers that change.** Every reader that would treat a plugin message as a user or assistant message:
   - `plugins/dia-chat/pane.tsx:296-349` `MessageView` draws the matching view and draws nothing without one; `archived-transcript.tsx:36` goes through it;
   - `turn-ends.ts:21-28` skips it;
-  - `pane.tsx:571, 589, 603` (`emptySession`, `runningTurn`, `lastMessage`) and `plugins/dia-chat/turn-progress.ts:40-48` use the last message that is not `plugin`; an empty session ignores plugin messages;
+  - `pane.tsx` (`lastMessage`, which also marks the running turn) and `plugins/dia-chat/turn-progress.ts` use the last message that is not `plugin`; a pane whose only messages are plugin items is not an empty session, because those items are drawn;
+  - `plugins/dia-run-messaging/turns.ts` `replyOf` joins the assistant messages of the last reply across plugin items;
   - `parkedMessage`, `resolveParkNotice` and `appendSentMessages` look past trailing plugin messages.
 - **Readers checked, no change:** `src/renderer/src/lib/pane-rewind.ts:45-49` (`precedingReply` skips plugin messages; a test pins this), `turn-activity.ts:58-61`, `dia-run-messaging/turns.ts:46-54, 71`, `dia-text-generation/conversation.ts:14`, `run-summary.ts:267`, `dia-cost/usage.ts:35`, `dia-checkpoints/boundaries.ts:37`, `turn-changes.ts`, `auto-title.ts:21`. Notice and error message ids (`${messages.length}:notice`, `pane-chat.ts:436, 800`) shift with plugin messages; that is harmless.
 - **Protocol.** `PROTOCOL_VERSION` in `src/shared/ipc/rpc.ts` is bumped once, in the PR that adds `PluginItemAdded`; the turn-hold PR bumps it again for `paused`.

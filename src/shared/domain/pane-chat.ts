@@ -24,6 +24,7 @@ import {
   type AgentItem,
   InputBytes,
   type MessageUpdated,
+  type PluginItem,
   type ReasoningUpdated,
   type ToolCallCompleted,
   type ToolCallStarted
@@ -136,7 +137,9 @@ export const isSubagentCall = (part: MessagePart): part is ToolCallPart =>
  * turn is a system-generated marker (e.g. a context-compaction divider) with a
  * single text part and no conversational author; a compaction notice also carries
  * its `compaction` counts, and a plugin's notice may carry a `link` to show after its text; an `error` turn is a failed
- * turn's message (its single text part is the error message). Whether an error
+ * turn's message (its single text part is the error message); a `plugin` turn is a plugin's
+ * transcript item, with no parts, whose `id` is the item's id and whose `plugin` and `kind` pick
+ * the view that draws it (both are present only on a `plugin` turn). Whether an error
  * is retryable is a property of the pane's live attention state (`Errored` is
  * recoverable, `Crashed` is terminal), not of this row. `checkpointUuid`,
  * present only on user turns the
@@ -152,8 +155,10 @@ export const isSubagentCall = (part: MessagePart): part is ToolCallPart =>
  */
 export const PaneMessage = Schema.Struct({
   id: Schema.String,
-  role: Schema.Literals(['user', 'assistant', 'notice', 'error']),
+  role: Schema.Literals(['user', 'assistant', 'notice', 'error', 'plugin']),
   parts: Schema.Array(MessagePart),
+  plugin: Schema.optional(Schema.String),
+  kind: Schema.optional(Schema.String),
   attachments: Schema.optional(Schema.Array(Attachment)),
   checkpointUuid: Schema.optional(Schema.String),
   resumeAnchorUuid: Schema.optional(Schema.String),
@@ -303,7 +308,19 @@ const typedMessage = (itemId: string, message: ConversationMessage): PaneMessage
   ...(message.resumeAnchorUuid !== undefined ? { resumeAnchorUuid: message.resumeAnchorUuid } : {})
 })
 
-const partOfItem = (item: AgentItem): SubagentStep => {
+const pluginMessage = (item: {
+  readonly itemId: string
+  readonly plugin: string
+  readonly kind: string
+}): PaneMessage => ({
+  id: item.itemId,
+  role: 'plugin',
+  parts: [],
+  plugin: item.plugin,
+  kind: item.kind
+})
+
+const partOfItem = (item: Exclude<AgentItem, PluginItem>): SubagentStep => {
   switch (item._tag) {
     case 'MessageItem':
       return { type: 'text', content: item.message.content, itemId: item.itemId }
@@ -327,7 +344,8 @@ const partOfItem = (item: AgentItem): SubagentStep => {
  * The chat state of a pane with no live session, built from its stored conversation `items` in
  * position order: each user message is one user turn whose `id` is its item id, and each run of
  * assistant text, thinking and tool-call items between them is one assistant turn whose `id` is
- * its first item's id. An item with a `parentToolCallId` becomes a step of the tool-call part
+ * its first item's id. A plugin item is a `plugin` turn of its own, so an assistant turn either
+ * side of it is two assistant turns. An item with a `parentToolCallId` becomes a step of the tool-call part
  * with that id instead of a part of its own. Items still streaming or running when they were
  * stored (a Host that stopped mid-turn) are shown finished. `isLoading` is false and attention is
  * `Idle`. Use it to seed a pane's chat state; fold the pane's later events onto it with
@@ -336,6 +354,10 @@ const partOfItem = (item: AgentItem): SubagentStep => {
 export const paneChatStateFromItems = (items: ReadonlyArray<AgentItem>): PaneChatState => {
   const messages: Array<PaneMessage> = []
   for (const item of items) {
+    if (item._tag === 'PluginItem') {
+      messages.push(pluginMessage(item))
+      continue
+    }
     const { parentToolCallId } = item
     if (parentToolCallId !== undefined) {
       const at = messages.findIndex((message) => holdsItem(message, parentToolCallId))
@@ -377,7 +399,7 @@ const appendSentMessages = (
   const firstAt = state.messages.findIndex((message) => message.id === firstId)
   const before = firstAt === -1 ? state.messages : state.messages.slice(0, firstAt)
   const recorded = firstAt === -1 ? [] : state.messages.slice(firstAt)
-  const last = before.at(-1)
+  const last = before[lastConversationIndex(before)]
   const resumesPark =
     last !== undefined &&
     isParkNotice(last) &&
@@ -416,6 +438,20 @@ const appendSentMessages = (
 }
 
 const lastMessage = (state: PaneChatState): PaneMessage | undefined => state.messages.at(-1)
+
+const lastConversationIndex = (messages: ReadonlyArray<PaneMessage>): number => {
+  let index = messages.length - 1
+  while (index >= 0 && messages[index]?.role === 'plugin') index--
+  return index
+}
+
+/**
+ * The last of `messages` that is not a plugin item: the message a turn's progress, the running
+ * turn and the park notice are read from. `undefined` when every message is a plugin item.
+ */
+export const lastConversationMessage = (
+  messages: ReadonlyArray<PaneMessage>
+): PaneMessage | undefined => messages[lastConversationIndex(messages)]
 
 /**
  * The text of the most recent user turn, or `undefined` when the pane has no
@@ -725,6 +761,9 @@ const foldAgentEvent = (
           false
         )
       )
+    case 'PluginItemAdded':
+      if (state.messages.some((message) => message.id === event.itemId)) return state
+      return { ...state, messages: [...state.messages, pluginMessage(event)] }
     default:
       return state
   }
@@ -753,7 +792,8 @@ const parkNoticeText = (attention: ParkedState, nowMs: number): string => {
 }
 
 const resolveParkNotice = (messages: ReadonlyArray<PaneMessage>): ReadonlyArray<PaneMessage> => {
-  const last = messages.at(-1)
+  const at = lastConversationIndex(messages)
+  const last = messages[at]
   if (last === undefined || !isParkNotice(last)) return messages
   const text = last.parts.find((part) => part.type === 'text')?.content ?? ''
   const resolved: PaneMessage = {
@@ -761,7 +801,7 @@ const resolveParkNotice = (messages: ReadonlyArray<PaneMessage>): ReadonlyArray<
     id: `${last.id.slice(0, -PARKED_SUFFIX.length)}${RESUMED_SUFFIX}`,
     parts: [{ type: 'text', content: text.split(NOTICE_SENTENCE_BREAK)[0] ?? text }]
   }
-  return [...messages.slice(0, -1), resolved]
+  return [...messages.slice(0, at), resolved, ...messages.slice(at + 1)]
 }
 
 const parkedMessage = (
@@ -769,9 +809,12 @@ const parkedMessage = (
   attention: ParkedState,
   now: number | undefined
 ): PaneChatState => {
-  const last = state.messages.at(-1)
+  const at = lastConversationIndex(state.messages)
+  const last = state.messages[at]
   const kept =
-    last !== undefined && isParkNotice(last) ? state.messages.slice(0, -1) : state.messages
+    last !== undefined && isParkNotice(last)
+      ? [...state.messages.slice(0, at), ...state.messages.slice(at + 1)]
+      : state.messages
   const notice: PaneMessage = {
     id: `${kept.length}${PARKED_SUFFIX}`,
     role: 'notice',
@@ -848,7 +891,10 @@ const foldAttention = (
  * its checkpoint uuids and attachments into the turn already shown; an item not yet shown joins
  * the trailing assistant turn or opens one. An event with a `parentToolCallId` becomes a step of
  * the tool-call part with that id instead of a part of its own, and is dropped when no top-level
- * tool-call part has that id. A terminal attention change ends the
+ * tool-call part has that id. A plugin item added appends a `plugin` turn unless a turn with its
+ * id is already shown; the next assistant item after it opens a new assistant turn, and the park
+ * notice and running turn are read from the last turn that is not a plugin item. A terminal
+ * attention change ends the
  * turn — `Completed` silently, `Errored`/`Crashed` by appending an `error` turn
  * carrying the failure message so the transcript records it; every attention change replaces
  * `attention`, which a conversation reset keeps. `PaneUserMessagesSent` adds user turns, one per

@@ -1,4 +1,9 @@
-import type { PaneChatState, SubagentStep, ToolCallPart } from '@shared/domain/pane-chat'
+import {
+  lastConversationMessage,
+  type PaneChatState,
+  type SubagentStep,
+  type ToolCallPart
+} from '@shared/domain/pane-chat'
 
 const runningStepProgress = (steps: ReadonlyArray<SubagentStep>) =>
   steps.flatMap((step) =>
@@ -37,7 +42,7 @@ const activeToolCallProgress = (state: PaneChatState): string =>
  * not part of the contract.
  */
 export const turnProgressSignature = (state: PaneChatState): string => {
-  const last = state.messages.at(-1)
+  const last = lastConversationMessage(state.messages)
   const lastPart = last?.parts.at(-1)
   const detail =
     lastPart === undefined

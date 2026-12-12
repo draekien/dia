@@ -49,13 +49,38 @@ const indexEventTypes = Effect.gen(function* () {
   yield* Effect.logInfo('Indexed run events by type')
 })
 
+const allowPluginItems = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+  for (const statement of [
+    `CREATE TABLE run_items_next (
+      run_id       TEXT    NOT NULL,
+      item_id      TEXT    NOT NULL,
+      position     INTEGER NOT NULL,
+      kind         TEXT    NOT NULL CHECK (kind IN ('message', 'reasoning', 'tool_call', 'plugin')),
+      streaming    INTEGER NOT NULL CHECK (streaming IN (0, 1)),
+      payload_json TEXT    NOT NULL,
+      PRIMARY KEY (run_id, item_id)
+    )`,
+    `INSERT INTO run_items_next (run_id, item_id, position, kind, streaming, payload_json)
+      SELECT run_id, item_id, position, kind, streaming, payload_json FROM run_items`,
+    'DROP TABLE run_items',
+    'ALTER TABLE run_items_next RENAME TO run_items',
+    'CREATE UNIQUE INDEX run_items_by_position ON run_items (run_id, position)'
+  ]) {
+    yield* sql.unsafe(statement)
+  }
+  yield* Effect.logInfo('Allowed plugin items in the run item projection')
+})
+
 /**
  * The `dia-run-events` plugin's migrations, passed to `ctx.database`. `1_create_run_events` creates
  * the run event log (`run_events`), its item projection (`run_items`), the transcript cursors and
  * the `handover` row that records the one-time copy from `host.db`. No trigger deletes an event.
- * `2_index_run_events_by_type` indexes a run's events by type.
+ * `2_index_run_events_by_type` indexes a run's events by type. `3_run_items_plugin_kind` lets
+ * `run_items` hold plugin items.
  */
 export const runEventsMigrations: PluginMigrations = {
   '1_create_run_events': createTables,
-  '2_index_run_events_by_type': indexEventTypes
+  '2_index_run_events_by_type': indexEventTypes,
+  '3_run_items_plugin_kind': allowPluginItems
 }

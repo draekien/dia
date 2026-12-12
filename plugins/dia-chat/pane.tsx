@@ -17,6 +17,7 @@ import {
   InputGroupTextarea,
   InstallNotice,
   isParkNotice,
+  lastConversationMessage,
   lastUserText,
   liveSection,
   Marker,
@@ -115,6 +116,7 @@ import { PaneDirectoryContext } from './pane-directory'
 import { PaneIdContext } from './pane-id'
 import { PermissionRequestCard } from './permission-request-card'
 import { PlanReviewCard } from './plan-review-card'
+import { PluginItemView } from './plugin-item-view'
 import { QueuedMessages } from './queued-messages'
 import { RewindAction, type RewindActionProps } from './rewind-action'
 import { type LiveSteps, StepsSection } from './steps-section'
@@ -277,6 +279,8 @@ function TokenCount({ count }: { count: number }): React.JSX.Element {
  * turn's Markdown resolves against `cwd`.
  * A call that started a subagent shows as a card outside any section; pass `subagents` to time
  * running cards and to make them open the Subagents panel.
+ * A plugin item draws with its `TranscriptItemViewsSlot` view for pane `paneId`, and draws nothing
+ * without `paneId` or a matching view.
  */
 export function MessageView({
   message,
@@ -284,7 +288,8 @@ export function MessageView({
   live,
   nowMs,
   subagents,
-  cwd = ''
+  cwd = '',
+  paneId
 }: {
   message: PaneMessage
   rewind?: RewindActionProps
@@ -292,7 +297,20 @@ export function MessageView({
   nowMs?: number
   subagents?: SubagentCardsProps
   cwd?: string
-}): React.JSX.Element {
+  paneId?: string
+}): React.ReactNode {
+  if (message.role === 'plugin') {
+    return paneId === undefined ||
+      message.plugin === undefined ||
+      message.kind === undefined ? null : (
+      <PluginItemView
+        paneId={paneId}
+        itemId={message.id}
+        plugin={message.plugin}
+        kind={message.kind}
+      />
+    )
+  }
   if (message.role === 'user' && message.resumedAt !== undefined) {
     return (
       <Marker variant="separator" className="py-1 text-xs">
@@ -568,6 +586,7 @@ function PaneChat({
   const [paneWidth, setPaneWidth] = useState<number>()
   const rail = useRailLayout(paneWidth, columnMax)
   const historyLoaded = AsyncResult.isSuccess(useAtomValue(paneChatAtom(paneId)))
+  const lastMessage = lastConversationMessage(chat.messages)
   const emptySession = chat.messages.length === 0 && !isLoading && chat.queued.length === 0
   const contextCardShown = useRailCardShown(CONTEXT_CARD_KEY)
   const compactFailed = chat.compactionFailure?.reason === 'failed'
@@ -586,7 +605,6 @@ function PaneChat({
     chat.turnStartedAt
   )
   const parkedForUser = summary !== undefined && awaitsUser(summary)
-  const lastMessage = chat.messages.at(-1)
   const activity = turnActivity(chat, elapsedMs, idleMs)
 
   const pendingInteraction = pendingRequest !== undefined
@@ -600,7 +618,6 @@ function PaneChat({
     if (retryText !== undefined) sendMessage({ text: retryText, mode: 'steer' })
   }
   const showActivity = activity !== null && !pendingInteraction
-  const runningTurn = chat.messages.at(-1)
   const liveSteps: LiveSteps | undefined = showActivity
     ? {
         activity,
@@ -611,9 +628,9 @@ function PaneChat({
     : undefined
   const toolCallViews = useToolCallViews()
   const activityInSteps =
-    runningTurn !== undefined &&
-    isLiveTurn(runningTurn) &&
-    liveSection(turnBlocks(runningTurn.parts, toolCallViews.standsAlone)) !== undefined
+    lastMessage !== undefined &&
+    isLiveTurn(lastMessage) &&
+    liveSection(turnBlocks(lastMessage.parts, toolCallViews.standsAlone)) !== undefined
   const { shown: shownSubagent, show: showSubagent } = useShownSubagent(paneId)
   const subagentPanelShows = useRightPanelShows(paneId, SUBAGENTS_PANEL)
   const subagentRunning = useMemo(() => anySubagentRunning(chat), [chat])
@@ -939,8 +956,9 @@ function PaneChat({
           <MessageView
             message={message}
             cwd={cwd}
+            paneId={paneId}
             rewind={rewindRowFor(message)}
-            live={message === runningTurn ? liveSteps : undefined}
+            live={message === lastMessage ? liveSteps : undefined}
             nowMs={nowMs}
             subagents={subagents}
           />

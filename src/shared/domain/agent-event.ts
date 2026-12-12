@@ -88,6 +88,19 @@ export const ConversationRewound = Schema.TaggedStruct('ConversationRewound', {
 })
 export type ConversationRewound = typeof ConversationRewound.Type
 
+/**
+ * Adds a {@link PluginItem} after the conversation's last item. `itemId` names the item across
+ * restarts and must be unique among the run's items, so start it with the plugin's name
+ * (`dia-thread-scripts:batch-1`); appending the same `itemId` again leaves the item at its first
+ * position. A plugin appends it with `RunEvents.append`.
+ */
+export const PluginItemAdded = Schema.TaggedStruct('PluginItemAdded', {
+  itemId: Schema.NonEmptyString,
+  plugin: Schema.NonEmptyString,
+  kind: Schema.NonEmptyString
+})
+export type PluginItemAdded = typeof PluginItemAdded.Type
+
 /** Every event an agent's stream holds, in the provider-neutral shape the Host stores. Match on `_tag`. */
 export const AgentEvent = Schema.Union([
   MessageUpdated,
@@ -99,7 +112,8 @@ export const AgentEvent = Schema.Union([
   AgentArchived,
   AgentUnarchived,
   ConversationCleared,
-  ConversationRewound
+  ConversationRewound,
+  PluginItemAdded
 ])
 /** An event of an agent's stream; see {@link AgentEvent}. */
 export type AgentEvent = typeof AgentEvent.Type
@@ -138,7 +152,19 @@ export const ToolCallItem = Schema.TaggedStruct('ToolCallItem', {
 })
 export type ToolCallItem = typeof ToolCallItem.Type
 
+/**
+ * A plugin's item at `position` of an agent's conversation: `plugin`'s view for `kind` draws it.
+ * `itemId` is the plugin's own id for the item. The Host stores the strings and does not read them.
+ */
+export const PluginItem = Schema.TaggedStruct('PluginItem', {
+  itemId: Schema.NonEmptyString,
+  position: Schema.Int,
+  plugin: Schema.NonEmptyString,
+  kind: Schema.NonEmptyString
+})
+export type PluginItem = typeof PluginItem.Type
+
 /** One rendered item of an agent's conversation. Items are ordered by `position`: 0-based, in the arrival order of each item's first event. Match on `_tag`. */
-export const AgentItem = Schema.Union([MessageItem, ReasoningItem, ToolCallItem])
+export const AgentItem = Schema.Union([MessageItem, ReasoningItem, ToolCallItem, PluginItem])
 /** An item of an agent's conversation; see {@link AgentItem}. */
 export type AgentItem = typeof AgentItem.Type

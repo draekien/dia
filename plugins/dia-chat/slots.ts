@@ -147,3 +147,22 @@ export interface ToolCallView {
  * `addEntry(ctx, ToolCallViewsSlot, view)`; the first view by order that matches a call draws it.
  */
 export const ToolCallViewsSlot = ListSlot.make<ToolCallView>('chat.toolCallViews')
+
+/**
+ * A view that draws a plugin's transcript item (`PluginItem`) whose `plugin` and `kind` match.
+ * `component` receives the item's run and id, and loads the item's content from its plugin.
+ */
+export interface TranscriptItemView {
+  readonly id: string
+  readonly order: number
+  readonly plugin: string
+  readonly kind: string
+  readonly component: ComponentType<{ readonly paneId: PaneId; readonly itemId: string }>
+}
+
+/**
+ * The transcript's plugin item views, declared by the chat plugin. Add one with
+ * `addEntry(ctx, TranscriptItemViewsSlot, view)`; the first view by order whose `plugin` and
+ * `kind` match an item draws it. An item no view matches draws nothing.
+ */
+export const TranscriptItemViewsSlot = ListSlot.make<TranscriptItemView>('chat.transcriptItemViews')

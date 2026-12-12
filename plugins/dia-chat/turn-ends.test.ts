@@ -4,6 +4,7 @@ import { turnEnds } from './turn-ends'
 const user = (id: string) => ({ id, role: 'user' as const })
 const assistant = (id: string) => ({ id, role: 'assistant' as const })
 const notice = (id: string) => ({ id, role: 'notice' as const })
+const plugin = (id: string) => ({ id, role: 'plugin' as const })
 
 describe('turnEnds', () => {
   it('ends each turn at the last message before the next user message', () => {
@@ -75,5 +76,19 @@ describe('turnEnds', () => {
 
   it('has no turns for an empty transcript', () => {
     expect(turnEnds([]).size).toBe(0)
+  })
+})
+
+describe('turnEnds with plugin items', () => {
+  it('ends a turn at its reply, not at a plugin item after it', () => {
+    const ends = turnEnds([user('u1'), assistant('a1'), plugin('batch-1')])
+
+    expect([...ends]).toEqual([['a1', ['u1']]])
+  })
+
+  it('does not count a plugin item as the reply that closes a turn', () => {
+    const ends = turnEnds([user('u1'), plugin('batch-1'), user('u2'), assistant('a1')])
+
+    expect([...ends]).toEqual([['a1', ['u1', 'u2']]])
   })
 })

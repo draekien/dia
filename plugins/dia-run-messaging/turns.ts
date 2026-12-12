@@ -49,15 +49,29 @@ export const timesSeen = (state: ChatState, text: string): number =>
       message.parts.some((part) => part.type === 'text' && part.content === text)
   ).length
 
-/** The text of the last assistant message of `state`, or an empty string when it has none. */
-export const replyOf = (state: ChatState): string => {
-  const last = state.messages.filter((message) => message.role === 'assistant').at(-1)
-  if (last === undefined) return ''
-  return last.parts
+const isReplyPart = (message: PaneChat.PaneMessage | undefined): boolean =>
+  message?.role === 'assistant' || message?.role === 'plugin'
+
+const lastReplyMessages = (
+  messages: ReadonlyArray<PaneChat.PaneMessage>
+): ReadonlyArray<PaneChat.PaneMessage> => {
+  let end = messages.length - 1
+  while (end >= 0 && messages[end]?.role !== 'assistant') end--
+  let start = end
+  while (start > 0 && isReplyPart(messages[start - 1])) start--
+  return messages.slice(start, end + 1).filter((message) => message.role === 'assistant')
+}
+
+/**
+ * The text of the last assistant reply of `state`, or an empty string when it has none. A reply
+ * that plugin items split into several assistant messages counts as one.
+ */
+export const replyOf = (state: ChatState): string =>
+  lastReplyMessages(state.messages)
+    .flatMap((message) => message.parts)
     .flatMap((part) => (part.type === 'text' ? [part.content] : []))
     .join('\n\n')
     .trim()
-}
 
 /**
  * One state of a followed run: its chat state, and the event that produced it, or none for the

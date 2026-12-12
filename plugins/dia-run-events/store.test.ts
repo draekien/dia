@@ -7,6 +7,8 @@ import {
   ConversationRewound,
   MessageItem,
   MessageUpdated,
+  PluginItem,
+  PluginItemAdded,
   ReasoningItem,
   ReasoningUpdated,
   SessionBound,
@@ -33,6 +35,13 @@ const AGENT_A = '11111111-1111-4111-8111-111111111111'
 const AGENT_B = '22222222-2222-4222-8222-222222222222'
 
 const userMessage = (content: string) => ({ role: 'user' as const, content })
+
+const userTurn = (itemId: string, checkpointUuid: string) =>
+  MessageUpdated.make({
+    itemId,
+    message: { ...userMessage(itemId), checkpointUuid },
+    streaming: false
+  })
 
 const messageUpdated = (itemId: string, content: string, streaming: boolean) =>
   MessageUpdated.make({ itemId, message: { role: 'assistant', content }, streaming })
@@ -347,7 +356,10 @@ describe('RunEventStore subagent items', () => {
         const items = (yield* store.readHistory(AGENT_A)).items
 
         assert.deepStrictEqual(
-          items.map((item) => [item.itemId, item.parentToolCallId]),
+          items.map((item) => [
+            item.itemId,
+            item._tag === 'PluginItem' ? undefined : item.parentToolCallId
+          ]),
           [
             [AGENT_CALL, undefined],
             ['s-1', AGENT_CALL],
@@ -524,13 +536,6 @@ describe('RunEventStore.readHistory', () => {
 })
 
 describe('RunEventStore projection of a cleared or rewound conversation', () => {
-  const userTurn = (itemId: string, checkpointUuid: string) =>
-    MessageUpdated.make({
-      itemId,
-      message: { ...userMessage(itemId), checkpointUuid },
-      streaming: false
-    })
-
   it.effect('drops every item when the conversation is cleared', () =>
     withStore((store) =>
       Effect.gen(function* () {
@@ -1120,5 +1125,164 @@ describe('RunEventStore.appendTranscript', () => {
         assert.strictEqual(yield* eventCount(sql), uuids.length)
       })
     )
+  )
+})
+
+describe('RunEventStore plugin items', () => {
+  const pluginAdded = (itemId: string) =>
+    PluginItemAdded.make({ itemId, plugin: 'dia-thread-scripts', kind: 'script-batch' })
+  const pluginItem = (itemId: string, position: number) =>
+    PluginItem.make({ itemId, position, plugin: 'dia-thread-scripts', kind: 'script-batch' })
+
+  it.effect(
+    'reads a plugin item back at the position it was added, after the items before it',
+    () =>
+      withStore((store) =>
+        Effect.gen(function* () {
+          yield* store.append(AGENT_A, [
+            { event: messageUpdated('a1', 'reply', false) },
+            { event: pluginAdded('batch-1') }
+          ])
+
+          const { items } = yield* store.readHistory(AGENT_A)
+
+          assert.deepStrictEqual(items[1], pluginItem('batch-1', 1))
+        })
+      )
+  )
+
+  it.effect('keeps a plugin item at its first position when its event is appended again', () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        yield* store.append(AGENT_A, [{ event: pluginAdded('batch-1') }])
+        yield* store.append(AGENT_A, [{ event: messageUpdated('a1', 'reply', false) }])
+        yield* store.append(AGENT_A, [{ event: pluginAdded('batch-1') }])
+
+        const { items } = yield* store.readHistory(AGENT_A)
+
+        assert.deepStrictEqual(
+          items.map((item) => [item.itemId, item.position]),
+          [
+            ['batch-1', 0],
+            ['a1', 1]
+          ]
+        )
+      })
+    )
+  )
+
+  it.effect('leaves a streaming reply above a plugin item added while it streams', () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        yield* store.append(AGENT_A, [
+          { event: messageUpdated('a1', 'par', true) },
+          { event: pluginAdded('batch-1') },
+          { event: messageUpdated('a1', 'partial done', false) }
+        ])
+
+        const { items } = yield* store.readHistory(AGENT_A)
+
+        assert.deepStrictEqual(
+          items.map((item) => [item.itemId, item.position]),
+          [
+            ['a1', 0],
+            ['batch-1', 1]
+          ]
+        )
+      })
+    )
+  )
+
+  it.effect('drops plugin items when the conversation is cleared', () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        yield* store.append(AGENT_A, [{ event: pluginAdded('batch-1') }])
+
+        yield* store.append(AGENT_A, [{ event: ConversationCleared.make({}) }])
+
+        const { items } = yield* store.readHistory(AGENT_A)
+        assert.deepStrictEqual(items, [])
+      })
+    )
+  )
+
+  it.effect('drops a plugin item after the rewound user turn and keeps one before it', () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        yield* store.append(AGENT_A, [
+          { event: userTurn('u1', 'cp-1') },
+          { event: pluginAdded('batch-1') },
+          { event: userTurn('u2', 'cp-2') },
+          { event: pluginAdded('batch-2') }
+        ])
+
+        yield* store.append(AGENT_A, [
+          { event: ConversationRewound.make({ checkpointUuid: 'cp-2' }) }
+        ])
+
+        const { items } = yield* store.readHistory(AGENT_A)
+        assert.deepStrictEqual(
+          items.map((item) => item.itemId),
+          ['u1', 'batch-1']
+        )
+      })
+    )
+  )
+})
+
+describe('runEventsMigrations 3_run_items_plugin_kind', () => {
+  const { '3_run_items_plugin_kind': _added, ...beforePluginItems } = runEventsMigrations
+
+  it.effect(
+    'keeps the items of a database created before plugin items, and stores plugin items in it',
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: 'dia-run-events-migrate-' })
+        const file = `${dir}/data.db`
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const sql = yield* openDatabase(file, beforePluginItems)
+            yield* sql`INSERT INTO run_items (run_id, item_id, position, kind, streaming, payload_json)
+            VALUES (${AGENT_A}, 'a1', 0, 'message', 0,
+              ${JSON.stringify({ message: { role: 'assistant', content: 'kept' } })})`
+          })
+        )
+
+        const context = yield* Layer.build(
+          Layer.provideMerge(
+            RunEventStoreLive,
+            Layer.effect(SqlClient.SqlClient, openDatabase(file, runEventsMigrations)).pipe(
+              Layer.orDie
+            )
+          )
+        )
+        const store = Context.get(context, RunEventStore)
+        yield* store.append(AGENT_A, [
+          {
+            event: PluginItemAdded.make({
+              itemId: 'batch-1',
+              plugin: 'dia-thread-scripts',
+              kind: 'script-batch'
+            })
+          }
+        ])
+
+        const { items } = yield* store.readHistory(AGENT_A)
+        assert.deepStrictEqual(items, [
+          MessageItem.make({
+            itemId: 'a1',
+            position: 0,
+            streaming: false,
+            message: { role: 'assistant', content: 'kept' }
+          }),
+          PluginItem.make({
+            itemId: 'batch-1',
+            position: 1,
+            plugin: 'dia-thread-scripts',
+            kind: 'script-batch'
+          })
+        ])
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   )
 })
