@@ -190,15 +190,19 @@ export const ScriptBatch = Schema.Struct({          // one transcript item: the 
   phase: Schema.Literals(['Setup', 'Teardown']),
   scripts: Schema.NonEmptyArray(ScriptRun)
 })
+export const NotHolding = Schema.TaggedStruct('NotHolding', {})
+export const HoldingForSetup = Schema.TaggedStruct('HoldingForSetup', {})
+export const HoldingAfterFailure = Schema.TaggedStruct('HoldingAfterFailure', { scriptName: Schema.String })
+export const BatchHold = Schema.Union([NotHolding, HoldingForSetup, HoldingAfterFailure])
 export const ScriptBatchView = Schema.Struct({      // what FollowScriptBatch streams
   batch: ScriptBatch,
   output: Schema.Record(Schema.String, Schema.String),   // scriptId -> last 256 KiB of output
   canRetry: Schema.Boolean,
-  holding: Schema.Boolean
+  hold: BatchHold
 })
 ```
 
-`trigger` makes the meaningless combinations unrepresentable: `onFailure` exists only on a blocking setup script, and a script runs automatically at no more than one point. Every script, whatever its trigger, has a Run button. `canRetry` and `holding` are computed from the live run and the plugin's open holds, and are never stored.
+`trigger` makes the meaningless combinations unrepresentable: `onFailure` exists only on a blocking setup script, and a script runs automatically at no more than one point. Every script, whatever its trigger, has a Run button. `canRetry` and `hold` are computed from the live run and the plugin's open holds, and are never stored.
 
 ### RPCs (`calls.ts`)
 
@@ -227,7 +231,7 @@ export const ScriptBatchView = Schema.Struct({      // what FollowScriptBatch st
 ### UI
 
 - **Settings › Projects › <project>**: a `ProjectSettingsSlot` section "Thread scripts": an ordered list of rows (name, command, trigger, "Only in worktrees"), with add, edit, remove and reorder.
-- **Transcript**: a `TranscriptItemViewsSlot` view for `plugin: 'dia-thread-scripts'`, `kind: 'script-batch'`: the batch title ("Setup scripts" or "Teardown scripts"), one row per script with state icon, name, duration and a collapsible output pane that is open while the script runs or after it failed; Stop on a running script; Retry while `canRetry`; Send anyway while `holding`; Run on each row.
+- **Transcript**: a `TranscriptItemViewsSlot` view for `plugin: 'dia-thread-scripts'`, `kind: 'script-batch'`: the batch title ("Setup scripts" or "Teardown scripts"), one row per script with state icon, name, duration and a collapsible output pane that is open while the script runs or after it failed; Stop on a running script; Retry while `canRetry`; Send anyway while `hold` is not `NotHolding`; Run on each row.
 
 ## Internal decomposition (`dia-thread-scripts`)
 

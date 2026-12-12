@@ -126,16 +126,33 @@ export const ScriptBatch = Schema.Struct({
 /** One batch of scripts; see {@link ScriptBatch}. */
 export type ScriptBatch = typeof ScriptBatch.Type
 
+/** A batch that keeps none of its thread's queued messages waiting. */
+export const NotHolding = Schema.TaggedStruct('NotHolding', {})
+/** Queued messages wait until the batch's last blocking setup script finishes. */
+export const HoldingForSetup = Schema.TaggedStruct('HoldingForSetup', {})
+/**
+ * Blocking script `scriptName` failed or was stopped with `onFailure: 'Stop'`; queued messages
+ * wait for Retry or Send anyway. `scriptName` is the script's name when the batch was created.
+ */
+export const HoldingAfterFailure = Schema.TaggedStruct('HoldingAfterFailure', {
+  scriptName: Schema.String
+})
+
+/** Why a batch keeps its thread's queued messages waiting. */
+export const BatchHold = Schema.Union([NotHolding, HoldingForSetup, HoldingAfterFailure])
+/** Why a batch keeps its thread's queued messages waiting; see {@link BatchHold}. */
+export type BatchHold = typeof BatchHold.Type
+
 /**
  * A batch as its transcript item shows it: `output` maps each script id to the last 256 KiB of
- * its output; `canRetry` is true when Retry would rerun it; `holding` is true while it keeps the
- * thread's queued messages from being sent.
+ * its output; `canRetry` is true when Retry would rerun it; `hold` says whether, and why, it keeps
+ * the thread's queued messages from being sent.
  */
 export const ScriptBatchView = Schema.Struct({
   batch: ScriptBatch,
   output: Schema.Record(Schema.String, Schema.String),
   canRetry: Schema.Boolean,
-  holding: Schema.Boolean
+  hold: BatchHold
 })
 /** A batch as its transcript item shows it; see {@link ScriptBatchView}. */
 export type ScriptBatchView = typeof ScriptBatchView.Type

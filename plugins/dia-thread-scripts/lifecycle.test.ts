@@ -18,7 +18,16 @@ import { SqlClient } from 'effect/sql'
 import { TestClock } from 'effect/testing'
 import { openDatabase } from '../../src/host/services/database'
 import { type BatchRecord, makeBatchStore } from './batches'
-import { type ProjectScripts, ScriptId, type ScriptTrigger, type ThreadScript } from './calls'
+import {
+  HoldingAfterFailure,
+  HoldingForSetup,
+  NotHolding,
+  type ProjectScripts,
+  type ScriptBatchView,
+  ScriptId,
+  type ScriptTrigger,
+  type ThreadScript
+} from './calls'
 import { makeLifecycle, TEARDOWN_TIMEOUT } from './lifecycle'
 import { threadScriptsMigrations } from './migrations'
 import type { ScriptPlace } from './runner'
@@ -151,6 +160,10 @@ const harness = (scripts: ProjectScripts, missing: ReadonlySet<string> = new Set
       awaitBatch(batchId, (record) => stateOf(record, name) === tag)
     const viewOf = (batchId: string) =>
       lifecycle.follow(batchId).pipe(Stream.runHead, Effect.map(Option.getOrThrow))
+    const viewUntil = (batchId: string, done: (view: ScriptBatchView) => boolean) =>
+      lifecycle
+        .follow(batchId)
+        .pipe(Stream.filter(done), Stream.runHead, Effect.map(Option.getOrThrow))
 
     return {
       lifecycle,
@@ -166,7 +179,8 @@ const harness = (scripts: ProjectScripts, missing: ReadonlySet<string> = new Set
       awaitBatch,
       awaitState,
       stateOf,
-      viewOf
+      viewOf,
+      viewUntil
     }
   }).pipe(Effect.provide(platform))
 
@@ -252,7 +266,7 @@ describe('thread scripts lifecycle', () => {
         yield* t.created(worktreeRun)
         yield* Deferred.succeed((yield* t.next).exit, 1)
         const record = yield* t.awaitState(FIRST_BATCH, 'Seed', 'ScriptSkipped')
-        const view = yield* t.viewOf(FIRST_BATCH)
+        const view = yield* t.viewUntil(FIRST_BATCH, (v) => v.hold._tag === 'HoldingAfterFailure')
 
         assert.deepStrictEqual(
           record.batch.scripts.map((run) => run.state),
@@ -268,9 +282,58 @@ describe('thread scripts lifecycle', () => {
           `hold ${RUN_ID} Setup failed: Install (exit 1)`,
           `release ${RUN_ID} plain`
         ])
-        assert.isTrue(view.holding)
+        assert.deepStrictEqual(view.hold, HoldingAfterFailure.make({ scriptName: 'Install' }))
         assert.isTrue(view.canRetry)
       })
+  )
+
+  it.effect(
+    'keeps the plain setup hold while a later blocking script runs after a Continue failure',
+    () =>
+      Effect.gen(function* () {
+        const t = yield* harness([
+          script('Install', blocking('Continue')),
+          script('Seed', blocking())
+        ])
+        yield* t.created(worktreeRun)
+
+        yield* Deferred.succeed((yield* t.next).exit, 1)
+        yield* t.awaitState(FIRST_BATCH, 'Install', 'ScriptFailed')
+        yield* t.awaitState(FIRST_BATCH, 'Seed', 'ScriptRunning')
+
+        assert.deepStrictEqual((yield* t.viewOf(FIRST_BATCH)).hold, HoldingForSetup.make({}))
+      })
+  )
+
+  it.effect('keeps the plain setup hold after the user stops a Continue script', () =>
+    Effect.gen(function* () {
+      const install = script('Install', blocking('Continue'))
+      const t = yield* harness([install, script('Seed', blocking())])
+      yield* t.created(worktreeRun)
+      yield* t.next
+
+      yield* t.lifecycle.stopScript(FIRST_BATCH, install.id)
+      yield* t.awaitState(FIRST_BATCH, 'Install', 'ScriptStopped')
+      yield* t.awaitState(FIRST_BATCH, 'Seed', 'ScriptRunning')
+
+      assert.deepStrictEqual((yield* t.viewOf(FIRST_BATCH)).hold, HoldingForSetup.make({}))
+    })
+  )
+
+  it.effect('names the Stop script that holds the thread after an earlier Continue failure', () =>
+    Effect.gen(function* () {
+      const t = yield* harness([
+        script('Install', blocking('Continue')),
+        script('Seed', blocking('Stop'))
+      ])
+      yield* t.created(worktreeRun)
+
+      yield* Deferred.succeed((yield* t.next).exit, 1)
+      yield* Deferred.succeed((yield* t.next).exit, 2)
+      const view = yield* t.viewUntil(FIRST_BATCH, (v) => v.hold._tag === 'HoldingAfterFailure')
+
+      assert.deepStrictEqual(view.hold, HoldingAfterFailure.make({ scriptName: 'Seed' }))
+    })
   )
 
   it.effect('Send anyway releases the failed hold', () =>
@@ -278,12 +341,12 @@ describe('thread scripts lifecycle', () => {
       const t = yield* harness([script('Install', blocking('Stop'))])
       yield* t.created(worktreeRun)
       yield* Deferred.succeed((yield* t.next).exit, 1)
-      yield* t.awaitState(FIRST_BATCH, 'Install', 'ScriptFailed')
+      yield* t.viewUntil(FIRST_BATCH, (v) => v.hold._tag === 'HoldingAfterFailure')
 
       yield* t.lifecycle.sendAnyway(FIRST_BATCH)
 
       assert.strictEqual(t.events.at(-1), `release ${RUN_ID} Setup failed: Install (exit 1)`)
-      assert.isFalse((yield* t.viewOf(FIRST_BATCH)).holding)
+      assert.deepStrictEqual((yield* t.viewOf(FIRST_BATCH)).hold, NotHolding.make({}))
     })
   )
 
