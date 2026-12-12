@@ -31,7 +31,7 @@ Chosen option: "Lifecycle hooks, `end` and a scoped `holdRun` on `Runs`", becaus
 | --- | --- |
 | `addLifecycleHook(hook)` | Scoped. `directoryCreated(directory)` runs in `open`, for a run opened in a tab, when dia created its directory: a new worktree, a worktree folder recreated on reattach, a new run without a worktree, or a run marked with `markDirectoryCreated`. It receives the run's scope. `ending(directory)` runs from `end` |
 | `markDirectoryCreated(runId)` | Sets the run row's `directory_created` flag; the next `open` fires `directoryCreated` and clears it. The kernel calls it when unarchiving recreated a worktree folder |
-| `end(runId)` | Closes the run, then runs every `ending` hook outside the open lock. Until `retire`, `open` and `ensureLive` refuse the run. Runs no hook twice |
+| `end(runId)` | Scoped. Closes the run, then runs every `ending` hook outside the open lock. Until the caller's scope closes, `open` and `ensureLive` refuse the run and another `end` runs no hook. The kernel closes the scope after `retire`, or after a failed worktree removal so a retry runs teardown again |
 | `holdRun(runId, { failure? })` | Scoped. While open, the run's session dispatches no turn from its queue; Send now dispatches its message. With `failure`, the run shows as failed (`Errored`) until the scope closes. Holds nest |
 
 * `AgentSession` gains a scoped `holdTurns`; `dia-claude-code`'s message queue gains `paused` and a `released` transition, and `PaneMessageQueueChanged` gains `paused`.

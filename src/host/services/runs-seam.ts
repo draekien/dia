@@ -320,11 +320,12 @@ export interface Runs {
   readonly markDirectoryCreated: (runId: string) => Effect.Effect<void>
   /**
    * Closes run `runId`, then runs every hook's `ending` in the order the hooks were added. Until
-   * `retire` returns, `open`, `send` and every call that would reopen the run leave it closed.
-   * Does nothing for a run with no row; a second call runs no hook twice. Call it before releasing
-   * the run's worktree when its thread is archived or deleted.
+   * the provided scope closes, `open`, `send` and every call that would reopen the run leave it
+   * closed, and another `end` runs no hook. Does nothing for a run with no row. Call it before
+   * releasing the run's worktree when its thread is archived or deleted, and close the scope after
+   * `retire`; closing it without `retire` (the worktree was not removed) lets the run open again.
    */
-  readonly end: (runId: string) => Effect.Effect<void>
+  readonly end: (runId: string) => Effect.Effect<void, never, Scope.Scope>
   /**
    * Keeps run `runId` from starting a turn from its message queue while the provided scope is
    * open; a queued message sent with `sendQueuedNow` is still sent. With `options.failure`, the run

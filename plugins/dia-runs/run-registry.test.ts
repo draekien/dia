@@ -1518,12 +1518,49 @@ describe('run lifecycle hooks', () => {
       Effect.gen(function* () {
         const { runs } = yield* makeWorld(rows).registry
         yield* runs.open(tabSpec)
-        yield* runs.end(RUN)
-        yield* runs.retire(RUN, 'archived')
+        yield* runs.end(RUN).pipe(Effect.andThen(runs.retire(RUN, 'archived')), Effect.scoped)
 
         yield* runs.open(tabSpec)
 
         assert.isTrue(yield* runs.isLive(RUN))
+      })
+    )
+  )
+
+  it.live(
+    'opens the run and runs its ending hooks again after an end whose scope closed without retiring',
+    () =>
+      withRows((rows) =>
+        Effect.gen(function* () {
+          const seen: Array<string> = []
+          const { runs } = yield* makeWorld(rows).registry
+          yield* runs.open(tabSpec)
+          yield* runs.addLifecycleHook(recordingHook('scripts', seen))
+          yield* runs.end(RUN).pipe(Effect.scoped)
+
+          yield* runs.open(tabSpec)
+          yield* runs.end(RUN).pipe(Effect.scoped)
+
+          assert.deepStrictEqual(seen, ['scripts:ending:/repo', 'scripts:ending:/repo'])
+        })
+      )
+  )
+
+  it.live('keeps the directory-created mark until a hook has run', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.open(tabSpec)
+        yield* runs.close(RUN)
+        yield* runs.markDirectoryCreated(RUN)
+        yield* runs.open(tabSpec)
+        yield* runs.close(RUN)
+
+        yield* runs.addLifecycleHook(recordingHook('scripts', seen))
+        yield* runs.open(tabSpec)
+
+        assert.deepStrictEqual(seen, ['scripts:created:/repo:false'])
       })
     )
   )

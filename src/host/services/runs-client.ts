@@ -84,7 +84,14 @@ export const RunsClientLive = Layer.effect(
       close: (runId) => withRuns('close', undefined, (runs) => runs.close(runId)),
       retire: (runId, as) => withRuns('retire', undefined, (runs) => runs.retire(runId, as)),
       isLive: (runId) => withRuns('isLive', false, (runs) => runs.isLive(runId)),
-      end: (runId) => withRuns('end', undefined, (runs) => runs.end(runId)),
+      end: (runId) =>
+        Effect.flatMap(
+          current,
+          Option.match({
+            onSome: (runs) => runs.end(runId),
+            onNone: () => Effect.logWarning(`${NOT_LOADED}; end did nothing`)
+          })
+        ),
       markDirectoryCreated: (runId) =>
         withRuns('markDirectoryCreated', undefined, (runs) => runs.markDirectoryCreated(runId)),
       setThinkingLevel: (runId, level) =>

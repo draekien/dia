@@ -618,6 +618,7 @@ export const PaneWorkspaceLive = Layer.effect(
           case 'AgentItem':
             return (tab.archived ? Effect.void : runs.end(item.paneId)).pipe(
               Effect.andThen(runs.retire(item.paneId, 'deleted')),
+              Effect.scoped,
               Effect.as(Option.none<string>())
             )
           case 'WorktreeItem':
@@ -827,7 +828,7 @@ export const PaneWorkspaceLive = Layer.effect(
           paneId,
           removedWorktree: worktree?.path
         })
-      }).pipe(Effect.ensuring(clearRetiring(paneId)))
+      }).pipe(Effect.scoped, Effect.ensuring(clearRetiring(paneId)))
     })
 
     const archiveTab = (paneId: PaneId) => retireTab(paneId, 'archiveTab', WorkspaceOps.archiveTab)

@@ -380,7 +380,7 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
         ),
       { discard: true }
     )
-    yield* rows.setDirectoryCreated(directory.runId, false)
+    if (hooks.length > 0) yield* rows.setDirectoryCreated(directory.runId, false)
   })
 
   const openRun = Effect.fn('RunRegistry.openRun')(function* (requested: RunSpec, hasTab: boolean) {
@@ -695,16 +695,20 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
         Effect.andThen(Effect.logInfo('Added a run lifecycle hook'))
       ),
       () =>
-        Ref.update(hooksRef, (hooks) => hooks.filter((added) => added !== hook)).pipe(
-          Effect.andThen(Effect.logInfo('Removed a run lifecycle hook'))
-        )
+        Ref.update(hooksRef, (hooks) => {
+          const index = hooks.indexOf(hook)
+          return index === -1 ? hooks : [...hooks.slice(0, index), ...hooks.slice(index + 1)]
+        }).pipe(Effect.andThen(Effect.logInfo('Removed a run lifecycle hook')))
     ).pipe(Effect.asVoid)
 
   const end = Effect.fn('RunRegistry.end')(function* (runId: string) {
     const row = yield* rows.get(runId)
     if (Option.isNone(row)) return yield* Effect.logWarning('No run to end', { runId })
-    const first = yield* Ref.modify(endingRef, (ending) =>
-      HashSet.has(ending, runId) ? [false, ending] : [true, HashSet.add(ending, runId)]
+    const first = yield* Effect.acquireRelease(
+      Ref.modify(endingRef, (ending) =>
+        HashSet.has(ending, runId) ? [false, ending] : [true, HashSet.add(ending, runId)]
+      ),
+      (added) => (added ? Ref.update(endingRef, HashSet.remove(runId)) : Effect.void)
     )
     if (!first) return yield* Effect.logInfo('The run is already ending', { runId })
     yield* openLock.withPermits(1)(teardown(runId))
@@ -808,7 +812,6 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
         .withPermits(1)(teardown(runId))
         .pipe(
           Effect.andThen(as === 'archived' ? rows.setStatus(runId, 'archived') : deleteRow(runId)),
-          Effect.ensuring(Ref.update(endingRef, HashSet.remove(runId))),
           Effect.andThen(Effect.logInfo('Retired a run', { runId, as }))
         ),
     runIds: rows.ids,
