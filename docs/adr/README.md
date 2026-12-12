@@ -110,8 +110,9 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0100](0100-update-shipped-meta-skills-by-three-way-merge.md) | Update the shipped skills in an existing meta repo by a three-way merge, and resolve conflicts in a Creator thread | accepted |
 | [0101](0101-thread-worktrees-live-until-the-thread-ends.md) | A thread's worktree stays on disk until the thread is archived or deleted | accepted |
 | [0102](0102-plugin-transcript-items.md) | A plugin adds a stored item to a thread's transcript, and `dia-chat` draws it with the plugin's view | accepted |
-| [0103](0103-run-lifecycle-hooks-and-run-holds.md) | `Runs` calls plugin hooks when a run's directory is created and before its thread ends, and lets a plugin hold a run's turns | accepted |
+| [0103](0103-run-lifecycle-hooks-and-run-holds.md) | `Runs` calls plugin hooks when a run's directory is created and before its thread ends, and lets a plugin hold a run's turns | accepted, amended by ADR-0105 |
 | [0104](0104-thread-scripts-plugin.md) | `dia-thread-scripts` runs a project's setup and teardown scripts, configured in dia settings | accepted |
+| [0105](0105-run-opened-lifecycle-hook.md) | `RunLifecycleHook` gains `opened`, called with the run's scope each time a tab opens the run | accepted |
 
 ## Adding a new ADR
 

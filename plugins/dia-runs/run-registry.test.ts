@@ -1243,6 +1243,7 @@ describe('run rows', () => {
 })
 
 const recordingHook = (name: string, seen: Array<string>): RunLifecycleHook => ({
+  opened: () => Effect.void,
   directoryCreated: (directory) =>
     Effect.sync(
       () =>
@@ -1251,6 +1252,17 @@ const recordingHook = (name: string, seen: Array<string>): RunLifecycleHook => (
         )
     ),
   ending: (directory) => Effect.sync(() => void seen.push(`${name}:ending:${directory.directory}`))
+})
+
+const openedHook = (seen: Array<string>): RunLifecycleHook => ({
+  opened: (directory) =>
+    Effect.sync(() => void seen.push(`opened:${directory.runId}`)).pipe(
+      Effect.andThen(
+        Effect.addFinalizer(() => Effect.sync(() => void seen.push(`closed:${directory.runId}`)))
+      )
+    ),
+  directoryCreated: (directory) => Effect.sync(() => void seen.push(`created:${directory.runId}`)),
+  ending: () => Effect.void
 })
 
 const worktreeWorld = (rows: RunRows, existingPaths: ReadonlySet<string> = new Set()) =>
@@ -1283,6 +1295,84 @@ const attentionsOf = (appended: ReadonlyArray<IpcEvent>) =>
   )
 
 describe('run lifecycle hooks', () => {
+  it.live('calls opened before directoryCreated when a tab opens a new run', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.addLifecycleHook(openedHook(seen))
+
+        yield* runs.open(tabSpec)
+
+        assert.deepStrictEqual(seen, [`opened:${RUN}`, `created:${RUN}`])
+      })
+    )
+  )
+
+  it.live("runs a finalizer opened added when the run closes, so its scope is the run's", () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.addLifecycleHook(openedHook(seen))
+        yield* runs.open(tabSpec)
+
+        yield* runs.close(RUN)
+
+        assert.strictEqual(seen.at(-1), `closed:${RUN}`)
+      })
+    )
+  )
+
+  it.live('calls opened, and not directoryCreated, when a tab reopens a closed run', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.addLifecycleHook(openedHook(seen))
+        yield* runs.open(tabSpec)
+        yield* runs.close(RUN)
+        seen.length = 0
+
+        yield* runs.open(tabSpec)
+
+        assert.deepStrictEqual(seen, [`opened:${RUN}`])
+      })
+    )
+  )
+
+  it.live('calls opened when a message reopens a closed run that has a tab', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.addLifecycleHook(openedHook(seen))
+        yield* runs.open(tabSpec)
+        yield* runs.close(RUN)
+        seen.length = 0
+
+        yield* runs.send(RUN, 'hello', 'queue')
+
+        assert.deepStrictEqual(seen, [`opened:${RUN}`])
+      })
+    )
+  )
+
+  it.live("calls a new hook's opened for each run a tab opened that is still live", () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const seen: Array<string> = []
+        const { runs } = yield* makeWorld(rows).registry
+        yield* runs.open(tabSpec)
+        yield* runs.start(startOptions)
+
+        yield* runs.addLifecycleHook(openedHook(seen))
+
+        assert.deepStrictEqual(seen, [`opened:${RUN}`])
+      })
+    )
+  )
+
   it.live("calls directoryCreated with the run's directory when a tab opens a new run", () =>
     withRows((rows) =>
       Effect.gen(function* () {
@@ -1403,6 +1493,7 @@ describe('run lifecycle hooks', () => {
         const seen: Array<string> = []
         const { runs } = yield* makeWorld(rows).registry
         yield* runs.addLifecycleHook({
+          opened: () => Effect.die('broken hook'),
           directoryCreated: () => Effect.die('broken hook'),
           ending: () => Effect.die('broken hook')
         })

@@ -102,13 +102,23 @@ export interface RunDirectory {
   readonly worktree: Option.Option<WorktreeInfo>
 }
 
-/** Work a plugin does when a run's working directory is created and before the run's thread ends. Shaped for any plugin that prepares or cleans up a thread's directory. */
+/** Work a plugin does while a run is open for a tab, when its working directory is created, and before the run's thread ends. Shaped for any plugin that prepares or cleans up a thread's directory. */
 export interface RunLifecycleHook {
+  /**
+   * For a run opened for a tab: called each time `open` makes the run live, before
+   * `directoryCreated` and before `open` returns, and, when the hook is added, once for each run
+   * made live that way that is still live. The provided Scope is the run's and closes when the run
+   * closes. Add finalizers and return; fork longer work. Must not call `open`, `close`, `end`,
+   * `retire` or `addLifecycleHook`. A hook that dies is logged and does not fail `open` or
+   * `addLifecycleHook` (ADR-0105).
+   */
+  readonly opened: (directory: RunDirectory) => Effect.Effect<void, never, Scope.Scope>
   /**
    * Called once per working directory dia creates for a run opened with `open`, after the run's
    * entry is registered and before an interrupted turn is continued. The provided Scope is the
    * run's and closes when the run closes. Any `holdRun` the hook needs must be acquired before it
-   * returns; fork longer work. A hook that dies is logged and does not fail `open`.
+   * returns; fork longer work. Runs after every hook's `opened` for the same open. A hook that
+   * dies is logged and does not fail `open`.
    */
   readonly directoryCreated: (directory: RunDirectory) => Effect.Effect<void, never, Scope.Scope>
   /** Called by `end` after the run is closed and before its working directory is released. */
@@ -121,7 +131,7 @@ export interface RunHoldOptions {
   readonly failure?: string
 }
 
-/** Adds `hook` until the returned scope closes. */
+/** Adds `hook` until the returned scope closes. Calls the hook's `opened` for each run a tab `open` made live that is still live, under the open lock, before returning. */
 readonly addLifecycleHook: (hook: RunLifecycleHook) => Effect.Effect<void, never, Scope.Scope>
 /** Records that run `runId`'s working directory was created outside `open` (an unarchive that recreated its worktree), so its next `open` calls `directoryCreated`. Does nothing for a run with no row. */
 readonly markDirectoryCreated: (runId: string) => Effect.Effect<void>
@@ -132,6 +142,7 @@ readonly holdRun: (runId: string, options?: RunHoldOptions) => Effect.Effect<voi
 ```
 
 - **When `directoryCreated` fires.** In `open` with `hasTab` true, when one of these holds: the request is `Create`; the request is `Reattach` and `fs.exists(info.path)` (the registry's new `pathExists` dependency) was false before `reattachWorktree` ran; no row existed before this `open` (read before `rows.upsert`) and `spec.resume` is none; or the row's `directory_created` flag is set. The flag is cleared after the hooks return, when at least one hook ran. `Runs.start` (routines, delegated runs) never fires hooks. The `GitOps` seam does not change.
+- **When `opened` fires.** In `open` with `hasTab` true, each time `open` creates the run's live entry: the first open, a reopen after `close`, and `ensureLive` reopening a run whose row has a tab. `opened` runs for every hook before `directoryCreated` runs for any. An `open` of a run that is already live calls no hook. `addLifecycleHook` calls the new hook's `opened` for each live run whose live entry a tab `open` created. `Runs.start` never fires `opened`.
 - **Row flag.** A `dia-runs` migration adds `directory_created INTEGER NOT NULL DEFAULT 0` to `runs`. `markDirectoryCreated` sets it on an existing row, including an `archived` one.
 - **Unarchive.** `restoreDirectory` (`pane-workspace.ts:~825`) checks `fs.exists(worktree.path)` before `reattachWorktree`; when the folder was absent, it calls `runs.markDirectoryCreated(paneId)` after the reattach succeeds.
 - **First-message race.** None: `createTab` sends the first message only after `open` returns (`pane-workspace.ts:732-735`), and a hook acquires its `holdRun` before returning.
@@ -219,7 +230,8 @@ export const ScriptBatchView = Schema.Struct({      // what FollowScriptBatch st
 ### Behaviour
 
 - **Project lookup.** Reads the current `Workspace` from `ctx.workspace` and matches the project whose `directoryKey` equals the directory key of `projectDirectory` (the kernel's rule, `pane-workspace.ts:521`). With no match it does nothing; `dia-creator`'s meta repo is not a project, so its threads run no scripts.
-- **Setup** (`directoryCreated`): keeps the project's scripts whose trigger is `BlockingSetup` or `AsyncSetup`, dropping `worktreeOnly` scripts when `worktree` is `None`. With none left it does nothing. Otherwise, before returning, it stores a new batch, appends `PluginItemAdded` (`itemId: batchId`, `plugin: 'dia-thread-scripts'`, `kind: 'script-batch'`), creates the batch's hold scope and acquires `holdRun(runId)` in it when a blocking script is present. It then forks the batch fiber into the plugin's scope, passing the hold scope, and adds a finalizer to the run's scope that interrupts the fiber. Closing the run or the plugin therefore ends the batch and its hold.
+- **Setup** (`directoryCreated`): keeps the project's scripts whose trigger is `BlockingSetup` or `AsyncSetup`, dropping `worktreeOnly` scripts when `worktree` is `None`. With none left it does nothing. Otherwise, before returning, it stores a new batch, appends `PluginItemAdded` (`itemId: batchId`, `plugin: 'dia-thread-scripts'`, `kind: 'script-batch'`), creates the batch's hold scope and acquires `holdRun(runId)` in it when a blocking script is present. It then forks the batch fiber into the plugin's scope, passing the hold scope. When the run is not live at that point, it records every script `ScriptStopped` and closes the hold instead of forking.
+- **Thread close** (`opened`): adds a finalizer to the run's scope of each open that interrupts the run's batch fibers, including a batch Retry started, and closes its holds. Closing the run or the plugin therefore ends the batch and its hold. A finalizer of an earlier open that runs after a reopen does nothing.
 - **Running a batch.** Scripts run in list order: a blocking script is awaited, an async script is forked and the next starts at once. A blocking `Stop` failure marks the remaining scripts `ScriptSkipped`, acquires `holdRun(runId, { failure: "Setup failed: <name> (exit <code>)" })` and then closes the plain hold. When the last blocking script finishes without a `Stop` failure, the hold closes. The fiber's `onInterrupt`, uninterruptible and bounded to 1 s, marks every `ScriptWaiting` or `ScriptRunning` script `ScriptStopped` and writes the batch. Setup interrupted by quit is not rerun at the next start; the batch shows `ScriptStopped` with Retry.
 - **Killing.** Every script runs with `forceKillAfter: Duration.seconds(5)` and `stdin: 'ignore'`. Closing the batch fiber's scope kills each script's process tree while its shell is running (`NodeChildProcessSpawner` runs `taskkill /T /F` on Windows; on POSIX SIGTERM, then SIGKILL after `forceKillAfter`). On Windows a descendant that outlives its shell is left running (`NodeChildProcessSpawner.ts:24-26`). A hard crash of dia runs no finalizers. Blocking setup has no timeout; Stop and Send anyway end the wait.
 - **Teardown** (`ending`): when `directory` no longer exists it does nothing. Otherwise it stores a `Teardown` batch, appends its `PluginItemAdded`, runs the project's `Teardown` scripts in list order with a `Duration.minutes(2)` timeout each, continues after a failure or timeout, then stops the terminals this plugin opened for the run.
@@ -248,6 +260,7 @@ export const ScriptBatchView = Schema.Struct({      // what FollowScriptBatch st
 - ADR-0102 — plugin transcript items as stored agent items.
 - ADR-0103 — run lifecycle hooks, `end` and `holdRun`.
 - ADR-0104 — `dia-thread-scripts`: settings-only scripts, triggers, agent tools with approval.
+- ADR-0105 — the `opened` run lifecycle hook (amends ADR-0103).
 
 `docs/reasoning/2026-12-12-script-process-kill-limits.md` records the process-kill limits: `forceKillAfter`, and that Windows `taskkill /T` leaves descendants that outlive their shell.
 

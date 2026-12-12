@@ -93,6 +93,7 @@ interface RunEntry {
   readonly endOutbound: Effect.Effect<unknown>
   readonly subscriber: Fiber.Fiber<void>
   readonly closed: Deferred.Deferred<void>
+  readonly tabDirectory: Option.Option<RunDirectory>
 }
 
 interface RunActivity {
@@ -356,6 +357,28 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
     return prior.value.directoryCreated
   })
 
+  const runOpenedHooks = Effect.fnUntraced(function* (
+    hooks: ReadonlyArray<RunLifecycleHook>,
+    directory: RunDirectory,
+    scope: Scope.Scope
+  ) {
+    yield* Effect.logInfo('Running the opened hooks of a run', {
+      runId: directory.runId,
+      hooks: hooks.length
+    })
+    yield* Effect.forEach(
+      hooks,
+      (hook) =>
+        hook.opened(directory).pipe(
+          Effect.provideService(Scope.Scope, scope),
+          Effect.catchCause((cause) =>
+            Effect.logError('A run opened hook failed', { runId: directory.runId, cause })
+          )
+        ),
+      { discard: true }
+    )
+  })
+
   const runDirectoryCreated = Effect.fnUntraced(function* (
     directory: RunDirectory,
     scope: Scope.Scope
@@ -473,6 +496,13 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
       Effect.forkIn(scope)
     )
     const closed = yield* Deferred.make<void>()
+    const directory: RunDirectory = {
+      runId,
+      projectDirectory: spec.sourceCwd,
+      directory: config.cwd,
+      worktree: Option.fromUndefinedOr(config.worktree)
+    }
+    const tabDirectory = hasTab ? Option.some(directory) : Option.none<RunDirectory>()
     const entry: RunEntry = {
       config,
       handle: started.handle,
@@ -482,7 +512,8 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
       scope,
       endOutbound: Queue.end(started.outbound),
       subscriber,
-      closed
+      closed,
+      tabDirectory
     }
     yield* Ref.update(entriesRef, (current) => new Map(current).set(runId, entry))
 
@@ -516,17 +547,8 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
       Effect.forkDetach
     )
 
-    if (directoryCreated) {
-      yield* runDirectoryCreated(
-        {
-          runId,
-          projectDirectory: spec.sourceCwd,
-          directory: config.cwd,
-          worktree: Option.fromUndefinedOr(config.worktree)
-        },
-        scope
-      )
-    }
+    if (hasTab) yield* runOpenedHooks(yield* Ref.get(hooksRef), directory, scope)
+    if (directoryCreated) yield* runDirectoryCreated(directory, scope)
 
     if (Option.isSome(prior) && prior.value.status === 'running') {
       if (Option.isSome(spec.resume)) {
@@ -689,17 +711,36 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
     yield* Effect.logInfo('Asked for a tab for a run', { runId })
   })
 
-  const addLifecycleHook = (hook: RunLifecycleHook) =>
-    Effect.acquireRelease(
+  const replayOpened = Effect.fnUntraced(function* (hook: RunLifecycleHook) {
+    const threads = [...(yield* Ref.get(entriesRef)).values()].filter((entry) =>
+      Option.isSome(entry.tabDirectory)
+    )
+    yield* Effect.forEach(
+      threads,
+      (entry) =>
+        Option.match(entry.tabDirectory, {
+          onNone: () => Effect.void,
+          onSome: (directory) => runOpenedHooks([hook], directory, entry.scope)
+        }),
+      { discard: true }
+    )
+    yield* Effect.logInfo('Replayed the opened hook for live threads', { runs: threads.length })
+  })
+
+  const addLifecycleHook = Effect.fnUntraced(function* (hook: RunLifecycleHook) {
+    yield* openLock.withPermits(1)(
       Ref.update(hooksRef, (hooks) => [...hooks, hook]).pipe(
-        Effect.andThen(Effect.logInfo('Added a run lifecycle hook'))
-      ),
-      () =>
-        Ref.update(hooksRef, (hooks) => {
-          const index = hooks.indexOf(hook)
-          return index === -1 ? hooks : [...hooks.slice(0, index), ...hooks.slice(index + 1)]
-        }).pipe(Effect.andThen(Effect.logInfo('Removed a run lifecycle hook')))
-    ).pipe(Effect.asVoid)
+        Effect.andThen(Effect.logInfo('Added a run lifecycle hook')),
+        Effect.andThen(replayOpened(hook))
+      )
+    )
+    yield* Effect.addFinalizer(() =>
+      Ref.update(hooksRef, (hooks) => {
+        const index = hooks.indexOf(hook)
+        return index === -1 ? hooks : [...hooks.slice(0, index), ...hooks.slice(index + 1)]
+      }).pipe(Effect.andThen(Effect.logInfo('Removed a run lifecycle hook')))
+    )
+  })
 
   const end = Effect.fn('RunRegistry.end')(function* (runId: string) {
     const row = yield* rows.get(runId)

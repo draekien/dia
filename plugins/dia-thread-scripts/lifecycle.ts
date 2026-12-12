@@ -162,6 +162,7 @@ export const makeLifecycle = (deps: LifecycleDeps) =>
       superseded: new Set()
     })
     const setupFibers = new Map<string, Set<Fiber.Fiber<void>>>()
+    const liveRuns = new Map<string, Scope.Scope>()
     const running = new Map<string, Fiber.Fiber<Option.Option<number>>>()
     const terminalsOf = new Map<string, Set<string>>()
     const retryLock = yield* Semaphore.make(1)
@@ -314,6 +315,14 @@ export const makeLifecycle = (deps: LifecycleDeps) =>
           yield* openHold(batchId, place.runId, Option.none())
         }
         if (Option.isSome(replaces)) yield* releaseHold(replaces.value)
+        if (!liveRuns.has(place.runId)) {
+          yield* recordStopped(batchId)
+          yield* releaseHold(batchId)
+          return yield* Effect.logWarning(
+            'Stopped a setup batch for a thread that closed while it started',
+            { batchId, runId: place.runId }
+          )
+        }
         const fiber = yield* runSetup(batchId, place, scripts).pipe(Effect.forkIn(pluginScope))
         const fibers = setupFibers.get(place.runId) ?? new Set()
         fibers.add(fiber)
@@ -361,13 +370,30 @@ export const makeLifecycle = (deps: LifecycleDeps) =>
         return yield* deps.scriptsOf(project.value.projectId)
       })
 
+    const opened = (directory: RunDirectory) =>
+      Effect.gen(function* () {
+        const { runId } = directory
+        const scope = yield* Effect.scope
+        liveRuns.set(runId, scope)
+        yield* Effect.addFinalizer(() =>
+          liveRuns.get(runId) === scope
+            ? Effect.sync(() => liveRuns.delete(runId)).pipe(
+                Effect.andThen(stopRun(runId)),
+                Effect.andThen(
+                  Effect.logDebug('A thread closed; stopped its setup scripts', { runId })
+                )
+              )
+            : Effect.void
+        )
+        yield* Effect.logDebug('Following a live thread for its setup scripts', { runId })
+      })
+
     const directoryCreated = (directory: RunDirectory) =>
       Effect.gen(function* () {
         const place = placeOfDirectory(directory)
         const scripts = setupScriptsFor(yield* projectScriptsAt(place), place)
         if (scripts.length === 0) return
         yield* startSetup(place, scripts, Option.none())
-        yield* Effect.addFinalizer(() => stopRun(place.runId))
       })
 
     const teardown = (place: ScriptPlace) =>
@@ -491,7 +517,7 @@ export const makeLifecycle = (deps: LifecycleDeps) =>
       })
 
     const lifecycle: ThreadScriptsLifecycle = {
-      hook: { directoryCreated, ending },
+      hook: { opened, directoryCreated, ending },
       follow,
       retrySetup,
       sendAnyway,
