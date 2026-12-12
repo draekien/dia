@@ -7,10 +7,12 @@ import {
 } from '@dia/plugin'
 import { makeGit } from '@dia-plugin/dia-git/git'
 import * as NodeServices from '@effect/platform-node/NodeServices'
-import { Effect } from 'effect'
+import { Config, Effect, Path } from 'effect'
 import {
   DeleteLeftover,
   DiscardWorktree,
+  EndLockHolder,
+  FindLockHolders,
   FollowWorkspaceSettings,
   FollowWorktreesFolder,
   KeepWorktree,
@@ -22,6 +24,7 @@ import {
 import { repairWorktrees } from './folder-move'
 import { type GitCommands, makeGitOps } from './git-ops'
 import { type Ledger, makeLedger, worktreeMigrations } from './ledger'
+import { makeLockHolderLookup } from './lock-holders'
 import { makeWorkspaceSettings } from './workspace-settings'
 
 /**
@@ -52,8 +55,25 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
         yield* repairWorktrees(yield* ledger.movePaths(move), yield* makeGit)
       }).pipe(Effect.provide(NodeServices.layer))
     )
+    const path = yield* Path.Path
     yield* ctx.serve(WatchWorktrees, () => ledger.changes)
     yield* ctx.serve(KeepWorktree, ({ path }) => ledger.keep(path))
+    const systemRoot = yield* Config.String('SystemRoot').pipe(
+      Effect.orElseSucceed(() => 'C:\\Windows')
+    )
+    const lockHolders = yield* makeLockHolderLookup({
+      mainPid: process.ppid,
+      powershell:
+        process.platform === 'win32'
+          ? path.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+          : undefined
+    })
+    yield* ctx.serve(FindLockHolders, ({ path }) =>
+      ledger.requireLeftover(path).pipe(Effect.andThen(lockHolders.find(path)))
+    )
+    yield* ctx.serve(EndLockHolder, ({ path, pid, startedAt }) =>
+      ledger.requireLeftover(path).pipe(Effect.andThen(lockHolders.end(path, pid, startedAt)))
+    )
     const settings = yield* makeWorkspaceSettings(ctx.dataDir)
     yield* ctx.serve(FollowWorkspaceSettings, () => settings.follow)
     yield* ctx.serve(SetWorkspaceDefaults, ({ defaults }) => settings.setDefaults(defaults))

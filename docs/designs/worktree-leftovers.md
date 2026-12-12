@@ -30,7 +30,7 @@ Out of scope: naming or ending the process that holds a file (PR 2); `DiaRpcs` a
 2. Deleting such a thread and Remove Project (without force) each leave the row `Leftover`. Discard (`DiscardWorktree`) leaves the row `Leftover` when git unregistered the tree but files stay; when git still lists the tree, Discard fails with `WorktreeNotDiscarded` and the row keeps its state. Discard never marks a row `Removed` while its directory is on disk.
 3. When a row becomes `Leftover`, a toast names the branch and the owner label, and its action opens Settings › Worktrees.
 4. A `Leftover` row shows `reason` and a "Delete files" action; once the lock is released, Delete files removes the directory and the row becomes `Removed`.
-5. Delete files on a path that is a drive root, is the worktree's source repository or contains it, or whose `listed` is `yes` or `unknown`, deletes nothing and fails with `LeftoverNotDeleted`. The guard does not check the worktrees folder: since `docs/designs/worktree-folder.md` a worktree stays in the folder chosen when it was created, so a `Leftover` row can be in any folder the user chose. Every caller passes a path the ledger recorded when dia created the worktree.
+5. Delete files on a path that is a drive root, is the worktree's source repository or contains it, or whose `listed` is `yes` or `unknown`, deletes nothing and fails with `LeftoverNotDeleted`. The guard does not check the worktrees folder: since `docs/designs/worktree-folder.md` a worktree stays in the folder chosen when it was created, so a `Leftover` row can be in any folder the user chose. Every caller passes a path the ledger recorded when dia created the worktree. `docs/designs/worktree-lock-holders.md` criterion 16 replaces this error with `LeftoverDeletionRefused`.
 6. Each `Leftover` row is retried once each time the plugin's `Git` dependency becomes provided.
 7. The seven-day cleanup does not delete `Leftover` rows.
 8. `git fsmonitor--daemon stop` runs in the worktree before every `git worktree remove`, and the remove runs with `-c core.fsmonitor=false`.
@@ -182,7 +182,7 @@ Toast: title `Worktree folder still on disk`, `timeout: 0` (it stays until dismi
 
 ### `settings-page.tsx`
 
-`STATE_VIEW.Leftover = { name: 'Files left', word: 'left on disk', fill: 'half' }`. The reason shows in the row's fact column (truncated, full text in `title`). The actions menu shows for `Leftover` with one item, "Delete files". A `LeftoverNotDeleted` failure toasts `Could not delete the files of <branch>` with the reason; a `WorktreeNotDiscarded` failure toasts `Could not remove <branch>` with the reason. The impeccable and shadcn skills run before this UI work (`src/renderer/CLAUDE.md`).
+`STATE_VIEW.Leftover = { name: 'Files left', word: 'left on disk', fill: 'half' }`. The reason shows in the row's fact column (truncated, full text in `title`). The actions menu shows for `Leftover` with one item, "Delete files"; `docs/designs/worktree-lock-holders.md` replaces that menu with a "Delete files" button on the row. A `LeftoverNotDeleted` failure toasts `Could not delete the files of <branch>` with the reason; a `WorktreeNotDiscarded` failure toasts `Could not remove <branch>` with the reason. The impeccable and shadcn skills run before this UI work (`src/renderer/CLAUDE.md`).
 
 ### `pane-workspace.ts`
 

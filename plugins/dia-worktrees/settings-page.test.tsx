@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Toaster } from '@dia/renderer-plugin'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -10,6 +10,7 @@ import {
   type LedgerState,
   LedgerStateChanged,
   Leftover,
+  LeftoverDeletionRefused,
   LeftoverNotDeleted,
   NeedsDecision,
   Removed,
@@ -22,6 +23,7 @@ const ctx = { name: 'worktrees' }
 const encodeList = Schema.encodeSync(Schema.toCodecJson(Schema.Array(LedgerEntry)))
 const encodeChanged = Schema.encodeSync(Schema.toCodecJson(LedgerStateChanged))
 const encodeNotDeleted = Schema.encodeSync(Schema.toCodecJson(LeftoverNotDeleted))
+const encodeRefused = Schema.encodeSync(Schema.toCodecJson(LeftoverDeletionRefused))
 const LOCKED = 'EBUSY: resource busy or locked, rmdir'
 
 const entry = (name: string, label: string, state: LedgerState): LedgerEntry => ({
@@ -137,6 +139,12 @@ const actionsOf = async (branch: string) => {
   return items
 }
 
+const deleteFiles = (branch: string) => {
+  const row = rowOf(branch)
+  if (row === null) throw new Error(`No row for ${branch}`)
+  fireEvent.click(within(row).getByRole('button', { name: 'Delete files' }))
+}
+
 const choose = async (branch: string, action: string) => {
   const items = await openActions(branch)
   const item = items.find((candidate) => candidate.textContent === action)
@@ -147,7 +155,10 @@ const choose = async (branch: string, action: string) => {
 afterEach(() => {
   cleanup()
   Reflect.deleteProperty(window, 'dia')
+  vi.restoreAllMocks()
 })
+
+const onWindows = () => vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32')
 
 describe('Worktrees settings page', () => {
   it('lists each worktree with its label and state', async () => {
@@ -169,7 +180,7 @@ describe('Worktrees settings page', () => {
 
     await renderPage()
 
-    expect(rowOf('dia/held')?.textContent).toBe(`dia/heldTab: diaFiles left${LOCKED}`)
+    expect(rowOf('dia/held')?.textContent).toBe(`dia/heldTab: diaFiles left${LOCKED}Delete files`)
   })
 
   it('offers Keep and Discard for NeedsDecision, only Discard for Kept, and no action menu otherwise', async () => {
@@ -187,7 +198,15 @@ describe('Worktrees settings page', () => {
     for (const branch of ['dia/a', 'dia/b', 'dia/c', 'dia/d', 'dia/e'])
       offered.push(await actionsOf(branch))
 
-    expect(offered).toEqual([['Keep', 'Remove'], ['Remove'], [], [], ['Delete files']])
+    const deleteButtons = ['dia/a', 'dia/b', 'dia/e'].map(
+      (branch) =>
+        within(rowOf(branch) as HTMLElement).queryByRole('button', { name: 'Delete files' }) !==
+        null
+    )
+    expect([offered, deleteButtons]).toEqual([
+      [['Keep', 'Remove'], ['Remove'], [], [], []],
+      [false, false, true]
+    ])
   })
 
   it('sends DiscardWorktree with the worktree path', async () => {
@@ -205,7 +224,7 @@ describe('Worktrees settings page', () => {
     const host = installHost([entry('a', 'l', Leftover.make({ reason: LOCKED }))])
     await renderPage()
 
-    await choose('dia/a', 'Delete files')
+    deleteFiles('dia/a')
 
     await waitFor(() =>
       expect(host.call.mock.calls).toEqual([['worktrees', 'DeleteLeftover', { path: '/trees/a' }]])
@@ -224,10 +243,59 @@ describe('Worktrees settings page', () => {
     }))
     await renderPage()
 
-    await choose('dia/a', 'Delete files')
+    deleteFiles('dia/a')
 
     expect(await screen.findByText('Could not delete the files of dia/a')).toBeTruthy()
     expect(screen.getByText('EPERM: still held')).toBeTruthy()
+  })
+
+  it('opens the programs popover instead of a toast when Windows rejected the delete', async () => {
+    onWindows()
+    const host = installHost([entry('a', 'l', Leftover.make({ reason: LOCKED }))], () => ({
+      _tag: 'Failure',
+      error: {
+        _tag: 'PluginCallFailed',
+        error: encodeNotDeleted(
+          new LeftoverNotDeleted({ path: '/trees/a', reason: 'EPERM: still held' })
+        )
+      }
+    }))
+    await renderPage()
+
+    deleteFiles('dia/a')
+
+    expect(
+      (await screen.findByRole('heading', { name: 'Programs using dia/a' })).closest('li')
+    ).toBeNull()
+    expect(screen.queryByText('Could not delete the files of dia/a')).toBeNull()
+    await waitFor(() =>
+      expect(host.call.mock.calls.map(([, tag]) => tag)).toEqual([
+        'DeleteLeftover',
+        'FindLockHolders'
+      ])
+    )
+  })
+
+  it('shows the toast, not the programs popover, when dia refused the delete on Windows', async () => {
+    onWindows()
+    installHost([entry('a', 'l', Leftover.make({ reason: LOCKED }))], () => ({
+      _tag: 'Failure',
+      error: {
+        _tag: 'PluginCallFailed',
+        error: encodeRefused(
+          new LeftoverDeletionRefused({ path: '/trees/a', reason: 'git still lists this worktree' })
+        )
+      }
+    }))
+    await renderPage()
+
+    deleteFiles('dia/a')
+
+    expect(await screen.findByText('Could not delete the files of dia/a')).toBeTruthy()
+    expect([
+      screen.getByText('git still lists this worktree').textContent,
+      screen.queryByRole('heading', { name: 'Programs using dia/a' })
+    ]).toEqual(['git still lists this worktree', null])
   })
 
   it('names the Keep action in the toast when keeping fails', async () => {

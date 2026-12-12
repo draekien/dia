@@ -159,6 +159,7 @@ export { AboutDialog } from './components/about-dialog'
  */
 export { AccountBanner } from './components/account-banner'
 export * from './components/avatar'
+export * from './components/card'
 export * from './components/entity'
 export * from './components/figure'
 export { InstallNotice, installProblem } from './components/install-notice'

@@ -49,9 +49,19 @@ export const WatchWorktrees = Rpc.make('WatchWorktrees', {
   stream: true
 })
 
-/** Deleting the files of the `Leftover` worktree at `path` failed or was refused; `reason` says why. */
+/** The file system rejected deleting the files of the `Leftover` worktree at `path`; `reason` says why. */
 export class LeftoverNotDeleted extends Schema.TaggedError<LeftoverNotDeleted>()(
   'LeftoverNotDeleted',
+  { path: Schema.String, reason: Schema.String }
+) {}
+
+/**
+ * dia refused to delete the files of the worktree at `path` before trying: the folder is a drive
+ * root, is the source repository or contains it, or git still lists it or could not say; `reason`
+ * says which.
+ */
+export class LeftoverDeletionRefused extends Schema.TaggedError<LeftoverDeletionRefused>()(
+  'LeftoverDeletionRefused',
   { path: Schema.String, reason: Schema.String }
 ) {}
 
@@ -75,13 +85,80 @@ export const DiscardWorktree = Rpc.make('DiscardWorktree', {
 
 /**
  * Deletes the directory of the `Leftover` worktree at `path` and marks it `Removed`. Fails with
- * {@link LedgerStateChanged} when the row is not `Leftover`, and with {@link LeftoverNotDeleted}
- * when the directory could not be deleted or is not safe to delete; the row then stays `Leftover`
- * with that reason.
+ * {@link LedgerStateChanged} when the row is not `Leftover`, with {@link LeftoverNotDeleted} when
+ * the file system rejected the delete, and with {@link LeftoverDeletionRefused} when the directory
+ * is not safe to delete; the row then stays `Leftover` with that reason.
  */
 export const DeleteLeftover = Rpc.make('DeleteLeftover', {
   payload: { path: Schema.String },
-  error: Schema.Union([LedgerStateChanged, LeftoverNotDeleted])
+  error: Schema.Union([LedgerStateChanged, LeftoverDeletionRefused, LeftoverNotDeleted])
+})
+
+/** Why a process counts as a holder: it has a file in the folder open, or the folder is its current directory. */
+export const HoldKind = Schema.Literals(['OpenFile', 'CurrentFolder'])
+export type HoldKind = typeof HoldKind.Type
+
+/**
+ * A process holding a `Leftover` worktree's folder. `startedAt` is its creation time (epoch ms);
+ * `partOfDia` is true for dia's main process and its direct children running dia's executable,
+ * which cannot be ended.
+ */
+export const LockHolder = Schema.Struct({
+  pid: Schema.Int,
+  name: Schema.String,
+  startedAt: Schema.Number,
+  holds: Schema.NonEmptyArray(HoldKind),
+  partOfDia: Schema.Boolean
+})
+export type LockHolder = typeof LockHolder.Type
+
+/**
+ * The holders of a folder, sorted by name. `complete` is false when the lookup did not check every
+ * file: it stopped at its time limit, or Restart Manager failed for a batch of files.
+ */
+export const LockHolders = Schema.Struct({
+  holders: Schema.Array(LockHolder),
+  complete: Schema.Boolean
+})
+export type LockHolders = typeof LockHolders.Type
+
+/** The lock lookup could not run: not Windows, PowerShell missing or blocked, or the script failed. */
+export class LockLookupFailed extends Schema.TaggedError<LockLookupFailed>()('LockLookupFailed', {
+  reason: Schema.String
+}) {}
+
+/**
+ * dia did not end process `pid`. `NotEndable`: the latest lookup did not report it, or it is part
+ * of dia. `WindowsRefused` and `LookupFailed` carry the cause in `detail`.
+ */
+export class LockHolderNotEnded extends Schema.TaggedError<LockHolderNotEnded>()(
+  'LockHolderNotEnded',
+  {
+    pid: Schema.Int,
+    reason: Schema.Literals(['NotEndable', 'WindowsRefused', 'LookupFailed']),
+    detail: Schema.optional(Schema.String)
+  }
+) {}
+
+/**
+ * Finds the processes holding the folder of the `Leftover` worktree at `path`. Fails with
+ * {@link LedgerStateChanged} when the row is not `Leftover`, and with {@link LockLookupFailed} when
+ * the lookup cannot run.
+ */
+export const FindLockHolders = Rpc.make('FindLockHolders', {
+  payload: { path: Schema.String },
+  success: LockHolders,
+  error: Schema.Union([LedgerStateChanged, LockLookupFailed])
+})
+
+/**
+ * Ends process `pid`, started at `startedAt`, which the latest {@link FindLockHolders} for `path`
+ * reported. Succeeds without ending anything when that process has already exited. Fails with
+ * {@link LedgerStateChanged} when the row is not `Leftover`, and with {@link LockHolderNotEnded}.
+ */
+export const EndLockHolder = Rpc.make('EndLockHolder', {
+  payload: { path: Schema.String, pid: Schema.Int, startedAt: Schema.Number },
+  error: Schema.Union([LedgerStateChanged, LockHolderNotEnded])
 })
 
 /**
