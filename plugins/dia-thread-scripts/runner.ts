@@ -109,8 +109,10 @@ export const makeScriptRunner = (platform: NodeJS.Platform, shell: string | unde
               forceKillAfter: FORCE_KILL_AFTER
             })
           )
-          yield* handle.all.pipe(
-            Stream.decodeText(),
+          yield* Stream.merge(
+            handle.stdout.pipe(Stream.decodeText()),
+            handle.stderr.pipe(Stream.decodeText())
+          ).pipe(
             Stream.groupedWithin(OUTPUT_BATCH_SIZE, OUTPUT_BATCH_WINDOW),
             Stream.runForEach((texts) => onOutput(texts.join('')))
           )
