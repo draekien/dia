@@ -63,7 +63,7 @@ const getTool = (deps: ScriptToolDeps) =>
     })
   })
 
-const setTool = (deps: ScriptToolDeps, tools: Tools) =>
+const setTool = (deps: ScriptToolDeps, tools: Pick<Tools, 'requestApproval'>) =>
   diaTool({
     name: 'set_thread_scripts',
     description:
@@ -96,7 +96,5 @@ const setTool = (deps: ScriptToolDeps, tools: Tools) =>
   })
 
 /** The `get_thread_scripts` and `set_thread_scripts` tools, for `Tools.register` with `isRunScope`. */
-export const threadScriptTools = (deps: ScriptToolDeps, tools: Tools) => [
-  getTool(deps),
-  setTool(deps, tools)
-]
+export const threadScriptTools = (deps: ScriptToolDeps, tools: Pick<Tools, 'requestApproval'>) =>
+  [getTool(deps), setTool(deps, tools)] as const
