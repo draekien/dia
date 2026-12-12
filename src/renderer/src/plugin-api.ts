@@ -137,6 +137,7 @@ export {
   emptyPaneChatState,
   isParkNotice,
   isSubagentCall,
+  lastConversationMessage,
   lastUserText,
   type MessagePart,
   type PaneChatState,

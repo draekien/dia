@@ -138,7 +138,7 @@ export class RunEventStore extends Context.Service<
   }
 >()('RunEventStore') {}
 
-type ItemKind = 'message' | 'reasoning' | 'tool_call'
+type ItemKind = 'message' | 'reasoning' | 'tool_call' | 'plugin'
 
 interface ItemRow {
   readonly item_id: string
@@ -205,6 +205,14 @@ const itemWriteOf = (event: StoredEvent): ItemWrite | null => {
         },
         keepExisting: false
       }
+    case 'PluginItemAdded':
+      return {
+        itemId: event.itemId,
+        kind: 'plugin',
+        streaming: false,
+        payload: { plugin: event.plugin, kind: event.kind },
+        keepExisting: true
+      }
     default:
       return null
   }
@@ -223,6 +231,8 @@ const itemFromRow = (row: ItemRow) => {
       return decodeItem({ _tag: 'ReasoningItem', ...fields, ...common, streaming })
     case 'tool_call':
       return decodeItem({ _tag: 'ToolCallItem', ...fields, ...common, running: streaming })
+    case 'plugin':
+      return decodeItem({ _tag: 'PluginItem', ...fields, ...common })
   }
 }
 

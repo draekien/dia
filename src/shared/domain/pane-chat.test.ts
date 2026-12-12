@@ -2,6 +2,8 @@ import {
   type AgentItem,
   MessageItem,
   MessageUpdated,
+  PluginItem,
+  PluginItemAdded,
   ReasoningItem,
   ReasoningUpdated,
   ToolCallCompleted,
@@ -44,6 +46,7 @@ import type { PaneChatState } from './pane-chat'
 import {
   emptyPaneChatState,
   isParkNotice,
+  lastConversationMessage,
   lastUserText,
   NOTICE_MARKER,
   paneChatStateFromItems,
@@ -1583,5 +1586,148 @@ describe('tool-call image paths', () => {
     ])
 
     expect(partsOf(state)).toMatchObject([{ toolCallId: 'toolu_read', imagePaths: ['C:/s/a.png'] }])
+  })
+})
+
+describe('plugin transcript items', () => {
+  const pluginAdded = (itemId: string) =>
+    agentEvent(PluginItemAdded.make({ itemId, plugin: 'dia-thread-scripts', kind: 'script-batch' }))
+  const pluginItem = (itemId: string, position: number) =>
+    PluginItem.make({ itemId, position, plugin: 'dia-thread-scripts', kind: 'script-batch' })
+  const assistantItem = (itemId: string, position: number, content: string) =>
+    MessageItem.make({
+      itemId,
+      position,
+      streaming: false,
+      message: { role: 'assistant', content }
+    })
+  const userItem = MessageItem.make({
+    itemId: 'u-1',
+    position: 0,
+    streaming: false,
+    message: { role: 'user', content: 'question' }
+  })
+  const rolesOf = (state: PaneChatState) => state.messages.map((message) => message.role)
+
+  it('shows a plugin item as a message carrying its plugin and kind, with no parts', () => {
+    const state = foldAll(emptyPaneChatState, [pluginAdded('batch-1')])
+
+    expect(state.messages).toEqual([
+      {
+        id: 'batch-1',
+        role: 'plugin',
+        parts: [],
+        plugin: 'dia-thread-scripts',
+        kind: 'script-batch'
+      }
+    ])
+  })
+
+  it('adds a plugin item once when its event arrives again', () => {
+    const state = foldAll(emptyPaneChatState, [
+      pluginAdded('batch-1'),
+      reply('a-1', 'hi', false),
+      pluginAdded('batch-1')
+    ])
+
+    expect(rolesOf(state)).toEqual(['plugin', 'assistant'])
+  })
+
+  it('splits a turn at a plugin item added mid-turn, live and from stored items alike', () => {
+    const events = [
+      userRecorded('u-1', { content: 'question' }),
+      reply('a-1', 'before', false),
+      pluginAdded('batch-1'),
+      reply('a-2', 'after', false)
+    ]
+    const items: ReadonlyArray<AgentItem> = [
+      userItem,
+      assistantItem('a-1', 1, 'before'),
+      pluginItem('batch-1', 2),
+      assistantItem('a-2', 3, 'after')
+    ]
+
+    const live = foldAll(emptyPaneChatState, events)
+
+    expect(rolesOf(live)).toEqual(['user', 'assistant', 'plugin', 'assistant'])
+    expect(paneChatStateFromItems(items).messages).toEqual(live.messages)
+  })
+
+  it('keeps a reply that was streaming when a plugin item arrived above that item, live and from stored items alike', () => {
+    const events = [
+      userRecorded('u-1', { content: 'question' }),
+      reply('a-1', 'par'),
+      pluginAdded('batch-1'),
+      reply('a-1', 'partial done', false)
+    ]
+    const items: ReadonlyArray<AgentItem> = [
+      userItem,
+      assistantItem('a-1', 1, 'partial done'),
+      pluginItem('batch-1', 2)
+    ]
+
+    const live = foldAll(emptyPaneChatState, events)
+
+    expect(live.messages.map((message) => message.id)).toEqual(['u-1', 'a-1', 'batch-1'])
+    expect(paneChatStateFromItems(items).messages).toEqual(live.messages)
+  })
+
+  it('drops a plugin item after the turn a rewind returns to, and keeps one before it', () => {
+    const history = paneChatStateFromItems([
+      MessageItem.make({
+        itemId: 'u-1',
+        position: 0,
+        streaming: false,
+        message: { role: 'user', content: 'first', checkpointUuid: 'a' }
+      }),
+      pluginItem('batch-1', 1),
+      MessageItem.make({
+        itemId: 'u-2',
+        position: 2,
+        streaming: false,
+        message: { role: 'user', content: 'second', checkpointUuid: 'b' }
+      }),
+      pluginItem('batch-2', 3)
+    ])
+
+    const rewound = reducePaneChat(history, rewoundToCheckpoint('b'))
+
+    expect(rewound.messages.map((message) => message.id)).toEqual(['u-1', 'batch-1'])
+  })
+
+  it('resolves a park notice that a plugin item follows when the user sends a message', () => {
+    const parked = reducePaneChat(
+      emptyPaneChatState,
+      attentionChanged({ _tag: 'ParkedForUser', cause: { _tag: 'SignedOut' } })
+    )
+    const withItem = foldAll(parked, [pluginAdded('batch-1')])
+
+    const sent = sendUser(withItem, 'm-1', 'try again')
+
+    expect(sent.messages.some(isParkNotice)).toBe(false)
+    expect(rolesOf(sent)).toEqual(['notice', 'plugin', 'user'])
+  })
+
+  it('replaces a park notice that a plugin item follows when the agent is parked again', () => {
+    const signedOut = attentionChanged({ _tag: 'ParkedForUser', cause: { _tag: 'SignedOut' } })
+    const parked = reducePaneChat(emptyPaneChatState, signedOut)
+    const withItem = foldAll(parked, [pluginAdded('batch-1')])
+
+    const parkedAgain = reducePaneChat(withItem, signedOut)
+
+    expect(rolesOf(parkedAgain)).toEqual(['plugin', 'notice'])
+  })
+})
+
+describe('lastConversationMessage', () => {
+  const plugin = { id: 'batch-1', role: 'plugin' as const, parts: [] }
+  const reply = { id: 'a-1', role: 'assistant' as const, parts: [] }
+
+  it('returns the last message that is not a plugin item', () => {
+    expect(lastConversationMessage([reply, plugin, plugin])).toBe(reply)
+  })
+
+  it('returns undefined when every message is a plugin item', () => {
+    expect(lastConversationMessage([plugin])).toBeUndefined()
   })
 })

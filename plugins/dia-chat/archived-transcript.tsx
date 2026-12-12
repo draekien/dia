@@ -35,7 +35,7 @@ export function ArchivedTranscript({
       >
         {chat.messages.map((message) => (
           <TranscriptItem key={message.id} anchor={message.role === 'user'}>
-            <MessageView message={message} cwd={cwd} />
+            <MessageView message={message} cwd={cwd} paneId={paneId} />
           </TranscriptItem>
         ))}
       </TranscriptScroller>

@@ -24,6 +24,7 @@ import {
   type AgentItem,
   InputBytes,
   type MessageUpdated,
+  type PluginItem,
   type ReasoningUpdated,
   type ToolCallCompleted,
   type ToolCallStarted
@@ -152,8 +153,10 @@ export const isSubagentCall = (part: MessagePart): part is ToolCallPart =>
  */
 export const PaneMessage = Schema.Struct({
   id: Schema.String,
-  role: Schema.Literals(['user', 'assistant', 'notice', 'error']),
+  role: Schema.Literals(['user', 'assistant', 'notice', 'error', 'plugin']),
   parts: Schema.Array(MessagePart),
+  plugin: Schema.optional(Schema.String),
+  kind: Schema.optional(Schema.String),
   attachments: Schema.optional(Schema.Array(Attachment)),
   checkpointUuid: Schema.optional(Schema.String),
   resumeAnchorUuid: Schema.optional(Schema.String),
@@ -303,7 +306,19 @@ const typedMessage = (itemId: string, message: ConversationMessage): PaneMessage
   ...(message.resumeAnchorUuid !== undefined ? { resumeAnchorUuid: message.resumeAnchorUuid } : {})
 })
 
-const partOfItem = (item: AgentItem): SubagentStep => {
+const pluginMessage = (item: {
+  readonly itemId: string
+  readonly plugin: string
+  readonly kind: string
+}): PaneMessage => ({
+  id: item.itemId,
+  role: 'plugin',
+  parts: [],
+  plugin: item.plugin,
+  kind: item.kind
+})
+
+const partOfItem = (item: Exclude<AgentItem, PluginItem>): SubagentStep => {
   switch (item._tag) {
     case 'MessageItem':
       return { type: 'text', content: item.message.content, itemId: item.itemId }
@@ -336,6 +351,10 @@ const partOfItem = (item: AgentItem): SubagentStep => {
 export const paneChatStateFromItems = (items: ReadonlyArray<AgentItem>): PaneChatState => {
   const messages: Array<PaneMessage> = []
   for (const item of items) {
+    if (item._tag === 'PluginItem') {
+      messages.push(pluginMessage(item))
+      continue
+    }
     const { parentToolCallId } = item
     if (parentToolCallId !== undefined) {
       const at = messages.findIndex((message) => holdsItem(message, parentToolCallId))
@@ -377,7 +396,7 @@ const appendSentMessages = (
   const firstAt = state.messages.findIndex((message) => message.id === firstId)
   const before = firstAt === -1 ? state.messages : state.messages.slice(0, firstAt)
   const recorded = firstAt === -1 ? [] : state.messages.slice(firstAt)
-  const last = before.at(-1)
+  const last = before[lastConversationIndex(before)]
   const resumesPark =
     last !== undefined &&
     isParkNotice(last) &&
@@ -416,6 +435,20 @@ const appendSentMessages = (
 }
 
 const lastMessage = (state: PaneChatState): PaneMessage | undefined => state.messages.at(-1)
+
+const lastConversationIndex = (messages: ReadonlyArray<PaneMessage>): number => {
+  let index = messages.length - 1
+  while (index >= 0 && messages[index]?.role === 'plugin') index--
+  return index
+}
+
+/**
+ * The last of `messages` that is not a plugin item: the message a turn's progress, the running
+ * turn and the park notice are read from. `undefined` when every message is a plugin item.
+ */
+export const lastConversationMessage = (
+  messages: ReadonlyArray<PaneMessage>
+): PaneMessage | undefined => messages[lastConversationIndex(messages)]
 
 /**
  * The text of the most recent user turn, or `undefined` when the pane has no
@@ -725,6 +758,9 @@ const foldAgentEvent = (
           false
         )
       )
+    case 'PluginItemAdded':
+      if (state.messages.some((message) => message.id === event.itemId)) return state
+      return { ...state, messages: [...state.messages, pluginMessage(event)] }
     default:
       return state
   }
@@ -753,7 +789,8 @@ const parkNoticeText = (attention: ParkedState, nowMs: number): string => {
 }
 
 const resolveParkNotice = (messages: ReadonlyArray<PaneMessage>): ReadonlyArray<PaneMessage> => {
-  const last = messages.at(-1)
+  const at = lastConversationIndex(messages)
+  const last = messages[at]
   if (last === undefined || !isParkNotice(last)) return messages
   const text = last.parts.find((part) => part.type === 'text')?.content ?? ''
   const resolved: PaneMessage = {
@@ -761,7 +798,7 @@ const resolveParkNotice = (messages: ReadonlyArray<PaneMessage>): ReadonlyArray<
     id: `${last.id.slice(0, -PARKED_SUFFIX.length)}${RESUMED_SUFFIX}`,
     parts: [{ type: 'text', content: text.split(NOTICE_SENTENCE_BREAK)[0] ?? text }]
   }
-  return [...messages.slice(0, -1), resolved]
+  return [...messages.slice(0, at), resolved, ...messages.slice(at + 1)]
 }
 
 const parkedMessage = (
@@ -769,9 +806,12 @@ const parkedMessage = (
   attention: ParkedState,
   now: number | undefined
 ): PaneChatState => {
-  const last = state.messages.at(-1)
+  const at = lastConversationIndex(state.messages)
+  const last = state.messages[at]
   const kept =
-    last !== undefined && isParkNotice(last) ? state.messages.slice(0, -1) : state.messages
+    last !== undefined && isParkNotice(last)
+      ? [...state.messages.slice(0, at), ...state.messages.slice(at + 1)]
+      : state.messages
   const notice: PaneMessage = {
     id: `${kept.length}${PARKED_SUFFIX}`,
     role: 'notice',

@@ -8,6 +8,7 @@ import {
   ThreadsSettingsSectionsSlot,
   ThreadTargetsSlot,
   ToolCallViewsSlot,
+  TranscriptItemViewsSlot,
   TurnFootersSlot
 } from '@dia-plugin/dia-chat/slots'
 import { SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
@@ -30,6 +31,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
     yield* declareList(ctx, BottomPanelsSlot)
     yield* declareList(ctx, TurnFootersSlot)
     yield* declareList(ctx, ToolCallViewsSlot)
+    yield* declareList(ctx, TranscriptItemViewsSlot)
     yield* declareList(ctx, ThreadTargetsSlot)
     yield* fillSlot(ctx, MAIN_TAB, Chat)
     yield* ctx.provide(RequestCardKey, RequestCard)

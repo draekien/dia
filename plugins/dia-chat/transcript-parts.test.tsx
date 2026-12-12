@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setPluginRegistry } from '../../src/renderer/src/lib/slots'
 import markdownSetup from '../dia-markdown/renderer'
 import { MessageView } from './pane'
-import { ToolCallViewsSlot } from './slots'
+import { ToolCallViewsSlot, TranscriptItemViewsSlot } from './slots'
 import { PartView, ToolCallRow } from './transcript-parts'
 
 afterEach(cleanup)
@@ -187,5 +187,65 @@ describe('MessageView local images', () => {
     expect(screen.getByRole('img', { name: 'chart' }).getAttribute('src')).toBe(
       `dia-image://file/?path=${encodeURIComponent('/repo/out/chart.png')}`
     )
+  })
+})
+
+const BatchView = ({ paneId, itemId }: { readonly paneId: string; readonly itemId: string }) => (
+  <p>
+    batch {itemId} of {paneId}
+  </p>
+)
+
+describe('MessageView with transcript item views', () => {
+  const PANE = '00000000-0000-4000-8000-000000000000'
+  const batchItem: PaneMessage = {
+    id: 'batch-1',
+    role: 'plugin',
+    parts: [],
+    plugin: 'dia-thread-scripts',
+    kind: 'script-batch'
+  }
+  const declaresItemViews: PluginSetup<PluginServices> = (ctx) =>
+    declareList(ctx, TranscriptItemViewsSlot)
+  const addsItemView =
+    (
+      kind: string,
+      component: (props: { readonly paneId: string; readonly itemId: string }) => React.ReactNode
+    ): PluginSetup<PluginServices> =>
+    (ctx) =>
+      addEntry(ctx, TranscriptItemViewsSlot, {
+        id: 'batch',
+        order: 50,
+        plugin: 'dia-thread-scripts',
+        kind,
+        component
+      })
+  it('draws a plugin item with the view for its plugin and kind, given its pane and item id', async () => {
+    await startPlugins({
+      chat: declaresItemViews,
+      scripts: addsItemView('script-batch', BatchView)
+    })
+
+    render(<MessageView message={batchItem} paneId={PANE} />)
+
+    expect(screen.getByText(`batch batch-1 of ${PANE}`)).toBeTruthy()
+  })
+
+  it('draws nothing for a plugin item no view matches', async () => {
+    await startPlugins({ chat: declaresItemViews, scripts: addsItemView('other-kind', BatchView) })
+
+    const { container } = render(<MessageView message={batchItem} paneId={PANE} />)
+
+    expect(container.textContent).toBe('')
+  })
+
+  it('draws nothing for a plugin item whose view throws', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await startPlugins({ chat: declaresItemViews, scripts: addsItemView('script-batch', Broken) })
+
+    const { container } = render(<MessageView message={batchItem} paneId={PANE} />)
+
+    expect(container.textContent).toBe('')
+    vi.restoreAllMocks()
   })
 })

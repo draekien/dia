@@ -70,6 +70,25 @@ describe('rewindTargets', () => {
     })
   })
 
+  it('skips a plugin item between the agent turn and the user turn', () => {
+    const messages: ReadonlyArray<PaneMessage> = [
+      assistant('a1'),
+      {
+        id: 'batch-1',
+        role: 'plugin',
+        parts: [],
+        plugin: 'dia-thread-scripts',
+        kind: 'script-batch'
+      },
+      user('u2', { checkpointUuid: 'cp-2', resumeAnchorUuid: 'anchor-a1' })
+    ]
+
+    expect(rewindTargets(messages).get('a1')).toEqual({
+      checkpointUuid: 'cp-2',
+      resumeAnchorUuid: 'anchor-a1'
+    })
+  })
+
   it('gives no target across a compaction notice', () => {
     const messages = [
       assistant('a1'),
