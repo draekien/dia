@@ -9,6 +9,7 @@ import { makeGit } from '@dia-plugin/dia-git/git'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Effect } from 'effect'
 import {
+  DeleteLeftover,
   DiscardWorktree,
   FollowWorkspaceSettings,
   FollowWorktreesFolder,
@@ -25,7 +26,8 @@ import { makeWorkspaceSettings } from './workspace-settings'
 
 /**
  * Composes `git` and `ledger` into the {@link GitOps} the plugin provides: every create, reattach
- * and release is recorded in the ledger.
+ * and release is recorded in the ledger, and a release that leaves files on disk returns
+ * `WorktreeReleased` with the folder tracked as `Leftover`.
  */
 export const recordingGitOps = (git: GitCommands, ledger: Ledger): GitOps => ({
   ...git,
@@ -37,7 +39,8 @@ export const recordingGitOps = (git: GitCommands, ledger: Ledger): GitOps => ({
     git
       .reattachWorktree(info, paneId)
       .pipe(Effect.tap((attached) => ledger.recordReattached(attached, paneId))),
-  releaseWorktree: (info, paneId) => ledger.release(info, paneId, git.releaseWorktree(info, paneId))
+  releaseWorktree: (info, paneId) =>
+    ledger.release(info, paneId, git.releaseWorktree(info, paneId), git.deleteWorktreeDirectory)
 })
 
 const setup: PluginSetup<HostPluginContext> = (ctx) =>
@@ -67,7 +70,11 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
         yield* ctx.serve(DiscardWorktree, ({ path }) =>
           ledger.discard(path, git.forceRemoveWorktree)
         )
+        yield* ctx.serve(DeleteLeftover, ({ path }) =>
+          ledger.deleteLeftover(path, git.deleteWorktreeDirectory)
+        )
         yield* ctx.provide(WorktreesKey, recordingGitOps(git, ledger))
+        yield* Effect.forkScoped(ledger.retryLeftovers(git.deleteWorktreeDirectory))
         yield* Effect.logInfo('Worktrees service provided', { plugin: ctx.name })
       })
     )

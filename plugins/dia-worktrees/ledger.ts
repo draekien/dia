@@ -15,6 +15,7 @@ import {
   Effect,
   FileSystem,
   Option,
+  Result,
   Schema,
   Semaphore,
   type Stream,
@@ -27,9 +28,13 @@ import {
   type LedgerEntry,
   type LedgerState,
   LedgerStateChanged,
+  Leftover,
+  type LeftoverNotDeleted,
   NeedsDecision,
-  Removed
+  Removed,
+  type WorktreeNotDiscarded
 } from './calls'
+import type { GitDiscard, GitRelease, RemoveDirectory } from './git-ops'
 
 /** The `worktrees` plugin's database migrations; pass them to `ctx.database`. */
 export const worktreeMigrations: PluginMigrations = {
@@ -46,6 +51,28 @@ export const worktreeMigrations: PluginMigrations = {
       updated_at    INTEGER NOT NULL,
       CHECK ((state IN ('NeedsDecision', 'Kept')) = (changed_files IS NOT NULL))
     )`)
+  }),
+  '2_add_leftover': Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+    yield* sql.unsafe(`CREATE TABLE worktrees_v2 (
+      path          TEXT PRIMARY KEY,
+      branch        TEXT NOT NULL,
+      source_repo   TEXT NOT NULL,
+      pane_id       TEXT NOT NULL,
+      label         TEXT NOT NULL,
+      state         TEXT NOT NULL CHECK (state IN ('Active', 'NeedsDecision', 'Kept', 'Leftover', 'Removed')),
+      changed_files INTEGER,
+      reason        TEXT,
+      updated_at    INTEGER NOT NULL,
+      CHECK ((state IN ('NeedsDecision', 'Kept')) = (changed_files IS NOT NULL)),
+      CHECK ((state = 'Leftover') = (reason IS NOT NULL))
+    )`)
+    yield* sql.unsafe(`INSERT INTO worktrees_v2
+      (path, branch, source_repo, pane_id, label, state, changed_files, reason, updated_at)
+      SELECT path, branch, source_repo, pane_id, label, state, changed_files, NULL, updated_at
+      FROM worktrees`)
+    yield* sql.unsafe('DROP TABLE worktrees')
+    yield* sql.unsafe('ALTER TABLE worktrees_v2 RENAME TO worktrees')
   })
 }
 
@@ -57,8 +84,9 @@ const Row = Schema.Struct({
   source_repo: Schema.String,
   pane_id: Schema.String,
   label: Schema.String,
-  state: Schema.Literals(['Active', 'NeedsDecision', 'Kept', 'Removed']),
+  state: Schema.Literals(['Active', 'NeedsDecision', 'Kept', 'Leftover', 'Removed']),
   changed_files: Schema.NullOr(Schema.Int),
+  reason: Schema.NullOr(Schema.String),
   updated_at: Schema.Number
 })
 type Row = typeof Row.Type
@@ -74,6 +102,8 @@ const stateOf = (row: Row): LedgerState => {
       return NeedsDecision.make({ changedFiles: row.changed_files ?? 0 })
     case 'Kept':
       return Kept.make({ changedFiles: row.changed_files ?? 0 })
+    case 'Leftover':
+      return Leftover.make({ reason: row.reason ?? '' })
   }
 }
 
@@ -86,6 +116,9 @@ const entryOf = (row: Row): LedgerEntry => ({
 
 const changedFilesOf = (state: LedgerState): number | null =>
   state._tag === 'NeedsDecision' || state._tag === 'Kept' ? state.changedFiles : null
+
+const reasonOf = (state: LedgerState): string | null =>
+  state._tag === 'Leftover' ? state.reason : null
 
 /**
  * The ledger of every worktree dia created, and the only writer of the `worktrees` table. Every
@@ -101,25 +134,48 @@ export interface Ledger {
    */
   readonly recordReattached: (info: WorktreeInfo, paneId: PaneId) => Effect.Effect<void>
   /**
-   * Runs `release` and records its outcome (`Removed` for released, `NeedsDecision` for kept) when
-   * the worktree is `Active`, has no row, or is `Removed` but its directory is still on disk, so a
-   * release that left the directory behind can be retried. Otherwise it returns the recorded
-   * outcome without running `release` or writing, so releasing twice is safe and `Kept` never
-   * returns to `NeedsDecision`.
+   * Runs `release` and records its outcome (`Removed` for released, `NeedsDecision` for kept,
+   * `Leftover` for files left on disk, which returns `WorktreeReleased`) when the worktree is
+   * `Active`, has no row, or is `Removed` but its directory is still on disk. A missing row is
+   * adopted under the label `Pane <paneId>` for every outcome but released. On a `Leftover` row it
+   * runs `remove` instead of `release`, records `Removed` or the new reason, and returns
+   * `WorktreeReleased` either way. Otherwise it returns the recorded outcome without running
+   * either or writing, so releasing twice is safe and `Kept` never returns to `NeedsDecision`.
    */
   readonly release: (
     info: WorktreeInfo,
     paneId: PaneId,
-    release: Effect.Effect<ReleaseOutcome>
+    release: Effect.Effect<GitRelease>,
+    remove: RemoveDirectory
   ) => Effect.Effect<ReleaseOutcome>
   /**
-   * Runs `forceRemove` on a `NeedsDecision` or `Kept` worktree and marks it `Removed`. Fails with
-   * {@link LedgerStateChanged} when the row is in any other state or absent.
+   * Runs `forceRemove` on a `NeedsDecision` or `Kept` worktree and marks it `Removed`, or
+   * `Leftover` when files stay on disk. Fails with {@link LedgerStateChanged} when the row is in
+   * any other state or absent, and with {@link WorktreeNotDiscarded}, leaving the row unchanged,
+   * when git still lists the worktree.
    */
   readonly discard: (
     path: string,
-    forceRemove: (info: WorktreeInfo, paneId: PaneId) => Effect.Effect<void>
-  ) => Effect.Effect<void, LedgerStateChanged>
+    forceRemove: (
+      info: WorktreeInfo,
+      paneId: PaneId
+    ) => Effect.Effect<GitDiscard, WorktreeNotDiscarded>
+  ) => Effect.Effect<void, LedgerStateChanged | WorktreeNotDiscarded>
+  /**
+   * Runs `remove` on a `Leftover` worktree and marks it `Removed`. When `remove` fails, the row
+   * keeps `Leftover` with the new reason and the call fails with that error, so the row always
+   * shows the latest error. Fails with {@link LedgerStateChanged} when the row is in any other
+   * state or absent.
+   */
+  readonly deleteLeftover: (
+    path: string,
+    remove: RemoveDirectory
+  ) => Effect.Effect<void, LedgerStateChanged | LeftoverNotDeleted>
+  /**
+   * Runs {@link Ledger.deleteLeftover} on every `Leftover` row, one row at a time, and never
+   * fails; a row whose deletion fails keeps `Leftover` with the new reason.
+   */
+  readonly retryLeftovers: (remove: RemoveDirectory) => Effect.Effect<void>
   /**
    * Marks a `NeedsDecision` worktree `Kept`. Fails with {@link LedgerStateChanged} when the row is
    * in any other state or absent.
@@ -127,7 +183,8 @@ export interface Ledger {
   readonly keep: (path: string) => Effect.Effect<void, LedgerStateChanged>
   /**
    * Points every row whose path lies under `move.from` at the same path under `move.to`, and
-   * returns the moved worktrees that are not `Removed`, with their new paths.
+   * returns the moved worktrees git still registers (`Active`, `NeedsDecision` and `Kept`), with
+   * their new paths.
    */
   readonly movePaths: (move: PathsMoved) => Effect.Effect<ReadonlyArray<WorktreeInfo>>
   /** Every row: the current list, then the list after each change. */
@@ -189,6 +246,7 @@ export const makeLedger = (sql: SqlClient.SqlClient) =>
         label: owner.label,
         state: state._tag,
         changed_files: changedFilesOf(state),
+        reason: reasonOf(state),
         updated_at: updatedAt
       })}`.pipe(Effect.orDie)
       yield* publish
@@ -220,11 +278,29 @@ export const makeLedger = (sql: SqlClient.SqlClient) =>
 
     const stillOnDisk = (path: string) => fs.exists(path).pipe(Effect.orElseSucceed(() => true))
 
-    const release: Ledger['release'] = (info, paneId, doRelease) =>
+    const removeLeftover = Effect.fnUntraced(function* (row: Row, remove: RemoveDirectory) {
+      const removed = yield* remove(infoOf(row)).pipe(Effect.result)
+      if (Result.isSuccess(removed)) {
+        yield* write(infoOf(row), ownerOf(row), Removed.make({}))
+        return removed
+      }
+      yield* write(infoOf(row), ownerOf(row), Leftover.make({ reason: removed.failure.reason }))
+      yield* Effect.logWarning('A worktree folder is still on disk', {
+        path: row.path,
+        reason: removed.failure.reason
+      })
+      return removed
+    })
+
+    const release: Ledger['release'] = (info, paneId, doRelease, remove) =>
       withLock(
         info.path,
         Effect.gen(function* () {
           const row = yield* find(info.path)
+          if (row?.state === 'Leftover') {
+            yield* removeLeftover(row, remove)
+            return WorktreeReleased.make({})
+          }
           if (row !== undefined && (row.state === 'NeedsDecision' || row.state === 'Kept')) {
             yield* Effect.logInfo('Release skipped: the worktree waits for the user to decide', {
               path: info.path,
@@ -242,36 +318,74 @@ export const makeLedger = (sql: SqlClient.SqlClient) =>
           const owner = ownerOrAdopted(row, paneId)
           if (outcome._tag === 'WorktreeKept') {
             yield* write(info, owner, NeedsDecision.make({ changedFiles: outcome.changedFiles }))
-          } else if (row !== undefined) {
-            yield* write(info, owner, Removed.make({}))
+            return outcome
           }
+          if (outcome._tag === 'LeftOnDisk') {
+            yield* write(info, owner, Leftover.make({ reason: outcome.reason }))
+            return WorktreeReleased.make({})
+          }
+          if (row !== undefined) yield* write(info, owner, Removed.make({}))
           return outcome
         })
       )
 
-    const changeState = Effect.fnUntraced(function* (
+    const changeState = <E>(
       path: string,
       accepts: ReadonlyArray<LedgerState['_tag']>,
-      apply: (row: Row) => Effect.Effect<LedgerState>
-    ) {
-      const row = yield* find(path)
-      if (row === undefined || !accepts.includes(row.state)) {
-        return yield* new LedgerStateChanged({
-          path,
-          state: row === undefined ? Removed.make({}) : stateOf(row)
-        })
-      }
-      const next = yield* apply(row)
-      yield* write(infoOf(row), ownerOf(row), next)
-    })
+      apply: (row: Row) => Effect.Effect<LedgerState, E>
+    ) =>
+      Effect.gen(function* () {
+        const row = yield* find(path)
+        if (row === undefined || !accepts.includes(row.state)) {
+          return yield* new LedgerStateChanged({
+            path,
+            state: row === undefined ? Removed.make({}) : stateOf(row)
+          })
+        }
+        const next = yield* apply(row)
+        yield* write(infoOf(row), ownerOf(row), next)
+      })
+
+    const discardedState = (outcome: GitDiscard): LedgerState =>
+      outcome._tag === 'WorktreeReleased'
+        ? Removed.make({})
+        : Leftover.make({ reason: outcome.reason })
 
     const discard: Ledger['discard'] = (path, forceRemove) =>
       withLock(
         path,
         changeState(path, ['NeedsDecision', 'Kept'], (row) =>
-          forceRemove(infoOf(row), row.pane_id).pipe(Effect.as(Removed.make({})))
+          forceRemove(infoOf(row), row.pane_id).pipe(Effect.map(discardedState))
         )
       )
+
+    const deleteLeftover: Ledger['deleteLeftover'] = (path, remove) =>
+      withLock(
+        path,
+        Effect.gen(function* () {
+          const row = yield* find(path)
+          if (row?.state !== 'Leftover') {
+            return yield* new LedgerStateChanged({
+              path,
+              state: row === undefined ? Removed.make({}) : stateOf(row)
+            })
+          }
+          const removed = yield* removeLeftover(row, remove)
+          if (Result.isFailure(removed)) return yield* removed.failure
+        })
+      )
+
+    const retryLeftovers: Ledger['retryLeftovers'] = (remove) =>
+      Effect.gen(function* () {
+        const rows = yield* sql`SELECT * FROM worktrees WHERE state = 'Leftover'`.pipe(
+          Effect.flatMap(decodeRows),
+          Effect.orDie
+        )
+        yield* Effect.logInfo('Retrying worktree folders left on disk', { count: rows.length })
+        yield* Effect.forEach(rows, (row) => deleteLeftover(row.path, remove).pipe(Effect.ignore), {
+          discard: true
+        })
+      })
 
     const keep: Ledger['keep'] = (path) =>
       withLock(
@@ -296,7 +410,9 @@ export const makeLedger = (sql: SqlClient.SqlClient) =>
             Effect.orDie
           )
           rewritten += 1
-          if (row.state !== 'Removed') moved.push({ ...infoOf(row), path: path.value })
+          if (row.state !== 'Removed' && row.state !== 'Leftover') {
+            moved.push({ ...infoOf(row), path: path.value })
+          }
         }
         if (rewritten > 0) yield* publish
         yield* Effect.logInfo('Worktree ledger paths moved', { ...move, rewritten })
@@ -308,6 +424,8 @@ export const makeLedger = (sql: SqlClient.SqlClient) =>
       recordReattached,
       release,
       discard,
+      deleteLeftover,
+      retryLeftovers,
       keep,
       movePaths,
       changes: SubscriptionRef.changes(entries)

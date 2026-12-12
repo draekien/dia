@@ -31,6 +31,7 @@ import { EllipsisIcon } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import {
   ChosenWorktreesFolder,
+  DeleteLeftover,
   DiscardWorktree,
   FollowWorktreesFolder,
   KeepWorktree,
@@ -61,13 +62,20 @@ const STATE_VIEW = {
   Active: { name: 'In use', word: 'in use', fill: 'half' },
   NeedsDecision: { name: 'Needs decision', word: 'waiting for your decision', fill: 'none' },
   Kept: { name: 'Kept', word: 'kept', fill: 'full' },
+  Leftover: { name: 'Files left', word: 'left on disk', fill: 'half' },
   Removed: { name: 'Removed', word: 'removed', fill: 'full' }
 } as const satisfies Record<LedgerState['_tag'], { name: string; word: string; fill: string }>
 
 const changedFiles = (state: LedgerState): string =>
   state._tag === 'NeedsDecision' || state._tag === 'Kept' ? plural(state.changedFiles) : ''
 
-type Action = typeof DiscardWorktree | typeof KeepWorktree
+type Action = typeof DiscardWorktree | typeof KeepWorktree | typeof DeleteLeftover
+
+const failureTitle = (action: Action, branch: string): string => {
+  if (action === DeleteLeftover) return `Could not delete the files of ${branch}`
+  if (action === KeepWorktree) return `Could not keep ${branch}`
+  return `Could not remove ${branch}`
+}
 
 const runAction = (ctx: Pick<PluginServices, 'name'>, action: Action, entry: LedgerEntry) =>
   Effect.gen(function* () {
@@ -79,15 +87,18 @@ const runAction = (ctx: Pick<PluginServices, 'name'>, action: Action, entry: Led
       reason: result.failure._tag
     })
     const failure = result.failure
+    if (failure._tag === 'LedgerStateChanged') {
+      toast.add({
+        title: `${entry.info.branch} is now ${STATE_VIEW[failure.state._tag].word}`,
+        description: 'The list shows its current state. Nothing was changed.',
+        type: 'error'
+      })
+      return
+    }
     toast.add({
-      title:
-        failure._tag === 'LedgerStateChanged'
-          ? `${entry.info.branch} is now ${STATE_VIEW[failure.state._tag].word}`
-          : `Could not update ${entry.info.branch}`,
+      title: failureTitle(action, entry.info.branch),
       description:
-        failure._tag === 'LedgerStateChanged'
-          ? 'The list shows its current state. Nothing was changed.'
-          : failure.message,
+        'reason' in failure ? <span className="font-mono">{failure.reason}</span> : failure.message,
       type: 'error'
     })
   })
@@ -227,6 +238,7 @@ function WorktreeRow({
   }
   const decidable = entry.state._tag === 'NeedsDecision'
   const discardable = decidable || entry.state._tag === 'Kept'
+  const leftover = entry.state._tag === 'Leftover' ? entry.state.reason : undefined
 
   return (
     <ListRow value={entry.info.path}>
@@ -241,11 +253,17 @@ function WorktreeRow({
             <StatusName>{STATE_VIEW[entry.state._tag].name}</StatusName>
           </Status>
         </ListRowFact>
-        <ListRowFact narrow="hide" className="text-ink-muted">
-          {changedFiles(entry.state)}
-        </ListRowFact>
+        {leftover === undefined ? (
+          <ListRowFact narrow="hide" className="text-ink-muted">
+            {changedFiles(entry.state)}
+          </ListRowFact>
+        ) : (
+          <ListRowFact narrow="hide" className="font-mono text-ink-muted" title={leftover}>
+            <span className="truncate">{leftover}</span>
+          </ListRowFact>
+        )}
       </ListRowLink>
-      {discardable ? (
+      {discardable || leftover !== undefined ? (
         <ListRowAction>
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -265,9 +283,15 @@ function WorktreeRow({
                 {decidable ? (
                   <DropdownMenuItem onClick={() => void act(KeepWorktree)}>Keep</DropdownMenuItem>
                 ) : null}
-                <DropdownMenuItem variant="destructive" onClick={() => void act(DiscardWorktree)}>
-                  Remove
-                </DropdownMenuItem>
+                {leftover === undefined ? (
+                  <DropdownMenuItem variant="destructive" onClick={() => void act(DiscardWorktree)}>
+                    Remove
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem variant="destructive" onClick={() => void act(DeleteLeftover)}>
+                    Delete files
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -280,9 +304,10 @@ function WorktreeRow({
 /**
  * The Worktrees page of the Settings dialog: every git worktree dia created, with the branch, who
  * it serves and its state. A worktree left with modified or untracked files offers Keep
- * and Remove; a kept one offers Remove. It follows `worktreesAtom` while
- * shown; `ctx` is the `worktrees` renderer entry the actions go through. Above the list,
- * `folderAtom` shows the folder new worktrees are created in, with Choose… and Use default.
+ * and Remove; a kept one offers Remove; one whose folder is still on disk shows why and offers
+ * Delete files. It follows `worktreesAtom` while shown; `ctx` is the `worktrees` renderer entry
+ * the actions go through. Above the list, `folderAtom` shows the folder new worktrees are created
+ * in, with Choose… and Use default.
  */
 export function WorktreesSettings({
   ctx,

@@ -6,6 +6,7 @@ import { ProjectSettingsSlot } from '@dia-plugin/dia-threads/slots'
 import { Effect } from 'effect'
 import { GitBranchIcon } from 'lucide-react'
 import { createElement } from 'react'
+import { toastNewLeftovers } from './leftover-toasts'
 import {
   makeWorkspaceSettingsAtom,
   ProjectWorkspaceSection,
@@ -35,6 +36,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       order: 10,
       component: ({ project }) => createElement(ProjectWorkspaceSection, { project, settingsAtom })
     })
+    yield* toastNewLeftovers(ctx)
   })
 
 export default setup

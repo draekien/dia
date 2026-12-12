@@ -21,8 +21,10 @@ import {
   Predicate,
   Random,
   Result,
-  Schedule
+  Schedule,
+  Schema
 } from 'effect'
+import { LeftoverNotDeleted, WorktreeNotDiscarded } from './calls'
 import { generateWorktreeSlug } from './worktree-slug'
 
 const INCLUDE_FILE = '.worktreeinclude'
@@ -31,7 +33,7 @@ const COPY_CONCURRENCY = 8
 
 const MAX_SLUG_ATTEMPTS = 50
 
-const LEFTOVER_REMOVE_SCHEDULE = Schedule.spaced(Duration.millis(250)).pipe(
+const DELETE_WAIT = Schedule.spaced(Duration.millis(250)).pipe(
   Schedule.upTo({ duration: Duration.seconds(3) })
 )
 
@@ -43,13 +45,42 @@ const isNotFound = (error: PlatformError.PlatformError | DirectoryNotEmpty): boo
 const isRetryable = (error: PlatformError.PlatformError | DirectoryNotEmpty): boolean =>
   error._tag === 'PlatformError' && !isNotFound(error)
 
-const copyFailureReason = (error: PlatformError.PlatformError): string => {
+const causeMessage = (error: PlatformError.PlatformError): string => {
   const cause = error.reason.cause
-  if (Predicate.hasProperty(cause, 'message') && Predicate.isString(cause.message)) {
-    return cause.message.split(', ')[0] ?? cause.message
-  }
-  return error.message
+  return Predicate.hasProperty(cause, 'message') && Predicate.isString(cause.message)
+    ? cause.message
+    : error.message
 }
+
+const firstPart = (error: PlatformError.PlatformError, separator: string | RegExp): string => {
+  const message = causeMessage(error)
+  return message.split(separator)[0] ?? message
+}
+
+const copyFailureReason = (error: PlatformError.PlatformError): string => firstPart(error, ', ')
+
+const deletionFailureReason = (error: PlatformError.PlatformError): string =>
+  firstPart(error, /\r?\n/)
+
+const comparablePath = (value: string): string => {
+  const forward = value.replaceAll('\\', '/').replace(/\/+$/, '')
+  return /^[a-zA-Z]:/.test(forward) ? forward.toLowerCase() : forward
+}
+
+/** git no longer lists the worktree, and its directory still holds files dia may delete; `reason` is the deletion error. */
+export const LeftOnDisk = Schema.TaggedStruct('LeftOnDisk', { reason: Schema.String })
+export type LeftOnDisk = typeof LeftOnDisk.Type
+
+/** What {@link GitCommands.releaseWorktree} reports: a {@link ReleaseOutcome}, or files left on disk. */
+export type GitRelease = ReleaseOutcome | LeftOnDisk
+
+/** What {@link GitCommands.forceRemoveWorktree} reports when git no longer lists the tree. */
+export type GitDiscard = WorktreeReleased | LeftOnDisk
+
+/** Deletes the directory of a released worktree; supplied by git-ops, which owns the file system. */
+export type RemoveDirectory = (info: WorktreeInfo) => Effect.Effect<void, LeftoverNotDeleted>
+
+type Listed = 'yes' | 'no' | 'unknown'
 
 const MAX_SLUG_LENGTH = 40
 
@@ -66,12 +97,32 @@ export const slugify = (text: string): string =>
     .replace(/^-+|-+$/g, '')
 
 /**
- * The {@link GitOps} operations the `worktrees` plugin runs against git, plus `forceRemoveWorktree`
- * for the user's Discard: it removes the directory even when it holds modified or untracked files,
- * never deletes the branch, and does not fail.
+ * The {@link GitOps} operations the `worktrees` plugin runs against git, with a release that also
+ * reports files left on disk, plus the user's Discard and the deletion of a released worktree's
+ * directory. None of them deletes a branch.
  */
-export interface GitCommands extends GitOps {
-  readonly forceRemoveWorktree: (info: WorktreeInfo, paneId: PaneId) => Effect.Effect<void>
+export interface GitCommands extends Omit<GitOps, 'releaseWorktree'> {
+  /**
+   * Removes a worktree without `--force`. `WorktreeKept` when git refused or the files' origin is
+   * unknown; `LeftOnDisk` when git unregistered it but its files could not all be deleted.
+   */
+  readonly releaseWorktree: (info: WorktreeInfo, paneId: PaneId) => Effect.Effect<GitRelease>
+  /**
+   * The user's Discard: removes the tree even with modified or untracked files. `LeftOnDisk` when
+   * files stay. Fails with {@link WorktreeNotDiscarded}, deleting nothing, when git refused and
+   * still lists the tree or cannot be asked.
+   */
+  readonly forceRemoveWorktree: (
+    info: WorktreeInfo,
+    paneId: PaneId
+  ) => Effect.Effect<GitDiscard, WorktreeNotDiscarded>
+  /**
+   * Deletes the directory at `info.path` and everything in it, waiting up to 3 s for a process to
+   * release it; a missing path succeeds. Fails with {@link LeftoverNotDeleted}, deleting nothing,
+   * when the path is a drive root, is the source repository or contains it, or when git lists it
+   * or cannot say whether it does. Pass only a path the ledger recorded for a worktree dia created.
+   */
+  readonly deleteWorktreeDirectory: RemoveDirectory
 }
 
 /**
@@ -181,6 +232,77 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
       return { path: worktreePath, branch, sourceRepo }
     })
 
+    const resolvedPath = (value: string) =>
+      fs.realPath(value).pipe(Effect.orElseSucceed(() => path.resolve(value)))
+
+    const canonicalPath = (value: string) => Effect.map(resolvedPath(value), comparablePath)
+
+    const listedIn = Effect.fnUntraced(function* (info: WorktreeInfo): Effect.fn.Return<Listed> {
+      const listing = yield* git.listWorktrees(info.sourceRepo).pipe(Effect.result)
+      if (Result.isSuccess(listing)) {
+        const target = yield* canonicalPath(info.path)
+        const listed = yield* Effect.forEach(listing.success, canonicalPath)
+        return listed.includes(target) ? 'yes' : 'no'
+      }
+      const repoExists = yield* fs.exists(info.sourceRepo).pipe(Effect.orElseSucceed(() => true))
+      return repoExists ? 'unknown' : 'no'
+    })
+
+    const refuseDeletion = (info: WorktreeInfo, reason: string) =>
+      Effect.logWarning('Refused to delete a worktree directory', {
+        path: info.path,
+        reason
+      }).pipe(Effect.andThen(Effect.fail(new LeftoverNotDeleted({ path: info.path, reason }))))
+
+    const requireNotProtected = Effect.fnUntraced(function* (info: WorktreeInfo) {
+      const resolved = yield* resolvedPath(info.path)
+      if (path.parse(resolved).root === resolved) {
+        return yield* refuseDeletion(info, 'The folder is the root of a drive')
+      }
+      const target = comparablePath(resolved)
+      const repo = yield* canonicalPath(info.sourceRepo)
+      if (repo === target || repo.startsWith(`${target}/`)) {
+        return yield* refuseDeletion(info, "The folder is the project's repository or contains it")
+      }
+    })
+
+    const requireUnlisted = Effect.fnUntraced(function* (info: WorktreeInfo) {
+      const listed = yield* listedIn(info)
+      if (listed === 'yes') return yield* refuseDeletion(info, 'git still lists this worktree')
+      if (listed === 'unknown') {
+        return yield* refuseDeletion(info, 'Could not ask git whether it still lists this worktree')
+      }
+    })
+
+    const deleteWorktreeDirectory = Effect.fn('GitOps.deleteWorktreeDirectory')(function* (
+      info: WorktreeInfo
+    ) {
+      yield* requireNotProtected(info)
+      yield* requireUnlisted(info).pipe(
+        Effect.andThen(fs.remove(info.path, { recursive: true, force: true })),
+        Effect.retry({ schedule: DELETE_WAIT, while: (error) => error._tag === 'PlatformError' }),
+        Effect.catchTag('PlatformError', (error) =>
+          Effect.logWarning('Could not delete a worktree directory', {
+            path: info.path,
+            cause: error
+          }).pipe(
+            Effect.andThen(
+              Effect.fail(
+                new LeftoverNotDeleted({ path: info.path, reason: deletionFailureReason(error) })
+              )
+            )
+          )
+        )
+      )
+      yield* Effect.logInfo('Deleted a worktree directory', { path: info.path })
+    })
+
+    const deleteReleasedDirectory = (info: WorktreeInfo) =>
+      deleteWorktreeDirectory(info).pipe(
+        Effect.as<GitDiscard>(WorktreeReleased.make({})),
+        Effect.catch((error) => Effect.succeed(LeftOnDisk.make({ reason: error.reason })))
+      )
+
     const removeIfEmpty = (directory: string) =>
       Effect.gen(function* () {
         const entries = yield* fs.readDirectory(directory)
@@ -188,46 +310,63 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
         yield* fs.remove(directory, { recursive: true })
       })
 
-    const removeLeftoverDirectory = Effect.fn('GitOps.removeLeftoverDirectory')(function* (
-      directory: string,
-      paneId: PaneId
-    ) {
-      const outcome = yield* removeIfEmpty(directory).pipe(
-        Effect.retry({ schedule: LEFTOVER_REMOVE_SCHEDULE, while: isRetryable }),
-        Effect.result
-      )
-      if (Result.isSuccess(outcome)) {
-        yield* Effect.logInfo('Removed the empty worktree directory', { paneId, path: directory })
-      } else if (outcome.failure._tag === 'DirectoryNotEmpty') {
-        yield* Effect.logWarning('Left a worktree directory that is not empty on disk', {
-          paneId,
-          path: directory
-        })
-      } else if (!isNotFound(outcome.failure)) {
-        yield* Effect.logWarning('Could not remove the empty worktree directory', {
-          paneId,
-          path: directory,
-          cause: outcome.failure
-        })
-      }
-    })
-
-    const pruneAndRemoveLeftover = Effect.fn('GitOps.pruneAndRemoveLeftover')(function* (
+    const releaseUnlisted = Effect.fn('GitOps.releaseUnlisted')(function* (
       info: WorktreeInfo,
       paneId: PaneId
-    ) {
-      const pruned = yield* git.pruneWorktrees(info.sourceRepo).pipe(Effect.result)
-      if (Result.isFailure(pruned)) {
-        yield* Effect.logWarning('Failed to prune worktree; manual cleanup may be needed', {
+    ): Effect.fn.Return<GitRelease> {
+      const outcome = yield* removeIfEmpty(info.path).pipe(
+        Effect.retry({ schedule: DELETE_WAIT, while: isRetryable }),
+        Effect.result
+      )
+      if (Result.isSuccess(outcome) || isNotFound(outcome.failure)) {
+        yield* Effect.logInfo('Removed the empty worktree directory', { paneId, path: info.path })
+        return WorktreeReleased.make({})
+      }
+      if (outcome.failure._tag === 'DirectoryNotEmpty') {
+        const changedFiles = yield* countChangedFiles(info)
+        yield* Effect.logWarning('Kept a directory git does not list, for the user to decide', {
           paneId,
           path: info.path,
-          pruneExitCode: pruned.failure.exitCode
+          changedFiles
         })
-        return
+        return WorktreeKept.make({ changedFiles })
       }
+      yield* Effect.logWarning('Could not remove the empty worktree directory', {
+        paneId,
+        path: info.path,
+        cause: outcome.failure
+      })
+      return LeftOnDisk.make({ reason: deletionFailureReason(outcome.failure) })
+    })
 
-      yield* Effect.logInfo('Pruned worktree', { paneId, path: info.path })
-      yield* removeLeftoverDirectory(info.path, paneId)
+    const countChangedFiles = (info: WorktreeInfo) =>
+      git.status(info.path).pipe(
+        Effect.map((entries) => entries.length),
+        Effect.orElseSucceed(() => 0)
+      )
+
+    const routeFailedRemove = Effect.fn('GitOps.routeFailedRemove')(function* (
+      info: WorktreeInfo,
+      paneId: PaneId,
+      listedBefore: Listed
+    ): Effect.fn.Return<GitRelease> {
+      if (listedBefore !== 'yes') return yield* releaseUnlisted(info, paneId)
+      const listedAfter = yield* listedIn(info)
+      if (listedAfter === 'no') {
+        yield* Effect.logInfo('git unregistered the worktree; deleting what it left', {
+          paneId,
+          path: info.path
+        })
+        return yield* deleteReleasedDirectory(info)
+      }
+      const changedFiles = yield* countChangedFiles(info)
+      yield* Effect.logInfo('Kept a worktree git did not remove', {
+        paneId,
+        path: info.path,
+        changedFiles,
+        listedAfter
+      })
+      return WorktreeKept.make({ changedFiles })
     })
 
     const removeCommand = (info: WorktreeInfo, force: boolean) =>
@@ -236,62 +375,63 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
         Effect.catch((error) => Effect.succeed(error.exitCode))
       )
 
-    const countChangedFiles = (info: WorktreeInfo) =>
-      git.status(info.path).pipe(
-        Effect.map((entries) => entries.length),
-        Effect.orElseSucceed(() => 0)
-      )
-
     const releaseWorktree = Effect.fn('GitOps.releaseWorktree')(function* (
       info: WorktreeInfo,
       paneId: PaneId
-    ): Effect.fn.Return<ReleaseOutcome> {
+    ): Effect.fn.Return<GitRelease> {
+      const [listedBefore] = yield* Effect.all([listedIn(info), git.stopFsmonitor(info.path)], {
+        concurrency: 'unbounded'
+      })
       const exitCode = yield* removeCommand(info, false)
       if (exitCode === 0) {
         yield* Effect.logInfo('Removed worktree', { paneId, path: info.path })
         return WorktreeReleased.make({})
       }
-
-      const changedFiles = yield* countChangedFiles(info)
-      if (changedFiles > 0) {
-        yield* Effect.logInfo('Kept a worktree with modified or untracked files', {
-          paneId,
-          path: info.path,
-          changedFiles
-        })
-        return WorktreeKept.make({ changedFiles })
-      }
-
-      yield* Effect.logWarning('Standard worktree remove failed, trying with --prune', {
+      yield* Effect.logWarning('Standard worktree remove failed', {
         paneId,
         path: info.path,
-        exitCode
+        exitCode,
+        listedBefore
       })
-      yield* pruneAndRemoveLeftover(info, paneId)
-      return WorktreeReleased.make({})
+      return yield* routeFailedRemove(info, paneId, listedBefore)
+    })
+
+    const listedAfterPrune = Effect.fnUntraced(function* (info: WorktreeInfo) {
+      const listed = yield* listedIn(info)
+      if (listed !== 'yes') return listed
+      yield* git
+        .pruneWorktrees(info.sourceRepo)
+        .pipe(
+          Effect.catch((error) =>
+            Effect.logWarning('Could not prune worktrees', { repo: info.sourceRepo, cause: error })
+          )
+        )
+      return yield* listedIn(info)
     })
 
     const forceRemoveWorktree = Effect.fn('GitOps.forceRemoveWorktree')(function* (
       info: WorktreeInfo,
       paneId: PaneId
-    ) {
+    ): Effect.fn.Return<GitDiscard, WorktreeNotDiscarded> {
+      yield* git.stopFsmonitor(info.path)
       const exitCode = yield* removeCommand(info, true)
       if (exitCode === 0) {
         yield* Effect.logInfo('Force-removed worktree', { paneId, path: info.path })
-        return
+        return WorktreeReleased.make({})
       }
-      yield* Effect.logWarning('Forced worktree remove failed, trying with --prune', {
+      const listedAfter = yield* listedAfterPrune(info)
+      yield* Effect.logWarning('Forced worktree remove failed', {
         paneId,
         path: info.path,
-        exitCode
+        exitCode,
+        listedAfter
       })
-      yield* pruneAndRemoveLeftover(info, paneId)
+      if (listedAfter === 'no') return yield* deleteReleasedDirectory(info)
+      return yield* new WorktreeNotDiscarded({
+        path: info.path,
+        reason: `git worktree remove --force exited with code ${exitCode}`
+      })
     })
-
-    const comparablePath = (value: string): string => {
-      const forward = value.replaceAll('\\', '/').replace(/\/+$/, '')
-      return /^[a-zA-Z]:/.test(forward) ? forward.toLowerCase() : forward
-    }
 
     const isRegisteredWorktree = Effect.fn('GitOps.isRegisteredWorktree')(function* (
       info: WorktreeInfo,
@@ -302,8 +442,9 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
         .pipe(
           Effect.mapError((cause) => new WorktreeReattachError({ paneId, path: info.path, cause }))
         )
-      const target = comparablePath(info.path)
-      return worktrees.some((worktree) => comparablePath(worktree) === target)
+      const target = yield* canonicalPath(info.path)
+      const registered = yield* Effect.forEach(worktrees, canonicalPath)
+      return registered.includes(target)
     })
 
     const reattachWorktree = Effect.fn('GitOps.reattachWorktree')(function* (
@@ -456,6 +597,7 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
       createWorktree,
       releaseWorktree,
       forceRemoveWorktree,
+      deleteWorktreeDirectory,
       reattachWorktree,
       findIncludedFiles,
       copyIncludedFiles

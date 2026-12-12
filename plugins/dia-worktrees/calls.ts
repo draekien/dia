@@ -11,11 +11,17 @@ export const NeedsDecision = Schema.TaggedStruct('NeedsDecision', { changedFiles
 /** A worktree the user chose to keep; `changedFiles` is the count recorded when it was released. */
 export const Kept = Schema.TaggedStruct('Kept', { changedFiles: Schema.Int })
 
+/**
+ * A worktree git no longer lists whose directory still holds files that git checked as clean or
+ * the user chose to discard; `reason` is the last deletion error.
+ */
+export const Leftover = Schema.TaggedStruct('Leftover', { reason: Schema.String })
+
 /** A worktree whose directory is gone; its branch is kept. */
 export const Removed = Schema.TaggedStruct('Removed', {})
 
 /** Where a worktree stands in the ledger. */
-export const LedgerState = Schema.Union([Active, NeedsDecision, Kept, Removed])
+export const LedgerState = Schema.Union([Active, NeedsDecision, Kept, Leftover, Removed])
 export type LedgerState = typeof LedgerState.Type
 
 /** One ledger row: the worktree, who it serves, its state, and when the state last changed (epoch ms). */
@@ -43,14 +49,39 @@ export const WatchWorktrees = Rpc.make('WatchWorktrees', {
   stream: true
 })
 
+/** Deleting the files of the `Leftover` worktree at `path` failed or was refused; `reason` says why. */
+export class LeftoverNotDeleted extends Schema.TaggedError<LeftoverNotDeleted>()(
+  'LeftoverNotDeleted',
+  { path: Schema.String, reason: Schema.String }
+) {}
+
+/** git refused the forced remove of the worktree at `path` and still lists it; nothing was deleted. */
+export class WorktreeNotDiscarded extends Schema.TaggedError<WorktreeNotDiscarded>()(
+  'WorktreeNotDiscarded',
+  { path: Schema.String, reason: Schema.String }
+) {}
+
 /**
  * Force-removes the directory of the `NeedsDecision` or `Kept` worktree at `path`, deleting its
- * modified and untracked files but never its branch, and marks it `Removed`. Fails with
- * {@link LedgerStateChanged} when the row is in any other state.
+ * modified and untracked files but never its branch, and marks it `Removed`, or `Leftover` when
+ * files stay on disk. Fails with {@link LedgerStateChanged} when the row is in any other state,
+ * and with {@link WorktreeNotDiscarded}, leaving the row unchanged, when git still lists the
+ * worktree.
  */
 export const DiscardWorktree = Rpc.make('DiscardWorktree', {
   payload: { path: Schema.String },
-  error: LedgerStateChanged
+  error: Schema.Union([LedgerStateChanged, WorktreeNotDiscarded])
+})
+
+/**
+ * Deletes the directory of the `Leftover` worktree at `path` and marks it `Removed`. Fails with
+ * {@link LedgerStateChanged} when the row is not `Leftover`, and with {@link LeftoverNotDeleted}
+ * when the directory could not be deleted or is not safe to delete; the row then stays `Leftover`
+ * with that reason.
+ */
+export const DeleteLeftover = Rpc.make('DeleteLeftover', {
+  payload: { path: Schema.String },
+  error: Schema.Union([LedgerStateChanged, LeftoverNotDeleted])
 })
 
 /**

@@ -9,6 +9,8 @@ import {
   LedgerEntry,
   type LedgerState,
   LedgerStateChanged,
+  Leftover,
+  LeftoverNotDeleted,
   NeedsDecision,
   Removed,
   type WorktreesFolder
@@ -19,6 +21,8 @@ const ctx = { name: 'worktrees' }
 
 const encodeList = Schema.encodeSync(Schema.toCodecJson(Schema.Array(LedgerEntry)))
 const encodeChanged = Schema.encodeSync(Schema.toCodecJson(LedgerStateChanged))
+const encodeNotDeleted = Schema.encodeSync(Schema.toCodecJson(LeftoverNotDeleted))
+const LOCKED = 'EBUSY: resource busy or locked, rmdir'
 
 const entry = (name: string, label: string, state: LedgerState): LedgerEntry => ({
   info: { path: `/trees/${name}`, branch: `dia/${name}`, sourceRepo: '/repo' },
@@ -160,20 +164,30 @@ describe('Worktrees settings page', () => {
     )
   })
 
+  it('shows a Leftover worktree with the reason its files stayed on disk', async () => {
+    installHost([entry('held', 'Tab: dia', Leftover.make({ reason: LOCKED }))])
+
+    await renderPage()
+
+    expect(rowOf('dia/held')?.textContent).toBe(`dia/heldTab: diaFiles left${LOCKED}`)
+  })
+
   it('offers Keep and Discard for NeedsDecision, only Discard for Kept, and no action menu otherwise', async () => {
     installHost([
       entry('a', 'l', NeedsDecision.make({ changedFiles: 2 })),
       entry('b', 'l', Kept.make({ changedFiles: 2 })),
       entry('c', 'l', Active.make({})),
-      entry('d', 'l', Removed.make({}))
+      entry('d', 'l', Removed.make({})),
+      entry('e', 'l', Leftover.make({ reason: LOCKED }))
     ])
 
     await renderPage()
 
     const offered = []
-    for (const branch of ['dia/a', 'dia/b', 'dia/c', 'dia/d']) offered.push(await actionsOf(branch))
+    for (const branch of ['dia/a', 'dia/b', 'dia/c', 'dia/d', 'dia/e'])
+      offered.push(await actionsOf(branch))
 
-    expect(offered).toEqual([['Keep', 'Remove'], ['Remove'], [], []])
+    expect(offered).toEqual([['Keep', 'Remove'], ['Remove'], [], [], ['Delete files']])
   })
 
   it('sends DiscardWorktree with the worktree path', async () => {
@@ -185,6 +199,47 @@ describe('Worktrees settings page', () => {
     await waitFor(() =>
       expect(host.call.mock.calls).toEqual([['worktrees', 'DiscardWorktree', { path: '/trees/a' }]])
     )
+  })
+
+  it('sends DeleteLeftover with the worktree path', async () => {
+    const host = installHost([entry('a', 'l', Leftover.make({ reason: LOCKED }))])
+    await renderPage()
+
+    await choose('dia/a', 'Delete files')
+
+    await waitFor(() =>
+      expect(host.call.mock.calls).toEqual([['worktrees', 'DeleteLeftover', { path: '/trees/a' }]])
+    )
+  })
+
+  it('shows a toast with the reason when the files could not be deleted', async () => {
+    installHost([entry('a', 'l', Leftover.make({ reason: LOCKED }))], () => ({
+      _tag: 'Failure',
+      error: {
+        _tag: 'PluginCallFailed',
+        error: encodeNotDeleted(
+          new LeftoverNotDeleted({ path: '/trees/a', reason: 'EPERM: still held' })
+        )
+      }
+    }))
+    await renderPage()
+
+    await choose('dia/a', 'Delete files')
+
+    expect(await screen.findByText('Could not delete the files of dia/a')).toBeTruthy()
+    expect(screen.getByText('EPERM: still held')).toBeTruthy()
+  })
+
+  it('names the Keep action in the toast when keeping fails', async () => {
+    installHost([entry('a', 'l', NeedsDecision.make({ changedFiles: 2 }))], () => ({
+      _tag: 'Failure',
+      error: { _tag: 'PluginNotServing', plugin: 'worktrees' }
+    }))
+    await renderPage()
+
+    await choose('dia/a', 'Keep')
+
+    expect(await screen.findByText('Could not keep dia/a')).toBeTruthy()
   })
 
   it('sends KeepWorktree with the worktree path', async () => {

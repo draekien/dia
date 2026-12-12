@@ -556,10 +556,8 @@ export const PaneWorkspaceLive = Layer.effect(
       const removal = yield* withGitOps(plugins, (gitOps) =>
         gitOps.releaseWorktree(worktree, paneId)
       ).pipe(Effect.result)
-      if (Result.isSuccess(removal) && Option.isNone(removal.success)) {
-        return Option.some(WORKTREES_PLUGIN_NOT_LOADED)
-      }
-      if (Result.isSuccess(removal) && Option.isSome(removal.success)) {
+      if (Result.isSuccess(removal)) {
+        if (Option.isNone(removal.success)) return Option.some(WORKTREES_PLUGIN_NOT_LOADED)
         const outcome = removal.success.value
         if (outcome._tag === 'WorktreeKept') {
           yield* Effect.logInfo(
@@ -570,15 +568,11 @@ export const PaneWorkspaceLive = Layer.effect(
               changedFiles: outcome.changedFiles
             }
           )
-          return Option.none<string>()
         }
+        return Option.none<string>()
       }
       if (!(yield* stillThere())) return Option.none<string>()
-      return Option.some(
-        Result.isFailure(removal)
-          ? `Could not remove the worktree: ${gitOpsFailureText(removal.failure)}`
-          : 'The worktree directory is still on disk'
-      )
+      return Option.some(`Could not remove the worktree: ${gitOpsFailureText(removal.failure)}`)
     })
 
     const removeProjectItems = Effect.fn('PaneWorkspace.removeProjectItems')(function* (

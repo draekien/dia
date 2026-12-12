@@ -1,4 +1,9 @@
-import { type GitOps, WorktreeCreateError, WorktreeReattachError } from '@dia/plugin'
+import {
+  WorktreeCreateError,
+  WorktreeKept,
+  WorktreeReattachError,
+  WorktreeReleased
+} from '@dia/plugin'
 import { makeGit } from '@dia-plugin/dia-git/git'
 import { assert, describe, it } from '@effect/vitest'
 import type { WorktreeInfo } from '@shared/domain/pane'
@@ -20,9 +25,10 @@ import {
 } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 import { TestClock } from 'effect/testing'
-import { makeGitOps, slugify } from './git-ops'
+import { LeftoverNotDeleted, WorktreeNotDiscarded } from './calls'
+import { type GitCommands, LeftOnDisk, makeGitOps, slugify } from './git-ops'
 
-class TestGitOps extends Context.Service<TestGitOps, GitOps>()('TestGitOps') {}
+class TestGitOps extends Context.Service<TestGitOps, GitCommands>()('TestGitOps') {}
 
 const PANE_ID = 'aaaaaaaa-0000-4000-8000-000000000001'
 
@@ -30,14 +36,18 @@ const WORKTREES_ROOT = '/worktrees'
 
 const OWNER = { paneId: PANE_ID, label: 'Tab: repo' }
 
+type Registered = ReadonlyArray<string> | 'unavailable'
+
 function makeFakeSpawner(
   exitCodeFor: (command: ChildProcess.Command) => number,
-  registeredWorktrees: ReadonlyArray<string> | 'unavailable'
+  registeredNow: () => Registered,
+  statusOutput: string
 ): ChildProcessSpawner.ChildProcessSpawner['Service'] {
   const unused = () => Effect.die('not used by makeGit')
   const text = (value: string) => Stream.encodeText(Stream.make(value))
   return ChildProcessSpawner.make((command) => {
     const isWorktreeList = argsOf(command)[0] === 'worktree' && argsOf(command)[1] === 'list'
+    const registeredWorktrees = isWorktreeList ? registeredNow() : []
     if (isWorktreeList && registeredWorktrees === 'unavailable') {
       return Effect.fail(
         PlatformError.systemError({
@@ -48,10 +58,11 @@ function makeFakeSpawner(
         })
       )
     }
-    const stdout =
+    const listing =
       isWorktreeList && registeredWorktrees !== 'unavailable'
         ? registeredWorktrees.map((path) => `worktree ${path}\nHEAD abc\n`).join('\n')
         : ''
+    const stdout = argsOf(command)[0] === 'status' ? statusOutput : listing
     return Effect.succeed(
       ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
@@ -77,11 +88,13 @@ function argsOf(command: ChildProcess.Command): ReadonlyArray<string> {
 
 interface TestSetupOptions {
   readonly worktreeExists?: boolean
-  readonly registeredWorktrees?: ReadonlyArray<string> | 'unavailable'
+  readonly registeredWorktrees?: Registered | (() => Registered)
   readonly directoryEntries?: ReadonlyArray<string>
   readonly remove?: FileSystem.FileSystem['remove']
   readonly readDirectory?: FileSystem.FileSystem['readDirectory']
   readonly worktreesFolder?: Effect.Effect<string>
+  readonly statusOutput?: string
+  readonly realPath?: FileSystem.FileSystem['realPath']
 }
 
 function makeTestSetup(
@@ -90,6 +103,8 @@ function makeTestSetup(
     worktreeExists = false,
     registeredWorktrees = [],
     directoryEntries = [],
+    statusOutput = '',
+    realPath,
     remove = () => Effect.die('remove not expected'),
     worktreesFolder = Effect.succeed(WORKTREES_ROOT),
     readDirectory = () =>
@@ -110,12 +125,18 @@ function makeTestSetup(
 } {
   const spawnerLayer = Layer.succeed(
     ChildProcessSpawner.ChildProcessSpawner,
-    makeFakeSpawner(exitCodeFor, registeredWorktrees)
+    makeFakeSpawner(
+      exitCodeFor,
+      () =>
+        typeof registeredWorktrees === 'function' ? registeredWorktrees() : registeredWorktrees,
+      statusOutput
+    )
   )
   const fsLayer = FileSystem.layerNoop({
     exists: () => Effect.succeed(worktreeExists),
     readDirectory,
-    remove
+    remove,
+    ...(realPath === undefined ? {} : { realPath })
   })
 
   const capturedLogs: unknown[] = []
@@ -307,147 +328,488 @@ describe('makeGitOps', () => {
     })
   )
 
-  it.effect('releaseWorktree succeeds on a zero exit', () =>
-    Effect.gen(function* () {
-      const { testLayer, loggerLayer } = makeTestSetup(() => 0)
-      const info: WorktreeInfo = {
-        path: '/repo/.dia/worktrees/pane-1',
-        branch: `dia/${PANE_ID}`,
-        sourceRepo: '/repo'
-      }
-
-      yield* Effect.gen(function* () {
-        const gitOps = yield* TestGitOps
-        yield* gitOps.releaseWorktree(info, PANE_ID)
-      }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
-    })
-  )
-
-  it.effect('releaseWorktree tries prune as fallback when remove fails', () =>
-    Effect.gen(function* () {
-      let commandCount = 0
-      const { capturedLogs, testLayer, loggerLayer } = makeTestSetup(() => {
-        commandCount++
-        return commandCount === 1 ? 1 : 0
-      })
-      const info: WorktreeInfo = {
-        path: '/repo/.dia/worktrees/pane-1',
-        branch: `dia/${PANE_ID}`,
-        sourceRepo: '/repo'
-      }
-
-      yield* Effect.gen(function* () {
-        const gitOps = yield* TestGitOps
-        yield* gitOps.releaseWorktree(info, PANE_ID)
-      }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
-
-      const logs = capturedLogs.map((log) => String(log))
-      assert.isTrue(logs.some((log) => log.includes('Standard worktree remove failed')))
-      assert.isTrue(logs.some((log) => log.includes('Pruned worktree')))
-    })
-  )
-
-  it.effect('releaseWorktree logs warning when both remove and prune fail', () =>
-    Effect.gen(function* () {
-      const { capturedLogs, testLayer, loggerLayer } = makeTestSetup(() => 1)
-      const info: WorktreeInfo = {
-        path: '/repo/.dia/worktrees/pane-1',
-        branch: `dia/${PANE_ID}`,
-        sourceRepo: '/repo'
-      }
-
-      yield* Effect.gen(function* () {
-        const gitOps = yield* TestGitOps
-        yield* gitOps.releaseWorktree(info, PANE_ID)
-      }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
-
-      const logs = capturedLogs.map((log) => String(log))
-      assert.isTrue(logs.some((log) => log.includes('Standard worktree remove failed')))
-      assert.isTrue(logs.some((log) => log.includes('manual cleanup may be needed')))
-    })
-  )
-
+  const RELEASED_INFO: WorktreeInfo = {
+    path: `${WORKTREES_ROOT}/pane-1`,
+    branch: `dia/${PANE_ID}`,
+    sourceRepo: '/repo'
+  }
   const busy = PlatformError.systemError({
     _tag: 'Busy',
     module: 'FileSystem',
     method: 'remove',
     description: 'EBUSY: resource busy or locked'
   })
-  const isWorktreeRemove = (command: ChildProcess.Command): boolean =>
-    argsOf(command)[0] === 'worktree' && argsOf(command)[1] === 'remove'
-
-  const removeLeftover = (options: TestSetupOptions) => {
-    const setup = makeTestSetup((command) => (isWorktreeRemove(command) ? 255 : 0), {
-      worktreeExists: true,
-      ...options
-    })
-    return Effect.gen(function* () {
-      const gitOps = yield* TestGitOps
-      const removing = yield* Effect.forkChild(gitOps.releaseWorktree(WORKTREE_INFO, PANE_ID))
-      yield* TestClock.adjust(Duration.seconds(10))
-      yield* Fiber.join(removing)
-      return setup.capturedLogs.map(String)
-    }).pipe(Effect.provide(setup.testLayer), Effect.provide(setup.loggerLayer))
+  const isWorktreeRemove = (command: ChildProcess.Command): boolean => {
+    const args = argsOf(command)
+    return args.includes('worktree') && args.includes('remove')
   }
+  const isFsmonitorStop = (command: ChildProcess.Command): boolean =>
+    argsOf(command)[0] === 'fsmonitor--daemon' && argsOf(command)[1] === 'stop'
+  const listedBeforeOnly = () => {
+    let listings = 0
+    return () => (++listings === 1 ? [RELEASED_INFO.path] : [])
+  }
+  const failingRemove = (exitCode: number) => (command: ChildProcess.Command) =>
+    isWorktreeRemove(command) ? exitCode : 0
+
+  const withGitOps = <A, E = never>(
+    setup: ReturnType<typeof makeTestSetup>,
+    use: (gitOps: GitCommands) => Effect.Effect<A, E>
+  ) =>
+    Effect.gen(function* () {
+      const gitOps = yield* TestGitOps
+      const running = yield* Effect.forkChild(use(gitOps))
+      yield* TestClock.adjust(Duration.seconds(10))
+      return yield* Fiber.join(running)
+    }).pipe(Effect.provide(setup.testLayer), Effect.provide(setup.loggerLayer))
+
+  it.effect('releaseWorktree stops the fsmonitor daemon, then removes with it disabled', () =>
+    Effect.gen(function* () {
+      const commands: Array<ReadonlyArray<string>> = []
+      const setup = makeTestSetup((command) => {
+        commands.push(argsOf(command))
+        return 0
+      })
+
+      yield* withGitOps(setup, (gitOps) => gitOps.releaseWorktree(RELEASED_INFO, PANE_ID))
+
+      const stop = commands.findIndex((args) => args[0] === 'fsmonitor--daemon')
+      const remove = commands.findIndex((args) => args.includes('remove'))
+      assert.deepStrictEqual(
+        [stop !== -1 && stop < remove, commands[remove]?.slice(0, 4)],
+        [true, ['-c', 'core.fsmonitor=false', 'worktree', 'remove']]
+      )
+    })
+  )
+
+  it.effect('releaseWorktree releases a worktree git removed', () =>
+    Effect.gen(function* () {
+      const setup = makeTestSetup(() => 0, { registeredWorktrees: [RELEASED_INFO.path] })
+
+      const outcome = yield* withGitOps(setup, (gitOps) =>
+        gitOps.releaseWorktree(RELEASED_INFO, PANE_ID)
+      )
+
+      assert.deepStrictEqual(outcome, WorktreeReleased.make({}))
+    })
+  )
 
   it.effect(
-    'releaseWorktree deletes the empty directory git leaves behind, retrying while it is busy',
+    'releaseWorktree deletes the whole directory once git unregistered it after a failed remove',
     () =>
       Effect.gen(function* () {
-        const removed: string[] = []
-        let attempts = 0
-
-        yield* removeLeftover({
-          remove: (path) =>
-            Effect.suspend(() => {
-              attempts += 1
-              if (attempts < 3) return Effect.fail(busy)
-              removed.push(path)
-              return Effect.void
-            })
+        const removed: Array<[string, boolean | undefined]> = []
+        const setup = makeTestSetup(failingRemove(255), {
+          worktreeExists: true,
+          directoryEntries: ['src'],
+          registeredWorktrees: listedBeforeOnly(),
+          remove: (path, options) =>
+            Effect.sync(() => void removed.push([path, options?.recursive]))
         })
 
-        assert.deepStrictEqual(removed, [WORKTREE_INFO.path])
+        const outcome = yield* withGitOps(setup, (gitOps) =>
+          gitOps.releaseWorktree(RELEASED_INFO, PANE_ID)
+        )
+
+        assert.deepStrictEqual(
+          [outcome, removed],
+          [WorktreeReleased.make({}), [[RELEASED_INFO.path, true]]]
+        )
       })
   )
 
-  it.effect('releaseWorktree keeps a leftover directory that still has files in it', () =>
+  it.effect('releaseWorktree reports LeftOnDisk when the unregistered directory stays busy', () =>
     Effect.gen(function* () {
-      const logs = yield* removeLeftover({ directoryEntries: ['notes.txt'] })
+      const setup = makeTestSetup(failingRemove(255), {
+        worktreeExists: true,
+        registeredWorktrees: listedBeforeOnly(),
+        remove: () => Effect.fail(busy)
+      })
 
-      assert.isTrue(logs.some((log) => log.includes('Left a worktree directory that is not empty')))
+      const outcome = yield* withGitOps(setup, (gitOps) =>
+        gitOps.releaseWorktree(RELEASED_INFO, PANE_ID)
+      )
+
+      assert.deepStrictEqual(outcome, LeftOnDisk.make({ reason: busy.message }))
     })
   )
 
-  it.effect('releaseWorktree stops retrying and keeps the directory once files appear in it', () =>
+  it.effect('releaseWorktree counts the changes of a kept tree git could not be asked about', () =>
+    Effect.gen(function* () {
+      const setup = makeTestSetup(failingRemove(128), {
+        worktreeExists: true,
+        directoryEntries: ['a.ts', 'b.ts'],
+        registeredWorktrees: 'unavailable',
+        statusOutput: ' M a.ts\0?? b.ts\0'
+      })
+
+      const outcome = yield* withGitOps(setup, (gitOps) =>
+        gitOps.releaseWorktree(RELEASED_INFO, PANE_ID)
+      )
+
+      assert.deepStrictEqual(outcome, WorktreeKept.make({ changedFiles: 2 }))
+    })
+  )
+
+  it.effect('releaseWorktree keeps a worktree git still lists after the remove failed', () =>
+    Effect.gen(function* () {
+      const setup = makeTestSetup(failingRemove(128), {
+        worktreeExists: true,
+        directoryEntries: ['src'],
+        registeredWorktrees: [RELEASED_INFO.path]
+      })
+
+      const outcome = yield* withGitOps(setup, (gitOps) =>
+        gitOps.releaseWorktree(RELEASED_INFO, PANE_ID)
+      )
+
+      assert.deepStrictEqual(outcome, WorktreeKept.make({ changedFiles: 0 }))
+    })
+  )
+
+  it.effect(
+    'releaseWorktree keeps a worktree when git cannot be asked after the failed remove',
+    () =>
+      Effect.gen(function* () {
+        let listings = 0
+        const setup = makeTestSetup(failingRemove(255), {
+          worktreeExists: true,
+          directoryEntries: ['src'],
+          registeredWorktrees: () => (++listings === 1 ? [RELEASED_INFO.path] : 'unavailable')
+        })
+
+        const outcome = yield* withGitOps(setup, (gitOps) =>
+          gitOps.releaseWorktree(RELEASED_INFO, PANE_ID)
+        )
+
+        assert.deepStrictEqual(outcome, WorktreeKept.make({ changedFiles: 0 }))
+      })
+  )
+
+  it.effect('releaseWorktree keeps a directory git never listed that still has files', () =>
+    Effect.gen(function* () {
+      const setup = makeTestSetup(failingRemove(128), {
+        worktreeExists: true,
+        directoryEntries: ['notes.txt']
+      })
+
+      const outcome = yield* withGitOps(setup, (gitOps) =>
+        gitOps.releaseWorktree(RELEASED_INFO, PANE_ID)
+      )
+
+      assert.deepStrictEqual(outcome, WorktreeKept.make({ changedFiles: 0 }))
+    })
+  )
+
+  it.effect(
+    'releaseWorktree deletes an empty directory git never listed, retrying while busy',
+    () =>
+      Effect.gen(function* () {
+        let attempts = 0
+        const setup = makeTestSetup(failingRemove(128), {
+          worktreeExists: true,
+          remove: () => Effect.suspend(() => (++attempts < 3 ? Effect.fail(busy) : Effect.void))
+        })
+
+        const outcome = yield* withGitOps(setup, (gitOps) =>
+          gitOps.releaseWorktree(RELEASED_INFO, PANE_ID)
+        )
+
+        assert.deepStrictEqual([outcome, attempts], [WorktreeReleased.make({}), 3])
+      })
+  )
+
+  it.effect('releaseWorktree reports LeftOnDisk when an empty unlisted directory stays busy', () =>
+    Effect.gen(function* () {
+      const setup = makeTestSetup(failingRemove(128), {
+        worktreeExists: true,
+        remove: () => Effect.fail(busy)
+      })
+
+      const outcome = yield* withGitOps(setup, (gitOps) =>
+        gitOps.releaseWorktree(RELEASED_INFO, PANE_ID)
+      )
+
+      assert.strictEqual(outcome._tag, 'LeftOnDisk')
+    })
+  )
+
+  it.effect('releaseWorktree stops deleting and keeps the directory once files appear in it', () =>
     Effect.gen(function* () {
       let reads = 0
       let removes = 0
-
-      const logs = yield* removeLeftover({
+      const setup = makeTestSetup(failingRemove(128), {
+        worktreeExists: true,
         readDirectory: () => Effect.sync(() => (++reads === 1 ? [] : ['notes.txt'])),
         remove: () => Effect.sync(() => ++removes).pipe(Effect.andThen(Effect.fail(busy)))
       })
 
-      assert.deepStrictEqual([removes, logs.some((log) => log.includes('not empty'))], [1, true])
+      const outcome = yield* withGitOps(setup, (gitOps) =>
+        gitOps.releaseWorktree(RELEASED_INFO, PANE_ID)
+      )
+
+      assert.deepStrictEqual([outcome, removes], [WorktreeKept.make({ changedFiles: 0 }), 1])
     })
   )
 
-  it.effect('releaseWorktree does nothing more when the directory is already gone', () =>
+  it.effect('releaseWorktree releases a directory that is already gone', () =>
     Effect.gen(function* () {
-      const logs = yield* removeLeftover({ worktreeExists: false })
+      const setup = makeTestSetup(failingRemove(128))
 
-      assert.isFalse(logs.some((log) => log.includes('worktree directory')))
+      const outcome = yield* withGitOps(setup, (gitOps) =>
+        gitOps.releaseWorktree(RELEASED_INFO, PANE_ID)
+      )
+
+      assert.deepStrictEqual(outcome, WorktreeReleased.make({}))
     })
   )
 
-  it.effect('releaseWorktree succeeds and warns when the empty directory stays busy', () =>
+  it.effect(
+    'forceRemoveWorktree fails with WorktreeNotDiscarded and deletes nothing when git refuses',
+    () =>
+      Effect.gen(function* () {
+        const setup = makeTestSetup(failingRemove(128), {
+          worktreeExists: true,
+          registeredWorktrees: [RELEASED_INFO.path]
+        })
+
+        const outcome = yield* withGitOps(setup, (gitOps) =>
+          Effect.result(gitOps.forceRemoveWorktree(RELEASED_INFO, PANE_ID))
+        )
+
+        assert.deepStrictEqual(
+          outcome,
+          Result.fail(
+            new WorktreeNotDiscarded({
+              path: RELEASED_INFO.path,
+              reason: 'git worktree remove --force exited with code 128'
+            })
+          )
+        )
+      })
+  )
+
+  it.effect('forceRemoveWorktree deletes the directory once git no longer lists it', () =>
     Effect.gen(function* () {
-      const logs = yield* removeLeftover({ remove: () => Effect.fail(busy) })
+      const removed: Array<string> = []
+      const setup = makeTestSetup(failingRemove(128), {
+        worktreeExists: true,
+        remove: (path) => Effect.sync(() => void removed.push(path))
+      })
+
+      const outcome = yield* withGitOps(setup, (gitOps) =>
+        gitOps.forceRemoveWorktree(RELEASED_INFO, PANE_ID)
+      )
+
+      assert.deepStrictEqual([outcome, removed], [WorktreeReleased.make({}), [RELEASED_INFO.path]])
+    })
+  )
+
+  it.effect('forceRemoveWorktree stops the fsmonitor daemon before removing', () =>
+    Effect.gen(function* () {
+      const commands: Array<ChildProcess.Command> = []
+      const setup = makeTestSetup((command) => {
+        commands.push(command)
+        return 0
+      })
+
+      yield* withGitOps(setup, (gitOps) => gitOps.forceRemoveWorktree(RELEASED_INFO, PANE_ID))
 
       assert.isTrue(
-        logs.some((log) => log.includes('Could not remove the empty worktree directory'))
+        commands.findIndex(isFsmonitorStop) < commands.findIndex(isWorktreeRemove) &&
+          commands.some(isFsmonitorStop)
       )
+    })
+  )
+
+  const deletion = (info: WorktreeInfo, options: TestSetupOptions) => {
+    const removed: Array<string> = []
+    const setup = makeTestSetup(() => 0, {
+      worktreeExists: true,
+      remove: (path) => Effect.sync(() => void removed.push(path)),
+      ...options
+    })
+    return withGitOps(setup, (gitOps) =>
+      gitOps.deleteWorktreeDirectory(info).pipe(Effect.result)
+    ).pipe(Effect.map((result) => ({ result, removed })))
+  }
+
+  const refusal = (info: WorktreeInfo, reason: string) =>
+    Result.fail(new LeftoverNotDeleted({ path: info.path, reason }))
+
+  it.effect('deleteWorktreeDirectory deletes an unlisted worktree directory', () =>
+    Effect.gen(function* () {
+      const { result, removed } = yield* deletion(RELEASED_INFO, {})
+
+      assert.deepStrictEqual([result, removed], [Result.succeed(undefined), [RELEASED_INFO.path]])
+    })
+  )
+
+  it.effect(
+    'deleteWorktreeDirectory deletes a worktree in a folder other than the current one',
+    () =>
+      Effect.gen(function* () {
+        const elsewhere = { ...RELEASED_INFO, path: '/elsewhere/wt/pane-1' }
+
+        const { result, removed } = yield* deletion(elsewhere, {})
+
+        assert.deepStrictEqual([result, removed], [Result.succeed(undefined), [elsewhere.path]])
+      })
+  )
+
+  it.effect('deleteWorktreeDirectory refuses the source repository itself', () =>
+    Effect.gen(function* () {
+      const repo = { ...RELEASED_INFO, path: RELEASED_INFO.sourceRepo }
+
+      const { result, removed } = yield* deletion(repo, {})
+
+      assert.deepStrictEqual(
+        [result, removed],
+        [refusal(repo, "The folder is the project's repository or contains it"), []]
+      )
+    })
+  )
+
+  it.effect('deleteWorktreeDirectory refuses a folder that contains the source repository', () =>
+    Effect.gen(function* () {
+      const parent = { ...RELEASED_INFO, path: `${RELEASED_INFO.sourceRepo}/src/../..` }
+
+      const { result, removed } = yield* deletion(parent, {})
+
+      assert.deepStrictEqual(
+        [result, removed],
+        [refusal(parent, "The folder is the project's repository or contains it"), []]
+      )
+    })
+  )
+
+  it.effect('deleteWorktreeDirectory refuses a filesystem root', () =>
+    Effect.gen(function* () {
+      const fsRoot = { ...RELEASED_INFO, path: '/', sourceRepo: 'D:/repo' }
+
+      const { result, removed } = yield* deletion(fsRoot, {})
+
+      assert.deepStrictEqual(
+        [result, removed],
+        [refusal(fsRoot, 'The folder is the root of a drive'), []]
+      )
+    })
+  )
+
+  const expandShortNames: FileSystem.FileSystem['realPath'] = (value) =>
+    Effect.succeed(value.replace('/WORKTR~1', WORKTREES_ROOT).replace('/REPO~1', '/repo'))
+
+  it.effect('deleteWorktreeDirectory refuses a directory git lists under its long name', () =>
+    Effect.gen(function* () {
+      const shortName = { ...RELEASED_INFO, path: '/WORKTR~1/pane-1' }
+
+      const { result, removed } = yield* deletion(shortName, {
+        registeredWorktrees: [RELEASED_INFO.path],
+        realPath: expandShortNames
+      })
+
+      assert.deepStrictEqual(
+        [result, removed],
+        [refusal(shortName, 'git still lists this worktree'), []]
+      )
+    })
+  )
+
+  it.effect('deleteWorktreeDirectory refuses the source repository named by its short name', () =>
+    Effect.gen(function* () {
+      const repoShortName = { ...RELEASED_INFO, path: '/REPO~1' }
+
+      const { result, removed } = yield* deletion(repoShortName, { realPath: expandShortNames })
+
+      assert.deepStrictEqual(
+        [result, removed],
+        [refusal(repoShortName, "The folder is the project's repository or contains it"), []]
+      )
+    })
+  )
+
+  it.effect('deleteWorktreeDirectory refuses a directory git still lists', () =>
+    Effect.gen(function* () {
+      const { result, removed } = yield* deletion(RELEASED_INFO, {
+        registeredWorktrees: [`${RELEASED_INFO.path}/`]
+      })
+
+      assert.deepStrictEqual(
+        [result, removed],
+        [refusal(RELEASED_INFO, 'git still lists this worktree'), []]
+      )
+    })
+  )
+
+  it.effect('deleteWorktreeDirectory refuses when git cannot be asked and the repo exists', () =>
+    Effect.gen(function* () {
+      const { result, removed } = yield* deletion(RELEASED_INFO, {
+        registeredWorktrees: 'unavailable'
+      })
+
+      assert.deepStrictEqual(
+        [result, removed],
+        [refusal(RELEASED_INFO, 'Could not ask git whether it still lists this worktree'), []]
+      )
+    })
+  )
+
+  it.effect('deleteWorktreeDirectory deletes when the source repository no longer exists', () =>
+    Effect.gen(function* () {
+      const { result, removed } = yield* deletion(RELEASED_INFO, {
+        worktreeExists: false,
+        registeredWorktrees: 'unavailable'
+      })
+
+      assert.deepStrictEqual([result, removed], [Result.succeed(undefined), [RELEASED_INFO.path]])
+    })
+  )
+
+  it.effect('deleteWorktreeDirectory stops retrying once git lists the path again', () =>
+    Effect.gen(function* () {
+      let listings = 0
+      const attempts: Array<string> = []
+      const busy = PlatformError.systemError({
+        _tag: 'Busy',
+        module: 'FileSystem',
+        method: 'remove'
+      })
+
+      const { result } = yield* deletion(RELEASED_INFO, {
+        registeredWorktrees: () => (++listings === 1 ? [] : [RELEASED_INFO.path]),
+        remove: (path) =>
+          Effect.sync(() => void attempts.push(path)).pipe(Effect.andThen(Effect.fail(busy)))
+      })
+
+      assert.deepStrictEqual(
+        [result, attempts],
+        [refusal(RELEASED_INFO, 'git still lists this worktree'), [RELEASED_INFO.path]]
+      )
+    })
+  )
+
+  it.effect('forceRemoveWorktree deletes the directory once a prune unregisters it', () =>
+    Effect.gen(function* () {
+      let pruned = false
+      const removed: Array<string> = []
+      const setup = makeTestSetup(
+        (command) => {
+          const args = argsOf(command)
+          if (args[0] === 'worktree' && args[1] === 'prune') pruned = true
+          return isWorktreeRemove(command) ? 128 : 0
+        },
+        {
+          worktreeExists: true,
+          registeredWorktrees: () => (pruned ? [] : [RELEASED_INFO.path]),
+          remove: (path) => Effect.sync(() => void removed.push(path))
+        }
+      )
+
+      const outcome = yield* withGitOps(setup, (gitOps) =>
+        gitOps.forceRemoveWorktree(RELEASED_INFO, PANE_ID)
+      )
+
+      assert.deepStrictEqual([outcome, removed], [WorktreeReleased.make({}), [RELEASED_INFO.path]])
     })
   )
 
@@ -566,6 +928,32 @@ describe('makeGitOps', () => {
       yield* reattach(setup, windowsInfo)
 
       assert.strictEqual(commands.filter(isWorktreeAdd).length, 0)
+    })
+  )
+
+  it.effect('reattachWorktree matches a registered path given by its short name', () =>
+    Effect.gen(function* () {
+      const commands: ChildProcess.Command[] = []
+      const shortName: WorktreeInfo = { ...WORKTREE_INFO, path: '/repo/.dia/WORKTR~1/pane-1' }
+      const setup = makeTestSetup(
+        (command) => {
+          commands.push(command)
+          return 0
+        },
+        {
+          worktreeExists: true,
+          registeredWorktrees: ['/repo', WORKTREE_INFO.path],
+          directoryEntries: ['file.ts'],
+          realPath: (value) => Effect.succeed(value.replace('/WORKTR~1/', '/worktrees/'))
+        }
+      )
+
+      const result = yield* Effect.result(reattach(setup, shortName))
+
+      assert.deepStrictEqual(
+        [result, commands.filter(isWorktreeAdd).length],
+        [Result.succeed(shortName), 0]
+      )
     })
   )
 
@@ -755,7 +1143,7 @@ describe('makeGitOps worktree folder', () => {
 
       const removes = commands
         .map(argsOf)
-        .filter((args) => args[0] === 'worktree' && args[1] === 'remove')
+        .filter((args) => args.includes('worktree') && args.includes('remove'))
       assert.deepStrictEqual(
         removes.map((args) => args.includes('/one/first')),
         [true]
