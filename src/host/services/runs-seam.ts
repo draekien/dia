@@ -271,7 +271,7 @@ export interface Runs {
   readonly awaitIdle: (runId: string) => Effect.Effect<void>
   /** Whether run `runId`'s session runs. */
   readonly isLive: (runId: string) => Effect.Effect<boolean>
-  /** Ends run `runId`'s session and releases its worktree; its row and status stay. */
+  /** Ends run `runId`'s session; its row, status and worktree stay. */
   readonly close: (runId: string) => Effect.Effect<void>
   /**
    * Closes run `runId` and marks it archived, or deletes its row and publishes {@link RunDeleted}.

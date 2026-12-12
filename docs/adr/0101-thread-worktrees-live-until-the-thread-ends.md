@@ -37,7 +37,7 @@ This amends ADR-0073 (worktrees were removed at pane close and at quit) and ADR-
 * Good, because a thread resumes after a restart with its installed dependencies and build output.
 * Good, because quit no longer runs `git worktree remove` for every open thread.
 * Bad, because worktrees of threads that stay open accumulate on disk until the user archives or deletes the threads.
-* Bad, because `dia-creator` threads also keep their worktrees until their tabs are archived or deleted; its `reattachUnmerged` assumed release at close. <!-- unverified: checked by the PR that implements this ADR -->
+* Bad, because `dia-creator` threads also keep their worktrees until their tabs are archived or deleted. Its `reattachUnmerged` still works: `reattachWorktree` returns at once for a folder that is still a registered worktree (`plugins/dia-worktrees/git-ops.ts`).
 
 ## Pros and Cons of the Options
 

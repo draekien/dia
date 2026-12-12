@@ -575,6 +575,22 @@ export const PaneWorkspaceLive = Layer.effect(
       return Option.some(`Could not remove the worktree: ${gitOpsFailureText(removal.failure)}`)
     })
 
+    const discardCreatedRun = Effect.fn('PaneWorkspace.discardCreatedRun')(function* (
+      paneId: PaneId,
+      worktree: Tab['config']['worktree']
+    ) {
+      yield* runs.retire(paneId, 'deleted')
+      if (worktree === undefined) return
+      const failure = yield* removeWorktree(paneId, worktree)
+      if (Option.isSome(failure)) {
+        yield* Effect.logWarning('Left the worktree of a tab that was not added', {
+          paneId,
+          path: worktree.path,
+          reason: failure.value
+        })
+      }
+    })
+
     const removeProjectItems = Effect.fn('PaneWorkspace.removeProjectItems')(function* (
       tabs: ReadonlyArray<Tab>,
       force: boolean,
@@ -727,7 +743,7 @@ export const PaneWorkspaceLive = Layer.effect(
             ? { name, config, archived: false }
             : { name, config, sessionId, archived: false }
         return WorkspaceOps.addTab(current, projectId, tab)
-      }).pipe(Effect.tapError(() => runs.retire(paneId, 'deleted')))
+      }).pipe(Effect.tapError(() => discardCreatedRun(paneId, config.worktree)))
       yield* Effect.logInfo('Created tab', { projectId, paneId, name })
       if (request.firstMessage !== null) {
         const { text, attachments } = request.firstMessage

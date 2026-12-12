@@ -457,13 +457,10 @@ export const makeGitOps = (worktreesFolder: Effect.Effect<string>, git: Git) =>
       const pathExists = yield* fs.exists(info.path).pipe(Effect.orElseSucceed(() => false))
       if (pathExists) {
         if (yield* isRegisteredWorktree(info, paneId)) {
-          yield* Effect.logWarning(
-            'Worktree path is already a registered worktree; skipping reattach',
-            {
-              paneId,
-              path: info.path
-            }
-          )
+          yield* Effect.logInfo('Reused the worktree, which is still on disk', {
+            paneId,
+            path: info.path
+          })
           return info
         }
 

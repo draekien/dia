@@ -252,16 +252,6 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
     )
   })
 
-  const releaseWorktree = (gitOps: GitOps, runId: string) => (info: WorktreeInfo) =>
-    gitOps.releaseWorktree(info, runId).pipe(
-      Effect.flatMap((outcome) =>
-        Effect.logInfo('Released the run worktree', { runId, path: info.path, outcome })
-      ),
-      Effect.catchCause((cause) =>
-        Effect.logError('Failed to remove the run worktree', { runId, cause })
-      )
-    )
-
   const provision = Effect.fn('RunRegistry.provision')(function* (spec: RunSpec) {
     const projectConfig: PaneConfig = {
       paneId: spec.runId,
@@ -302,7 +292,7 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
       sourceRepo: spec.sourceCwd,
       reattach: request._tag === 'Reattach',
       gitOps: gitOps.value,
-      acquire: Effect.acquireRelease(acquire, releaseWorktree(gitOps.value, spec.runId)),
+      acquire,
       emit: (event) => appendSignal(spec.runId, event)
     })
     const config: PaneConfig = {

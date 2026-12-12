@@ -1077,6 +1077,54 @@ describe('PaneWorkspace.createTab', () => {
     })
   )
 
+  it.effect('deletes the new worktree when the project is removed while the agent starts', () =>
+    Effect.gen(function* () {
+      const created = { path: '/trees/new-heron', branch: 'dia/new-heron', sourceRepo: '/repo' }
+      const opened = yield* Deferred.make<void>()
+      const proceed = yield* Deferred.make<void>()
+      const released: Array<string> = []
+      const harness = makeHarness({
+        persisted: oneProject(),
+        files: [created.path],
+        gitOps: (existing) => ({
+          createWorktree: () => Effect.die('not called'),
+          reattachWorktree: () => Effect.die('not called'),
+          findIncludedFiles: () => Effect.die('not called'),
+          copyIncludedFiles: () => Effect.die('not called'),
+          releaseWorktree: (info) =>
+            Effect.sync(() => {
+              existing.delete(info.path)
+              released.push(info.path)
+              return WorktreeReleased.make({})
+            })
+        }),
+        openRun: (spec) =>
+          Deferred.succeed(opened, undefined).pipe(
+            Effect.andThen(Deferred.await(proceed)),
+            Effect.as({ ...configOf(spec), cwd: created.path, worktree: created })
+          )
+      })
+
+      const createError = yield* run(
+        harness,
+        Effect.gen(function* () {
+          const service = yield* PaneWorkspace
+          const creating = yield* Effect.forkChild(
+            Effect.flip(service.createTab(request({ worktree: { base: null } }), ignore))
+          )
+          yield* Deferred.await(opened)
+          yield* Stream.runDrain(service.removeProject(PROJECT_1, true))
+          yield* Deferred.succeed(proceed, undefined)
+          return yield* Fiber.join(creating)
+        })
+      )
+
+      assert.strictEqual(createError._tag, 'ProjectNotFoundError')
+      assert.include(harness.log, `retire ${PANE_NEW} deleted`)
+      assert.deepStrictEqual(released, [created.path])
+    })
+  )
+
   it.effect('keeps a session id the agent reported while starting', () =>
     Effect.gen(function* () {
       const harness = makeHarness({
