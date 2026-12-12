@@ -101,7 +101,7 @@ const makeWorld = (
           editQueuedText: record('editQueuedText'),
           removeQueuedText: record('removeQueuedText'),
           sendQueuedNow: record('sendQueuedNow'),
-          messageQueue: Effect.succeed({ queued: [], held: false }),
+          messageQueue: Effect.succeed({ queued: [], held: false, paused: false }),
           setThinkingLevel: record('setThinkingLevel'),
           setPermissionMode: record('setPermissionMode'),
           setModel: record('setModel'),
@@ -111,6 +111,7 @@ const makeWorld = (
           interrupt: () => record('interrupt')(),
           rewindToCheckpoint: record('rewindToCheckpoint'),
           resume: record('resume')(),
+          holdTurns: Effect.acquireRelease(record('holdTurns')(), () => record('releaseTurns')()),
           ended: Deferred.await(ended)
         }
         return session

@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Effect, Schema } from 'effect'
 import { Attachment } from './attachment'
 
 /**
@@ -24,15 +24,17 @@ export const OutgoingMessage = Schema.Struct({
 export type OutgoingMessage = typeof OutgoingMessage.Type
 
 /**
- * A pane's message queue, in send order. `held` is true when the queue waits for the next user
- * send instead of the next turn end (after a stop, a failed turn or a rewind); it is false
- * whenever `queued` is empty.
+ * A pane's message queue, in send order. `held` is true when the queue waits for something other
+ * than the next turn end (after a stop, a failed turn or a rewind, or while paused); it is false
+ * whenever `queued` is empty. `paused` is true while a hold (`Runs.holdRun`) keeps the queue from
+ * starting turns until it closes; a snapshot stored without it decodes as not paused.
  */
 export const MessageQueueSnapshot = Schema.Struct({
   queued: Schema.Array(OutgoingMessage),
-  held: Schema.Boolean
+  held: Schema.Boolean,
+  paused: Schema.Boolean.pipe(Schema.withDecodingDefaultType(Effect.succeed(false)))
 })
 export type MessageQueueSnapshot = typeof MessageQueueSnapshot.Type
 
 /** The snapshot of a pane with nothing queued. */
-export const EMPTY_MESSAGE_QUEUE: MessageQueueSnapshot = { queued: [], held: false }
+export const EMPTY_MESSAGE_QUEUE: MessageQueueSnapshot = { queued: [], held: false, paused: false }

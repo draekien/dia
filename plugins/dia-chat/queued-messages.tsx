@@ -21,6 +21,7 @@ import { AttachmentChip, QueuedAttachmentRow } from './attachment-chips'
 interface QueuedMessagesProps {
   readonly queued: ReadonlyArray<OutgoingMessage>
   readonly held: boolean
+  readonly paused?: boolean
   readonly cwd: string
   readonly onSendNow: (messageId: string) => void
   readonly onEdit: (messageId: string, text: string, attachments: ReadonlyArray<Attachment>) => void
@@ -71,7 +72,15 @@ const scrollToEnd = (list: HTMLOListElement | null): void => {
   if (list !== null) list.scrollTop = list.scrollHeight
 }
 
-function QueueMarker({ count, held }: { count: number; held: boolean }): React.JSX.Element {
+function QueueMarker({
+  count,
+  held,
+  paused
+}: {
+  count: number
+  held: boolean
+  paused: boolean
+}): React.JSX.Element {
   return (
     <Marker variant="separator" className="py-1 text-xs after:hidden">
       <MarkerIcon>
@@ -79,7 +88,11 @@ function QueueMarker({ count, held }: { count: number; held: boolean }): React.J
       </MarkerIcon>
       <MarkerContent>
         <span className="font-medium text-foreground">{count} queued</span>{' '}
-        {held ? 'send with your next message' : 'send in order when this turn ends'}
+        {paused
+          ? 'send when setup finishes'
+          : held
+            ? 'send with your next message'
+            : 'send in order when this turn ends'}
       </MarkerContent>
     </Marker>
   )
@@ -164,11 +177,13 @@ function QueuedRow({
  * into a list in send order, where each message can be sent now (`onSendNow`), edited (`onEdit`,
  * which receives the trimmed new text, never blank) or removed (`onRemove`), each by message id.
  * Escape closes the list. `held` changes the marker from "send in order when this turn ends" to
- * "send with your next message". Renders nothing when `queued` is empty.
+ * "send with your next message", and `paused` to "send when setup finishes". Renders nothing when
+ * `queued` is empty.
  */
 export function QueuedMessages({
   queued,
   held,
+  paused = false,
   cwd,
   onSendNow,
   onEdit,
@@ -179,6 +194,7 @@ export function QueuedMessages({
     <QueueStack
       queued={queued}
       held={held}
+      paused={paused}
       cwd={cwd}
       onSendNow={onSendNow}
       onEdit={onEdit}
@@ -190,6 +206,7 @@ export function QueuedMessages({
 function QueueStack({
   queued,
   held,
+  paused = false,
   cwd,
   onSendNow,
   onEdit,
@@ -238,7 +255,7 @@ function QueueStack({
       }}
     >
       <div aria-hidden={open || undefined}>
-        <QueueMarker count={queued.length} held={held} />
+        <QueueMarker count={queued.length} held={held} paused={paused} />
       </div>
       <div className="relative" style={{ height }}>
         {behind.map((message, index) => (
@@ -282,7 +299,7 @@ function QueueStack({
       </div>
       {open && (
         <div className="absolute inset-x-0 bottom-0 z-10 bg-background motion-safe:animate-in motion-safe:fade-in-0">
-          <QueueMarker count={queued.length} held={held} />
+          <QueueMarker count={queued.length} held={held} paused={paused} />
           <ol
             aria-label={`${queued.length} queued ${noun}, in send order`}
             ref={scrollToEnd}

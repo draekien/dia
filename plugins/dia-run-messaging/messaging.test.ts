@@ -82,6 +82,7 @@ const queueChanged = (runId: string, texts: ReadonlyArray<string>, held = false)
   PaneEvents.PaneMessageQueueChanged.make({
     paneId: runId,
     queued: texts.map((text) => ({ id: `queued-${text}`, text })),
+    paused: false,
     held
   })
 

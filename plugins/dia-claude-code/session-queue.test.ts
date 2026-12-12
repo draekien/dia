@@ -15,7 +15,7 @@ import {
 import { assert, describe, it } from '@effect/vitest'
 import { ContentAttachment, PathAttachment } from '@shared/domain/attachment'
 import type { PaneConfig, SessionId } from '@shared/domain/pane'
-import { Effect, Option, Queue } from 'effect'
+import { Effect, Exit, Option, Queue, Scope } from 'effect'
 import { vi } from 'vitest'
 import {
   type ClaudeInstall,
@@ -376,6 +376,58 @@ describe('message queue', () => {
       const queue = lastQueue(emitted)
       assert.isTrue(queue?._tag === 'MessageQueueChanged' && queue.queued.length === 0)
       assert.deepStrictEqual((yield* session.messageQueue).queued, [])
+    })
+  )
+})
+
+describe('turn hold', () => {
+  const hold = (session: { readonly holdTurns: Effect.Effect<void, never, Scope.Scope> }) =>
+    Effect.gen(function* () {
+      const scope = yield* Scope.make()
+      yield* session.holdTurns.pipe(Scope.provide(scope))
+      return scope
+    })
+
+  it.effect(
+    'sends nothing while held, and sends the queue as one turn when the last hold closes',
+    () =>
+      Effect.gen(function* () {
+        const { session, query } = yield* open
+        const first = yield* hold(session)
+        const second = yield* hold(session)
+        yield* session.sendText('first', 'queue')
+        yield* session.sendText('second', 'steer')
+        yield* settle
+
+        yield* Scope.close(first, Exit.void)
+        yield* settle
+        const afterFirstRelease = texts(query)
+        yield* Scope.close(second, Exit.void)
+        yield* settle
+
+        assert.deepStrictEqual(afterFirstRelease, [])
+        assert.deepStrictEqual(texts(query), ['first', 'second'])
+      })
+  )
+
+  it.effect('reports the queue paused while held and not paused once released', () =>
+    Effect.gen(function* () {
+      const { session, emitted } = yield* open
+      const held = yield* hold(session)
+      yield* session.sendText('first', 'queue')
+      yield* settle
+      const whileHeld = yield* session.messageQueue
+
+      yield* Scope.close(held, Exit.void)
+      yield* settle
+
+      assert.deepStrictEqual(whileHeld, {
+        queued: [whileHeld.queued[0]],
+        held: true,
+        paused: true
+      })
+      const last = lastQueue(emitted)
+      assert.isTrue(last?._tag === 'MessageQueueChanged' && !last.paused)
     })
   )
 })

@@ -183,7 +183,12 @@ function toIpcEvent(paneId: string, message: OutboundMessage): Option.Option<Ipc
       ),
       Match.tag('MessageQueueChanged', (m) =>
         Option.some<IpcEvent>(
-          PaneEvents.PaneMessageQueueChanged.make({ paneId, queued: m.queued, held: m.held })
+          PaneEvents.PaneMessageQueueChanged.make({
+            paneId,
+            queued: m.queued,
+            held: m.held,
+            paused: m.paused
+          })
         )
       ),
       Match.tag('UserMessagesSent', (m) =>

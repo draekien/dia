@@ -4,22 +4,27 @@ import { Schema } from 'effect'
 
 const Messages = Schema.Array(OutgoingMessage)
 
-/** No turn is running. `queued` is non-empty only when `held` is true. */
+/**
+ * No turn is running. `queued` is non-empty only when `held` is true. `paused` is true while a hold
+ * stops the queue from starting turns.
+ */
 export const QueueIdle = Schema.TaggedStruct('QueueIdle', {
   queued: Messages,
-  held: Schema.Boolean
+  held: Schema.Boolean,
+  paused: Schema.Boolean
 })
 
 /**
  * A turn is running or about to start. `steered` waits for the running turn to end; `queued` waits
  * for the turn after it; `dispatching` counts the `Dispatch` actions whose messages are not yet
- * offered to the SDK.
+ * offered to the SDK. `paused` is true while a hold stops the queue from starting turns.
  */
 export const QueueRunning = Schema.TaggedStruct('QueueRunning', {
   queued: Messages,
   held: Schema.Boolean,
   steered: Messages,
-  dispatching: Schema.Int
+  dispatching: Schema.Int,
+  paused: Schema.Boolean
 })
 
 /** The message queue of one agent session. Start from {@link initialQueueState}. */
@@ -35,7 +40,8 @@ export const InterruptAction = Schema.TaggedStruct('InterruptAction', {})
 /** Report the queue to the renderer. */
 export const QueueChangedAction = Schema.TaggedStruct('QueueChangedAction', {
   queued: Messages,
-  held: Schema.Boolean
+  held: Schema.Boolean,
+  paused: Schema.Boolean
 })
 
 /** A side effect a transition asks the session to perform, in list order. */
@@ -49,17 +55,21 @@ export type QueueAction = typeof QueueAction.Type
 export type QueueTransition = readonly [ReadonlyArray<QueueAction>, QueueState]
 
 /** The state of a session that has not sent anything. */
-export const initialQueueState: QueueState = QueueIdle.make({ queued: [], held: false })
+export const initialQueueState: QueueState = QueueIdle.make({
+  queued: [],
+  held: false,
+  paused: false
+})
 
 type Queued = ReadonlyArray<OutgoingMessage>
 
 const heldFor = (queued: Queued, held: boolean) => held && queued.length > 0
 
-const queueChanged = (queued: Queued, held: boolean) =>
-  QueueChangedAction.make({ queued, held: heldFor(queued, held) })
+const queueChanged = (queued: Queued, held: boolean, paused: boolean) =>
+  QueueChangedAction.make({ queued, held: heldFor(queued, held || paused), paused })
 
-const idle = (queued: Queued, held: boolean) =>
-  QueueIdle.make({ queued, held: heldFor(queued, held) })
+const idle = (queued: Queued, held: boolean, paused: boolean) =>
+  QueueIdle.make({ queued, held: heldFor(queued, held || paused), paused })
 
 const running = (state: typeof QueueRunning.Type, changes: Partial<typeof QueueRunning.Type>) =>
   QueueRunning.make({ ...state, ...changes })
@@ -72,31 +82,51 @@ const steerTurn = (
     ? [[], running(state, { steered: [...state.steered, message] })]
     : [[InterruptAction.make({})], running(state, { steered: [message], held: false })]
 
-const dispatchNow = (messages: Queued, queued: Queued = [], held = false): QueueTransition => [
+const dispatchNow = (
+  messages: Queued,
+  queued: Queued = [],
+  held = false,
+  paused = false
+): QueueTransition => [
   [DispatchAction.make({ messages })],
-  QueueRunning.make({ queued, held, steered: [], dispatching: 1 })
+  QueueRunning.make({ queued, held, steered: [], dispatching: 1, paused })
 ]
+
+const appendWhilePaused = (state: QueueState, message: OutgoingMessage): QueueTransition => {
+  const queued = [...state.queued, message]
+  return [
+    [queueChanged(queued, true, true)],
+    state._tag === 'QueueIdle' ? idle(queued, true, true) : running(state, { queued, held: true })
+  ]
+}
 
 /**
  * A user sends `message` in `mode`. With no turn running it is dispatched at once, after any held
  * queue; during a turn `queue` appends it to the queue and `steer` interrupts the turn so the
  * message runs next. Either send during a turn releases a held queue. A steer that arrives after a
- * turn ended but before the next batch is offered has no turn to interrupt and is queued.
+ * turn ended but before the next batch is offered has no turn to interrupt and is queued. While
+ * paused, a send in either mode joins the queue, which stays held.
  */
 export const send =
   (message: OutgoingMessage, mode: 'queue' | 'steer') =>
   (state: QueueState): QueueTransition => {
+    if (state.paused) return appendWhilePaused(state, message)
     if (state._tag === 'QueueIdle') {
       const [actions, next] = dispatchNow([...state.queued, message])
-      return [state.queued.length > 0 ? [queueChanged([], false), ...actions] : actions, next]
+      return [
+        state.queued.length > 0 ? [queueChanged([], false, false), ...actions] : actions,
+        next
+      ]
     }
     if (mode === 'queue' || state.dispatching > 0) {
       const queued = [...state.queued, message]
-      return [[queueChanged(queued, false)], running(state, { queued, held: false })]
+      return [[queueChanged(queued, false, false)], running(state, { queued, held: false })]
     }
     const [actions, next] = steerTurn(state, message)
     return [
-      next.held !== state.held ? [...actions, queueChanged(next.queued, next.held)] : actions,
+      next.held !== state.held
+        ? [...actions, queueChanged(next.queued, next.held, false)]
+        : actions,
       next
     ]
   }
@@ -104,19 +134,24 @@ export const send =
 /**
  * The session resumes a parked turn with `message`. With no turn running it is dispatched alone,
  * ahead of any held queue, and the queue is released to run after it. During a turn nothing
- * changes.
+ * changes. While paused it joins the front of the queue and is dispatched first when the queue is
+ * released.
  */
 export const resume =
   (message: OutgoingMessage) =>
   (state: QueueState): QueueTransition => {
     if (state._tag === 'QueueRunning') return [[], state]
+    if (state.paused) {
+      const queued = [message, ...state.queued]
+      return [[queueChanged(queued, true, true)], idle(queued, true, true)]
+    }
     const [actions, next] = dispatchNow([message], state.queued, false)
-    return [state.held ? [queueChanged(state.queued, false), ...actions] : actions, next]
+    return [state.held ? [queueChanged(state.queued, false, false), ...actions] : actions, next]
   }
 
 /**
  * The running turn ended; `ok` is false for a failed turn. Steered messages run next; otherwise the
- * queue runs next unless it is held or the turn failed, in which case it is held.
+ * queue runs next unless it is held, paused or the turn failed, in which case it is held.
  */
 export const turnEnded =
   (ok: boolean) =>
@@ -128,16 +163,19 @@ export const turnEnded =
         running(state, { steered: [], dispatching: state.dispatching + 1 })
       ]
     }
-    if (state.queued.length > 0 && ok && !state.held) {
+    if (state.queued.length > 0 && ok && !state.held && !state.paused) {
       return [
-        [queueChanged([], false), DispatchAction.make({ messages: state.queued })],
+        [queueChanged([], false, false), DispatchAction.make({ messages: state.queued })],
         running(state, { queued: [], dispatching: state.dispatching + 1 })
       ]
     }
     if (state.queued.length > 0 && !ok) {
-      return [[queueChanged(state.queued, true)], idle(state.queued, true)]
+      return [
+        [queueChanged(state.queued, true, state.paused)],
+        idle(state.queued, true, state.paused)
+      ]
     }
-    return [[], idle(state.queued, state.held)]
+    return [[], idle(state.queued, state.held, state.paused)]
   }
 
 /**
@@ -149,7 +187,7 @@ export const stopRequested = (state: QueueState): QueueTransition => {
   const queued = [...state.steered, ...state.queued]
   const changed = state.steered.length > 0 || state.held
   return [
-    [InterruptAction.make({}), ...(changed ? [queueChanged(queued, false)] : [])],
+    [InterruptAction.make({}), ...(changed ? [queueChanged(queued, false, state.paused)] : [])],
     running(state, { queued, held: false, steered: [] })
   ]
 }
@@ -161,9 +199,9 @@ export const dispatchEnded = (state: QueueState): QueueTransition =>
     : [[], running(state, { dispatching: Math.max(0, state.dispatching - 1) })]
 
 const replaceQueued = (state: QueueState, queued: Queued): QueueTransition => [
-  [queueChanged(queued, state.held)],
+  [queueChanged(queued, state.held, state.paused)],
   state._tag === 'QueueIdle'
-    ? idle(queued, state.held)
+    ? idle(queued, state.held, state.paused)
     : running(state, { queued, held: heldFor(queued, state.held) })
 ]
 
@@ -202,7 +240,8 @@ export const remove =
  * queue still waits for the turn after, held if it was held. With no turn running a held queue
  * sends the message alone and the rest stays held. While a batch is being offered there is no turn
  * to interrupt yet, so the message moves to the front of the queue and the queue is released, or
- * a held queue would keep it. A message no longer queued is left alone.
+ * a held queue would keep it; while paused it waits for the running turn instead, ahead of the
+ * queue. A message no longer queued is left alone.
  */
 export const sendNow =
   (id: string) =>
@@ -211,16 +250,22 @@ export const sendNow =
     if (message === undefined) return [[], state]
     const rest = state.queued.filter((queued) => queued.id !== id)
     if (state._tag === 'QueueIdle') {
-      const [actions, next] = dispatchNow([message], rest, true)
-      return [[queueChanged(rest, true), ...actions], next]
+      const [actions, next] = dispatchNow([message], rest, true, state.paused)
+      return [[queueChanged(rest, true, state.paused), ...actions], next]
+    }
+    if (state.dispatching > 0 && state.paused) {
+      return [
+        [queueChanged(rest, state.held, true)],
+        running(state, { queued: rest, steered: [...state.steered, message] })
+      ]
     }
     if (state.dispatching > 0) {
       const queued = [message, ...rest]
-      return [[queueChanged(queued, false)], running(state, { queued, held: false })]
+      return [[queueChanged(queued, false, false)], running(state, { queued, held: false })]
     }
     const [actions, steered] = steerTurn(running(state, { queued: rest }), message)
     const next = running(steered, { held: heldFor(rest, state.held) })
-    return [[...actions, queueChanged(rest, next.held)], next]
+    return [[...actions, queueChanged(rest, next.held, state.paused)], next]
   }
 
 /**
@@ -234,18 +279,52 @@ export const rewound = (state: QueueState): QueueTransition => {
   const next =
     state._tag === 'QueueRunning' && state.dispatching > 0
       ? running(state, { queued, held, steered: [] })
-      : idle(queued, held)
-  return [[queueChanged(queued, held)], next]
+      : idle(queued, held, state.paused)
+  return [[queueChanged(queued, held, state.paused)], next]
 }
 
-/** The session ended; nothing queued will be sent. */
-export const sessionEnded = (_state: QueueState): QueueTransition => [
-  [queueChanged([], false)],
-  initialQueueState
+/** The session ended; nothing queued will be sent. A pause stays until it is released. */
+export const sessionEnded = (state: QueueState): QueueTransition => [
+  [queueChanged([], false, state.paused)],
+  idle([], false, state.paused)
 ]
+
+/**
+ * A hold opened: the queue starts no turn until {@link released}. A running turn continues.
+ * Pass it to `Ref.modify` when the session's first hold opens.
+ */
+export const paused = (state: QueueState): QueueTransition => {
+  if (state.paused) return [[], state]
+  const next =
+    state._tag === 'QueueIdle'
+      ? idle(state.queued, state.held, true)
+      : running(state, { paused: true })
+  return [[queueChanged(next.queued, next.held, true)], next]
+}
+
+/**
+ * The last hold closed. With no turn running, a non-empty queue is dispatched as one turn; during a
+ * turn the queue runs when the turn ends. Pass it to `Ref.modify` when the session's last hold
+ * closes.
+ */
+export const released = (state: QueueState): QueueTransition => {
+  if (!state.paused) return [[], state]
+  if (state._tag === 'QueueIdle' && state.queued.length > 0) {
+    const [actions, next] = dispatchNow(state.queued)
+    return [[queueChanged([], false, false), ...actions], next]
+  }
+  if (state._tag === 'QueueIdle') {
+    return [[queueChanged([], false, false)], idle([], false, false)]
+  }
+  return [
+    [queueChanged(state.queued, false, false)],
+    running(state, { held: false, paused: false })
+  ]
+}
 
 /** The queue as the renderer shows it. */
 export const snapshotOf = (state: QueueState) => ({
   queued: state.queued,
-  held: heldFor(state.queued, state.held)
+  held: heldFor(state.queued, state.held || state.paused),
+  paused: state.paused
 })

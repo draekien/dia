@@ -176,8 +176,8 @@ export type PaneMessage = typeof PaneMessage.Type
  * until the session reports them), and `warmingCommands` — true while the
  * session is still discovering that list, so the input can show a "loading
  * commands" indicator. `queued` is the pane's message queue as the Host last reported it, in send
- * order, and `queueHeld` is true when that queue waits for the next user send instead of the next
- * turn end. `turnStatus` names the state the in-flight turn is in (retrying, compacting,
+ * order, `queueHeld` is true when that queue waits for something other than the next turn end,
+ * and `queuePaused` is true while a hold keeps the queue from starting turns. `turnStatus` names the state the in-flight turn is in (retrying, compacting,
  * thinking), or is null when it has none worth naming.
  * `compactionFailure` says why the last requested compaction did not run, until the next send or
  * compaction. `backgroundTasks` is the work the agent started that runs outside its turns, empty
@@ -196,6 +196,7 @@ export const PaneChatState = Schema.Struct({
   warmingCommands: Schema.Boolean,
   queued: Schema.Array(OutgoingMessage),
   queueHeld: Schema.Boolean,
+  queuePaused: Schema.Boolean,
   turnStatus: Schema.NullOr(Schema.String),
   compactionFailure: Schema.NullOr(CompactionFailure),
   backgroundTasks: Schema.Array(BackgroundTask),
@@ -276,6 +277,7 @@ export const emptyPaneChatState: PaneChatState = {
   warmingCommands: false,
   queued: [],
   queueHeld: false,
+  queuePaused: false,
   turnStatus: null,
   compactionFailure: null,
   backgroundTasks: [],
@@ -872,7 +874,9 @@ const foldAttention = (
       ...state,
       messages: [...state.messages, errorMessage(state, attention.error)],
       isLoading: false,
-      ...(attention._tag === 'Crashed' ? { queued: [], queueHeld: false, backgroundTasks: [] } : {})
+      ...(attention._tag === 'Crashed'
+        ? { queued: [], queueHeld: false, queuePaused: false, backgroundTasks: [] }
+        : {})
     }
   }
   if (isParkedState(attention)) return parkedMessage(state, attention, now)
@@ -900,7 +904,7 @@ const foldAttention = (
  * `attention`, which a conversation reset keeps. `PaneUserMessagesSent` adds user turns, one per
  * sent message, and marks the pane loading; a message already shown keeps its place and gets the
  * batch and resume flags, and a park notice before the batch is resolved.
- * `PaneMessageQueueChanged` replaces `queued` and `queueHeld`; `Crashed` empties them.
+ * `PaneMessageQueueChanged` replaces `queued`, `queueHeld` and `queuePaused`; `Crashed` empties them.
  * `PaneSlashCommandsWarming` toggles the `warmingCommands` indicator, and
  * `PaneSlashCommandsAvailable` replaces the available command list (ending any
  * warming state); a compaction, and a model change (`Model → <name>`), append a `notice`
@@ -983,6 +987,7 @@ const foldPaneChat = (
         slashCommands: state.slashCommands,
         queued: state.queued,
         queueHeld: state.queueHeld,
+        queuePaused: state.queuePaused,
         backgroundTasks: state.backgroundTasks
       }
     case 'PaneRewoundToCheckpoint':
@@ -992,7 +997,7 @@ const foldPaneChat = (
     case 'PaneCompactionFailed':
       return { ...state, compactionFailure: event.failure }
     case 'PaneMessageQueueChanged':
-      return { ...state, queued: event.queued, queueHeld: event.held }
+      return { ...state, queued: event.queued, queueHeld: event.held, queuePaused: event.paused }
     case 'PaneUserMessagesSent':
       return appendSentMessages({ ...state, compactionFailure: null, setup: undefined }, event, now)
   }
