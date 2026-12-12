@@ -137,7 +137,9 @@ export const isSubagentCall = (part: MessagePart): part is ToolCallPart =>
  * turn is a system-generated marker (e.g. a context-compaction divider) with a
  * single text part and no conversational author; a compaction notice also carries
  * its `compaction` counts, and a plugin's notice may carry a `link` to show after its text; an `error` turn is a failed
- * turn's message (its single text part is the error message). Whether an error
+ * turn's message (its single text part is the error message); a `plugin` turn is a plugin's
+ * transcript item, with no parts, whose `id` is the item's id and whose `plugin` and `kind` pick
+ * the view that draws it (both are present only on a `plugin` turn). Whether an error
  * is retryable is a property of the pane's live attention state (`Errored` is
  * recoverable, `Crashed` is terminal), not of this row. `checkpointUuid`,
  * present only on user turns the
@@ -342,7 +344,8 @@ const partOfItem = (item: Exclude<AgentItem, PluginItem>): SubagentStep => {
  * The chat state of a pane with no live session, built from its stored conversation `items` in
  * position order: each user message is one user turn whose `id` is its item id, and each run of
  * assistant text, thinking and tool-call items between them is one assistant turn whose `id` is
- * its first item's id. An item with a `parentToolCallId` becomes a step of the tool-call part
+ * its first item's id. A plugin item is a `plugin` turn of its own, so an assistant turn either
+ * side of it is two assistant turns. An item with a `parentToolCallId` becomes a step of the tool-call part
  * with that id instead of a part of its own. Items still streaming or running when they were
  * stored (a Host that stopped mid-turn) are shown finished. `isLoading` is false and attention is
  * `Idle`. Use it to seed a pane's chat state; fold the pane's later events onto it with
@@ -888,7 +891,10 @@ const foldAttention = (
  * its checkpoint uuids and attachments into the turn already shown; an item not yet shown joins
  * the trailing assistant turn or opens one. An event with a `parentToolCallId` becomes a step of
  * the tool-call part with that id instead of a part of its own, and is dropped when no top-level
- * tool-call part has that id. A terminal attention change ends the
+ * tool-call part has that id. A plugin item added appends a `plugin` turn unless a turn with its
+ * id is already shown; the next assistant item after it opens a new assistant turn, and the park
+ * notice and running turn are read from the last turn that is not a plugin item. A terminal
+ * attention change ends the
  * turn — `Completed` silently, `Errored`/`Crashed` by appending an `error` turn
  * carrying the failure message so the transcript records it; every attention change replaces
  * `attention`, which a conversation reset keeps. `PaneUserMessagesSent` adds user turns, one per

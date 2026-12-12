@@ -587,7 +587,7 @@ function PaneChat({
   const rail = useRailLayout(paneWidth, columnMax)
   const historyLoaded = AsyncResult.isSuccess(useAtomValue(paneChatAtom(paneId)))
   const lastMessage = lastConversationMessage(chat.messages)
-  const emptySession = lastMessage === undefined && !isLoading && chat.queued.length === 0
+  const emptySession = chat.messages.length === 0 && !isLoading && chat.queued.length === 0
   const contextCardShown = useRailCardShown(CONTEXT_CARD_KEY)
   const compactFailed = chat.compactionFailure?.reason === 'failed'
   const contextUsage = summary?.contextUsage

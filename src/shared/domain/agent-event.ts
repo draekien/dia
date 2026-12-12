@@ -90,8 +90,9 @@ export type ConversationRewound = typeof ConversationRewound.Type
 
 /**
  * Adds a {@link PluginItem} after the conversation's last item. `itemId` names the item across
- * restarts; appending the same `itemId` again leaves the item at its first position. A plugin
- * appends it with `RunEvents.append`.
+ * restarts and must be unique among the run's items, so start it with the plugin's name
+ * (`dia-thread-scripts:batch-1`); appending the same `itemId` again leaves the item at its first
+ * position. A plugin appends it with `RunEvents.append`.
  */
 export const PluginItemAdded = Schema.TaggedStruct('PluginItemAdded', {
   itemId: Schema.NonEmptyString,
