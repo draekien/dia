@@ -34,6 +34,11 @@ export class TerminalOpenError extends Schema.TaggedError<TerminalOpenError>()(
   { runId: Schema.String, message: Schema.String }
 ) {}
 
+/** Options of `Terminals.open`: `env` is merged over dia's environment for the terminal's process. */
+export interface TerminalOpenOptions {
+  readonly env?: Readonly<Record<string, string>>
+}
+
 /** A terminal's state and its retained output at one moment, as {@link Terminals.read} returns it. */
 export interface TerminalSnapshot {
   readonly info: TerminalInfo
@@ -47,7 +52,8 @@ export interface TerminalSnapshot {
  * id, so no caller handles a not-found error.
  *
  * - `open` starts a PTY in run `runId`'s working directory running `command` through the shell,
- *   or an interactive shell when `command` is undefined.
+ *   or an interactive shell when `command` is undefined, with `options.env` set in its
+ *   environment.
  * - `list` emits run `runId`'s terminals in opening order, now and after each change.
  * - `output` emits the terminal's retained output (about the last 1 MiB) as one chunk, then each
  *   new chunk, and completes when the terminal exits or is removed.
@@ -58,7 +64,11 @@ export interface TerminalSnapshot {
  *   runs and drops it from its run's list.
  */
 export interface Terminals {
-  readonly open: (runId: string, command?: string) => Effect.Effect<TerminalInfo, TerminalOpenError>
+  readonly open: (
+    runId: string,
+    command?: string,
+    options?: TerminalOpenOptions
+  ) => Effect.Effect<TerminalInfo, TerminalOpenError>
   readonly list: (runId: string) => Stream.Stream<ReadonlyArray<TerminalInfo>>
   readonly output: (terminalId: string) => Stream.Stream<string>
   readonly read: (terminalId: string) => Effect.Effect<Option.Option<TerminalSnapshot>>

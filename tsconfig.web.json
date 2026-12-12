@@ -29,6 +29,7 @@
     "src/host/services/meta-repo-seam.ts",
     "src/host/services/run-events-seam.ts",
     "src/host/plugins/plugin-paths.ts",
+    "src/host/services/project-directory.ts",
     "src/host/services/worktrees-seam.ts",
     "src/host/services/git-seam.ts",
     "src/host/services/runs-seam.ts",

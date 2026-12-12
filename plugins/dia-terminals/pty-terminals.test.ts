@@ -119,6 +119,22 @@ describe('makeTerminals', { timeout: 60_000 }, () => {
     )
   )
 
+  it.live("sets the opener's environment variables in the terminal's process", () =>
+    live(
+      Effect.gen(function* () {
+        const terminals = yield* terminalsIn(yield* runDirectory)
+        const opened = yield* terminals.open(RUN, 'Write-Output "thread=$env:DIA_THREAD_ID"', {
+          env: { DIA_THREAD_ID: 'thread-7' }
+        })
+
+        yield* exited(terminals, opened.terminalId)
+
+        const snapshot = Option.getOrThrow(yield* terminals.read(opened.terminalId))
+        assert.include(snapshot.output, 'thread=thread-7')
+      })
+    )
+  )
+
   it.live('sends typed input to an interactive shell', () =>
     live(
       Effect.gen(function* () {

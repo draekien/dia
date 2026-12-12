@@ -19,6 +19,7 @@ import {
   TerminalExited,
   type TerminalInfo,
   TerminalOpenError,
+  type TerminalOpenOptions,
   TerminalRunning,
   type Terminals
 } from './terminals'
@@ -120,7 +121,7 @@ export const makeTerminals = Effect.fnUntraced(function* (
       })
     )
 
-  const spawn = (cwd: string, command: string | undefined) =>
+  const spawn = (cwd: string, command: string | undefined, env: Record<string, string>) =>
     Effect.try({
       try: () => {
         // @effect-diagnostics-next-line processEnvInEffect:off -- a terminal starts the user's login shell, as one opened outside dia would.
@@ -131,14 +132,18 @@ export const makeTerminals = Effect.fnUntraced(function* (
           cols: START_COLS,
           rows: START_ROWS,
           cwd,
-          env: process.env
+          env: { ...process.env, ...env }
         })
         return { pty, title: shell.title }
       },
       catch: errorMessage
     })
 
-  const open = Effect.fn('Terminals.open')(function* (runId: string, command?: string) {
+  const open = Effect.fn('Terminals.open')(function* (
+    runId: string,
+    command?: string,
+    options?: TerminalOpenOptions
+  ) {
     const cwd = yield* cwdOf(runId)
     if (Option.isNone(cwd)) {
       return yield* new TerminalOpenError({ runId, message: 'No run has this id.' })
@@ -148,7 +153,7 @@ export const makeTerminals = Effect.fnUntraced(function* (
     const published = yield* PubSub.unbounded<Option.Option<string>>()
     const ended = yield* Deferred.make<void>()
     const events = yield* Queue.unbounded<PtyEvent>()
-    const { pty, title } = yield* spawn(cwd.value, command).pipe(
+    const { pty, title } = yield* spawn(cwd.value, command, options?.env ?? {}).pipe(
       Effect.mapError((message) => new TerminalOpenError({ runId, message }))
     )
     const terminal: Terminal = {

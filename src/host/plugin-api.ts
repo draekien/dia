@@ -132,6 +132,7 @@ export {
   type SessionAdditions,
   type SessionMetaRepo
 } from './services/meta-repo-seam'
+export { directoryKey } from './services/project-directory'
 export {
   type AppendEntry,
   CommittedEvent,
