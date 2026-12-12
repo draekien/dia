@@ -15,7 +15,10 @@ import {
 import type { BatchStore } from './batches'
 import {
   type BatchPhase,
+  HoldingAfterFailure,
+  HoldingForSetup,
   isUnfinished,
+  NotHolding,
   type ProjectScripts,
   type ScriptBatch,
   ScriptBatchView,
@@ -89,7 +92,15 @@ export interface ThreadScriptsLifecycle {
 interface Hold {
   readonly runId: string
   readonly scope: Scope.Closeable
+  readonly reason: typeof HoldingForSetup.Type | typeof HoldingAfterFailure.Type
 }
+
+interface SetupFailure {
+  readonly script: ThreadScript
+  readonly state: ScriptRunState
+}
+
+const NO_HOLD = NotHolding.make({})
 
 interface LifecycleState {
   readonly holds: ReadonlyMap<string, Hold>
@@ -169,20 +180,26 @@ export const makeLifecycle = (deps: LifecycleDeps) =>
         if (Option.isSome(previous)) yield* Scope.close(previous.value.scope, Exit.void)
       })
 
-    const openHold = (batchId: string, runId: string, failure: Option.Option<string>) =>
+    const openHold = (batchId: string, runId: string, failure: Option.Option<SetupFailure>) =>
       Effect.gen(function* () {
+        const text = Option.map(failure, ({ script, state }) => failureText(script, state))
+        const reason = Option.match(failure, {
+          onNone: () => HoldingForSetup.make({}),
+          onSome: ({ script }) => HoldingAfterFailure.make({ scriptName: script.name })
+        })
         const scope = yield* Scope.fork(pluginScope)
         yield* runs
           .holdRun(
             runId,
-            Option.match(failure, { onNone: () => ({}), onSome: (text) => ({ failure: text }) })
+            Option.match(text, { onNone: () => ({}), onSome: (failure) => ({ failure }) })
           )
           .pipe(Scope.provide(scope))
-        yield* swapHold(batchId, Option.some({ runId, scope }))
+        yield* swapHold(batchId, Option.some({ runId, scope, reason }))
         yield* Effect.logInfo('Holding a thread for its setup scripts', {
           batchId,
           runId,
-          failure: Option.getOrUndefined(failure)
+          reason: reason._tag,
+          failure: Option.getOrUndefined(text)
         })
       })
 
@@ -273,7 +290,7 @@ export const makeLifecycle = (deps: LifecycleDeps) =>
             for (const skipped of scripts.slice(index + 1)) {
               yield* batches.setState(batchId, skipped.id, ScriptSkipped.make({}))
             }
-            yield* openHold(batchId, place.runId, Option.some(failureText(script, finished)))
+            yield* openHold(batchId, place.runId, Option.some({ script, state: finished }))
             break
           }
           if (Option.contains(lastBlocking, index)) yield* releaseHold(batchId)
@@ -388,7 +405,7 @@ export const makeLifecycle = (deps: LifecycleDeps) =>
             batch: record.batch,
             output: record.output,
             canRetry: canRetry(record.batch) && !current.superseded.has(batchId),
-            holding: current.holds.has(batchId)
+            hold: current.holds.get(batchId)?.reason ?? NO_HOLD
           })
       )
 

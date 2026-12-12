@@ -23,6 +23,7 @@ import { AsyncResult, Atom } from 'effect/reactivity'
 import { PlayIcon, SquareIcon, TerminalSquareIcon } from 'lucide-react'
 import { useState } from 'react'
 import {
+  type BatchHold,
   FollowScriptBatch,
   RetrySetup,
   RunScriptInTerminal,
@@ -189,24 +190,23 @@ function ScriptRow({
   )
 }
 
-const failedName = (view: ScriptBatchView): string | undefined =>
-  view.batch.scripts.find(
-    (run) => run.state._tag === 'ScriptFailed' || run.state._tag === 'ScriptStopped'
-  )?.name
-
-const holdText = (view: ScriptBatchView): string | undefined => {
-  if (!view.holding) return undefined
-  const failed = failedName(view)
-  return failed === undefined
-    ? 'Queued messages send when setup finishes.'
-    : `${failed} failed. Queued messages wait until you retry or send them.`
+const holdText = (hold: BatchHold): string | undefined => {
+  switch (hold._tag) {
+    case 'NotHolding':
+      return undefined
+    case 'HoldingForSetup':
+      return 'Queued messages send when setup finishes.'
+    case 'HoldingAfterFailure':
+      return `${hold.scriptName} failed. Queued messages wait until you retry or send them.`
+  }
 }
 
 function Batch({ view, paneId }: { readonly view: ScriptBatchView; readonly paneId: PaneId }) {
   const workspace = useWorkspace()
   const threadOpen = workspace !== undefined && Result.isSuccess(tabOf(workspace, paneId))
   const { batch } = view
-  const note = holdText(view)
+  const note = holdText(view.hold)
+  const holding = view.hold._tag !== 'NotHolding'
   return (
     <Item variant="outline" size="sm" className="flex-col flex-nowrap items-stretch gap-2">
       <div className="flex min-w-0 items-center gap-2">
@@ -217,14 +217,14 @@ function Batch({ view, paneId }: { readonly view: ScriptBatchView; readonly pane
           <ItemTitle>{batch.phase === 'Setup' ? 'Setup scripts' : 'Teardown scripts'}</ItemTitle>
           {note === undefined ? null : <ItemDescription>{note}</ItemDescription>}
         </ItemContent>
-        {threadOpen && (view.canRetry || view.holding) ? (
+        {threadOpen && (view.canRetry || holding) ? (
           <ItemActions>
             {view.canRetry ? (
               <Button size="xs" variant="outline" onClick={() => retry(batch.batchId)}>
                 Retry
               </Button>
             ) : null}
-            {view.holding ? (
+            {holding ? (
               <Button size="xs" variant="ghost" onClick={() => sendAnyway(batch.batchId)}>
                 Send anyway
               </Button>
