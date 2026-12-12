@@ -93,6 +93,10 @@ export const ScriptRunState = Schema.Union([
 /** Where one script of a batch stands; see {@link ScriptRunState}. */
 export type ScriptRunState = typeof ScriptRunState.Type
 
+/** Whether a script in `state` has not finished yet: it is waiting to start or running. */
+export const isUnfinished = (state: ScriptRunState) =>
+  state._tag === 'ScriptWaiting' || state._tag === 'ScriptRunning'
+
 /** One script of a batch as it ran: its name and command then, its state, and how long it ran. */
 export const ScriptRun = Schema.Struct({
   scriptId: ScriptId,

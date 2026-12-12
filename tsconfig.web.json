@@ -107,6 +107,7 @@
     "plugins/dia-worktrees/workspace-defaults.ts",
     "plugins/dia-schedules/schedules.ts",
     "plugins/dia-pull-requests/atoms.ts",
+    "plugins/dia-thread-scripts/report.ts",
     "plugins/dia-pull-requests/calls.ts",
     "plugins/dia-pull-requests/pull-request-url.ts",
     "plugins/dia-pull-requests/summary.ts",

@@ -35,8 +35,7 @@ import {
   Switch,
   Textarea,
   ToggleGroup,
-  ToggleGroupItem,
-  toast
+  ToggleGroupItem
 } from '@dia/renderer-plugin'
 import { useAtomValue } from '@effect/atom-react'
 import { Effect, Option } from 'effect'
@@ -56,6 +55,7 @@ import {
   THREAD_SCRIPTS_PLUGIN,
   type ThreadScript
 } from './calls'
+import { report } from './report'
 
 const scriptsAtom = Atom.family((projectId: Project['projectId']) =>
   Atom.make(followHost(THREAD_SCRIPTS_PLUGIN, FollowProjectScripts, { projectId }))
@@ -92,22 +92,7 @@ const save = (project: Project, scripts: ProjectScripts) =>
           scripts: scripts.length
         })
       ),
-      Effect.catch((error) =>
-        Effect.sync(() => {
-          toast.add({
-            title: `Could not save the thread scripts of ${project.displayName}`,
-            description: error._tag,
-            type: 'error'
-          })
-        }).pipe(
-          Effect.andThen(
-            Effect.logWarning('Could not save thread scripts', {
-              projectId: project.projectId,
-              reason: error._tag
-            })
-          )
-        )
-      )
+      report(`Could not save the thread scripts of ${project.displayName}`)
     )
   )
 

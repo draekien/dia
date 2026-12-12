@@ -7,6 +7,10 @@ export const SPAWN_FAILED_EXIT_CODE = -1
 
 const FORCE_KILL_AFTER = Duration.seconds(5)
 
+const OUTPUT_BATCH_SIZE = 256
+
+const OUTPUT_BATCH_WINDOW = Duration.millis(200)
+
 const WINDOWS_EXIT_CHECK =
   'if ($?) { exit 0 } elseif ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 }'
 
@@ -108,7 +112,11 @@ export const makeScriptRunner = (platform: NodeJS.Platform, shell: string | unde
               forceKillAfter: FORCE_KILL_AFTER
             })
           )
-          yield* handle.all.pipe(Stream.decodeText(), Stream.runForEach(onOutput))
+          yield* handle.all.pipe(
+            Stream.decodeText(),
+            Stream.groupedWithin(OUTPUT_BATCH_SIZE, OUTPUT_BATCH_WINDOW),
+            Stream.runForEach((texts) => onOutput(texts.join('')))
+          )
           const exitCode = Number(yield* handle.exitCode)
           yield* Effect.logDebug('A thread script exited', { runId: place.runId, exitCode })
           return exitCode

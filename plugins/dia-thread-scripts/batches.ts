@@ -11,6 +11,7 @@ import {
 import { SqlClient } from 'effect/sql'
 import {
   BatchPhase,
+  isUnfinished,
   type ScriptBatch,
   ScriptRun,
   type ScriptRunState,
@@ -53,20 +54,23 @@ export interface BatchStore {
 
 const Scripts = Schema.NonEmptyArray(ScriptRun)
 const ScriptsJson = Schema.fromJsonString(Scripts)
-const decodeRow = Schema.decodeUnknownOption(
-  Schema.Struct({
-    batch_id: Schema.String,
-    run_id: Schema.String,
-    phase: BatchPhase,
-    scripts_json: ScriptsJson
-  })
-)
-
-const isUnfinished = (state: ScriptRunState) =>
-  state._tag === 'ScriptWaiting' || state._tag === 'ScriptRunning'
+const BatchRow = Schema.Struct({
+  batch_id: Schema.String,
+  run_id: Schema.String,
+  phase: BatchPhase,
+  scripts_json: ScriptsJson
+})
+const decodeRow = Schema.decodeUnknownOption(BatchRow)
 
 const keepLast = (text: string) =>
   text.length > OUTPUT_LIMIT ? text.slice(text.length - OUTPUT_LIMIT) : text
+
+const batchOfRow = (row: typeof BatchRow.Type): ScriptBatch => ({
+  batchId: row.batch_id,
+  runId: row.run_id,
+  phase: row.phase,
+  scripts: row.scripts_json
+})
 
 const withScript = (
   batch: ScriptBatch,
@@ -113,18 +117,8 @@ export const makeBatchStore = Effect.gen(function* () {
       }>`SELECT script_id, text FROM script_output WHERE batch_id = ${batchId} ORDER BY chunk_id`
       const output: Record<string, string> = {}
       for (const chunk of chunks)
-        output[chunk.script_id] = (output[chunk.script_id] ?? '') + chunk.text
-      for (const scriptId of Object.keys(output))
-        output[scriptId] = keepLast(output[scriptId] ?? '')
-      return Option.some<BatchRecord>({
-        batch: {
-          batchId: row.value.batch_id,
-          runId: row.value.run_id,
-          phase: row.value.phase,
-          scripts: row.value.scripts_json
-        },
-        output
-      })
+        output[chunk.script_id] = keepLast((output[chunk.script_id] ?? '') + chunk.text)
+      return Option.some<BatchRecord>({ batch: batchOfRow(row.value), output })
     }).pipe(
       logged('load', batchId),
       Effect.orElseSucceed(() => Option.none<BatchRecord>())
@@ -238,7 +232,11 @@ export const makeBatchStore = Effect.gen(function* () {
             yield* sql`DELETE FROM batches WHERE run_id = ${runId}`
           })
         )
-        for (const row of rows) live.delete(row.batch_id)
+        for (const row of rows) {
+          live.delete(row.batch_id)
+          for (const key of storedLength.keys())
+            if (key.startsWith(`${row.batch_id}\u0000`)) storedLength.delete(key)
+        }
         yield* Effect.logInfo('Deleted the script batches of a run', {
           runId,
           batches: rows.length
@@ -247,18 +245,18 @@ export const makeBatchStore = Effect.gen(function* () {
     )
 
   const stopUnfinished = Effect.gen(function* () {
-    const rows = yield* sql`SELECT * FROM batches`
+    const rows = yield* sql`SELECT * FROM batches
+      WHERE scripts_json LIKE '%ScriptWaiting%' OR scripts_json LIKE '%ScriptRunning%'`
     let stopped = 0
     for (const raw of rows) {
       const row = decodeRow(raw)
       if (Option.isNone(row) || !row.value.scripts_json.some((run) => isUnfinished(run.state))) {
         continue
       }
+      const batch = batchOfRow(row.value)
       yield* writeScripts({
-        batchId: row.value.batch_id,
-        runId: row.value.run_id,
-        phase: row.value.phase,
-        scripts: Arr.map(row.value.scripts_json, (run) =>
+        ...batch,
+        scripts: Arr.map(batch.scripts, (run) =>
           isUnfinished(run.state) ? { ...run, state: ScriptStopped.make({}) } : run
         )
       })

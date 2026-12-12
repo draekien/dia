@@ -15,6 +15,7 @@ import {
 import type { BatchStore } from './batches'
 import {
   type BatchPhase,
+  isUnfinished,
   type ProjectScripts,
   type ScriptBatch,
   ScriptBatchView,
@@ -101,16 +102,11 @@ const isSetup = (script: ThreadScript) =>
 const runsAt = (place: ScriptPlace) => (script: ThreadScript) =>
   !script.worktreeOnly || Option.isSome(place.worktreePath)
 
-/** The scripts of `scripts` that run when `place`'s directory is created, in order. */
-export const setupScriptsFor = (scripts: ProjectScripts, place: ScriptPlace) =>
+const setupScriptsFor = (scripts: ProjectScripts, place: ScriptPlace) =>
   scripts.filter((script) => isSetup(script) && runsAt(place)(script))
 
-/** The scripts of `scripts` that run before `place`'s thread ends, in order. */
-export const teardownScriptsFor = (scripts: ProjectScripts, place: ScriptPlace) =>
+const teardownScriptsFor = (scripts: ProjectScripts, place: ScriptPlace) =>
   scripts.filter((script) => script.trigger._tag === 'Teardown' && runsAt(place)(script))
-
-const isUnfinished = (state: ScriptRunState) =>
-  state._tag === 'ScriptWaiting' || state._tag === 'ScriptRunning'
 
 const isRetryable = (state: ScriptRunState) =>
   state._tag === 'ScriptFailed' || state._tag === 'ScriptStopped' || state._tag === 'ScriptSkipped'
@@ -201,9 +197,9 @@ export const makeLifecycle = (deps: LifecycleDeps) =>
     ) =>
       Effect.gen(function* () {
         const batchId = `${THREAD_SCRIPTS_PLUGIN}:${yield* deps.newId}`
-        const [first, ...rest] = scripts.map(waiting)
-        if (first === undefined) return Option.none<string>()
-        yield* batches.create({ batchId, runId: place.runId, phase, scripts: [first, ...rest] })
+        const runs = scripts.map(waiting)
+        if (!Arr.isReadonlyArrayNonEmpty(runs)) return Option.none<string>()
+        yield* batches.create({ batchId, runId: place.runId, phase, scripts: runs })
         yield* deps.addItem(place.runId, batchId)
         return Option.some(batchId)
       })

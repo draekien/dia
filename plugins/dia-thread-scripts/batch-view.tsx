@@ -15,7 +15,6 @@ import {
   MarkerIcon,
   StepStatusIcon,
   tabOf,
-  toast,
   useWorkspace
 } from '@dia/renderer-plugin'
 import { useAtomValue } from '@effect/atom-react'
@@ -35,6 +34,7 @@ import {
   StopScript,
   THREAD_SCRIPTS_PLUGIN
 } from './calls'
+import { report } from './report'
 
 const batchAtom = Atom.family((batchId: string) =>
   Atom.make(followHost(THREAD_SCRIPTS_PLUGIN, FollowScriptBatch, { batchId }))
@@ -81,17 +81,6 @@ const spokenState: Record<ScriptRunState['_tag'], string> = {
 
 const showsOutput = (state: ScriptRunState) =>
   state._tag === 'ScriptRunning' || state._tag === 'ScriptFailed' || state._tag === 'ScriptTimedOut'
-
-const report = (action: string) =>
-  Effect.catch((error: { readonly _tag: string; readonly message?: string }) =>
-    Effect.sync(() => {
-      toast.add({
-        title: action,
-        description: error.message ?? error._tag,
-        type: 'error'
-      })
-    }).pipe(Effect.andThen(Effect.logWarning(action, { reason: error._tag })))
-  )
 
 const stopScript = (batchId: string, scriptId: ScriptId) =>
   Effect.runFork(
