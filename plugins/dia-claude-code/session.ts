@@ -1159,8 +1159,7 @@ export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(functio
 
   const holds = yield* Ref.make(0)
   const holdLock = yield* Semaphore.make(1)
-  const countHold = (delta: 1 | -1) =>
-    Ref.modify(holds, (count) => [count + delta, count + delta] as const)
+  const countHold = (delta: 1 | -1) => Ref.updateAndGet(holds, (count) => count + delta)
   const holdTurns = Effect.acquireRelease(
     Effect.gen(function* () {
       const count = yield* countHold(1)

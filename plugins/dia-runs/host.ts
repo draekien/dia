@@ -128,9 +128,9 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
       Effect.provide(NodeFileSystem.layer)
     )
     const providers = yield* followProviders(ctx)
-    const fs = yield* Effect.gen(function* () {
-      return yield* FileSystem.FileSystem
-    }).pipe(Effect.provide(NodeFileSystem.layer))
+    const fs = yield* Effect.service(FileSystem.FileSystem).pipe(
+      Effect.provide(NodeFileSystem.layer)
+    )
     const registered = SubscriptionRef.changes(providers.adapters).pipe(
       Stream.switchMap(
         Option.match({

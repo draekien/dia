@@ -21,7 +21,7 @@ import { AttachmentChip, QueuedAttachmentRow } from './attachment-chips'
 interface QueuedMessagesProps {
   readonly queued: ReadonlyArray<OutgoingMessage>
   readonly held: boolean
-  readonly paused?: boolean
+  readonly paused: boolean
   readonly cwd: string
   readonly onSendNow: (messageId: string) => void
   readonly onEdit: (messageId: string, text: string, attachments: ReadonlyArray<Attachment>) => void
@@ -183,7 +183,7 @@ function QueuedRow({
 export function QueuedMessages({
   queued,
   held,
-  paused = false,
+  paused,
   cwd,
   onSendNow,
   onEdit,
@@ -206,7 +206,7 @@ export function QueuedMessages({
 function QueueStack({
   queued,
   held,
-  paused = false,
+  paused,
   cwd,
   onSendNow,
   onEdit,
