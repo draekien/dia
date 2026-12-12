@@ -47,10 +47,12 @@ import {
   BlockingSetup,
   FollowProjectScripts,
   ManualOnly,
-  type ProjectScripts,
+  type MoveDirection,
+  MoveScript,
+  RemoveScript,
+  SaveScript,
   ScriptId,
   type ScriptTrigger,
-  SetProjectScripts,
   Teardown,
   THREAD_SCRIPTS_PLUGIN,
   type ThreadScript
@@ -80,30 +82,40 @@ const TRIGGER_FACT: Record<TriggerTag, string> = {
 const triggerLabel = (tag: TriggerTag) =>
   TRIGGER_CHOICES.find((choice) => choice.tag === tag)?.label ?? tag
 
-const save = (project: Project, scripts: ProjectScripts) =>
+const send = <E extends { readonly _tag: string; readonly message?: string }>(
+  project: Project,
+  change: string,
+  call: Effect.Effect<void, E>
+) =>
   Effect.runFork(
-    callHost(THREAD_SCRIPTS_PLUGIN, SetProjectScripts, {
-      projectId: project.projectId,
-      scripts
-    }).pipe(
+    call.pipe(
       Effect.tap(() =>
-        Effect.logInfo('Saved thread scripts', {
-          projectId: project.projectId,
-          scripts: scripts.length
-        })
+        Effect.logInfo('Sent a thread script change', { projectId: project.projectId, change })
       ),
       report(`Could not save the thread scripts of ${project.displayName}`)
     )
   )
 
-const moved = (scripts: ProjectScripts, index: number, by: -1 | 1): ProjectScripts => {
-  const target = index + by
-  if (target < 0 || target >= scripts.length) return scripts
-  const next = [...scripts]
-  const [script] = next.splice(index, 1)
-  if (script !== undefined) next.splice(target, 0, script)
-  return next
-}
+const move = (project: Project, scriptId: ScriptId, by: MoveDirection) =>
+  send(
+    project,
+    'MoveScript',
+    callHost(THREAD_SCRIPTS_PLUGIN, MoveScript, { projectId: project.projectId, scriptId, by })
+  )
+
+const remove = (project: Project, scriptId: ScriptId) =>
+  send(
+    project,
+    'RemoveScript',
+    callHost(THREAD_SCRIPTS_PLUGIN, RemoveScript, { projectId: project.projectId, scriptId })
+  )
+
+const saveOne = (project: Project, script: ThreadScript) =>
+  send(
+    project,
+    'SaveScript',
+    callHost(THREAD_SCRIPTS_PLUGIN, SaveScript, { projectId: project.projectId, script })
+  )
 
 interface Draft {
   readonly name: string
@@ -299,7 +311,7 @@ function ScriptRow({
   readonly index: number
   readonly count: number
   readonly onEdit: () => void
-  readonly onMove: (by: -1 | 1) => void
+  readonly onMove: (by: MoveDirection) => void
   readonly onRemove: () => void
 }) {
   return (
@@ -398,13 +410,8 @@ export function ThreadScriptsSection({ project }: { readonly project: Project })
               index={index}
               count={scripts.length}
               onEdit={() => setEditing({ _tag: 'Open', script })}
-              onMove={(by) => save(project, moved(scripts, index, by))}
-              onRemove={() =>
-                save(
-                  project,
-                  scripts.filter((other) => other.id !== script.id)
-                )
-              }
+              onMove={(by) => move(project, script.id, by)}
+              onRemove={() => remove(project, script.id)}
             />
           ))}
         </List>
@@ -414,13 +421,7 @@ export function ThreadScriptsSection({ project }: { readonly project: Project })
           editing={editing.script}
           onClose={close}
           onSave={(saved) => {
-            const exists = scripts.some((other) => other.id === saved.id)
-            save(
-              project,
-              exists
-                ? scripts.map((other) => (other.id === saved.id ? saved : other))
-                : [...scripts, saved]
-            )
+            saveOne(project, saved)
             close()
           }}
         />

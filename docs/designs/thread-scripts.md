@@ -220,7 +220,9 @@ export const ScriptBatchView = Schema.Struct({      // what FollowScriptBatch st
 | RPC | Payload | Result |
 | --- | --- | --- |
 | `FollowProjectScripts` | `{ projectId }` | stream of `ProjectScripts` |
-| `SetProjectScripts` | `{ projectId, scripts }` | void |
+| `MoveScript` | `{ projectId, scriptId, by: MoveDirection }` (`-1` or `1`) | void: moves the saved script one place; does nothing when the move would leave the list, and logs a warning when the script is not saved |
+| `RemoveScript` | `{ projectId, scriptId }` | void: removes the saved script; logs a warning when it is not saved |
+| `SaveScript` | `{ projectId, script }` | void: replaces the saved script with `script.id`, or appends `script` when none has that id |
 | `FollowScriptBatch` | `{ batchId }` | stream of `ScriptBatchView` |
 | `RetrySetup` | `{ batchId }` | void: allowed on a `Setup` batch of a live run with a `ScriptFailed`, `ScriptStopped` or `ScriptSkipped` script; reruns from the first such script in a new batch, opening the new batch's hold before closing the old one. Otherwise logs a warning and does nothing |
 | `SendAnyway` | `{ batchId }` | void: closes the batch's hold; on a batch that is not holding it logs a warning and does nothing |
@@ -242,12 +244,13 @@ export const ScriptBatchView = Schema.Struct({      // what FollowScriptBatch st
 
 ### UI
 
-- **Settings › Projects › <project>**: a `ProjectSettingsSlot` section "Thread scripts": an ordered list of rows (name, command, trigger, "Only in worktrees"), with add, edit, remove and reorder.
+- **Settings › Projects › <project>**: a `ProjectSettingsSlot` section "Thread scripts": an ordered list of rows (name, command, trigger, "Only in worktrees"), with add, edit, remove and reorder. Each action sends one `MoveScript`, `RemoveScript` or `SaveScript` naming its script by id, and the host applies it to the list it has saved at that moment, so two actions sent before the list redraws both take effect (draekien/dia#395).
 - **Transcript**: a `TranscriptItemViewsSlot` view for `plugin: 'dia-thread-scripts'`, `kind: 'script-batch'`: the batch title ("Setup scripts" or "Teardown scripts"), one row per script with state icon, name, duration and a collapsible output pane that is open while the script runs or after it failed; Stop on a running script; Retry while `canRetry`; Send anyway while `hold` is not `NotHolding`; Run on each row.
 
 ## Internal decomposition (`dia-thread-scripts`)
 
-- **settings** — owns the saved `ThreadScriptsSettings`: follow and save per project.
+- **settings** — owns the saved `ThreadScriptsSettings`: follow, save and update per project; `update` applies one change to the current list under a lock.
+- **script-edits** — the pure move, remove and save changes to a list, by script id.
 - **batches** — owns `ScriptBatch` records and their output in `data.db`: create, update script state, append output, follow, delete per run, reset unfinished states at start.
 - **runner** — owns running one script as a process: command, environment, kill, timeout, output capture.
 - **lifecycle** — owns which scripts a run's directory gets and the holds per batch; registers the `RunLifecycleHook`.
