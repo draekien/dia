@@ -5,5 +5,5 @@
   "host": "host.ts",
   "renderer": "renderer.ts",
   "load": "eager",
-  "exports": ["terminals.ts"]
+  "exports": ["terminals.ts", "shell.ts"]
 }

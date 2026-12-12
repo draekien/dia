@@ -1,4 +1,4 @@
-/** The program a terminal starts and its arguments, and the title the terminal is listed under. */
+/** The program to start and its arguments, and the title a terminal running it is listed under. */
 export interface ShellCommand {
   readonly file: string
   readonly args: ReadonlyArray<string>
@@ -6,12 +6,12 @@ export interface ShellCommand {
 }
 
 /**
- * What a terminal on `platform` runs: `command` through the platform's shell, or an interactive
- * shell when `command` is undefined. Windows uses `powershell.exe`; other platforms use
- * `shell` (the `SHELL` environment variable) or `/bin/sh`.
+ * The program that runs `command` through the shell of `platform` (a terminal or a thread
+ * script), or an interactive shell when `command` is undefined. Windows uses `powershell.exe`;
+ * other platforms use `shell` (the `SHELL` environment variable) or `/bin/sh`.
  */
 export const shellCommand = (
-  platform: NodeJS.Platform,
+  platform: string,
   shell: string | undefined,
   command?: string
 ): ShellCommand => {
