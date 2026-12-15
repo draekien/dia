@@ -36,6 +36,15 @@ const statusOf = ([settings, records, projects]: readonly [
     })
   })
 
+const sameProjects = (left: ReadonlyArray<Project>, right: ReadonlyArray<Project>) =>
+  left.length === right.length &&
+  left.every(
+    (project, index) =>
+      project.projectId === right[index]?.projectId &&
+      project.displayName === right[index].displayName &&
+      project.isGitRepo === right[index].isGitRepo
+  )
+
 const busyIn = (runs: Runs, path: Path.Path) => (key: string) =>
   Effect.gen(function* () {
     const busy = Option.getOrElse(yield* Stream.runHead(runs.busy), (): ReadonlyArray<string> => [])
@@ -53,12 +62,9 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     const results = yield* SubscriptionRef.make<ReadonlyMap<ProjectId, SyncRecord>>(new Map())
     const projects = yield* SubscriptionRef.make<ReadonlyArray<Project>>([])
     yield* ctx.workspace.pipe(
-      Stream.runForEach((workspace) =>
-        SubscriptionRef.set(
-          projects,
-          userProjects(workspace).map((entry) => entry.project)
-        )
-      ),
+      Stream.map((workspace) => userProjects(workspace).map((entry) => entry.project)),
+      Stream.changesWith(sameProjects),
+      Stream.runForEach((next) => SubscriptionRef.set(projects, next)),
       Effect.forkScoped
     )
 

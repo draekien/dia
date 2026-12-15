@@ -24,7 +24,7 @@ function ResultLine({ result }: { readonly result: ProjectSyncResult }) {
           {part.text}
         </span>
       ))}
-      <span className="tabular-nums">{` at ${timeOf(result)}`}</span>
+      <span className="tabular-nums">{` at ${timeOf(result.at)}`}</span>
     </li>
   )
 }

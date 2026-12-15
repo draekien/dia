@@ -33,8 +33,7 @@ export const DEFAULT_CHECKOUT_SYNC_SETTINGS: CheckoutSyncSettings = CheckoutSync
   schedule: SyncEvery.make({ minutes: 5 })
 })
 
-/** An integer greater than 0. */
-export const PositiveInt = Schema.Int.check(Schema.isGreaterThan(0))
+const PositiveInt = Schema.Int.check(Schema.isGreaterThan(0))
 
 /** Skip reason: `origin/HEAD` is not set, or names a branch `origin` no longer has. */
 export const NoDefaultBranch = Schema.TaggedStruct('NoDefaultBranch', {})
@@ -98,8 +97,7 @@ export type SyncRecord = typeof SyncRecord.Type
 export const ProjectSyncResult = Schema.Struct({
   projectId: ProjectId,
   name: Schema.String,
-  at: Schema.Finite,
-  outcome: SyncOutcome
+  ...SyncRecord.fields
 })
 /** See {@link ProjectSyncResult}. */
 export type ProjectSyncResult = typeof ProjectSyncResult.Type

@@ -24,7 +24,7 @@ const project = (n: number, isGitRepo = true): Project => ({
 const ONE = project(1)
 const TWO = project(2)
 
-const every = (minutes: 5 | 15 | 30): CheckoutSyncSettings => ({
+const every = (minutes: SyncEvery['minutes']): CheckoutSyncSettings => ({
   schedule: SyncEvery.make({ minutes })
 })
 const OFF: CheckoutSyncSettings = { schedule: SyncOff.make({}) }

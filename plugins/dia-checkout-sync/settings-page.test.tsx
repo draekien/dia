@@ -37,8 +37,7 @@ const showPage = () =>
   )
 
 const savedSettings = (call: ReturnType<typeof installHost>) =>
-  call.mock.calls
-    .map((args: ReadonlyArray<unknown>) => args)
+  (call.mock.calls as ReadonlyArray<ReadonlyArray<unknown>>)
     .filter(([, tag]) => tag === 'SaveCheckoutSyncSettings')
     .map(([, , payload]) => payload)
 

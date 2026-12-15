@@ -32,12 +32,7 @@ const stop = (outcome: SyncOutcome) => Result.fail(outcome)
 const commitCount = (log: string) => log.split(/\r?\n/).filter((line) => line.trim() !== '').length
 
 const fetched = (git: Git, directory: string) =>
-  git
-    .fetch(directory, REMOTE)
-    .pipe(
-      Effect.as(true),
-      Effect.timeoutOrElse({ duration: FETCH_TIMEOUT, orElse: () => Effect.succeed(false) })
-    )
+  git.fetch(directory, REMOTE).pipe(Effect.timeoutOption(FETCH_TIMEOUT))
 
 const hasTrackedChanges = (git: Git, directory: string) =>
   Effect.map(git.status(directory), (entries) => entries.some((entry) => entry.code !== '??'))
@@ -51,7 +46,8 @@ const checks = Effect.fnUntraced(function* (
   GitError
 > {
   if (Option.isNone(yield* git.remoteUrl(directory, REMOTE))) return stop(NoRemote.make({}))
-  if (!(yield* fetched(git, directory))) return stop(Failed.make({ message: FETCH_TIMED_OUT }))
+  if (Option.isNone(yield* fetched(git, directory)))
+    return stop(Failed.make({ message: FETCH_TIMED_OUT }))
   const remoteHead = yield* git.remoteHead(directory, REMOTE)
   if (Option.isNone(remoteHead)) return skipped(NoDefaultBranch.make({}))
   const head = remoteHead.value

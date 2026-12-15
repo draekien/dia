@@ -30,14 +30,13 @@ export const makeSyncSettings = Effect.fnUntraced(function* (
   const read = fs.readFileString(file).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(SettingsFile)),
     Effect.catch((error) =>
-      error._tag === 'PlatformError' && error.reason._tag === 'NotFound'
-        ? Effect.logInfo('No checkout sync settings are saved', { file }).pipe(
-            Effect.as(DEFAULT_CHECKOUT_SYNC_SETTINGS)
-          )
+      (error._tag === 'PlatformError' && error.reason._tag === 'NotFound'
+        ? Effect.logInfo('No checkout sync settings are saved', { file })
         : Effect.logWarning('Ignored unreadable checkout sync settings', {
             file,
             error: error.message
-          }).pipe(Effect.as(DEFAULT_CHECKOUT_SYNC_SETTINGS))
+          })
+      ).pipe(Effect.as(DEFAULT_CHECKOUT_SYNC_SETTINGS))
     )
   )
 

@@ -1,5 +1,5 @@
 import { DateTime } from 'effect'
-import type { CheckoutSyncStatus, ProjectSyncResult, SkipReason, SyncOutcome } from './calls'
+import type { CheckoutSyncStatus, SkipReason, SyncOutcome } from './calls'
 
 /** A run of tooltip text; `literal` text is git's or the repository's own words and renders in mono. */
 export interface TextPart {
@@ -87,6 +87,6 @@ export const outcomeText = (outcome: SyncOutcome): ReadonlyArray<TextPart> => {
   }
 }
 
-/** `result`'s time as the user's locale writes hours and minutes, for example `14:05`. */
-export const timeOf = (result: ProjectSyncResult): string =>
-  DateTime.formatLocal(DateTime.makeUnsafe(result.at), { timeStyle: 'short' })
+/** `at`, in epoch milliseconds, as the user's locale writes hours and minutes, for example `14:05`. */
+export const timeOf = (at: number): string =>
+  DateTime.formatLocal(DateTime.makeUnsafe(at), { timeStyle: 'short' })

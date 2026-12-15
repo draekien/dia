@@ -27,10 +27,15 @@ const syncAll = ({ git, projects, isBusy, results }: SyncScheduleDeps) =>
   Effect.gen(function* () {
     const repositories = (yield* projects).filter((project) => project.isGitRepo)
     const current = new Set(repositories.map((project) => project.projectId))
-    yield* SubscriptionRef.update(
-      results,
-      (records) => new Map([...records].filter(([projectId]) => current.has(projectId)))
+    const stale = [...(yield* SubscriptionRef.get(results)).keys()].filter(
+      (projectId) => !current.has(projectId)
     )
+    if (stale.length > 0)
+      yield* SubscriptionRef.update(results, (records) => {
+        const kept = new Map(records)
+        for (const projectId of stale) kept.delete(projectId)
+        return kept
+      })
     const record = (projectId: ProjectId, outcome: SyncOutcome) =>
       Effect.gen(function* () {
         const at = yield* Clock.currentTimeMillis
