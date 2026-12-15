@@ -96,6 +96,7 @@
     "plugins/dia-terminals/shell.ts",
     "plugins/dia-thread-scripts/calls.ts",
     "plugins/dia-checkout-sync/calls.ts",
+    "plugins/dia-checkout-sync/status-text.ts",
     "plugins/dia-files/calls.ts",
     "plugins/dia-files/files.ts",
     "plugins/dia-files/shown-files.ts",

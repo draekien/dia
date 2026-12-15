@@ -1,6 +1,6 @@
 import { type Git, GitError, type Project, ProjectId } from '@dia/plugin'
 import { assert, describe, it } from '@effect/vitest'
-import { Deferred, Duration, Effect, Fiber, Option, Ref, SubscriptionRef } from 'effect'
+import { Deferred, Duration, Effect, Fiber, Ref, SubscriptionRef } from 'effect'
 import { TestClock } from 'effect/testing'
 import {
   type CheckoutSyncSettings,
