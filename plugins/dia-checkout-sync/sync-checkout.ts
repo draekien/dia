@@ -84,7 +84,13 @@ const checks = Effect.fnUntraced(function* (
 export const syncCheckout = Effect.fn('CheckoutSync.syncCheckout')(
   function* (git: Git, directory: string, isBusy: Effect.Effect<boolean>) {
     const checked = yield* Effect.interruptible(checks(git, directory, isBusy))
-    if (Result.isFailure(checked)) return checked.failure
+    if (Result.isFailure(checked)) {
+      const outcome = checked.failure
+      yield* outcome._tag === 'Failed'
+        ? Effect.logWarning('Could not sync a checkout', { error: outcome.message })
+        : Effect.logDebug('Left a checkout where it was', { outcome: outcome._tag })
+      return outcome
+    }
     const { head, behind } = checked.success
     yield* git.fastForward(directory, head)
     yield* Effect.logInfo('Fast-forwarded a checkout', { commits: behind })

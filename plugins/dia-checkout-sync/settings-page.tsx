@@ -34,7 +34,9 @@ const save = (schedule: SyncSchedule) =>
   Effect.runFork(
     callHost(CHECKOUT_SYNC_PLUGIN, SaveCheckoutSyncSettings, { settings: { schedule } }).pipe(
       Effect.tap(() =>
-        Effect.logInfo('Saved the checkout sync schedule', { schedule: schedule._tag })
+        Effect.logInfo('Sent the checkout sync schedule to the host', {
+          schedule: schedule._tag
+        })
       ),
       Effect.catch((error) =>
         Effect.logWarning('Could not save the checkout sync schedule', { reason: error._tag })

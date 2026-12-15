@@ -10,7 +10,7 @@ import {
   userProjects
 } from '@dia/plugin'
 import * as NodeServices from '@effect/platform-node/NodeServices'
-import { Effect, Option, Path, Stream, SubscriptionRef } from 'effect'
+import { Deferred, Effect, Option, Path, Stream, SubscriptionRef } from 'effect'
 import {
   type CheckoutSyncSettings,
   CheckoutSyncStatus,
@@ -61,10 +61,15 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     const settings = yield* makeSyncSettings(ctx.dataDir)
     const results = yield* SubscriptionRef.make<ReadonlyMap<ProjectId, SyncRecord>>(new Map())
     const projects = yield* SubscriptionRef.make<ReadonlyArray<Project>>([])
+    const projectsLoaded = yield* Deferred.make<void>()
     yield* ctx.workspace.pipe(
       Stream.map((workspace) => userProjects(workspace).map((entry) => entry.project)),
       Stream.changesWith(sameProjects),
-      Stream.runForEach((next) => SubscriptionRef.set(projects, next)),
+      Stream.runForEach((next) =>
+        SubscriptionRef.set(projects, next).pipe(
+          Effect.andThen(Deferred.succeed(projectsLoaded, undefined))
+        )
+      ),
       Effect.forkScoped
     )
 
@@ -84,13 +89,18 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
             Effect.andThen(Effect.logInfo('Stopped syncing project checkouts'))
           )
         )
-        yield* runSyncSchedule({
-          git,
-          projects: SubscriptionRef.get(projects),
-          isBusy: busyIn(runs, path),
-          settings,
-          results
-        }).pipe(Effect.forkScoped)
+        yield* Deferred.await(projectsLoaded).pipe(
+          Effect.andThen(
+            runSyncSchedule({
+              git,
+              projects: SubscriptionRef.get(projects),
+              isBusy: busyIn(runs, path),
+              settings,
+              results
+            })
+          ),
+          Effect.forkScoped
+        )
         yield* Effect.logInfo('Syncing project checkouts', { plugin: ctx.name })
       })
     )
