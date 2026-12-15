@@ -113,6 +113,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0103](0103-run-lifecycle-hooks-and-run-holds.md) | `Runs` calls plugin hooks when a run's directory is created and before its thread ends, and lets a plugin hold a run's turns | accepted, amended by ADR-0105 |
 | [0104](0104-thread-scripts-plugin.md) | `dia-thread-scripts` runs a project's setup and teardown scripts, configured in dia settings | accepted |
 | [0105](0105-run-opened-lifecycle-hook.md) | `RunLifecycleHook` gains `opened`, called with the run's scope each time a tab opens the run | accepted |
+| [0106](0106-checkout-sync-plugin.md) | `dia-checkout-sync` fetches every project's checkout on a schedule and fast-forwards it when no work can be lost | accepted |
 
 ## Adding a new ADR
 
