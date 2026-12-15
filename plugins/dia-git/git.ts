@@ -451,6 +451,7 @@ export const makeGit = Effect.gen(function* () {
       yield* Effect.logInfo('Merged a branch', { cwd, branch, commit })
       return Merged.make({ commit })
     }),
+    fastForward: (cwd, rev) => runOk(cwd, ['merge', '--ff-only', rev]).pipe(Effect.asVoid),
     mergeText,
     fileAt
   }
