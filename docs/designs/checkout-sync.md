@@ -136,9 +136,9 @@ A streaming handler may use only resources of the scope that serves it, never a 
 
 Organised by the knowledge each file owns.
 
-- **`sync-checkout.ts`**: the rules for one checkout. `syncCheckout(git: Git, directory: string, isBusy: Effect<boolean>): Effect<SyncOutcome>`. Owns the checks and their mapping to `SyncOutcome`. Never fails: any `GitError` and the fetch timeout become `Failed`. Exports `FETCH_TIMEOUT = Duration.minutes(2)` (the value of `NETWORK_TIMEOUT` in `plugins/dia-meta/meta-push.ts:18`, which `dia-meta` does not export).
+- **`sync-checkout.ts`**: the rules for one checkout. Its checks run `Effect.interruptible` and its fast-forward does not, so a caller that runs it with the write of its outcome under `Effect.uninterruptible` can stop it during the checks but never between a fast-forward and its result. `syncCheckout(git: Git, directory: string, isBusy: Effect<boolean>): Effect<SyncOutcome>`. Owns the checks and their mapping to `SyncOutcome`. Never fails: any `GitError` and the fetch timeout become `Failed`. Exports `FETCH_TIMEOUT = Duration.minutes(2)` (the value of `NETWORK_TIMEOUT` in `plugins/dia-meta/meta-push.ts:18`, which `dia-meta` does not export).
 - **`settings.ts`**: `makeSyncSettings(dataDir)` reads and writes `<dataDir>/settings.json` and exposes `get`, `changes` and `save`. Same pattern as `plugins/dia-thread-scripts/settings.ts:50-79`: a missing file reads as the default with an info log, an undecodable one as the default with a warning, a failed write is logged and keeps the old value.
-- **`sync-schedule.ts`**: `makeSyncSchedule({ git, projects, isBusy, settings, results })` returns `run: Effect<never>`, the loop that syncs on the schedule and writes each result to `results`. `projects` gives the current user projects; `isBusy: (directoryKey: string) => Effect<boolean>`.
+- **`sync-schedule.ts`**: `runSyncSchedule({ git, projects, isBusy, settings, results })` is the effect that syncs on the schedule and writes each result to `results` until it is interrupted. `projects` gives the current user projects; `isBusy: (directoryKey: string) => Effect<boolean>`.
 - **`host.ts`**: wiring. User projects from `ctx.workspace` with `userProjects` (as `dia-thread-scripts/host.ts:75-84`). `isBusy(key)` takes the current busy ids from `runs.busy` (`Stream.runHead`; `runs.busy` replays its current value, `plugins/dia-runs/run-registry.ts:878`), reads `runs.list`, and returns whether a busy `RunInfo` has `directoryKey(info.cwd) === key`. `directoryKey` needs `Path.Path` (`src/host/services/project-directory.ts:9-13`); `host.ts` reads `Path.Path` once in setup and provides it, as `plugins/dia-thread-scripts/host.ts:63,90`, so `isBusy` has no requirements. A run in a worktree has its worktree as `cwd`, so it does not block its project's checkout. A run waiting for the user is not busy (`runs-seam.ts:293-298`), so it does not block either.
 - **`status-entry.tsx`**, **`settings-page.tsx`**, **`renderer.ts`**: the renderer.
 
@@ -279,3 +279,7 @@ Settings › Checkout sync holds one row, "Sync project checkouts", with a selec
 - *Test coverage* (7): criteria 14 and 15 cover `NoRemote`, `HeadDetached`, `NoDefaultBranch` and the fetch timeout.
 - *Project rules* (8): Scope names the API version bump; the command entry has `icon`, `keywords`, `searchOnly`.
 - *Wording*: the status stream is `Stream.zipLatestAll` over three replaying sources.
+
+### Implementation
+
+- `makeSyncSchedule(...).run` became `runSyncSchedule(...)`: the returned object had one member.

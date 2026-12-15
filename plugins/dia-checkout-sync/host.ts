@@ -1,0 +1,94 @@
+import {
+  directoryKey,
+  GitKey,
+  type HostPluginContext,
+  type PluginSetup,
+  type Project,
+  type ProjectId,
+  type Runs,
+  RunsKey,
+  userProjects
+} from '@dia/plugin'
+import * as NodeServices from '@effect/platform-node/NodeServices'
+import { Effect, Option, Path, Stream, SubscriptionRef } from 'effect'
+import {
+  type CheckoutSyncSettings,
+  CheckoutSyncStatus,
+  FollowCheckoutSync,
+  SaveCheckoutSyncSettings,
+  type SyncRecord
+} from './calls'
+import { makeSyncSettings } from './settings'
+import { runSyncSchedule } from './sync-schedule'
+
+const statusOf = ([settings, records, projects]: readonly [
+  CheckoutSyncSettings,
+  ReadonlyMap<ProjectId, SyncRecord>,
+  ReadonlyArray<Project>
+]) =>
+  CheckoutSyncStatus.make({
+    schedule: settings.schedule,
+    projects: projects.flatMap((project) => {
+      const record = records.get(project.projectId)
+      return record === undefined
+        ? []
+        : [{ projectId: project.projectId, name: project.displayName, ...record }]
+    })
+  })
+
+const busyIn = (runs: Runs, path: Path.Path) => (key: string) =>
+  Effect.gen(function* () {
+    const busy = Option.getOrElse(yield* Stream.runHead(runs.busy), (): ReadonlyArray<string> => [])
+    if (busy.length === 0) return false
+    for (const info of yield* runs.list) {
+      if (busy.includes(info.runId) && (yield* directoryKey(info.cwd)) === key) return true
+    }
+    return false
+  }).pipe(Effect.provideService(Path.Path, path))
+
+const setup: PluginSetup<HostPluginContext> = (ctx) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path
+    const settings = yield* makeSyncSettings(ctx.dataDir)
+    const results = yield* SubscriptionRef.make<ReadonlyMap<ProjectId, SyncRecord>>(new Map())
+    const projects = yield* SubscriptionRef.make<ReadonlyArray<Project>>([])
+    yield* ctx.workspace.pipe(
+      Stream.runForEach((workspace) =>
+        SubscriptionRef.set(
+          projects,
+          userProjects(workspace).map((entry) => entry.project)
+        )
+      ),
+      Effect.forkScoped
+    )
+
+    yield* ctx.serve(FollowCheckoutSync, () =>
+      Stream.zipLatestAll(
+        settings.changes,
+        SubscriptionRef.changes(results),
+        SubscriptionRef.changes(projects)
+      ).pipe(Stream.map(statusOf))
+    )
+    yield* ctx.serve(SaveCheckoutSyncSettings, ({ settings: next }) => settings.save(next))
+
+    yield* ctx.whenProvided([GitKey, RunsKey], ({ git, runs }) =>
+      Effect.gen(function* () {
+        yield* Effect.addFinalizer(() =>
+          SubscriptionRef.set(results, new Map()).pipe(
+            Effect.andThen(Effect.logInfo('Stopped syncing project checkouts'))
+          )
+        )
+        yield* runSyncSchedule({
+          git,
+          projects: SubscriptionRef.get(projects),
+          isBusy: busyIn(runs, path),
+          settings,
+          results
+        }).pipe(Effect.forkScoped)
+        yield* Effect.logInfo('Syncing project checkouts', { plugin: ctx.name })
+      })
+    )
+    yield* Effect.logInfo('Checkout sync served', { plugin: ctx.name })
+  }).pipe(Effect.provide(NodeServices.layer))
+
+export default setup
