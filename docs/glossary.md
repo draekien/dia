@@ -10,4 +10,5 @@
 | Draft | A new thread the user has not sent yet: its target, text and settings, kept until it is sent or discarded. The sidebar's Drafts section lists them (ADR-0083) |
 | Routine | A run a `dia-schedules` schedule starts |
 | Run | The code term for any of the above (`RunSummary`, `RunSummaryStatus`) |
+| Checkout | A project's own directory (`Project.directory`), as opposed to a worktree made from it. `dia-checkout-sync` keeps it at `origin`'s default branch (ADR-0106) |
 | Status bar | The row along the bottom of the dia window that shows entries from `StatusBarItemsSlot` (ADR-0090) |
