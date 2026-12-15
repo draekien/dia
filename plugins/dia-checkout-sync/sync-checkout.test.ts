@@ -199,6 +199,7 @@ describe('syncCheckout', { timeout: 30_000 }, () => {
     live(
       Effect.gen(function* () {
         const { git, clone } = yield* checkout
+        yield* run(clone, ['config', 'remote.origin.followRemoteHEAD', 'never'])
         yield* run(clone, ['remote', 'set-head', 'origin', '--delete'])
 
         const outcome = yield* syncCheckout(git, clone, IDLE)
