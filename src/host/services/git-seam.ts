@@ -255,6 +255,12 @@ export interface Git {
     options: { readonly message: string; readonly author: GitAuthor }
   ) => Effect.Effect<MergeResult, GitError>
   /**
+   * Moves the branch checked out in `cwd` forward to `rev` and updates the files, when the
+   * branch's commit is an ancestor of `rev`. Fails without changing anything when the move is not
+   * a fast forward or would overwrite a local file.
+   */
+  readonly fastForward: (cwd: string, rev: string) => Effect.Effect<void, GitError>
+  /**
    * Merges the changes from `base` to `theirs` into `ours`, as `git merge-file -p` does, and
    * returns the merged text. Reads and writes no repository.
    */
@@ -302,6 +308,7 @@ const GIT_MEMBERS = [
   'changedFiles',
   'revert',
   'merge',
+  'fastForward',
   'mergeText',
   'fileAt'
 ] as const satisfies ReadonlyArray<keyof Git>

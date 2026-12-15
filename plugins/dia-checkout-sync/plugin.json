@@ -1,0 +1,9 @@
+{
+  "name": "dia-checkout-sync",
+  "api": "0.0.61",
+  "category": "feature",
+  "host": "host.ts",
+  "renderer": "renderer.ts",
+  "load": "eager",
+  "exports": ["calls.ts"]
+}

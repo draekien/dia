@@ -464,6 +464,63 @@ describe('makeGit', { timeout: 30_000 }, () => {
     )
   )
 
+  const upstreamAhead = Effect.gen(function* () {
+    const context = yield* clonedRepo
+    const branch = Option.getOrElse(yield* context.git.currentBranch(context.directory), () => '')
+    yield* context.write('b.txt', 'upstream\n')
+    yield* context.git.commitAll(context.directory, { message: 'upstream', author: AUTHOR })
+    yield* context.git.fetch(context.clone, 'origin')
+    return { ...context, remoteBranch: `origin/${branch}` }
+  })
+
+  it.live('fast-forwards the checked-out branch to a commit that contains it', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory, clone, remoteBranch } = yield* upstreamAhead
+
+        yield* git.fastForward(clone, remoteBranch)
+
+        assert.deepStrictEqual(
+          yield* git.resolveCommit(clone, 'HEAD'),
+          yield* git.resolveCommit(directory, 'HEAD')
+        )
+      })
+    )
+  )
+
+  it.live('refuses to fast-forward a branch with a commit the target lacks', () =>
+    live(
+      Effect.gen(function* () {
+        const { fs, path, git, clone, remoteBranch } = yield* upstreamAhead
+        yield* fs.writeFileString(path.join(clone, 'local.txt'), 'local\n')
+        yield* git.commitAll(clone, { message: 'local', author: AUTHOR })
+        const before = yield* git.resolveCommit(clone, 'HEAD')
+
+        const result = yield* Effect.result(git.fastForward(clone, remoteBranch))
+
+        assert.isTrue(Result.isFailure(result))
+        assert.deepStrictEqual(yield* git.resolveCommit(clone, 'HEAD'), before)
+      })
+    )
+  )
+
+  it.live('refuses to fast-forward over an untracked file and leaves it as it was', () =>
+    live(
+      Effect.gen(function* () {
+        const { fs, path, git, clone, remoteBranch } = yield* upstreamAhead
+        const untracked = path.join(clone, 'b.txt')
+        yield* fs.writeFileString(untracked, 'mine\n')
+        const before = yield* git.resolveCommit(clone, 'HEAD')
+
+        const result = yield* Effect.result(git.fastForward(clone, remoteBranch))
+
+        assert.isTrue(Result.isFailure(result))
+        assert.deepStrictEqual(yield* git.resolveCommit(clone, 'HEAD'), before)
+        assert.strictEqual(yield* fs.readFileString(untracked), 'mine\n')
+      })
+    )
+  )
+
   it.live('returns the commit a snapshot points its refs at', () =>
     live(
       Effect.gen(function* () {

@@ -53,6 +53,7 @@
     "plugins/dia-terminals/terminals.ts",
     "plugins/dia-terminals/shell.ts",
     "plugins/dia-thread-scripts/calls.ts",
+    "plugins/dia-checkout-sync/calls.ts",
     "plugins/dia-chat/slots.ts",
     "plugins/dia-chat/token-count.ts",
     "plugins/dia-agent-adapters/slots.ts",
