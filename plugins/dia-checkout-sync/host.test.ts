@@ -89,6 +89,7 @@ const upToDateGit = (git: Git): Git => ({
   ...git,
   remoteUrl: () => Effect.succeedSome('https://example.com/repo.git'),
   fetch: () => Effect.void,
+  createMissingRemoteHead: () => Effect.void,
   remoteHead: () => Effect.succeedSome('origin/main'),
   resolveCommit: () => Effect.succeedSome('abc'),
   currentBranch: () => Effect.succeedSome('main'),
