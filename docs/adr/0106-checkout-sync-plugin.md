@@ -29,6 +29,7 @@ Chosen option: "a Host plugin with a timer that runs git through `GitKey`", beca
 
 * A new plugin `dia-checkout-sync` (ADR-0077 naming) syncs every user project with `isGitRepo: true` when it starts and then every 5, 15 or 30 minutes, or never, as the user sets on Settings › Checkout sync. The setting is app-wide.
 * A sync fetches `origin`. It fast-forwards the checkout to `origin`'s default branch (`origin/HEAD`) only when the checkout has that branch checked out, has no tracked changes, has no local commits `origin` lacks, and no busy run has the checkout as its `cwd`. Otherwise it records why it did not.
+* When `origin/HEAD` is missing after the fetch, the sync creates it from `origin`'s advertised `HEAD`, unless `followRemoteHEAD` is `never`; see `docs/designs/checkout-sync.md`.
 * `Git` gains `fastForward(cwd, rev)` (`git merge --ff-only`); `Git.merge` always makes a merge commit. `PLUGIN_API_VERSION` is incremented with it.
 * The plugin adds its own status bar entry, as ADR-0090 requires of the plugin that owns the state: `Checkouts: 2 synced, 1 skipped`, with each project's outcome in its tooltip.
 * `docs/designs/checkout-sync.md` specifies the checks, the outcomes and the UI.
