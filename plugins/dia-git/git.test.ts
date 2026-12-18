@@ -464,6 +464,112 @@ describe('makeGit', { timeout: 30_000 }, () => {
     )
   )
 
+  describe('createMissingRemoteHead', () => {
+    const withoutRemoteHead = Effect.gen(function* () {
+      const context = yield* clonedRepo
+      const branch = Option.getOrElse(yield* context.git.currentBranch(context.directory), () => '')
+      yield* gitIn(context.clone, ['remote', 'set-head', 'origin', '--delete'])
+      return { ...context, branch }
+    })
+
+    it.live('creates origin/HEAD from the remote when it is not set', () =>
+      live(
+        Effect.gen(function* () {
+          const { git, clone, branch } = yield* withoutRemoteHead
+
+          yield* git.createMissingRemoteHead(clone, 'origin')
+
+          assert.deepStrictEqual(
+            yield* git.remoteHead(clone, 'origin'),
+            Option.some(`origin/${branch}`)
+          )
+        })
+      )
+    )
+
+    it.live('creates nothing when remote.origin.followRemoteHEAD is never', () =>
+      live(
+        Effect.gen(function* () {
+          const { git, clone } = yield* withoutRemoteHead
+          yield* gitIn(clone, ['config', 'remote.origin.followRemoteHEAD', 'never'])
+
+          yield* git.createMissingRemoteHead(clone, 'origin')
+
+          assert.isTrue(Option.isNone(yield* git.remoteHead(clone, 'origin')))
+        })
+      )
+    )
+
+    it.live('creates nothing when fetch.followRemoteHEAD is never and the remote sets none', () =>
+      live(
+        Effect.gen(function* () {
+          const { git, clone } = yield* withoutRemoteHead
+          yield* gitIn(clone, ['config', 'fetch.followRemoteHEAD', 'never'])
+
+          yield* git.createMissingRemoteHead(clone, 'origin')
+
+          assert.isTrue(Option.isNone(yield* git.remoteHead(clone, 'origin')))
+        })
+      )
+    )
+
+    it.live('follows remote.origin.followRemoteHEAD over fetch.followRemoteHEAD', () =>
+      live(
+        Effect.gen(function* () {
+          const { git, clone, branch } = yield* withoutRemoteHead
+          yield* gitIn(clone, ['config', 'fetch.followRemoteHEAD', 'never'])
+          yield* gitIn(clone, ['config', 'remote.origin.followRemoteHEAD', 'create'])
+
+          yield* git.createMissingRemoteHead(clone, 'origin')
+
+          assert.deepStrictEqual(
+            yield* git.remoteHead(clone, 'origin'),
+            Option.some(`origin/${branch}`)
+          )
+        })
+      )
+    )
+
+    it.live('leaves an origin/HEAD that names a deleted branch unchanged', () =>
+      live(
+        Effect.gen(function* () {
+          const { git, directory, clone } = yield* clonedRepo
+          const branch = Option.getOrElse(yield* git.currentBranch(directory), () => '')
+          yield* gitIn(directory, ['branch', '-m', branch, 'renamed'])
+          yield* gitIn(clone, ['fetch', '--quiet', '--prune', 'origin'])
+
+          yield* git.createMissingRemoteHead(clone, 'origin')
+
+          assert.deepStrictEqual(
+            yield* git.remoteHead(clone, 'origin'),
+            Option.some(`origin/${branch}`)
+          )
+          assert.isTrue(Option.isNone(yield* git.resolveCommit(clone, `origin/${branch}`)))
+        })
+      )
+    )
+
+    it.live('creates nothing, without failing, when the remote has no HEAD branch', () =>
+      live(
+        Effect.gen(function* () {
+          const { fs, git, directory } = yield* scratch
+          const clone = `${directory}-clone`
+          yield* gitIn(directory, ['init', '--quiet', '--bare'])
+          yield* gitIn(directory, ['clone', '--quiet', directory, clone])
+          yield* Effect.addFinalizer(() =>
+            git
+              .stopFsmonitor(clone)
+              .pipe(Effect.andThen(fs.remove(clone, { recursive: true })), Effect.ignore)
+          )
+
+          yield* git.createMissingRemoteHead(clone, 'origin')
+
+          assert.isTrue(Option.isNone(yield* git.remoteHead(clone, 'origin')))
+        })
+      )
+    )
+  })
+
   const upstreamAhead = Effect.gen(function* () {
     const context = yield* clonedRepo
     const branch = Option.getOrElse(yield* context.git.currentBranch(context.directory), () => '')
