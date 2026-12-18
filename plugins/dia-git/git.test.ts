@@ -43,17 +43,19 @@ const gitIn = (directory: string, args: ReadonlyArray<string>) =>
     spawner.exitCode(ChildProcess.make('git', [...args]).pipe(ChildProcess.setCwd(directory)))
   )
 
-const clonedRepo = Effect.gen(function* () {
-  const upstream = yield* committedRepo
-  const clone = `${upstream.directory}-clone`
-  yield* gitIn(upstream.directory, ['clone', '--quiet', upstream.directory, clone])
-  yield* Effect.addFinalizer(() =>
-    upstream.git
-      .stopFsmonitor(clone)
-      .pipe(Effect.andThen(upstream.fs.remove(clone, { recursive: true })), Effect.ignore)
-  )
-  return { ...upstream, clone }
-})
+const cloneOf = <C extends Effect.Success<typeof scratch>>(upstream: C) =>
+  Effect.gen(function* () {
+    const clone = `${upstream.directory}-clone`
+    yield* gitIn(upstream.directory, ['clone', '--quiet', upstream.directory, clone])
+    yield* Effect.addFinalizer(() =>
+      upstream.git
+        .stopFsmonitor(clone)
+        .pipe(Effect.andThen(upstream.fs.remove(clone, { recursive: true })), Effect.ignore)
+    )
+    return { ...upstream, clone }
+  })
+
+const clonedRepo = Effect.flatMap(committedRepo, cloneOf)
 
 const live = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeServices | Scope.Scope>) =>
   effect.pipe(Effect.scoped, Effect.provide(NodeServices.layer))
@@ -552,15 +554,9 @@ describe('makeGit', { timeout: 30_000 }, () => {
     it.live('creates nothing, without failing, when the remote has no HEAD branch', () =>
       live(
         Effect.gen(function* () {
-          const { fs, git, directory } = yield* scratch
-          const clone = `${directory}-clone`
-          yield* gitIn(directory, ['init', '--quiet', '--bare'])
-          yield* gitIn(directory, ['clone', '--quiet', directory, clone])
-          yield* Effect.addFinalizer(() =>
-            git
-              .stopFsmonitor(clone)
-              .pipe(Effect.andThen(fs.remove(clone, { recursive: true })), Effect.ignore)
-          )
+          const upstream = yield* scratch
+          yield* gitIn(upstream.directory, ['init', '--quiet', '--bare'])
+          const { git, clone } = yield* cloneOf(upstream)
 
           yield* git.createMissingRemoteHead(clone, 'origin')
 

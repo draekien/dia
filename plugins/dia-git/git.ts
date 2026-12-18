@@ -334,12 +334,11 @@ export const makeGit = Effect.gen(function* () {
 
   const configValue = (cwd: string, key: string) => runOptional(cwd, ['config', '--get', key], 1)
 
-  const followRemoteHeadSetting = (cwd: string, remote: string) =>
-    configValue(cwd, `remote.${remote}.followRemoteHEAD`).pipe(
-      Effect.flatMap((value) =>
-        Option.isSome(value) ? Effect.succeed(value) : configValue(cwd, 'fetch.followRemoteHEAD')
-      )
-    )
+  const followRemoteHeadSetting = Effect.fnUntraced(function* (cwd: string, remote: string) {
+    const remoteSetting = yield* configValue(cwd, `remote.${remote}.followRemoteHEAD`)
+    if (Option.isSome(remoteSetting)) return remoteSetting
+    return yield* configValue(cwd, 'fetch.followRemoteHEAD')
+  })
 
   const createMissingRemoteHead = Effect.fnUntraced(function* (cwd: string, remote: string) {
     if (Option.isSome(yield* remoteHead(cwd, remote))) return
