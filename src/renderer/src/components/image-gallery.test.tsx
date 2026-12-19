@@ -2,7 +2,7 @@
 
 import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ImageAttribution, ImageGallery } from './image-gallery'
 import { LocalImage } from './local-image'
 
@@ -199,6 +199,55 @@ describe('ImageGallery', () => {
     })
 
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('ImageGallery zoom', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500)
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(1000)
+    vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(1000)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const loadShownImage = (name: string) =>
+    fireEvent.load(within(viewer()).getByRole('img', { name }))
+  const zoomLevel = () =>
+    within(viewer()).getByRole('button', { name: /^Fit to window/ }).textContent
+
+  it('zooms the shown image on + inside the viewer', () => {
+    render(<Transcript paths={[A, B]} />)
+    openTranscriptImage('a.png')
+    loadShownImage('a.png')
+
+    press('+')
+
+    expect(zoomLevel()).toBe(`${Math.round(50 * 1.25)}%`)
+  })
+
+  it('shows the next image at fit after zooming the current one', () => {
+    render(<Transcript paths={[A, B]} />)
+    openTranscriptImage('a.png')
+    loadShownImage('a.png')
+    press('+')
+
+    press('ArrowRight')
+    loadShownImage('b.png')
+
+    expect(zoomLevel()).toBe('50%')
+  })
+
+  it('shows no zoom controls for an image that is no longer on disk', () => {
+    render(<Transcript paths={[A]} />)
+    openTranscriptImage('a.png')
+
+    fireEvent.error(within(viewer()).getByRole('img', { name: 'a.png' }))
+
+    expect(within(viewer()).queryByRole('button', { name: 'Zoom in' })).toBeNull()
   })
 })
 

@@ -14,6 +14,7 @@ import {
   useState,
   useSyncExternalStore
 } from 'react'
+import { ZoomableImage } from './zoomable-image'
 
 /** The key that shows the previous image in an open {@link ImageGallery} viewer. */
 export const PREVIOUS_IMAGE_HOTKEY = 'ArrowLeft'
@@ -299,10 +300,9 @@ function ViewerImage({ entry }: { readonly entry: Entry }): React.JSX.Element {
     )
   }
   return (
-    <img
+    <ZoomableImage
       src={entry.src}
       alt={entry.label}
-      className="h-full min-h-0 min-w-0 flex-1 rounded-md object-contain"
       onError={() => {
         logViewer('Image viewer image failed to load', entry)
         setFailed(true)

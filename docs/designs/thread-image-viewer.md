@@ -23,6 +23,15 @@ Issue: [#414](https://github.com/draekien/dia/issues/414). Scope: module.
 | 11 | Viewing image A; A's element unmounts and an element with the same `src` mounts in one commit, or A fails to load | The viewer stays open on A | `image-gallery.test.tsx` |
 | 12 | Press `Esc`, then `→` during the close transition | The viewer stays closed | `image-gallery.test.tsx` |
 | 13 | An attachment chip in the gallery unmounts | Its image leaves the strip | `attachment-chips.test.tsx` |
+| Z1 | Viewer at fit; press `+` or `=`, or click **Zoom in** | The zoom level reads 1.25 × the previous level, as a percentage of natural size | `zoomable-image.test.tsx`, `image-gallery.test.tsx` |
+| Z2 | Zoomed in; press `-` or click **Zoom out** | The zoom level reads the previous level ÷ 1.25, never below fit; **Zoom out** is disabled at fit | `zoomable-image.test.tsx` |
+| Z3 | Zoomed in; press `0` or click the zoom level | The image returns to fit | `zoomable-image.test.tsx` |
+| Z4 | Ctrl+wheel or pinch over the image | The zoom changes by 1.25 per 100 px of `deltaY`; the image pixel under the pointer stays under it | `zoomable-image.test.tsx` |
+| Z5 | Double-click at fit, then double-click again | 100% with the pixel under the pointer kept in place, then fit | `zoomable-image.test.tsx` |
+| Z6 | Zoomed past fit; drag, or plain wheel | The image pans, and stops where its edge meets the viewport edge | `zoomable-image.test.tsx` |
+| Z7 | Zoomed in; show another image | The new image shows at fit | `image-gallery.test.tsx` |
+| Z8 | Zoom in repeatedly | The zoom stops at 800% of natural size (or at fit when fit is larger); **Zoom in** is disabled there | `zoomable-image.test.tsx`, `image-zoom.test.ts` |
+| Z9 | The shown image fails to load | No zoom controls show | `image-gallery.test.tsx` |
 
 ## Interface
 
@@ -84,11 +93,20 @@ Callers:
 `ImageGallery` always renders `<Dialog open={current !== undefined} onOpenChange={(open) => open || close()}>`, so Base UI runs its close transition and returns focus to the clicked element (criterion 10). The content below mounts inside `DialogContent` while the popup is mounted. It keeps the last defined `current()` in state, updated during render when `current()` changes to another defined entry, and renders from it, so the close transition shows the image that was open; it unmounts with the popup when the transition ends.
 
 - **Header**: `label` (with `title` as tooltip), the attribution when there is one, and the position `2 of 4`.
-- **Image**: the current image at fit size. An image that fails to load shows `Image no longer at <title or label>` in its place and stays in the list.
+- **Image**: the current image at fit size, zoomable as **Zoom** states. An image that fails to load shows `Image no longer at <title or label>` in its place, with no zoom controls, and stays in the list.
 - **Previous / Next**: icon buttons named `Previous image` and `Next image`, disabled at the first and last image, each with a tooltip of its key drawn by `useFormatForDisplay` from the same constant it registers (`PREVIOUS_IMAGE_HOTKEY = 'ArrowLeft'`, `NEXT_IMAGE_HOTKEY = 'ArrowRight'`). A navigation component inside `DialogContent` registers both with `useHotkey`, so they belong to the dialog's exclusive scope, which suspends the window's other hotkeys (ADR-0097). Navigation takes its index from `current()`; while `current()` is `undefined` (the close transition) both hotkeys and both buttons are disabled, so a key pressed while closing cannot reopen the viewer (criterion 12). The list does not wrap.
 - **Strip**: one thumbnail button per image, in gallery order, named `Show <label>` plus `, added by <attribution>` when there is one, with the attribution as visible text. The current thumbnail has `aria-current="true"` and a ring, and is scrolled into view when it changes. Thumbnails load lazily; a failed thumbnail shows an image icon.
 - **Arrival**: an image that joins while the viewer is open appears in the strip at its document position; the current image does not change.
 - **Removal**: when the current image leaves the gallery (rewind, `/clear`), the viewer closes and forgets it, so the same `src` drawn again later does not reopen it (criterion 9). An image whose element unmounts and remounts within one React commit (a turn's view switching trees, a `LocalImage` changing to its failure text) has not left (criterion 11). A failed transcript image is reachable only through the strip and the arrow keys.
+
+## Zoom
+
+`ViewerImage` renders `ZoomableImage` (`zoomable-image.tsx`, internal to the renderer, not in the plugin API) with `key={src}`, so showing another image remounts it at fit (Z7).
+
+- **View**: `{ scale, x, y }`, where `scale` is the rendered size ÷ the natural size and `x`/`y` is the image centre's offset from the viewport centre in CSS pixels. Fit is the largest scale at which the whole image shows (`object-contain`), so a small image is enlarged. The maximum is `max(8, fit)`.
+- **Maths** (`image-zoom.ts`, pure): `fitView`, `maxScale`, `zoomTo(frame, view, scale, point)` (clamps the scale between fit and the maximum and keeps the image point under `point` in place) and `panBy(frame, view, delta)`. Both clamp the offset so the image never leaves a gap on an axis it fills, and stays centred on an axis it does not.
+- **Measurement**: the viewport size comes from `clientWidth`/`clientHeight`, re-read by a `ResizeObserver`; the natural size from the image's `load` event. Until both are known the image renders `object-contain` with no zoom bar. A resize re-clamps the stored view.
+- **Input**: a zoom bar centred at the bottom of the image holds **Zoom out**, the zoom level (a button named `Fit to window, zoom <n>%` that returns to fit) and **Zoom in**, each with a tooltip of its key. `+` (alternate `=`), `-` and `0` register with `useHotkey` inside the dialog's scope. A non-passive `wheel` listener zooms on Ctrl+wheel (Chromium reports a trackpad pinch as Ctrl+wheel) by `1.25 ** (-deltaY / 100)` at the pointer, and pans on a plain wheel while zoomed. Pointer capture drives the drag pan. `←`/`→` still change the image while zoomed.
 
 ## Internal Decomposition
 
