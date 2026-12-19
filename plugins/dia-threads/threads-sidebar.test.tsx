@@ -171,6 +171,50 @@ describe('ThreadsSidebar expanded', () => {
     expect(screen.getByRole('textbox', { name: 'Rename review' })).toBeTruthy()
   })
 
+  it('logs Rename chosen from the row menu and whether the field it opens has focus', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    render(<Harness initialOpen />)
+
+    fireEvent.contextMenu(screen.getByRole('button', { name: /^docs, / }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Rename/ }))
+
+    expect(log.mock.calls.map((call) => call.slice(1))).toEqual(
+      expect.arrayContaining([
+        ['Chose Rename from the thread row menu', { paneId: paneId(3) }],
+        ['Opened the thread rename field', { paneId: paneId(3), focused: true }]
+      ])
+    )
+    log.mockRestore()
+  })
+
+  it('logs where focus went when the rename field loses it, and why the field closed', () => {
+    render(<Harness initialOpen />)
+    const row = screen.getByRole('button', { name: /^review, / })
+    row.focus()
+    fireEvent.keyDown(row, { key: 'F2' })
+    const other = screen.getByRole('button', { name: /^docs, / })
+    const windowFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    act(() => other.focus())
+
+    expect(log.mock.calls.map((call) => call.slice(1))).toEqual(
+      expect.arrayContaining([
+        [
+          'The thread rename field lost focus',
+          {
+            paneId: paneId(2),
+            relatedTarget: `button "${other.getAttribute('aria-label')}"`,
+            windowFocused: true
+          }
+        ],
+        ['Closed the thread rename field', { paneId: paneId(2), reason: 'blur', renamed: false }]
+      ])
+    )
+    log.mockRestore()
+    windowFocus.mockRestore()
+  })
+
   it('marks the visible tab with aria-current', () => {
     render(<Harness initialOpen />)
 

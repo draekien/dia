@@ -21,13 +21,24 @@ import type { PermissionMode } from '@shared/domain/pane'
 import { AgentName } from '@shared/domain/project'
 import { type RunSummary, subagentsRunningAfterTurn } from '@shared/domain/run-summary'
 import type { ListEntry } from '@shared/plugin/list-slot'
-import { Option, Schema } from 'effect'
-import { useState } from 'react'
+import { Effect, Option, Schema } from 'effect'
+import { useEffect, useRef, useState } from 'react'
 import { RETIREMENT_COPY, type Retirement, useRetirement } from './background-retirement'
 import { type OverviewRow, rowKey } from './overview'
 import { type ThreadRowMenuEntry, ThreadRowMenuSlot } from './slots'
 
 const decodeName = Schema.decodeUnknownOption(AgentName)
+
+const logRename = (message: string, annotations: Record<string, unknown>) =>
+  Effect.runSync(Effect.logInfo(message, annotations))
+
+const describeTarget = (target: EventTarget | null): string | null => {
+  if (!(target instanceof Element)) return null
+  const label = target.getAttribute('aria-label')
+  return label === null
+    ? target.tagName.toLowerCase()
+    : `${target.tagName.toLowerCase()} "${label}"`
+}
 
 const isMac =
   typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
@@ -96,14 +107,24 @@ export const modeMarker = (mode: PermissionMode): string | null =>
 
 function RenameField({ row, onDone }: { readonly row: OverviewRow; readonly onDone: () => void }) {
   const [value, setValue] = useState<string>(row.name)
+  const field = useRef<HTMLInputElement>(null)
   const decoded = decodeName(value.trim())
-  const commit = () => {
-    if (Option.isSome(decoded) && decoded.value !== row.name)
-      actions.renameTab(row.paneId, decoded.value)
+  useEffect(() => {
+    logRename('Opened the thread rename field', {
+      paneId: row.paneId,
+      focused: document.activeElement === field.current
+    })
+    return () => logRename('Unmounted the thread rename field', { paneId: row.paneId })
+  }, [row.paneId])
+  const close = (reason: 'blur' | 'enter' | 'escape') => {
+    const renamed = reason !== 'escape' && Option.isSome(decoded) && decoded.value !== row.name
+    if (renamed) actions.renameTab(row.paneId, decoded.value)
+    logRename('Closed the thread rename field', { paneId: row.paneId, reason, renamed })
     onDone()
   }
   return (
     <input
+      ref={field}
       // biome-ignore lint/a11y/noAutofocus: F2 and "Rename" move focus into the field they open
       autoFocus
       aria-label={`Rename ${row.name}`}
@@ -112,11 +133,18 @@ function RenameField({ row, onDone }: { readonly row: OverviewRow; readonly onDo
       maxLength={64}
       onChange={(event) => setValue(event.target.value)}
       onFocus={(event) => event.target.select()}
-      onBlur={commit}
+      onBlur={(event) => {
+        logRename('The thread rename field lost focus', {
+          paneId: row.paneId,
+          relatedTarget: describeTarget(event.relatedTarget),
+          windowFocused: document.hasFocus()
+        })
+        close('blur')
+      }}
       onKeyDown={(event) => {
         event.stopPropagation()
-        if (event.key === 'Enter' && Option.isSome(decoded)) commit()
-        if (event.key === 'Escape') onDone()
+        if (event.key === 'Enter' && Option.isSome(decoded)) close('enter')
+        if (event.key === 'Escape') close('escape')
       }}
       className="w-full min-w-0 rounded-sm border border-ring bg-card px-1 text-sm text-foreground outline-none aria-invalid:border-destructive"
     />
@@ -220,7 +248,15 @@ export function ThreadRow({
   }
   return (
     <SidebarMenuItem>
-      <ContextMenu>
+      <ContextMenu
+        onOpenChange={(open, details) =>
+          logRename('Changed the thread row menu', {
+            paneId: row.paneId,
+            open,
+            reason: details.reason
+          })
+        }
+      >
         <ContextMenuTrigger
           render={
             <SidebarMenuButton
@@ -238,6 +274,7 @@ export function ThreadRow({
               onKeyDown={(event) => {
                 if (event.key === 'F2') {
                   event.preventDefault()
+                  logRename('Pressed F2 on a thread row', { paneId: row.paneId })
                   onRename(true)
                 }
               }}
@@ -263,7 +300,10 @@ export function ThreadRow({
               retiring={retirement !== null}
               entries={menuEntries}
               onShow={show}
-              onRename={() => onRename(true)}
+              onRename={() => {
+                logRename('Chose Rename from the thread row menu', { paneId: row.paneId })
+                onRename(true)
+              }}
               onRetire={onRetire}
             />
           ) : (
