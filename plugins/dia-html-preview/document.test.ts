@@ -14,7 +14,7 @@ const cssBlock = (selector: string): string => {
 }
 
 const cssVariable = (block: string, name: string): string | undefined =>
-  new RegExp(`(?<![w-])--${name}: ([^;]+);`).exec(block)?.[1]
+  new RegExp(`(?<![\\w-])--${name}: ([^;]+);`).exec(block)?.[1]
 
 const PREVIEW_SOURCE_VARIABLE: Readonly<Record<keyof typeof PREVIEW_TOKENS.light, string>> = {
   background: 'background',
