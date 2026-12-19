@@ -11,6 +11,8 @@ import {
   fitThinkingLevel,
   formatElapsed,
   formatResetTime,
+  ImageAttribution,
+  ImageGallery,
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
@@ -358,30 +360,32 @@ export function MessageView({
   }
   const isUser = message.role === 'user'
   return (
-    <PaneDirectoryContext value={cwd}>
-      <div className={rewind !== undefined ? 'group/turn' : undefined}>
-        <Message align={isUser ? 'end' : 'start'}>
-          <MessageContent>
-            {isLiveTurn(message) ? (
-              <TurnBlocksView message={message} live={live} nowMs={nowMs} subagents={subagents} />
-            ) : (
-              message.parts.map((part, index) => {
-                const key = `${message.id}:${index}`
-                return isUser ? (
-                  <UserPartView key={key} part={part} />
-                ) : (
-                  <PartView key={key} part={part} subagents={subagents} />
-                )
-              })
-            )}
-            {isUser && message.attachments !== undefined && (
-              <SentAttachments attachments={message.attachments} cwd={cwd} />
-            )}
-          </MessageContent>
-        </Message>
-        {rewind !== undefined && <RewindAction {...rewind} />}
-      </div>
-    </PaneDirectoryContext>
+    <ImageAttribution label={isUser ? 'You' : 'Agent'}>
+      <PaneDirectoryContext value={cwd}>
+        <div className={rewind !== undefined ? 'group/turn' : undefined}>
+          <Message align={isUser ? 'end' : 'start'}>
+            <MessageContent>
+              {isLiveTurn(message) ? (
+                <TurnBlocksView message={message} live={live} nowMs={nowMs} subagents={subagents} />
+              ) : (
+                message.parts.map((part, index) => {
+                  const key = `${message.id}:${index}`
+                  return isUser ? (
+                    <UserPartView key={key} part={part} />
+                  ) : (
+                    <PartView key={key} part={part} subagents={subagents} />
+                  )
+                })
+              )}
+              {isUser && message.attachments !== undefined && (
+                <SentAttachments attachments={message.attachments} cwd={cwd} />
+              )}
+            </MessageContent>
+          </Message>
+          {rewind !== undefined && <RewindAction {...rewind} />}
+        </div>
+      </PaneDirectoryContext>
+    </ImageAttribution>
   )
 }
 
@@ -937,66 +941,68 @@ function PaneChat({
         </>
       }
     >
-      {chat.messages.map((message) => (
-        <TranscriptItem key={message.id} anchor={message.role === 'user'}>
-          <MessageView
-            message={message}
-            cwd={cwd}
-            paneId={paneId}
-            rewind={rewindRowFor(message)}
-            live={message === lastMessage ? liveSteps : undefined}
-            nowMs={nowMs}
-            subagents={subagents}
-          />
-          {endedTurns.has(message.id) && (
-            <TurnFooters
-              footers={turnFooters}
+      <ImageGallery>
+        {chat.messages.map((message) => (
+          <TranscriptItem key={message.id} anchor={message.role === 'user'}>
+            <MessageView
+              message={message}
+              cwd={cwd}
               paneId={paneId}
-              messageIds={endedTurns.get(message.id) ?? []}
+              rewind={rewindRowFor(message)}
+              live={message === lastMessage ? liveSteps : undefined}
+              nowMs={nowMs}
+              subagents={subagents}
             />
-          )}
-          {parkedForUser && message === lastMessage && isParkNotice(message) && (
-            <div className="flex justify-center pt-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  textareaRef.current?.focus()
-                  actions.resumeParkedAgent(paneId)
-                }}
-              >
-                Resume
-              </Button>
-            </div>
-          )}
-        </TranscriptItem>
-      ))}
-      {showActivity && !activityInSteps && (
-        <div className="flex flex-col gap-1">
-          <TurnActivityLine activity={activity} />
-          {activity.stalled && (
-            <StallActions
-              className="pl-6"
-              onResend={resend}
-              onInterruptAndRetry={interruptAndRetry}
-            />
-          )}
-        </div>
-      )}
-      {chat.setup !== undefined && showsSetup(chat.setup) && (
-        <div className="px-1">
-          <TabSetupSteps steps={chat.setup} />
-        </div>
-      )}
-      {attention._tag === 'Errored' && retryText !== undefined && (
-        <div className="flex px-1">
-          <Button type="button" variant="outline" size="sm" className="gap-1" onClick={resend}>
-            <RotateCcw />
-            Retry
-          </Button>
-        </div>
-      )}
+            {endedTurns.has(message.id) && (
+              <TurnFooters
+                footers={turnFooters}
+                paneId={paneId}
+                messageIds={endedTurns.get(message.id) ?? []}
+              />
+            )}
+            {parkedForUser && message === lastMessage && isParkNotice(message) && (
+              <div className="flex justify-center pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    textareaRef.current?.focus()
+                    actions.resumeParkedAgent(paneId)
+                  }}
+                >
+                  Resume
+                </Button>
+              </div>
+            )}
+          </TranscriptItem>
+        ))}
+        {showActivity && !activityInSteps && (
+          <div className="flex flex-col gap-1">
+            <TurnActivityLine activity={activity} />
+            {activity.stalled && (
+              <StallActions
+                className="pl-6"
+                onResend={resend}
+                onInterruptAndRetry={interruptAndRetry}
+              />
+            )}
+          </div>
+        )}
+        {chat.setup !== undefined && showsSetup(chat.setup) && (
+          <div className="px-1">
+            <TabSetupSteps steps={chat.setup} />
+          </div>
+        )}
+        {attention._tag === 'Errored' && retryText !== undefined && (
+          <div className="flex px-1">
+            <Button type="button" variant="outline" size="sm" className="gap-1" onClick={resend}>
+              <RotateCcw />
+              Retry
+            </Button>
+          </div>
+        )}
+      </ImageGallery>
     </TranscriptScroller>
   )
 }

@@ -14,7 +14,7 @@ Issue: [#414](https://github.com/draekien/dia/issues/414). Scope: module.
 | 2 | Same, press `←` twice | The 1st image shows | `image-gallery.test.tsx` |
 | 3 | Click the 1st thumbnail while viewing the 3rd | The 1st image shows | `image-gallery.test.tsx` |
 | 4 | Dialog open on image 2 of 3; a 4th image renders | The strip shows 4 thumbnails; image 2 still shows | `image-gallery.test.tsx` |
-| 5 | User attached image 1; the agent added image 2 | Thumbnail and header of image 1 read `You`, of image 2 read `Agent` | `pane.test.tsx` (`MessageView`s inside a gallery) |
+| 5 | User attached image 1; the agent added image 2 | Thumbnail and header of image 1 read `You`, of image 2 read `Agent` | `attachment-chips.test.tsx` (`MessageView`s inside a gallery) |
 | 6 | Click the user's attached image chip in the transcript | The same viewer opens on that image, with the agent's images in the strip | `attachment-chips.test.tsx` |
 | 7 | One image path drawn twice (step-section strip and tool-call row) | One thumbnail in the strip | `image-gallery.test.tsx` |
 | 8 | A `LocalImage` outside any gallery (File panel) | Clicking it opens its own single-image dialog, as today | `local-image.test.tsx` |
@@ -52,17 +52,17 @@ export interface ImageAttributionProps { readonly label: string; readonly childr
 export interface GalleryImage { readonly src: string; readonly label: string; readonly title?: string }
 
 /**
- * Joins `image` to the enclosing gallery for as long as the element that `ref`
+ * Joins `image` to the enclosing gallery for as long as the element that `attach`
  * is attached to stays mounted. Returns `undefined` outside an `ImageGallery`;
- * the caller then shows the image its own way. Otherwise returns `ref`, to
- * attach to the element that represents the image in the document (the one the
+ * the caller then shows the image its own way. Otherwise returns `attach`, a
+ * ref callback for the element that represents the image in the document (the one the
  * user clicks, when it can be opened), and `open`, which shows the viewer on
- * `image`. `ref` keeps its identity while `image`'s fields and the enclosing
+ * `image`. `attach` keeps its identity while `image`'s fields and the enclosing
  * attribution are unchanged; pass a `src` with a stable identity (memoise a
  * built data URL).
  */
 export function useGalleryImage(image: GalleryImage):
-  | { ref: (element: HTMLElement) => () => void; open: () => void }
+  | { attach: React.RefCallback<HTMLElement>; open: () => void }
   | undefined
 ```
 
@@ -71,8 +71,8 @@ Callers:
 | Caller | Change |
 | --- | --- |
 | `plugin-api.ts` (renderer) | Exports `ImageGallery`, `ImageAttribution`, `useGalleryImage` and `GalleryImage`. `PLUGIN_API_VERSION` (`src/shared/plugin/manifest.ts`) goes from `0.0.64` to `0.0.65`, with the `api` of all 36 `plugins/*/plugin.json` (ADR-0032). |
-| `LocalImage` | Calls `useGalleryImage({ src: localImageUrl(path), label, title: path })`. It calls the hook before its `if (failed)` return. With a result, the button gets `ref` and its click calls `open`, and it renders no dialog of its own. Without one it keeps its dialog. A failed image renders its "Image no longer at" text with the `ref`, so it stays in the gallery and the list does not depend on which images loaded. |
-| `AttachmentChip` | Renders a new `ImageChipTrigger({ label, src })` only for a `ContentAttachment`, with `src` memoised by `useMemo` over the attachment. `ImageChipTrigger` calls `useGalleryImage({ src, label })`: with a result it renders `AttachmentTrigger` with `ref` and `onClick={open}`, without one the existing `ImagePreview`. The registered element is the trigger, which covers the chip (`absolute inset-0`). Composer and queued chips render outside a gallery and are unchanged. |
+| `LocalImage` | Calls `useGalleryImage({ src: localImageUrl(path), label, title: path })`. It calls the hook before its `if (failed)` return. With a result, the button's `ref` is `attach` and its click calls `open`, and it renders no dialog of its own. Without one it keeps its dialog. A failed image renders its "Image no longer at" text with `ref={attach}`, so it stays in the gallery and the list does not depend on which images loaded. |
+| `AttachmentChip` | Renders a new `ImageChipTrigger({ label, src })` only for a `ContentAttachment`, with `src` memoised by `useMemo` over the attachment. `ImageChipTrigger` calls `useGalleryImage({ src, label })`: with a result it renders `AttachmentTrigger` with `ref={attach}` and `onClick={open}`, without one the existing `ImagePreview`. The registered element is the trigger, which covers the chip (`absolute inset-0`). Composer and queued chips render outside a gallery and are unchanged. |
 | `MessageView` (`dia-chat/pane.tsx`) | Wraps a user or assistant turn in `<ImageAttribution label={isUser ? 'You' : 'Agent'}>`. |
 | `Pane` (`dia-chat/pane.tsx`) | Wraps every child of `TranscriptScroller` (the message map, the activity line, setup steps, Retry) in `<ImageGallery>`. The composer and queued messages (the scroller's footer prop) and the right panel (File panel) are outside it. |
 | `ArchivedTranscript` | Wraps its messages in `<ImageGallery>`. |
@@ -94,7 +94,7 @@ Callers:
 
 - **Gallery store** (`createGalleryStore`) — owns the registrations, each an image, its attribution and its element. `register(entry, element)` returns its unregister function. `images()` returns the entries ordered by their earliest element's document position (`Node.compareDocumentPosition`), one per `src`; for a `src` registered more than once, the first in document order supplies `label`, `title` and attribution. The result is cached until a registration changes. `subscribe` notifies on each change. It holds the requested `src`: `show(src)` ignores a `src` not registered, `close()` clears it, and `current()` returns the entry for it from `images()` (the same object while nothing changes), or `undefined` when it is not there. `images()` returns the same array between changes, as `useSyncExternalStore` requires.
 - **Viewer** — `ImageGallery` subscribes to the boolean `current() !== undefined`, which is `false` whatever the registrations while nothing is requested, so a registration with the viewer closed re-renders nothing. The open content subscribes to `images()` and `current()`. After every render, `ImageGallery` runs a passive effect that calls `close()` when a `src` is requested and `current()` is `undefined`. It runs after the commit's ref cleanups and attaches, so an image remounted within one commit is still registered by then: the unregister notifies and schedules a render, but the boolean reads `true` again when that render runs. A real removal flips the boolean to `false`, which renders `ImageGallery`, and the effect closes.
-- **`useGalleryImage`** — reads the store and the nearest `ImageAttribution` from context. Its `ref` is a `useCallback` over `src`, `label`, `title` and the attribution; it registers on attach and returns the unregister function as the React 19 ref cleanup.
+- **`useGalleryImage`** — reads the store and the nearest `ImageAttribution` from context. Its `attach` is a `useCallback` over `src`, `label`, `title` and the attribution; it registers on attach and returns the unregister function as the React 19 ref cleanup.
 
 Each `open`, navigation and close logs through `Effect.runSync(Effect.logDebug(...))`, as `LocalImage` logs a failed load today (`local-image.tsx`), because the viewer is a React component, not Effect code.
 
@@ -146,7 +146,7 @@ Each `open`, navigation and close logs through `Effect.runSync(Effect.logDebug(.
 - *Correctness* — data-URL `src` memoised in `ImageChipTrigger`.
 - *Different Layer, Different Abstraction* — the two remaining single-image dialogs justified in Rationale.
 - *Unverified → test* — focus return to the clicked element is criterion 10; `useRender` `ref` forwarding is criterion 6.
-- *Correctness* — `ref` type narrowed to `(element: HTMLElement) => () => void`: a ref callback that returns a cleanup is not called with `null` in React 19.
+- *Correctness* — `ref` returns the unregister function as its React 19 cleanup. (Implementation: the narrowed type `(element: HTMLElement) => () => void` did not type-check against `Ref<HTMLButtonElement>`, so the callback is `React.RefCallback<HTMLElement>`. It is named `attach`. `ImageChipTrigger` destructures `{ attach, open }` before passing them, because Biome's `useReactCompiler` rule reports `ref={gallery.attach}` on a component as a ref read during render.)
 
 **Round 3 — applied**
 - *Correctness* — the close effect's trigger stated (after every render); criterion 11 tests the same-commit remount and the failed-image switch.

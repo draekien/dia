@@ -11,11 +11,13 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
-  DialogTrigger
+  DialogTrigger,
+  useGalleryImage
 } from '@dia/renderer-plugin'
 import type { Attachment as SentAttachment } from '@shared/domain/attachment'
 import { cva } from 'class-variance-authority'
 import { FileIcon, FolderIcon, XIcon } from 'lucide-react'
+import { useMemo } from 'react'
 import { attachmentLabel, baseName, type DraftAttachment } from './attachment-draft'
 
 const dataUrl = (attachment: Extract<SentAttachment, { _tag: 'ContentAttachment' }>): string =>
@@ -40,7 +42,26 @@ function ImagePreview({ label, src }: { label: string; src: string }): React.JSX
 }
 
 /**
- * One attachment chip: an image thumbnail that opens a preview, or a file or folder icon with
+ * The trigger over an image chip: inside an `ImageGallery` the image joins the gallery and the
+ * trigger opens the gallery's viewer on it; elsewhere it opens a preview of the image alone.
+ */
+function ImageChipTrigger({
+  label,
+  attachment
+}: {
+  label: string
+  attachment: Extract<SentAttachment, { _tag: 'ContentAttachment' }>
+}): React.JSX.Element {
+  const src = useMemo(() => dataUrl(attachment), [attachment])
+  const gallery = useGalleryImage({ src, label })
+  if (gallery === undefined) return <ImagePreview label={label} src={src} />
+  const { attach, open } = gallery
+  return <AttachmentTrigger ref={attach} aria-label={`Preview ${label}`} onClick={open} />
+}
+
+/**
+ * One attachment chip: an image thumbnail that opens a preview (inside an `ImageGallery`, the
+ * gallery's viewer), or a file or folder icon with
  * its path as `attachmentLabel` shows it for `cwd`. A rejected draft shows its reason, and a path
  * that was missing when sent shows `missing`, both in the error colour. Pass `onRemove` to show a
  * remove button named `Remove <label>`; without it the chip is read-only.
@@ -82,7 +103,7 @@ export function AttachmentChip({
         {reason !== undefined && <AttachmentDescription>{reason}</AttachmentDescription>}
       </AttachmentContent>
       {attachment?._tag === 'ContentAttachment' && (
-        <ImagePreview label={label} src={dataUrl(attachment)} />
+        <ImageChipTrigger label={label} attachment={attachment} />
       )}
       {onRemove !== undefined && (
         <AttachmentActions>
