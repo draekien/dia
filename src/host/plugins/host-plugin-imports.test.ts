@@ -6,7 +6,7 @@ import { assert, describe, it } from '@effect/vitest'
 
 const PLUGINS = 'plugins'
 const RUNTIME_SHARED_IMPORT = /(?:import|export)\s+(?!type\b)[^']*from\s+'@shared\//
-const RELATIVE_IMPORT = /(?:from\s+|import\s*\(?\s*)'(\.{1,2}\/[^']+)'/g
+const PLUGIN_IMPORT = /(?:from\s+|import\s*\(?\s*)'(\.{1,2}\/[^']+|@dia-plugin\/[^']+)'/g
 
 const hostEntries = readdirSync(PLUGINS).flatMap((name) => {
   const manifest = JSON.parse(readFileSync(join(PLUGINS, name, 'plugin.json'), 'utf8'))
@@ -18,15 +18,20 @@ const resolveSource = (specifier: string): string | undefined =>
     (candidate) => /\.tsx?$/.test(candidate) && existsSync(candidate)
   )
 
+const sourcePath = (importer: string, specifier: string): string =>
+  specifier.startsWith('@dia-plugin/')
+    ? join(PLUGINS, specifier.slice('@dia-plugin/'.length))
+    : join(dirname(importer), specifier)
+
 const hostSources = (pluginRoot: string, entry: string): ReadonlyArray<string> => {
   const seen = new Set<string>()
   const pending = [join(pluginRoot, entry)]
   for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
     if (seen.has(file)) continue
     seen.add(file)
-    for (const [, specifier] of readFileSync(file, 'utf8').matchAll(RELATIVE_IMPORT)) {
-      const imported = resolveSource(join(dirname(file), specifier ?? ''))
-      if (imported?.startsWith(pluginRoot)) pending.push(imported)
+    for (const [, specifier] of readFileSync(file, 'utf8').matchAll(PLUGIN_IMPORT)) {
+      const imported = resolveSource(sourcePath(file, specifier ?? ''))
+      if (imported?.startsWith(PLUGINS)) pending.push(imported)
     }
   }
   return [...seen]
@@ -38,7 +43,7 @@ describe('host plugin sources', () => {
       const root = join(PLUGINS, plugin)
       const offenders = hostSources(root, entry)
         .filter((file) => RUNTIME_SHARED_IMPORT.test(readFileSync(file, 'utf8')))
-        .map((file) => relative(root, file))
+        .map((file) => relative(PLUGINS, file))
 
       assert.deepStrictEqual(offenders, [])
     })
