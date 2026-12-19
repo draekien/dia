@@ -234,7 +234,7 @@ export function ClarifyingQuestionCard({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon-sm"
+                      size="icon"
                       aria-label="Remove your answer"
                       onClick={() => clearTyped(key)}
                     >

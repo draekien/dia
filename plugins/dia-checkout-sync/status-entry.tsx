@@ -52,7 +52,7 @@ export function CheckoutSyncEntry({
   return (
     <Tooltip>
       <TooltipTrigger
-        render={<Button variant="ghost" size="xs" className="text-foreground" onClick={openPage} />}
+        render={<Button variant="ghost" size="sm" className="text-foreground" onClick={openPage} />}
       >
         <Icon aria-hidden className={summary.failed ? 'text-destructive' : undefined} />
         {summary.label}

@@ -520,7 +520,7 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
                           render={
                             <InputGroupButton
                               type="button"
-                              size="icon-xs"
+                              size="icon-sm"
                               variant="ghost"
                               className="-ml-1.5 translate-y-2.5"
                               aria-label="Attach files"

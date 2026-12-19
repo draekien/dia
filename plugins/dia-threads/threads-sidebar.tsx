@@ -353,7 +353,7 @@ function NoProjects({ onAdd }: { readonly onAdd: () => void }) {
       <p className="text-xs text-muted-foreground">
         Add a directory to start threads in it. dia never changes the directory itself.
       </p>
-      <Button size="sm" variant="outline" onClick={onAdd}>
+      <Button variant="outline" onClick={onAdd}>
         <FolderPlusIcon data-icon="inline-start" />
         Add project
       </Button>
@@ -373,7 +373,7 @@ function NoOpenThreads() {
         <EmptyTitle>No threads</EmptyTitle>
         <EmptyDescription>Threads you start appear here.</EmptyDescription>
       </EmptyHeader>
-      <Button size="xs" variant="outline" onClick={() => actions.newThread()}>
+      <Button size="sm" variant="outline" onClick={() => actions.newThread()}>
         <PlusIcon data-icon="inline-start" />
         New thread
       </Button>
@@ -396,7 +396,7 @@ function NoMatches({
           ? 'No threads match these filters.'
           : `No threads or projects match "${query}".`}
       </p>
-      <Button size="xs" variant="outline" onClick={onClear}>
+      <Button size="sm" variant="outline" onClick={onClear}>
         Clear search and filters
       </Button>
     </div>
@@ -730,7 +730,7 @@ export function ThreadsSidebar() {
                     render={
                       <Button
                         variant="ghost"
-                        size="icon-sm"
+                        size="icon"
                         aria-label="Add project"
                         onClick={addProject}
                       >
@@ -745,7 +745,7 @@ export function ThreadsSidebar() {
                     render={
                       <Button
                         variant="ghost"
-                        size="icon-sm"
+                        size="icon"
                         aria-label="New thread"
                         onClick={() => actions.newThread()}
                       >

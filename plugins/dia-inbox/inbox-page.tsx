@@ -103,7 +103,6 @@ function InboxEntry({ item }: { readonly item: InboxItem }) {
           </p>
         </div>
         <Button
-          size="sm"
           variant="outline"
           onClick={() => void Effect.runPromise(showRun(item.runId, hasTab))}
         >
@@ -160,7 +159,7 @@ export function InboxPage({ inboxAtom }: { readonly inboxAtom: InboxAtom }) {
           onFailure: ({ cause }) => (
             <div className="flex flex-col items-start gap-3">
               <p className="text-destructive text-sm">{Cause.prettyErrors(cause)[0]?.message}</p>
-              <Button size="sm" variant="outline" onClick={retry}>
+              <Button variant="outline" onClick={retry}>
                 Try again
               </Button>
             </div>

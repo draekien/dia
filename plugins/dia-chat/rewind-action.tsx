@@ -78,7 +78,7 @@ export function RewindAction({ state, onStart, onDismiss }: RewindActionProps): 
       <Button
         type="button"
         variant="ghost"
-        size="xs"
+        size="sm"
         aria-label="Rewind to here, press and hold"
         title="Press and hold to rewind to here"
         disabled={state.status === 'blocked'}
@@ -117,7 +117,7 @@ export function RewindAction({ state, onStart, onDismiss }: RewindActionProps): 
           <Button
             type="button"
             variant="ghost"
-            size="xs"
+            size="sm"
             className="text-muted-foreground hover:text-foreground"
             onClick={onDismiss}
           >

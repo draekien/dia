@@ -3,7 +3,7 @@
 import { PROJECT_REGISTERED_EVENT, type ProjectRegistered, Toaster } from '@dia/renderer-plugin'
 import { SessionId } from '@shared/domain/pane'
 import { type ImportableSession, ProjectId } from '@shared/domain/project'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useImportOffer } from './use-import-offer'
 
@@ -44,8 +44,14 @@ const registerProject = async () => {
   })
 }
 
-const toastTitles = () =>
-  [...document.querySelectorAll('[data-slot="toast-title"]')].map((title) => title.textContent)
+const toastTitles = () => {
+  const stack = screen.queryByRole('region', { name: 'Notifications' })
+  return stack === null
+    ? []
+    : within(stack)
+        .queryAllByRole('heading')
+        .map((title) => title.textContent)
+}
 
 afterEach(() => {
   cleanup()

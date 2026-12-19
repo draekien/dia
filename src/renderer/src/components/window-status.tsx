@@ -2,9 +2,9 @@ import type { UpdateStatus } from '@shared/domain/update'
 import { useFormatForDisplay } from '@tanstack/react-hotkeys'
 import { Loader2Icon, RotateCwIcon } from 'lucide-react'
 import { useUpdateStatus } from '../hooks/use-update-status'
+import { Button } from './button'
 import { COMMAND_PALETTE_HOTKEY, openCommandPalette } from './open-command-palette'
 import { PluginLoadIndicator } from './plugin-load-indicator'
-import { Button } from './ui/button'
 
 function UpdateIndicator({ status }: { readonly status: UpdateStatus }) {
   if (status._tag === 'UpdateChecking') {
@@ -25,7 +25,7 @@ function UpdateIndicator({ status }: { readonly status: UpdateStatus }) {
   }
   if (status._tag === 'UpdateReady') {
     return (
-      <Button size="xs" variant="outline" onClick={() => window.dia.installUpdate()}>
+      <Button size="sm" variant="outline" onClick={() => window.dia.installUpdate()}>
         <RotateCwIcon />
         Restart to update
       </Button>
@@ -38,7 +38,7 @@ function CommandPaletteHint() {
   const format = useFormatForDisplay()
   return (
     <Button
-      size="xs"
+      size="sm"
       variant="ghost"
       className="gap-1.5 text-muted-foreground"
       onClick={openCommandPalette}

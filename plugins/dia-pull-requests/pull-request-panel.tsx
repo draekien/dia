@@ -1,6 +1,6 @@
 import {
   Button,
-  buttonVariants,
+  buttonClass,
   RelativeTime,
   Select,
   SelectContent,
@@ -96,14 +96,16 @@ function Actions({
         href={pullRequest.url}
         target="_blank"
         rel="noreferrer"
-        className={buttonVariants({ variant: 'outline', size: 'xs' })}
+        data-slot="button"
+        data-variant="outline"
+        className={buttonClass({ variant: 'outline', size: 'sm' })}
       >
         <ExternalLinkIcon data-icon="inline-start" aria-hidden="true" />
         Open in browser
       </a>
       <Button
         variant="outline"
-        size="xs"
+        size="sm"
         disabled={refreshing}
         onClick={() => {
           setRefreshing(true)
@@ -113,7 +115,7 @@ function Actions({
         <RefreshCwIcon data-icon="inline-start" aria-hidden="true" />
         {refreshing ? 'Refreshing…' : 'Refresh'}
       </Button>
-      <Button variant="ghost" size="xs" onClick={() => void onUnlink()}>
+      <Button variant="ghost" size="sm" onClick={() => void onUnlink()}>
         <UnlinkIcon data-icon="inline-start" aria-hidden="true" />
         Unlink
       </Button>

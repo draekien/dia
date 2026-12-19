@@ -104,7 +104,7 @@ export function PlanLimitsView({
             render={
               <Button
                 variant="ghost"
-                size="icon-xs"
+                size="icon-sm"
                 aria-label="Refresh plan limits"
                 disabled={usage.refreshing}
                 onClick={onRefresh}

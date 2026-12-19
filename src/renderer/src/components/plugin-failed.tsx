@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 import { TriangleAlertIcon } from 'lucide-react'
 import { openPluginsPage } from '../lib/actions'
-import { Button } from './ui/button'
+import { Button } from './button'
 import {
   Empty,
   EmptyContent,
@@ -49,7 +49,7 @@ export function PluginFailed({ plugin, error, onRetry, size }: PluginFailedProps
         <EmptyDescription title={reason} className="w-full truncate pl-4.5 font-mono text-xs">
           {reason}
         </EmptyDescription>
-        <Button variant="link" size="xs" className="ml-4.5 h-auto p-0" onClick={onRetry}>
+        <Button variant="inline" className="ml-4.5 h-auto p-0" onClick={onRetry}>
           Try again
         </Button>
       </Empty>
@@ -70,10 +70,10 @@ export function PluginFailed({ plugin, error, onRetry, size }: PluginFailedProps
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent className="flex-row justify-center gap-1.5">
-        <Button variant="outline" size="sm" onClick={onRetry}>
+        <Button variant="outline" onClick={onRetry}>
           Try again
         </Button>
-        <Button variant="ghost" size="sm" onClick={openPluginsPage}>
+        <Button variant="ghost" onClick={openPluginsPage}>
           Open Plugins
         </Button>
       </EmptyContent>

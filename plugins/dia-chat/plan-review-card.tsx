@@ -32,12 +32,10 @@ export function PlanReviewCard({
       </div>
 
       <div className="flex justify-end gap-2">
-        <Button size="sm" variant="outline" onClick={() => onResolve(false)}>
+        <Button variant="outline" onClick={() => onResolve(false)}>
           Keep planning
         </Button>
-        <Button size="sm" onClick={() => onResolve(true)}>
-          Approve
-        </Button>
+        <Button onClick={() => onResolve(true)}>Approve</Button>
       </div>
     </section>
   )

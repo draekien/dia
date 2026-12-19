@@ -91,7 +91,7 @@ function LookAgain({
   return (
     <div className="flex flex-col items-start gap-related">
       {children}
-      <Button size="sm" variant="outline" onClick={onClick}>
+      <Button variant="outline" onClick={onClick}>
         Look again
       </Button>
     </div>
@@ -117,7 +117,6 @@ function EndButton({
 }) {
   return (
     <Button
-      size="sm"
       variant={armed ? 'destructive' : 'outline'}
       className="min-w-20"
       disabled={disabled}

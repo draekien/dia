@@ -201,7 +201,7 @@ function statusBarEntry(item: ListEntry<StatusBarItem>) {
       fallback={(_error, retry) => (
         <Button
           variant="ghost"
-          size="xs"
+          size="sm"
           aria-label={`The ${item.key.plugin} plugin failed to show this. Try again`}
           title={`The ${item.key.plugin} plugin failed to show this. Try again`}
           onClick={retry}

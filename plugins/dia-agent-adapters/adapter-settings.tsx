@@ -101,7 +101,7 @@ export function AdapterSettings({
       <div className="flex flex-col items-start gap-3 px-4 py-6">
         <p className="text-sm text-muted-foreground">No adapter plugin is installed</p>
         <Button
-          size="xs"
+          size="sm"
           variant="outline"
           onClick={() => openSettings({ plugin: 'dia-settings', id: 'plugins' })}
         >

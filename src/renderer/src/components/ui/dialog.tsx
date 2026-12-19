@@ -1,5 +1,5 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
-import { Button } from '@renderer/components/ui/button'
+import { Button } from '@renderer/components/button'
 import { cn } from '@renderer/lib/utils'
 import { HotkeysProvider } from '@tanstack/react-hotkeys'
 import { XIcon } from 'lucide-react'

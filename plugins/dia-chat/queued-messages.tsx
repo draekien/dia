@@ -113,7 +113,7 @@ function RowAction({
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button type="button" variant="ghost" size="icon-xs" aria-label={label} onClick={onClick}>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>
             {children}
           </Button>
         }
@@ -402,10 +402,10 @@ function QueuedMessageEditor({
         </div>
       )}
       <div className="flex justify-end gap-1">
-        <Button type="button" variant="ghost" size="xs" onClick={onCancel}>
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="button" size="xs" disabled={!canSave} onClick={save}>
+        <Button type="button" size="sm" disabled={!canSave} onClick={save}>
           Save
         </Button>
       </div>

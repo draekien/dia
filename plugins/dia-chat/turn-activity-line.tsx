@@ -25,13 +25,13 @@ export function StallActions({
 }: StallActionsProps): React.JSX.Element {
   return (
     <span className={cn('flex items-center gap-1', className)}>
-      <Button type="button" variant="outline" size="xs" onClick={onInterruptAndRetry}>
+      <Button type="button" variant="outline" size="sm" onClick={onInterruptAndRetry}>
         Interrupt & retry
       </Button>
       <Button
         type="button"
         variant="ghost"
-        size="xs"
+        size="sm"
         className="text-muted-foreground hover:text-foreground"
         onClick={onResend}
       >

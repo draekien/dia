@@ -29,7 +29,7 @@ export function UpdateEntry() {
         render={
           <Button
             variant="ghost"
-            size="xs"
+            size="sm"
             className="text-foreground"
             onClick={() => window.dia.installUpdate()}
           />

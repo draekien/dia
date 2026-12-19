@@ -4,7 +4,7 @@ import markOnDark from '../../../../brand/mark-on-dark.svg'
 import markOnLight from '../../../../brand/mark-on-light.svg'
 import { useAppVersion } from '../hooks/use-app-version'
 import { useUpdateStatus } from '../hooks/use-update-status'
-import { Button } from './ui/button'
+import { Button } from './button'
 import {
   Dialog,
   DialogContent,

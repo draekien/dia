@@ -223,10 +223,10 @@ export function PermissionRequestCard({
       </div>
 
       <div className="flex justify-end gap-2">
-        <Button size="sm" variant="destructive" disabled={!canDeny} onClick={deny}>
+        <Button variant="destructive" disabled={!canDeny} onClick={deny}>
           Deny
         </Button>
-        <Button size="sm" disabled={!reconstruction.ok} onClick={allow}>
+        <Button disabled={!reconstruction.ok} onClick={allow}>
           {reconstruction.ok && reconstruction.changed ? 'Allow edited' : 'Allow'}
         </Button>
       </div>

@@ -159,7 +159,7 @@ function RemoteSection({
             autoComplete="off"
             className="h-8 font-mono text-xs md:text-xs"
           />
-          <Button type="submit" size="sm" variant="outline" disabled={saving || url.trim() === ''}>
+          <Button type="submit" variant="outline" disabled={saving || url.trim() === ''}>
             {saving ? <Loader2Icon className="motion-safe:animate-spin" /> : null}
             {state.remoteUrl === null ? 'Add remote' : 'Change remote'}
           </Button>
@@ -194,7 +194,7 @@ function PushSection({ state }: { readonly state: MetaRepoStateResult | undefine
         private keys and passwords, and refuses the push when it finds one.
       </p>
       <div>
-        <Button size="sm" disabled={!ready || pushing} onClick={() => void push()}>
+        <Button disabled={!ready || pushing} onClick={() => void push()}>
           {pushing ? <Loader2Icon className="motion-safe:animate-spin" /> : <UploadIcon />}
           {pushing ? 'Scanning and pushing' : 'Push'}
         </Button>

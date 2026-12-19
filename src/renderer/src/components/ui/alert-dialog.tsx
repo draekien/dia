@@ -1,8 +1,7 @@
 import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog'
-import { buttonVariants } from '@renderer/components/ui/button'
+import { type ButtonLook, buttonClass } from '@renderer/components/button'
 import { cn } from '@renderer/lib/utils'
 import { HotkeysProvider } from '@tanstack/react-hotkeys'
-import type { VariantProps } from 'class-variance-authority'
 import type * as React from 'react'
 import { useId } from 'react'
 
@@ -97,11 +96,12 @@ function AlertDialogAction({
   variant,
   size,
   ...props
-}: AlertDialogPrimitive.Close.Props & VariantProps<typeof buttonVariants>) {
+}: AlertDialogPrimitive.Close.Props & Exclude<ButtonLook, { variant: 'inline' | 'hero' }>) {
   return (
     <AlertDialogPrimitive.Close
-      data-slot="alert-dialog-action"
-      className={cn(buttonVariants({ variant, size }), className)}
+      data-slot="button"
+      data-variant={variant ?? 'primary'}
+      className={cn(buttonClass({ variant, size }), className)}
       {...props}
     />
   )
@@ -110,8 +110,9 @@ function AlertDialogAction({
 function AlertDialogCancel({ className, ...props }: AlertDialogPrimitive.Close.Props) {
   return (
     <AlertDialogPrimitive.Close
-      data-slot="alert-dialog-cancel"
-      className={cn(buttonVariants({ variant: 'outline' }), className)}
+      data-slot="button"
+      data-variant="outline"
+      className={cn(buttonClass({ variant: 'outline' }), className)}
       {...props}
     />
   )

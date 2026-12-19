@@ -127,8 +127,7 @@ export function TurnChangeView({ change, merge, onRevert, onMerge }: TurnChangeV
                 <Pending label="Reverting" />
               ) : (
                 <Button
-                  variant="link"
-                  size="xs"
+                  variant="inline"
                   className="h-auto p-0 text-xs text-muted-foreground hover:text-foreground"
                   onClick={() => void revert()}
                 >
@@ -158,8 +157,7 @@ export function TurnChangeView({ change, merge, onRevert, onMerge }: TurnChangeV
             <Pending label="Merging" />
           ) : (
             <Button
-              variant="link"
-              size="xs"
+              variant="inline"
               className="h-auto p-0 text-xs text-muted-foreground hover:text-foreground"
               onClick={() => void runMerge()}
             >

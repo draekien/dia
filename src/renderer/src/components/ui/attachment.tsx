@@ -1,6 +1,6 @@
 import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
-import { Button } from '@renderer/components/ui/button'
+import { Button } from '@renderer/components/button'
 import { cn } from '@renderer/lib/utils'
 import { cva, type VariantProps } from 'class-variance-authority'
 import type * as React from 'react'
@@ -131,16 +131,19 @@ function AttachmentActions({ className, ...props }: React.ComponentProps<'div'>)
 
 function AttachmentAction({
   className,
-  variant,
-  size = 'icon-xs',
   ...props
-}: React.ComponentProps<typeof Button>) {
+}: {
+  readonly 'aria-label': string
+  readonly className?: string
+  readonly onClick?: () => void
+  readonly children?: React.ReactNode
+}) {
   return (
     <Button
       data-slot="attachment-action"
-      variant={variant ?? 'ghost'}
-      size={size}
-      className={cn(className)}
+      variant="ghost"
+      size="icon-sm"
+      className={className}
       {...props}
     />
   )

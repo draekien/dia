@@ -119,7 +119,7 @@ function UserServers({
         />
       </div>
       <div>
-        <Button size="sm" disabled={saving || draft === baseline} onClick={() => void save()}>
+        <Button disabled={saving || draft === baseline} onClick={() => void save()}>
           {saving ? <Loader2Icon className="motion-safe:animate-spin" /> : null}
           Save
         </Button>
@@ -183,7 +183,7 @@ export function McpServersSettings({
         onFailure: ({ cause }) => (
           <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-destructive">{Cause.prettyErrors(cause)[0]?.message}</p>
-            <Button size="sm" variant="outline" onClick={retry}>
+            <Button variant="outline" onClick={retry}>
               Try again
             </Button>
           </div>

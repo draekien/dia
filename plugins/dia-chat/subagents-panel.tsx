@@ -126,7 +126,7 @@ function CopyButton({
         Effect.runSync(Effect.logWarning('Could not copy subagent text', { label, cause }))
     )
   return (
-    <Button variant="ghost" size="icon-xs" aria-label={label} onClick={copy}>
+    <Button variant="ghost" size="icon-sm" aria-label={label} onClick={copy}>
       {copies > 0 ? <Check /> : <Copy />}
     </Button>
   )
@@ -175,7 +175,7 @@ function PromptText({ text }: { readonly text: string }): React.JSX.Element {
       {(overflows || expanded) && (
         <Button
           variant="ghost"
-          size="xs"
+          size="sm"
           className="-ml-2 w-fit"
           onClick={() => setExpanded((current) => !current)}
         >
@@ -210,7 +210,7 @@ function StepList({
   return (
     <div className="flex min-w-0 flex-col gap-1">
       {hidden > 0 && (
-        <Button variant="ghost" size="xs" className="-ml-2 w-fit" onClick={() => setShowAll(true)}>
+        <Button variant="ghost" size="sm" className="-ml-2 w-fit" onClick={() => setShowAll(true)}>
           Show {hidden} earlier {hidden === 1 ? 'step' : 'steps'}
         </Button>
       )}
@@ -341,7 +341,7 @@ function SubagentDetail({
   return (
     <div className="flex min-w-0 flex-col divide-y divide-border p-3">
       <div className="flex flex-col gap-2 pb-3">
-        <Button variant="ghost" size="xs" className="-ml-2 w-fit" onClick={onBack}>
+        <Button variant="ghost" size="sm" className="-ml-2 w-fit" onClick={onBack}>
           <ChevronLeft data-icon="inline-start" />
           All subagents
         </Button>

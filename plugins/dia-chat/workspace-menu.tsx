@@ -199,7 +199,7 @@ export function WorkspaceMenu({
           render={
             <Button
               variant="ghost"
-              size="xs"
+              size="sm"
               className="max-w-64 text-muted-foreground"
               aria-label={`Workspace: ${label}`}
             >

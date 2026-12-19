@@ -116,7 +116,7 @@ function ActivityRow({ activity, onRun }: ActivityRowProps) {
       </ListRowLink>
       <ListRowAction>
         <Button
-          size="xs"
+          size="sm"
           variant="outline"
           aria-label={`Run ${activity.label} for ${activity.plugin}`}
           aria-disabled={running}
@@ -182,21 +182,21 @@ function PluginRow({
       </ListRowLink>
       <ListRowAction>
         <div className="flex shrink-0 items-center gap-1">
-          <Button size="xs" variant="outline" disabled={disabled} onClick={onReload}>
+          <Button size="sm" variant="outline" disabled={disabled} onClick={onReload}>
             {disabled ? <Loader2Icon className="motion-safe:animate-spin" /> : <RefreshCwIcon />}
             {unloaded ? 'Load' : 'Reload'}
           </Button>
           {unloaded ? null : (
-            <Button size="xs" variant="ghost" disabled={disabled} onClick={onUnload}>
+            <Button size="sm" variant="ghost" disabled={disabled} onClick={onUnload}>
               Unload
             </Button>
           )}
-          <Button size="xs" variant="ghost" disabled={disabled} onClick={onChooseOverride}>
+          <Button size="sm" variant="ghost" disabled={disabled} onClick={onChooseOverride}>
             <FolderIcon />
             Set folder
           </Button>
           {overridden ? (
-            <Button size="xs" variant="ghost" disabled={disabled} onClick={onClearOverride}>
+            <Button size="sm" variant="ghost" disabled={disabled} onClick={onClearOverride}>
               Use bundled
             </Button>
           ) : null}
@@ -256,7 +256,7 @@ function PluginPageActions() {
           at={PluginPageActionsSlot.name}
           resetKey={action}
         >
-          <Button variant="outline" size="sm" onClick={action.run}>
+          <Button variant="outline" onClick={action.run}>
             <action.icon data-icon="inline-start" />
             {action.label}
           </Button>

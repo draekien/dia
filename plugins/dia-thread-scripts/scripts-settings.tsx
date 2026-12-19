@@ -332,7 +332,7 @@ function ScriptRow({
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button size="icon-sm" variant="ghost" aria-label={`Actions for ${script.name}`} />
+              <Button size="icon" variant="ghost" aria-label={`Actions for ${script.name}`} />
             }
           >
             <EllipsisIcon />
@@ -383,7 +383,6 @@ export function ThreadScriptsSection({ project }: { readonly project: Project })
           </p>
         </div>
         <Button
-          size="sm"
           variant="outline"
           disabled={scripts === undefined}
           onClick={() => setEditing({ _tag: 'Open', script: undefined })}

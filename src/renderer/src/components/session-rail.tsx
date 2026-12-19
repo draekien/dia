@@ -14,10 +14,10 @@ import {
   showAllRailCards,
   toggleRail
 } from '../lib/session-rail'
+import { Button } from './button'
+import { Checkbox } from './checkbox'
 import { PluginBoundary } from './plugin-boundary'
 import { PluginFailed } from './plugin-failed'
-import { Button } from './ui/button'
-import { Checkbox } from './ui/checkbox'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from './ui/empty'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
@@ -144,7 +144,7 @@ function AllCardsHidden(): React.JSX.Element {
   return (
     <section className="pointer-events-auto flex items-center justify-between gap-2 rounded-lg border border-border bg-card py-2 pr-2 pl-3 text-xs text-muted-foreground">
       All cards hidden
-      <Button variant="ghost" size="xs" onClick={showAllRailCards}>
+      <Button variant="ghost" size="sm" onClick={showAllRailCards}>
         Show cards
       </Button>
     </section>
@@ -207,7 +207,7 @@ export function RailToggle(): React.JSX.Element {
           <Button
             data-session-rail
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label="Session details"
             aria-pressed={shown}
             onClick={toggleRail}

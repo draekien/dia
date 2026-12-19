@@ -19,7 +19,7 @@ export function ClickCountEntry({ clicks }: { readonly clicks: Atom.Writable<num
         render={
           <Button
             variant="ghost"
-            size="xs"
+            size="sm"
             className="text-muted-foreground"
             onClick={() => {
               log('Counted a click on the example status bar entry', { clicks: count + 1 })

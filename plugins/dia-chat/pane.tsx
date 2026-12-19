@@ -330,8 +330,7 @@ export function MessageView({
           {text}
           {link !== undefined && (
             <Button
-              variant="link"
-              size="xs"
+              variant="inline"
               className="h-auto px-1 py-0"
               onClick={() =>
                 actions.openPage({ plugin: link.plugin, id: link.page, target: link.target })
@@ -425,8 +424,8 @@ export function ComposerActionButton({
           render={
             <InputGroupButton
               type="button"
-              variant={isStop ? 'outline' : action.disabled ? 'secondary' : 'default'}
-              size="icon-sm"
+              variant={isStop ? 'outline' : action.disabled ? 'secondary' : 'primary'}
+              size="icon"
               className="ml-auto transition-colors duration-150 motion-reduce:transition-none"
               aria-label={action.label}
               disabled={!isStop && action.disabled}
@@ -860,7 +859,7 @@ function PaneChat({
                             render={
                               <InputGroupButton
                                 type="button"
-                                size="icon-xs"
+                                size="icon-sm"
                                 variant="ghost"
                                 className="-ml-1.5 translate-y-2.5"
                                 aria-label="Attach files"
@@ -935,7 +934,7 @@ function PaneChat({
                         <Button
                           type="button"
                           variant="ghost"
-                          size="xs"
+                          size="sm"
                           className="ml-auto font-medium"
                           style={{ color: contextColor(contextWarning, compactFailed) }}
                           onClick={() => revealRailCard(CONTEXT_CARD_KEY)}
@@ -975,7 +974,7 @@ function PaneChat({
               <Button
                 type="button"
                 variant="outline"
-                size="xs"
+                size="sm"
                 onClick={() => {
                   textareaRef.current?.focus()
                   actions.resumeParkedAgent(paneId)
@@ -1006,7 +1005,7 @@ function PaneChat({
       )}
       {attention._tag === 'Errored' && retryText !== undefined && (
         <div className="flex px-1">
-          <Button type="button" variant="outline" size="xs" className="gap-1" onClick={resend}>
+          <Button type="button" variant="outline" size="sm" className="gap-1" onClick={resend}>
             <RotateCcw />
             Retry
           </Button>

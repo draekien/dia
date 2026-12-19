@@ -18,9 +18,9 @@ import {
   usePanelsAvailable,
   useRightPanel
 } from '../lib/right-panel'
+import { Button } from './button'
 import { PluginBoundary } from './plugin-boundary'
 import { PluginFailed } from './plugin-failed'
-import { Button } from './ui/button'
 import {
   Select,
   SelectContent,
@@ -263,7 +263,7 @@ export function RightPanelToggle({
         render={
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label="Right panel"
             aria-pressed={open}
             onClick={() => toggleRightPanel(paneId)}
