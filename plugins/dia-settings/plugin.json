@@ -1,6 +1,6 @@
 {
   "name": "dia-settings",
-  "api": "0.0.65",
+  "api": "0.0.66",
   "category": "feature",
   "renderer": "renderer.ts",
   "load": "eager",

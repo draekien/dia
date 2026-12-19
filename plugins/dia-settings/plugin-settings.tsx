@@ -13,6 +13,7 @@ import {
   ListRowFact,
   ListRowLink,
   ListRowLoading,
+  ListRowMedia,
   ListRowName,
   ListRowSubject,
   type OverrideRejection,
@@ -22,6 +23,9 @@ import {
   Status,
   StatusMedia,
   StatusName,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   useActivities,
   useList,
   usePlugins
@@ -132,18 +136,16 @@ function ActivityRow({ activity, onRun }: ActivityRowProps) {
           {activityLabel(activity)}
         </ListRowFact>
       </ListRowLink>
-      <ListRowAction>
-        <Button
-          size="sm"
-          variant="outline"
-          aria-label={`Run ${activity.label} for ${activity.plugin}`}
-          loading={running}
-          onClick={onRun}
-        >
-          <PlayIcon data-icon="inline-start" />
-          Run now
-        </Button>
-      </ListRowAction>
+      <Button
+        size="sm"
+        variant="outline"
+        aria-label={`Run ${activity.label} for ${activity.plugin}`}
+        loading={running}
+        onClick={onRun}
+      >
+        <PlayIcon data-icon="inline-start" />
+        Run now
+      </Button>
       {lastRun?._tag === 'RunFailed' ? (
         <p className="basis-full max-h-32 overflow-y-auto px-1 pb-2 font-mono text-xs break-words whitespace-pre-wrap text-foreground">
           {lastRun.message}
@@ -191,6 +193,7 @@ function PluginRow({
     <ListRow value={plugin.name} data-plugin={plugin.name} className="flex-wrap">
       <ListRowLink
         render={<button type="button" />}
+        className="text-left"
         aria-expanded={expanded}
         aria-controls={expanded ? detailId : undefined}
         onClick={onToggle}
@@ -200,59 +203,50 @@ function PluginRow({
           className={cn('size-3.5 shrink-0 text-muted-foreground', expanded && 'rotate-90')}
         />
         <ListRowSubject>
+          <ListRowMedia>
+            <Tooltip>
+              <TooltipTrigger render={<span />}>
+                <Status>
+                  <StatusMedia
+                    fill={STATUS_FILL[plugin.status._tag]}
+                    className={plugin.status._tag === 'Failed' ? 'text-destructive' : undefined}
+                  />
+                  <StatusName>{pluginStatusLabel(plugin.status)}</StatusName>
+                </Status>
+              </TooltipTrigger>
+              <TooltipContent>{pluginStatusLabel(plugin.status)}</TooltipContent>
+            </Tooltip>
+          </ListRowMedia>
           <ListRowName className="text-foreground">{plugin.name}</ListRowName>
         </ListRowSubject>
-        <ListRowFact>
-          <Status>
-            <StatusMedia
-              fill={STATUS_FILL[plugin.status._tag]}
-              className={plugin.status._tag === 'Failed' ? 'text-destructive' : undefined}
-            />
-            <StatusName>{pluginStatusLabel(plugin.status)}</StatusName>
-          </Status>
-        </ListRowFact>
       </ListRowLink>
-      <ListRowAction>
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label={`${unloaded ? 'Load' : 'Reload'} ${plugin.name}`}
-          loading={disabled}
-          onClick={onReload}
-        >
-          <RefreshCwIcon />
-        </Button>
+      <ListRowAction label={unloaded ? 'Load' : 'Reload'} disabled={disabled} onClick={onReload}>
+        <RefreshCwIcon />
       </ListRowAction>
-      <ListRowAction>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button size="icon" variant="ghost" aria-label={`Actions for ${plugin.name}`} />
-            }
-          >
-            <EllipsisIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuGroup>
-              {unloaded ? null : (
-                <DropdownMenuItem disabled={disabled} onClick={onUnload}>
-                  Unload
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem disabled={disabled} onClick={onChooseOverride}>
-                Set folder…
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<ListRowAction label="More actions" />}>
+          <EllipsisIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuGroup>
+            {unloaded ? null : (
+              <DropdownMenuItem disabled={disabled} onClick={onUnload}>
+                Unload
               </DropdownMenuItem>
-              {overridden ? (
-                <DropdownMenuItem disabled={disabled} onClick={onClearOverride}>
-                  Use bundled
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </ListRowAction>
+            )}
+            <DropdownMenuItem disabled={disabled} onClick={onChooseOverride}>
+              Set folder…
+            </DropdownMenuItem>
+            {overridden ? (
+              <DropdownMenuItem disabled={disabled} onClick={onClearOverride}>
+                Use bundled
+              </DropdownMenuItem>
+            ) : null}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {expanded ? (
-        <div id={detailId} className="flex basis-full flex-col gap-1.5 px-1 pb-3">
+        <div id={detailId} className="flex basis-full flex-col gap-1.5 pr-1 pb-3 pl-6.5">
           {detail === undefined ? null : (
             <p className="max-h-32 overflow-y-auto font-mono text-xs break-words whitespace-pre-wrap text-foreground">
               {detail}

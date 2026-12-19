@@ -2,6 +2,7 @@ import { mergeProps } from '@base-ui/react/merge-props'
 import { Popover } from '@base-ui/react/popover'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { useRender } from '@base-ui/react/use-render'
+import { Button, buttonClass } from '@renderer/components/button'
 import { Card } from '@renderer/components/card'
 import { Checkbox, type CheckboxProps } from '@renderer/components/checkbox'
 import { cn } from '@renderer/lib/cn'
@@ -48,7 +49,20 @@ const selectSelector = '[data-slot="list-row-select"]'
 
 const addSelector = '[data-slot="list-group-add"]'
 
+const actionSelector = '[data-list-row-action]:not([disabled])'
+
 const peekFocusSelector = "a[href], button:not([disabled]), input:not([disabled]), [tabindex='0']"
+
+function focusPeek(
+  event: React.KeyboardEvent<HTMLElement>,
+  peekRef: React.RefObject<HTMLDivElement | null>
+) {
+  const next = peekRef.current?.querySelector<HTMLElement>(peekFocusSelector)
+  if (next !== null && next !== undefined) {
+    event.preventDefault()
+    next.focus()
+  }
+}
 
 /** Props for {@link List}. */
 export type ListProps = Omit<useRender.ComponentProps<'ul'>, 'defaultValue'> & {
@@ -99,6 +113,13 @@ function focusTargets(
     : Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(
         (target) => target.closest('[data-slot="list"]') === root
       )
+}
+
+function siblingAction(action: Element, step: 1 | -1): HTMLElement | undefined {
+  const actions = Array.from(
+    action.closest(rowSelector)?.querySelectorAll<HTMLElement>(actionSelector) ?? []
+  )
+  return actions[actions.indexOf(action as HTMLElement) + step]
 }
 
 /**
@@ -269,14 +290,18 @@ export function List({
         focusTarget(targets.at(-1))
         return
       case 'Tab': {
-        const next = event.shiftKey
-          ? null
-          : target.kind === 'group'
+        if (event.shiftKey) {
+          return
+        }
+        const next =
+          target.kind === 'group'
             ? line?.querySelector<HTMLElement>(addSelector)
-            : peekRef.current?.querySelector<HTMLElement>(peekFocusSelector)
-        if (next !== null && next !== undefined) {
+            : line?.querySelector<HTMLElement>(actionSelector)
+        next?.focus()
+        if (next !== null && next !== undefined && document.activeElement === next) {
           event.preventDefault()
-          next.focus()
+        } else if (target.kind === 'record') {
+          focusPeek(event, peekRef)
         }
         return
       }
@@ -324,7 +349,35 @@ export function List({
     state: { slot: 'list' },
     props: mergeProps<'ul'>(
       {
-        className: cn('@container flex flex-col', className)
+        className: cn('@container flex flex-col', className),
+        onFocus: (event) => {
+          const value =
+            event.target instanceof Element && event.target.matches(actionSelector)
+              ? event.target.closest(rowSelector)?.querySelector<HTMLElement>(linkSelector)?.dataset
+                  .value
+              : undefined
+          if (value !== undefined) {
+            setActiveValue(value)
+          }
+        },
+        onKeyDown: (event) => {
+          const action =
+            event.key === 'Tab' &&
+            event.target instanceof Element &&
+            event.target.matches(actionSelector)
+              ? event.target
+              : undefined
+          if (action === undefined) {
+            return
+          }
+          const sibling = siblingAction(action, event.shiftKey ? -1 : 1)
+          if (sibling !== undefined) {
+            event.preventDefault()
+            sibling.focus()
+          } else if (!event.shiftKey) {
+            focusPeek(event, peekRef)
+          }
+        }
       },
       props
     )
@@ -404,6 +457,10 @@ export function ListRow({ value, render, className, ...props }: ListRowProps): R
   const nameId = React.useId()
   const isSelected = list.selectedValues.includes(value)
   const isPeeked = list.peekValue === value
+  const context = React.useMemo<ListRowContextValue>(
+    () => ({ kind: 'record', value, nameId, isSelected, isPeeked }),
+    [value, nameId, isSelected, isPeeked]
+  )
 
   const element = useRender({
     defaultTagName: 'li',
@@ -413,7 +470,7 @@ export function ListRow({ value, render, className, ...props }: ListRowProps): R
       {
         className: cn(
           rowClass,
-          'hover:bg-foreground/4 data-[selected]:bg-foreground/4 data-[selected]:hover:bg-foreground/7 has-[[data-slot=list-row-link]:focus-visible]:bg-foreground/4 has-[[data-slot=list-row-link]:focus-visible]:inset-ring has-[[data-slot=list-row-link]:focus-visible]:inset-ring-ring/40 data-peeked:bg-foreground/4 data-peeked:inset-ring data-peeked:inset-ring-ring/40',
+          'hover:bg-state-hover data-[selected]:bg-state-hover data-[selected]:hover:bg-state-active has-[[data-slot=list-row-link]:focus-visible]:bg-state-hover has-[[data-slot=list-row-link]:focus-visible]:inset-ring has-[[data-slot=list-row-link]:focus-visible]:inset-ring-ring/40 has-[[data-list-row-action]:focus-visible]:bg-state-hover data-peeked:bg-state-hover data-peeked:inset-ring data-peeked:inset-ring-ring/40',
           className
         )
       },
@@ -421,11 +478,7 @@ export function ListRow({ value, render, className, ...props }: ListRowProps): R
     )
   })
 
-  return (
-    <ListRowContext.Provider value={{ kind: 'record', value, nameId, isSelected, isPeeked }}>
-      {element}
-    </ListRowContext.Provider>
-  )
+  return <ListRowContext.Provider value={context}>{element}</ListRowContext.Provider>
 }
 
 /**
@@ -552,7 +605,7 @@ export function ListRowPeek({ className, ...props }: ListRowPeekProps): React.Re
                 onClick: () => list.onTogglePeek(row.value),
                 className: cn(
                   peekClass,
-                  'invisible cursor-pointer text-muted-foreground outline-none transition-colors hover:bg-foreground/7 hover:text-foreground aria-expanded:visible aria-expanded:text-foreground pointer-coarse:visible group-hover/list-row:visible group-has-[[data-slot=list-row-link]:focus-visible]/list-row:visible',
+                  'invisible cursor-pointer text-muted-foreground outline-none transition-colors hover:bg-state-active hover:text-foreground aria-expanded:visible aria-expanded:text-foreground pointer-coarse:visible group-hover/list-row:visible group-has-[[data-slot=list-row-link]:focus-visible]/list-row:visible group-has-[[data-list-row-action]:focus-visible]/list-row:visible',
                   className
                 )
               },
@@ -587,31 +640,83 @@ export function ListRowPeek({ className, ...props }: ListRowPeekProps): React.Re
   )
 }
 
-const actionClass = 'ml-1 flex shrink-0 items-center'
+const actionMarker = { 'data-list-row-action': '', 'data-slot': 'button', 'data-variant': 'ghost' }
+
+const actionClass = cn(
+  buttonClass({ variant: 'ghost', size: 'icon-sm' }),
+  'ms-related text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 aria-expanded:text-foreground aria-expanded:opacity-100 aria-pressed:text-foreground pointer-coarse:size-11 pointer-coarse:opacity-100 pointer-coarse:after:hidden group-hover/list-row:opacity-100 group-has-[[data-slot=list-row-link]:focus-visible]/list-row:opacity-100 [&[aria-pressed]]:opacity-100'
+)
+
+/** Props for {@link ListRowAction}. */
+export type ListRowActionProps = Omit<useRender.ComponentProps<'button'>, 'render' | 'disabled'> & {
+  /** What the action does, such as "Send reminder"; its tooltip shows it. */
+  label: string
+} & (
+    | { render?: undefined; disabled?: boolean | undefined }
+    | {
+        /** Set `disabled` on this element, not on the action. */
+        render: useRender.ComponentProps<'button'>['render']
+        disabled?: never
+      }
+  )
 
 /**
- * The row's action control at its end, after `ListRowPeek`: one button, usually the trigger of a
- * menu of the actions the item offers. It is outside `ListRowLink`, so it is its own tab stop and
- * the `List` keys do not reach it. Name it after the row, such as "Actions for invoice REC-104".
- * A loading row draws an empty slot.
+ * The row's one action, a ghost icon button holding the icon you pass as children. Render it as
+ * the `render` of a menu, popover or dialog trigger, or pass a link through its own `render`; put
+ * more than one action in a menu. It is not a tab stop: Tab on the focused row moves to it, then
+ * into an open `ListPeek`. Screen readers hear its label followed by the row's name.
  */
 export function ListRowAction({
+  label,
   render,
+  disabled,
   className,
   children,
+  ref,
   ...props
-}: useRender.ComponentProps<'span'>): React.ReactElement {
+}: ListRowActionProps): React.ReactElement {
   const row = useListRow('ListRowAction')
-  const isRecord = row.kind === 'record'
-  return useRender({
-    defaultTagName: 'span',
-    render: isRecord ? render : <span />,
-    state: { slot: 'list-row-action' },
-    props: mergeProps<'span'>(
-      { className: cn(actionClass, className) },
-      isRecord ? { ...props, children } : {}
-    )
-  })
+  const labelId = React.useId()
+
+  if (row.kind === 'group') {
+    throw new Error('ListRowAction must be rendered inside a ListRow or ListRowLoading.')
+  }
+  if (row.kind === 'loading') {
+    return <span className={cn(selectClass, 'ms-related')} />
+  }
+
+  return (
+    <Tooltip.Root disabled={props['aria-expanded'] === true}>
+      <Tooltip.Trigger
+        delay={300}
+        render={
+          render ?? <Button variant="ghost" size="icon-sm" aria-label={label} disabled={disabled} />
+        }
+        ref={ref}
+        {...mergeProps<'button'>(
+          {
+            'aria-labelledby': `${labelId} ${row.nameId}`,
+            className: cn(actionClass, className)
+          },
+          props,
+          { tabIndex: -1 }
+        )}
+        {...actionMarker}
+      >
+        <span id={labelId} className="sr-only">
+          {label}
+        </span>
+        {children}
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Positioner side="top" sideOffset={4} className="z-popover">
+          <Tooltip.Popup className="rounded-sm bg-foreground px-1.5 py-0.5 text-background text-xs">
+            {label}
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  )
 }
 
 /**
@@ -954,7 +1059,7 @@ export function ListGroupHeader({
       {
         className: cn(
           rowClass,
-          'sticky top-0 z-raised bg-background before:pointer-events-none before:absolute before:inset-0 before:rounded-sm hover:before:bg-foreground/4 has-[[data-slot=list-group-trigger]:focus-visible]:before:bg-foreground/4 has-[[data-slot=list-group-trigger]:focus-visible]:before:inset-ring has-[[data-slot=list-group-trigger]:focus-visible]:before:inset-ring-ring/40',
+          'sticky top-0 z-raised bg-background before:pointer-events-none before:absolute before:inset-0 before:rounded-sm hover:before:bg-state-hover has-[[data-slot=list-group-trigger]:focus-visible]:before:bg-state-hover has-[[data-slot=list-group-trigger]:focus-visible]:before:inset-ring has-[[data-slot=list-group-trigger]:focus-visible]:before:inset-ring-ring/40',
           className
         )
       },
@@ -1114,7 +1219,7 @@ export function ListGroupAdd({ className, ...props }: ListGroupAddProps): React.
                 'aria-labelledby': `${labelId} ${group.nameId}`,
                 className: cn(
                   peekClass,
-                  'cursor-pointer text-muted-foreground opacity-0 outline-none transition-colors hover:bg-foreground/7 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:opacity-100 group-hover/list-row:opacity-100 group-has-[[data-slot=list-group-trigger]:focus-visible]/list-row:opacity-100',
+                  'cursor-pointer text-muted-foreground opacity-0 outline-none transition-colors hover:bg-state-active hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:opacity-100 group-hover/list-row:opacity-100 group-has-[[data-slot=list-group-trigger]:focus-visible]/list-row:opacity-100',
                   className
                 )
               },

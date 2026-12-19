@@ -86,7 +86,7 @@ afterEach(() => {
 })
 
 const openMenu = async (name: string, item: string) => {
-  fireEvent.click(screen.getByRole('button', { name: `Actions for ${name}` }))
+  fireEvent.click(screen.getByRole('button', { name: `More actions ${name}` }))
   fireEvent.click(await screen.findByRole('menuitem', { name: item }))
 }
 
@@ -134,7 +134,7 @@ describe('ArchivedThreadsSettings', () => {
       row.textContent,
       row.getAttribute('aria-disabled'),
       state.calls,
-      screen.queryByRole('button', { name: 'Actions for old-site' })
+      screen.queryByRole('button', { name: 'More actions old-site' })
     ]).toEqual(['old-siteDeleting…', 'true', [], null])
     await act(async () => finish(null))
   })

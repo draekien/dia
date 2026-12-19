@@ -122,7 +122,7 @@ const renderPage = async () => {
 
 const rowOf = (branch: string) => screen.getByText(branch).closest('li')
 
-const trigger = (branch: string) => screen.queryByRole('button', { name: `Actions for ${branch}` })
+const trigger = (branch: string) => screen.queryByRole('button', { name: `More actions ${branch}` })
 
 const openActions = async (branch: string) => {
   const button = trigger(branch)
@@ -171,7 +171,7 @@ describe('Worktrees settings page', () => {
 
     expect(rowOf('dia/live')?.textContent).toBe('dia/liveTab: diaIn use')
     expect(rowOf('dia/dirty')?.textContent).toBe(
-      'dia/dirtyIssue: Fix loginNeeds decision1 changed file'
+      'dia/dirtyIssue: Fix loginNeeds decision1 changed fileMore actions'
     )
   })
 

@@ -86,7 +86,13 @@ const rowOf = (name: string) => {
   return within(row)
 }
 
-const linkOf = (name: string) => rowOf(name).getByRole('button', { name: new RegExp(`^${name}`) })
+const linkOf = (name: string) => {
+  const link = document.querySelector<HTMLElement>(
+    `[data-plugin="${name}"] [data-slot="list-row-link"]`
+  )
+  if (link === null) throw new Error(`no row link for ${name}`)
+  return link
+}
 
 const expand = async (name: string) => {
   await screen.findByText(name)
@@ -95,7 +101,7 @@ const expand = async (name: string) => {
 
 const openMenu = async (name: string) => {
   await screen.findByText(name)
-  fireEvent.click(rowOf(name).getByRole('button', { name: `Actions for ${name}` }))
+  fireEvent.click(rowOf(name).getByRole('button', { name: `More actions ${name}` }))
 }
 
 const chooseFromMenu = async (name: string, item: RegExp | string) => {
@@ -425,8 +431,8 @@ describe('PluginSettings', () => {
 
     expect(rowOf('chat').getByText('Loading…')).toBeTruthy()
     expect(
-      rowOf('chat').getByRole('button', { name: 'Load chat' }).getAttribute('aria-disabled')
-    ).toBe('true')
+      (rowOf('chat').getByRole('button', { name: 'Load chat' }) as HTMLButtonElement).disabled
+    ).toBe(true)
     expect(screen.queryByRole('menuitem', { name: 'Unload' })).toBeNull()
   })
 

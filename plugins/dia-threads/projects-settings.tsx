@@ -134,38 +134,27 @@ function ProjectRow({
           <ListRowDescription className="font-mono text-xs">{project.directory}</ListRowDescription>
         </ListRowSubject>
       </ListRowLink>
-      <ListRowAction>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                ref={trigger}
-                size="icon"
-                variant="ghost"
-                aria-label={`Actions for ${project.displayName}`}
-              />
-            }
-          >
-            <EllipsisIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => void actions.revealProject(project.directory)}>
-                Reveal in Explorer
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onImport(trigger.current)}>
-                Import existing sessions…
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem variant="destructive" onClick={() => onRemove(trigger.current)}>
-                Remove project
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </ListRowAction>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<ListRowAction ref={trigger} label="More actions" />}>
+          <EllipsisIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuGroup>
+            <DropdownMenuItem onClick={() => void actions.revealProject(project.directory)}>
+              Reveal in Explorer
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onImport(trigger.current)}>
+              Import existing sessions…
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuItem variant="destructive" onClick={() => onRemove(trigger.current)}>
+              Remove project
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </ListRow>
   )
 }

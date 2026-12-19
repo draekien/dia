@@ -328,31 +328,25 @@ function ScriptRow({
           {script.worktreeOnly ? 'Worktrees only' : 'All threads'}
         </ListRowFact>
       </ListRowLink>
-      <ListRowAction>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button size="icon" variant="ghost" aria-label={`Actions for ${script.name}`} />
-            }
-          >
-            <EllipsisIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuGroup>
-              <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
-              <DropdownMenuItem disabled={index === 0} onClick={() => onMove(-1)}>
-                Move up
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={index === count - 1} onClick={() => onMove(1)}>
-                Move down
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onClick={onRemove}>
-                Remove
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </ListRowAction>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<ListRowAction label="More actions" />}>
+          <EllipsisIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuGroup>
+            <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
+            <DropdownMenuItem disabled={index === 0} onClick={() => onMove(-1)}>
+              Move up
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={index === count - 1} onClick={() => onMove(1)}>
+              Move down
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onClick={onRemove}>
+              Remove
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </ListRow>
   )
 }
