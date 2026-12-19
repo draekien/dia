@@ -136,7 +136,7 @@ function PluginServers({ servers }: { readonly servers: ReadonlyArray<Registered
     <section className="flex flex-col gap-3 border-t pt-6" aria-labelledby="mcp-plugin-servers">
       <SettingsSectionHeading id="mcp-plugin-servers">From plugins</SettingsSectionHeading>
       {fromPlugins.length === 0 ? (
-        <p className="text-sm text-ink-muted">No plugin adds an MCP server.</p>
+        <p className="text-sm text-muted-foreground">No plugin adds an MCP server.</p>
       ) : (
         <List aria-labelledby="mcp-plugin-servers">
           {fromPlugins.map((entry) => (
@@ -145,14 +145,16 @@ function PluginServers({ servers }: { readonly servers: ReadonlyArray<Registered
                 <ListRowSubject>
                   <ListRowName className="font-mono text-xs">{entry.name}</ListRowName>
                 </ListRowSubject>
-                <ListRowFact className="text-xs text-ink-muted">{entry.server.type}</ListRowFact>
-                <ListRowFact className="text-xs text-ink-muted">{entry.plugin}</ListRowFact>
+                <ListRowFact className="text-xs text-muted-foreground">
+                  {entry.server.type}
+                </ListRowFact>
+                <ListRowFact className="text-xs text-muted-foreground">{entry.plugin}</ListRowFact>
               </ListRowLink>
             </ListRow>
           ))}
         </List>
       )}
-      <p className="text-xs text-ink-muted">
+      <p className="text-xs text-muted-foreground">
         A plugin's servers are listed while the plugin is loaded, and you cannot edit them here.
       </p>
     </section>
@@ -180,7 +182,7 @@ export function McpServersSettings({
         onInitial: () => <Skeleton className="h-24 w-full" aria-busy="true" />,
         onFailure: ({ cause }) => (
           <div className="flex flex-col items-start gap-3">
-            <p className="text-sm text-error">{Cause.prettyErrors(cause)[0]?.message}</p>
+            <p className="text-sm text-destructive">{Cause.prettyErrors(cause)[0]?.message}</p>
             <Button size="sm" variant="outline" onClick={retry}>
               Try again
             </Button>
@@ -189,7 +191,9 @@ export function McpServersSettings({
         onSuccess: ({ value }) =>
           Option.match(value, {
             onNone: () => (
-              <p className="text-sm text-ink-muted">The mcp plugin's host entry is not loaded.</p>
+              <p className="text-sm text-muted-foreground">
+                The mcp plugin's host entry is not loaded.
+              </p>
             ),
             onSome: (servers) => (
               <>

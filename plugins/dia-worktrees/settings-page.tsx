@@ -162,7 +162,7 @@ function FolderControls({
       )
   return (
     <div className="flex items-center justify-between gap-4">
-      <span className="min-w-0 font-mono text-xs wrap-anywhere text-ink">
+      <span className="min-w-0 font-mono text-xs wrap-anywhere text-foreground">
         {pathSegments(folder.path).map(({ through, segment }) => (
           <Fragment key={through}>
             {segment}
@@ -201,19 +201,19 @@ function WorktreeFolderSection({
         <SettingsSectionHeading id="worktree-folder-heading">
           Worktree folder
         </SettingsSectionHeading>
-        <p className="text-xs text-ink-muted">
+        <p className="text-xs text-muted-foreground">
           New worktrees are created here. Existing worktrees stay where they are.
         </p>
       </div>
       {AsyncResult.match(result, {
         onInitial: () => <Skeleton className="h-8 w-full" aria-busy="true" />,
         onFailure: ({ cause }) => (
-          <p className="text-sm text-error">{Cause.prettyErrors(cause)[0]?.message}</p>
+          <p className="text-sm text-destructive">{Cause.prettyErrors(cause)[0]?.message}</p>
         ),
         onSuccess: ({ value }) =>
           Option.match(value, {
             onNone: () => (
-              <p className="text-sm text-ink-muted">
+              <p className="text-sm text-muted-foreground">
                 The worktrees plugin's host entry is not loaded.
               </p>
             ),
@@ -260,11 +260,11 @@ function WorktreeRow({
           </Status>
         </ListRowFact>
         {leftover === undefined ? (
-          <ListRowFact narrow="hide" className="text-ink-muted">
+          <ListRowFact narrow="hide" className="text-muted-foreground">
             {changedFiles(entry.state)}
           </ListRowFact>
         ) : (
-          <ListRowFact narrow="hide" className="font-mono text-ink-muted" title={leftover}>
+          <ListRowFact narrow="hide" className="font-mono text-muted-foreground" title={leftover}>
             <span className="truncate">{leftover}</span>
           </ListRowFact>
         )}
@@ -354,7 +354,7 @@ export function WorktreesSettings({
           onInitial: () => <Skeleton className="h-24 w-full" aria-busy="true" />,
           onFailure: ({ cause }) => (
             <div className="flex flex-col items-start gap-3">
-              <p className="text-sm text-error">{Cause.prettyErrors(cause)[0]?.message}</p>
+              <p className="text-sm text-destructive">{Cause.prettyErrors(cause)[0]?.message}</p>
               <Button size="sm" variant="outline" onClick={retry}>
                 Try again
               </Button>
@@ -363,13 +363,15 @@ export function WorktreesSettings({
           onSuccess: ({ value }) =>
             Option.match(value, {
               onNone: () => (
-                <p className="text-sm text-ink-muted">
+                <p className="text-sm text-muted-foreground">
                   The worktrees plugin's host entry is not loaded.
                 </p>
               ),
               onSome: (entries) =>
                 entries.length === 0 ? (
-                  <p className="text-sm text-ink-muted">dia has not created a worktree yet.</p>
+                  <p className="text-sm text-muted-foreground">
+                    dia has not created a worktree yet.
+                  </p>
                 ) : (
                   <List aria-labelledby="worktrees-heading">
                     {entries.map((entry) => (

@@ -6,7 +6,7 @@ export const AMBER_FULL = 0.75
 /** The fill share (0 to 1) at which a meter turns red when no other red point applies. */
 export const RED_WITHOUT_THRESHOLD = 0.9
 
-const NEUTRAL = 'var(--ink-muted)'
+const NEUTRAL = 'var(--muted-foreground)'
 const AMBER = 'var(--pulse-amber)'
 
 /** The CSS colour of a full meter, for use as a CSS `color`, `stroke` or `background-color`. */

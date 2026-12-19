@@ -16,7 +16,7 @@ export function UpdateEntry() {
   const status = useUpdateStatus()
   if (status._tag === 'UpdateDownloading') {
     return (
-      <span className="flex h-6 items-center gap-1 px-1.5 text-xs font-medium text-ink-muted">
+      <span className="flex h-6 items-center gap-1 px-1.5 text-xs font-medium text-muted-foreground">
         <Loader2Icon aria-hidden className="size-3 animate-spin" />
         Updating… {Math.round(status.percent)}%
       </span>
@@ -30,12 +30,12 @@ export function UpdateEntry() {
           <Button
             variant="ghost"
             size="xs"
-            className="text-ink"
+            className="text-foreground"
             onClick={() => window.dia.installUpdate()}
           />
         }
       >
-        <DownloadIcon aria-hidden className="text-primary" />
+        <DownloadIcon aria-hidden className="text-primary-text" />
         Restart to update
       </TooltipTrigger>
       <TooltipContent side="top">Version {status.version} is ready to install.</TooltipContent>

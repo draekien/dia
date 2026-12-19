@@ -55,7 +55,10 @@ function CardChoice({
 }): React.JSX.Element {
   const id = useId()
   return (
-    <label htmlFor={id} className="flex h-7 cursor-default items-center gap-2 text-sm text-ink">
+    <label
+      htmlFor={id}
+      className="flex h-7 cursor-default items-center gap-2 text-sm text-foreground"
+    >
       <Checkbox
         id={id}
         checked={!hidden}
@@ -104,7 +107,7 @@ function RailCardFrame({
       aria-labelledby={titleId}
       className="pointer-events-auto flex shrink-0 flex-col gap-2 rounded-lg border border-border bg-card p-3 text-sm has-[[data-rail-card-body]:empty]:hidden"
     >
-      <h2 id={titleId} className="text-xs font-medium text-ink-muted">
+      <h2 id={titleId} className="text-xs font-medium text-muted-foreground">
         {card.title}
       </h2>
       <div data-rail-card-body>
@@ -139,7 +142,7 @@ function NothingToShow(): React.JSX.Element {
 
 function AllCardsHidden(): React.JSX.Element {
   return (
-    <section className="pointer-events-auto flex items-center justify-between gap-2 rounded-lg border border-border bg-card py-2 pr-2 pl-3 text-xs text-ink-muted">
+    <section className="pointer-events-auto flex items-center justify-between gap-2 rounded-lg border border-border bg-card py-2 pr-2 pl-3 text-xs text-muted-foreground">
       All cards hidden
       <Button variant="ghost" size="xs" onClick={showAllRailCards}>
         Show cards

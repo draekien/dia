@@ -2,44 +2,45 @@
 name: dia
 description: A desktop app that runs Claude Agent SDK agents for many projects in the background, notifies the user when an agent needs input, and shows what every agent is doing.
 colors:
-  signal-indigo: "oklch(0.52 0.18 265)"
-  indigo-ink: "oklch(0.99 0.01 265)"
-  cool-ground: "oklch(0.97 0.004 255)"
-  raised-sheet: "oklch(0.995 0.001 255)"
-  slate-ink: "oklch(0.25 0.015 255)"
-  muted-slate: "oklch(0.5 0.02 255)"
-  hairline: "oklch(0.9 0.006 255)"
-  quiet-fill: "oklch(0.93 0.008 255)"
-  error-red: "oklch(0.52 0.2 25)"
+  signal-orange: "oklch(0.6895 0.181 45.98)"
+  orange-ink: "oklch(0.145 0 0)"
+  ground: "oklch(0.985 0 0)"
+  raised-sheet: "oklch(1 0 0)"
+  ink: "oklch(0.145 0 0)"
+  muted-ink: "oklch(0.49 0.012 286)"
+  hairline: "oklch(0.925 0.003 286)"
+  quiet-fill: "oklch(0.967 0.001 286.375)"
+  error-red: "oklch(0.577 0.245 27.325)"
   needs-input-amber: "oklch(0.7 0.15 70)"
   failed-red: "oklch(0.55 0.22 25)"
   finished-green: "oklch(0.55 0.15 145)"
 typography:
   display:
-    fontFamily: "Geist Variable, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.25rem"
+    fontFamily: "Mona Sans Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.5rem"
     fontWeight: 600
+    lineHeight: 1.33
   heading:
-    fontFamily: "Geist Variable, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Mona Sans Variable, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 600
   title:
-    fontFamily: "Geist Variable, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Mona Sans Variable, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 600
     lineHeight: 1.43
   body:
-    fontFamily: "Geist Variable, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Mona Sans Variable, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.43
   label:
-    fontFamily: "Geist Variable, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Mona Sans Variable, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.75rem"
     fontWeight: 500
     lineHeight: 1.33
   micro:
-    fontFamily: "Geist Variable, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Mona Sans Variable, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.625rem"
     fontWeight: 500
     lineHeight: 1.4
@@ -67,53 +68,53 @@ spacing:
   hit-coarse: "44px"
 components:
   button-primary:
-    backgroundColor: "{colors.signal-indigo}"
-    textColor: "{colors.indigo-ink}"
+    backgroundColor: "{colors.signal-orange}"
+    textColor: "{colors.orange-ink}"
     typography: "{typography.body}"
     rounded: "{rounded.md}"
     padding: "8px 16px"
     height: "36px"
   button-outline:
-    backgroundColor: "{colors.cool-ground}"
-    textColor: "{colors.slate-ink}"
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.ink}"
     typography: "{typography.body}"
     rounded: "{rounded.md}"
     padding: "0 12px"
     height: "32px"
   button-ghost:
     backgroundColor: "transparent"
-    textColor: "{colors.slate-ink}"
+    textColor: "{colors.ink}"
     typography: "{typography.body}"
     rounded: "{rounded.md}"
     padding: "0 12px"
     height: "32px"
   input:
     backgroundColor: "transparent"
-    textColor: "{colors.slate-ink}"
+    textColor: "{colors.ink}"
     typography: "{typography.body}"
     rounded: "{rounded.md}"
     padding: "4px 12px"
     height: "36px"
   list-row:
     backgroundColor: "transparent"
-    textColor: "{colors.slate-ink}"
+    textColor: "{colors.ink}"
     typography: "{typography.body}"
     rounded: "{rounded.floor}"
     padding: "0 {spacing.row-inset}"
     height: "{spacing.row}"
   status-dot:
-    textColor: "{colors.muted-slate}"
+    textColor: "{colors.muted-ink}"
     rounded: "{rounded.full}"
     size: "10px"
   entity-media:
     backgroundColor: "{colors.raised-sheet}"
-    textColor: "{colors.muted-slate}"
+    textColor: "{colors.muted-ink}"
     typography: "{typography.micro}"
     rounded: "{rounded.full}"
     size: "24px"
   tooltip:
-    backgroundColor: "{colors.slate-ink}"
-    textColor: "{colors.cool-ground}"
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.ground}"
     typography: "{typography.label}"
     rounded: "{rounded.md}"
     padding: "6px 12px"
@@ -125,14 +126,14 @@ components:
 
 **Creative North Star: "The Dispatch Desk"**
 
-dia is a polished native desktop app in the lineage of Linear, Arc, and Raycast: crisp, cool-neutral surfaces; deliberate, sparing color; motion that responds to what the user just did rather than performing for its own sake. The user sends agents out to work and does not watch them. The UI's first job is to show, in one list, which agents need the user and what the others are doing, and then to get out of the way: one agent's tab fills the window at a time, and the rest keep working out of view.
+dia is a polished native desktop app in the lineage of Linear, Arc, and Raycast: crisp, neutral surfaces; deliberate, sparing color; motion that responds to what the user just did rather than performing for its own sake. The user sends agents out to work and does not watch them. The UI's first job is to show, in one list, which agents need the user and what the others are doing, and then to get out of the way: one agent's tab fills the window at a time, and the rest keep working out of view.
 
-The colour palette is named **Control Room**: many status lights on a quiet cool-neutral ground, with one operator watching them. Density is that of a desktop tool: 14px body text, 44px record rows, hairline dividers instead of cards, and one accent.
+The colour palette is neutral greys with one orange accent; amber, red and green mark agent status. Density is that of a desktop tool: 14px body text, 44px record rows, hairline dividers instead of cards, and one accent.
 
 This system explicitly rejects two adjacent aesthetics: the generic AI-chat-SaaS look (gradient hero treatments, bubbly chat-marketing polish, anything that reads as a hosted product's landing page) and the raw terminal-multiplexer look (bare ASCII borders, zero-chrome, tmux-default starkness). dia is a native app that happens to run agent sessions — not a wrapped terminal, and not a product being sold.
 
 **Key Characteristics:**
-- Cool-neutral Control Room palette, in a light and a dark theme, with each color role used deliberately
+- Neutral palette with one orange accent, in a light and a dark theme, with each color role used deliberately
 - Sans + mono pairing: sans for chrome and UI copy, mono for session/code content
 - Amber, red and green carry severity only: amber for a warning or alert, red for an error, green for a finished agent
 - Records are drawn with the draekien/design-system components (`List`, `Status`, `Entity`, `Figure`, `RelativeTime`) on dia's own tokens
@@ -140,23 +141,24 @@ This system explicitly rejects two adjacent aesthetics: the generic AI-chat-SaaS
 
 ## Colors
 
-The Control Room palette: a cool-neutral ramp (hue 255) with one indigo accent and three severity colours. The frontmatter holds the light theme; the `.dark` block in `src/renderer/src/index.css` redefines every role at the dark end of the same ramp, and `.impeccable/design.json` lists both values.
+The palette is the draekien/design-system tokens: a neutral grey ramp (hue about 286) with one orange accent and three severity colours. The frontmatter holds the light theme; the `.dark` block in `src/renderer/src/index.css` redefines every role at the dark end of the same ramp, and `.impeccable/design.json` lists both values.
 
 ### Primary
-- **Signal Indigo** (`--primary`): the selected sidebar row and sub-navigation entry (as a `bg-primary/10` tint), the one primary action in a dialog, the composer's send button when it can send, links, and every focus ring (`--ring` has the same value). Never used for status.
-- **Indigo Ink** (`--primary-ink`): text and icons on a Signal Indigo fill.
+- **Signal Orange** (`--primary`): the selected sidebar row and sub-navigation entry (as a `bg-primary/10` tint), the one primary action in a dialog, the composer's send button when it can send, and every focus ring (`--ring`: the same value in the dark theme, `oklch(0.64 0.2 40)` in the light theme). Used only as a fill or ring, never as text. Never used for status.
+- **Orange Ink** (`--primary-foreground`): dark text and icons on a Signal Orange fill.
+- **Orange Text** (`--primary-text`): orange text and icons on the background: the `link` button variant, a link's hover colour in `Empty` and `Item` descriptions, and the update icon in the status bar. Light `oklch(0.55 0.18 38)`; dark the same value as Signal Orange.
 
 ### Tertiary
 - **Needs-input Amber** (`--pulse-amber`): an agent that needs input, a context window near its auto-compact threshold, and other warnings.
 - **Failed Red** (`--pulse-red`): a failed agent's status dot.
-- **Error Red** (`--error`): error text, a failed plugin's status dot and its `failed` verb in the startup stream, destructive buttons, invalid fields, and the error toast icon.
+- **Error Red** (`--destructive`): error text, a failed plugin's status dot and its `failed` verb in the startup stream, destructive buttons, invalid fields, and the error toast icon.
 - **Finished Green** (`--pulse-green`): a finished agent, until the user shows its tab.
 
 ### Neutral
-- **Cool Ground** (`--background`): the window background and the content area.
-- **Raised Sheet** (`--surface`): the sidebar, cards, popovers, the session rail cards and avatar backgrounds.
-- **Slate Ink** (`--ink`): body text and icons.
-- **Muted Slate** (`--ink-muted`): captions, metadata, hints, the working and idle status dots.
+- **Ground** (`--background`): the window background and the content area.
+- **Raised Sheet** (`--card`): the sidebar, cards, popovers, the session rail cards and avatar backgrounds.
+- **Ink** (`--foreground`): body text and icons.
+- **Muted Ink** (`--muted-foreground`): captions, metadata, hints, the working and idle status dots.
 - **Hairline** (`--border`): 1px dividers, field borders and the scrollbar thumb.
 - **Quiet Fill** (`--secondary`): hover fills, the neutral `secondary` button and the code surface.
 
@@ -169,8 +171,8 @@ Charts use `--chart-1` to `--chart-5`, and code highlighting uses Shiki's github
 
 ## Typography
 
-**Display/UI Font:** Geist Sans (`Geist Variable`, self-hosted via `@fontsource-variable/geist`) — a technical/geometric sans for chrome, labels, and UI copy. Wired as `--font-sans` in `src/renderer/src/index.css`.
-**Mono Font:** Geist Mono (`Geist Mono Variable`, self-hosted via `@fontsource-variable/geist-mono`) — for code, file paths, tool names, and other literal agent output. Wired as `--font-mono`. Paired with Geist Sans as one metric-matched superfamily, so sans and mono read as one system.
+**Display/UI Font:** Mona Sans (`Mona Sans Variable`, self-hosted via `@fontsource-variable/mona-sans/wdth.css`) — a variable sans with a width axis for chrome, labels, and UI copy. Wired as `--font-sans` in `src/renderer/src/index.css`.
+**Mono Font:** Geist Mono (`Geist Mono Variable`, self-hosted via `@fontsource-variable/geist-mono`) — for code, file paths, tool names, and other literal agent output. Wired as `--font-mono`. Mona Sans and Geist Mono are separate families, so the Content-Is-Mono Rule alone decides which one a piece of text uses.
 
 **Character:** Crisp and native-feeling, closer to an IDE or terminal-adjacent tool than a marketing document. The sans carries structure and labels; the mono carries literal/technical content, so the two are never used interchangeably for the same kind of information.
 
@@ -178,7 +180,7 @@ Charts use `--chart-1` to `--chart-5`, and code highlighting uses Shiki's github
 
 A fixed `rem` scale (Tailwind v4 defaults, product-appropriate ~1.125–1.2 ratio); no fluid `clamp()`. Hierarchy is carried by size **and** weight together, not size alone. The design-system components use the named sizes `text-title`, `text-body`, `text-label` and `text-micro`, defined in `@theme`.
 
-- **Display** — `text-xl`+ / semibold: reserved for empty-state moments and the new-thread page's `text-2xl` headline; dia has no marketing headlines.
+- **Display** — `text-display` (1.5rem / semibold): reserved for empty-state moments and the new-thread page's `text-2xl` headline; dia has no marketing headlines.
 - **Heading** — `text-base` (1rem) / semibold: card, section, and form titles (e.g. "Permission requested"). This is the top of the shipped chrome hierarchy.
 - **Title** — `text-title` (0.875rem / semibold): a record's name in a list row.
 - **Body** — `text-sm` (0.875rem): UI copy and chrome, and agent **prose** message bodies; all sans. Weight `font-medium` marks a label within body-size text.
@@ -222,11 +224,13 @@ The status dot's fill tells states apart by shape before colour: a dashed ring (
 
 ### Buttons
 - **Shape:** gently rounded (8px, `rounded-md`), small and consistent with a native-app control, never sharp-square and never pill-shaped.
-- **Primary** (`default`): Signal Indigo fill with Indigo Ink text, 36px tall, used only for the single clear primary action in a given dialog (e.g. "Approve" in a permission prompt). Hover darkens the fill to 90%.
+- **Primary** (`default`): Signal Orange fill with Orange Ink text, 36px tall, used only for the single clear primary action in a given dialog (e.g. "Approve" in a permission prompt). Hover darkens the fill to 90%.
 - **Outline:** a 1px border on the background with a `shadow-xs`, for secondary actions that need a visible edge (`Try again`, `Change`).
 - **Ghost:** text only, with a Quiet Fill on hover, for the majority of buttons in dense rows and menus.
 - **Secondary:** a Quiet Fill button, used where an action must read as neutral, such as the composer's action button while there is nothing to send.
 - **Destructive:** an Error Red fill, only on the step that confirms a deletion: an alert dialog, or a button that turned into its own confirm in place inside a popover over a dialog (Settings › Worktrees › End → Confirm), where an alert dialog would stack a third overlay.
+- **Link:** Orange Text, underlined on hover.
+- **Toggle group:** an unselected item has Muted Ink text; the selected item has a Quiet Fill and dark text.
 - **Sizes:** `xs` 24px, `sm` 32px, `default` 36px, `lg` 40px, and square `icon` sizes of the same heights.
 - **Focus:** the border turns to the ring colour and a 3px ring at 50% opacity (`focus-visible:ring-[3px] ring-ring/50`); no scale or bounce. Disabled is 50% opacity.
 
@@ -337,7 +341,7 @@ A one-line strip under the Account Banner, shown while dia holds a stored agent 
 ### Record lists
 Lists of comparable records use the draekien/design-system registry components in `src/renderer/src/components` (`list.tsx`, `status.tsx`, `entity.tsx`, `figure.tsx`, `relative-time.tsx`, `meter.tsx`, `table.tsx`, `preview-card.tsx`), which plugins import from `@dia/renderer-plugin`. They draw on dia's tokens, not the registry's own theme.
 - **List:** 44px rows with 6px corners and no dividers, one tab stop, `↑`/`↓`/`Home`/`End` between rows of that list only (a `List` nested in a row is its own list). A row is `ListRowSubject` (name, then a muted description), one `ListRowFact` per compared value, and buttons or a menu in `ListRowAction`. A row with no page of its own renders its `ListRowLink` as a `div`. Loading rows are `ListRowLoading` with the same parts. Free-form detail under a row spans the grid with `col-span-full`.
-- **Status:** a `StatusMedia` dot, then `StatusName`, then an optional muted `StatusDescription`. The dot's fill is the state's progress (`none`, `half`, `full`); its colour is Muted Slate or Slate Ink, and Error Red only for a failed state.
+- **Status:** a `StatusMedia` dot, then `StatusName`, then an optional muted `StatusDescription`. The dot's fill is the state's progress (`none`, `half`, `full`); its colour is Muted Ink or Ink, and Error Red only for a failed state.
 - **Entity:** a 24px `EntityMedia` avatar with initials (`initials()` from `@dia/renderer-plugin`) on Raised Sheet, then `EntityName` and an optional `EntityDescription`.
 - **Figure** and **RelativeTime:** a number in tabular figures and a moment relative to now; both switch to a short form in an abbreviated fact.
 - **Where:** Settings › Plugins, MCP servers, Meta repo findings, Worktrees and Claude Code.
@@ -349,7 +353,7 @@ The sidebar is the primary navigation. Any command palette or agent switcher rea
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep color roles deliberate: primary for action/selection, the cool neutrals for structure, amber for warnings, red for errors and green for a finished agent, per the One Voice Rule.
+- **Do** keep color roles deliberate: primary for action/selection, the neutrals for structure, amber for warnings, red for errors and green for a finished agent, per the One Voice Rule.
 - **Do** use mono for all literal agent/session content and sans for all dia chrome, per the Content-Is-Mono Rule.
 - **Do** keep to the one resting level, reserving elevation for dialogs and overlays, per the Flat Frame Rule.
 - **Do** make motion responsive to real actions (tab switch, row selection, status change) — confirm, don't choreograph.

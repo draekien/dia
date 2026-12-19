@@ -9,7 +9,7 @@ export function SettingsSectionHeading({
   readonly children: string
 }) {
   return (
-    <h3 id={id} className="text-sm font-medium text-ink">
+    <h3 id={id} className="text-sm font-medium text-foreground">
       {children}
     </h3>
   )
@@ -25,8 +25,8 @@ export function SettingsRow({
 }) {
   return (
     <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-3">
-      <dt className="text-xs text-ink-muted">{label}</dt>
-      <dd className="min-w-0 text-sm text-ink">{children}</dd>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-sm text-foreground">{children}</dd>
     </div>
   )
 }

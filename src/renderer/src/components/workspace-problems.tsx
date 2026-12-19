@@ -103,7 +103,7 @@ function ProblemRow({ title, caption, reason, error = null, children }: RowProps
       </div>
       <div className="text-xs text-muted-foreground">{reason}</div>
       {error !== null && (
-        <p role="alert" className="text-xs text-error">
+        <p role="alert" className="text-xs text-destructive">
           {error}
         </p>
       )}
@@ -174,7 +174,7 @@ function DeleteRowDialog({
           />
         </AlertDialogHeader>
         {failure !== null && (
-          <p role="alert" className="text-sm text-error">
+          <p role="alert" className="text-sm text-destructive">
             Not deleted: {failure}
           </p>
         )}
@@ -267,7 +267,7 @@ export function WorkspaceProblemsBanner(): React.JSX.Element | null {
   return (
     <div
       role="status"
-      className="flex min-h-9 shrink-0 items-center gap-2 border-b px-4 py-1.5 text-xs text-ink-muted"
+      className="flex min-h-9 shrink-0 items-center gap-2 border-b px-4 py-1.5 text-xs text-muted-foreground"
     >
       <span>
         {visible.length === 1

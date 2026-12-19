@@ -73,7 +73,7 @@ export function BulkArchiveDialog({
                 {worktrees.length > 0 && (
                   <ul
                     aria-label="Worktrees to delete"
-                    className="flex max-h-32 flex-col overflow-y-auto font-mono text-xs break-all text-ink"
+                    className="flex max-h-32 flex-col overflow-y-auto font-mono text-xs break-all text-foreground"
                   >
                     {worktrees.map((worktree) => (
                       <li key={worktree.path}>{worktree.path}</li>

@@ -134,7 +134,7 @@ const runUpdateCheck = Effect.tryPromise(() => autoUpdater.checkForUpdates()).pi
 const TITLE_BAR_HEIGHT = 32
 const initialOverlay = {
   color: TITLE_BAR_OVERLAY_COLOR,
-  symbolColor: nativeTheme.shouldUseDarkColors ? '#ededef' : '#3b3f45',
+  symbolColor: nativeTheme.shouldUseDarkColors ? '#fafafa' : '#0a0a0a',
   height: TITLE_BAR_HEIGHT
 }
 

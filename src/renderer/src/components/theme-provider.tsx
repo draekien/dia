@@ -40,7 +40,7 @@ function readToken(variable: string): string {
 
 function pushTitleBarOverlay(): void {
   window.dia.setTitleBarOverlay({
-    symbolColor: readToken('--ink')
+    symbolColor: readToken('--foreground')
   })
 }
 

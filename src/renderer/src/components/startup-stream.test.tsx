@@ -106,7 +106,7 @@ describe('StartupStream', () => {
 
     render(<StartupStream />)
 
-    expect((await screen.findByText('failed')).className).toContain('text-error')
+    expect((await screen.findByText('failed')).className).toContain('text-destructive')
     expect(screen.getByText('Plugin setup timed out after 10s')).toBeDefined()
   })
 

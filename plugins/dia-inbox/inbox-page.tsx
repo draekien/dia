@@ -97,8 +97,8 @@ function InboxEntry({ item }: { readonly item: InboxItem }) {
     <section aria-label={`${label} needs you`} className="flex flex-col gap-1">
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col">
-          <p className="truncate font-medium text-ink text-sm">{label}</p>
-          <p className="truncate font-mono text-ink-muted text-xs" title={item.cwd}>
+          <p className="truncate font-medium text-foreground text-sm">{label}</p>
+          <p className="truncate font-mono text-muted-foreground text-xs" title={item.cwd}>
             {item.runId}
           </p>
         </div>
@@ -111,9 +111,9 @@ function InboxEntry({ item }: { readonly item: InboxItem }) {
         </Button>
       </header>
       {sending ? (
-        <p className="text-ink-muted text-sm">Sending your answer…</p>
+        <p className="text-muted-foreground text-sm">Sending your answer…</p>
       ) : Card === undefined ? (
-        <p className="text-ink-muted text-sm">Open the transcript to answer.</p>
+        <p className="text-muted-foreground text-sm">Open the transcript to answer.</p>
       ) : (
         createElement(Card, { request: item.request, onAnswer: (given) => void answer(given) })
       )}
@@ -159,7 +159,7 @@ export function InboxPage({ inboxAtom }: { readonly inboxAtom: InboxAtom }) {
           onInitial: () => <Skeleton className="h-24 w-full" aria-busy="true" />,
           onFailure: ({ cause }) => (
             <div className="flex flex-col items-start gap-3">
-              <p className="text-error text-sm">{Cause.prettyErrors(cause)[0]?.message}</p>
+              <p className="text-destructive text-sm">{Cause.prettyErrors(cause)[0]?.message}</p>
               <Button size="sm" variant="outline" onClick={retry}>
                 Try again
               </Button>
@@ -168,7 +168,7 @@ export function InboxPage({ inboxAtom }: { readonly inboxAtom: InboxAtom }) {
           onSuccess: ({ value }) =>
             Option.match(value, {
               onNone: () => (
-                <p className="text-ink-muted text-sm">
+                <p className="text-muted-foreground text-sm">
                   The inbox plugin's host entry is not loaded.
                 </p>
               ),

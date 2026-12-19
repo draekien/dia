@@ -158,7 +158,7 @@ function HolderFacts({
         {action}
       </div>
       {error === undefined ? null : (
-        <p className="text-error text-xs" role="alert">
+        <p className="text-destructive text-xs" role="alert">
           {error}
         </p>
       )}
@@ -298,7 +298,7 @@ export function LockHoldersPopover({
           ) : null}
           {lookup._tag === 'Failed' ? (
             <LookAgain onClick={reload}>
-              <p className="text-error text-xs">
+              <p className="text-destructive text-xs">
                 Could not look up programs: <span className="font-mono">{lookup.reason}</span>
               </p>
             </LookAgain>

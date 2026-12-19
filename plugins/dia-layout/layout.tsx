@@ -64,7 +64,7 @@ function readWidth(): number | undefined {
 function NoSidebarPlugin() {
   return (
     <aside className="flex w-56 shrink-0 p-4">
-      <p className="text-xs text-ink-muted">
+      <p className="text-xs text-muted-foreground">
         No sidebar plugin is loaded. Threads stay reachable from the content area.
       </p>
     </aside>
@@ -206,7 +206,7 @@ function statusBarEntry(item: ListEntry<StatusBarItem>) {
           title={`The ${item.key.plugin} plugin failed to show this. Try again`}
           onClick={retry}
         >
-          <TriangleAlertIcon data-icon="inline-start" aria-hidden className="text-error" />
+          <TriangleAlertIcon data-icon="inline-start" aria-hidden className="text-destructive" />
           <span className="font-mono font-normal">{item.key.plugin}</span>
         </Button>
       )}

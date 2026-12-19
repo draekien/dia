@@ -18,8 +18,9 @@ export const HtmlPreviewInput = Schema.Struct({
     description:
       'A self-contained HTML document or fragment. Inline <style> and <script> only: the preview ' +
       'loads nothing from the network and cannot navigate. Use the CSS variables ' +
-      '--dia-background, --dia-surface, --dia-ink, --dia-ink-muted, --dia-border, --dia-primary ' +
-      "and --dia-chart-1 to --dia-chart-5 to match dia's light or dark theme."
+      '--dia-background, --dia-surface, --dia-ink, --dia-ink-muted, --dia-border, --dia-primary, ' +
+      "--dia-primary-text and --dia-chart-1 to --dia-chart-5 to match dia's light or dark theme. " +
+      'Use --dia-primary for fills and borders, and --dia-primary-text for orange text and links.'
   }),
   screenshotWidth: Schema.optionalKey(
     Schema.Int.check(Schema.isBetween({ minimum: 320, maximum: 1600 })).annotate({

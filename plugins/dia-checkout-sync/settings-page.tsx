@@ -65,10 +65,10 @@ export function CheckoutSyncSettingsPage({
         </SettingsSectionHeading>
         <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,auto)] sm:gap-6">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span id="checkout-sync-label" className="text-sm text-ink">
+            <span id="checkout-sync-label" className="text-sm text-foreground">
               Sync with origin
             </span>
-            <span className="text-xs text-ink-muted">
+            <span className="text-xs text-muted-foreground">
               Fetches each project's origin and fast-forwards its checkout when it is on the default
               branch, has no uncommitted changes or unpushed commits, and no thread is running in
               it. Worktrees are not changed.

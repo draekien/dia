@@ -16,7 +16,7 @@ const at = (share: number, autoCompactThreshold?: number) => ({
   ...(autoCompactThreshold !== undefined ? { autoCompactThreshold } : {})
 })
 
-const NEUTRAL = 'var(--ink-muted)'
+const NEUTRAL = 'var(--muted-foreground)'
 const AMBER = 'var(--pulse-amber)'
 const RED = 'var(--pulse-red)'
 

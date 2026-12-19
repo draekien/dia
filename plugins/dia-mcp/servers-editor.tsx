@@ -17,10 +17,10 @@ export function McpServersEditor({ id, draft, onChange, error }: McpServersEdito
         onChange={(event) => onChange(draftOfText(event.target.value))}
         className="min-h-16 font-mono text-xs md:text-xs"
       />
-      <p className="text-xs text-ink-muted">
+      <p className="text-xs text-muted-foreground">
         A JSON object of server name to server, as in .mcp.json without the "mcpServers" key.
       </p>
-      {error === undefined ? null : <p className="text-xs text-error">{error}</p>}
+      {error === undefined ? null : <p className="text-xs text-destructive">{error}</p>}
     </>
   )
 }

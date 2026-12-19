@@ -95,10 +95,10 @@ function SettingField({
   return (
     <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,auto)] sm:gap-6">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span id={labelId} className="text-sm text-ink">
+        <span id={labelId} className="text-sm text-foreground">
           {label}
         </span>
-        <span className="text-xs text-ink-muted">{description}</span>
+        <span className="text-xs text-muted-foreground">{description}</span>
       </div>
       <div className="flex min-w-0 flex-col gap-2">{children(labelId)}</div>
     </div>
@@ -262,7 +262,7 @@ export function WorkspaceDefaultsSection({
     <section className="flex flex-col gap-4" aria-labelledby="new-threads-heading">
       <div className="flex flex-col gap-1">
         <SettingsSectionHeading id="new-threads-heading">New threads</SettingsSectionHeading>
-        <p className="text-xs text-ink-muted">
+        <p className="text-xs text-muted-foreground">
           Where a new thread in a git project works. A project can override these on its page in
           Settings › Projects.
         </p>
@@ -364,12 +364,12 @@ function ProjectBaseField({
         </SelectContent>
       </Select>
       {missing ? (
-        <p className="text-xs text-ink-muted">
+        <p className="text-xs text-muted-foreground">
           {savedName} is not in this project; new worktrees start from the repository default.
         </p>
       ) : null}
       {branches._tag === 'Failed' ? (
-        <p className="text-xs text-ink-muted">Could not read branches: {branches.reason}</p>
+        <p className="text-xs text-muted-foreground">Could not read branches: {branches.reason}</p>
       ) : null}
     </>
   )
@@ -397,7 +397,7 @@ export function ProjectWorkspaceSection({
         <SettingsSectionHeading id="project-new-threads-heading">
           New threads
         </SettingsSectionHeading>
-        <p className="text-xs text-ink-muted">
+        <p className="text-xs text-muted-foreground">
           Where a new thread in {project.displayName} works. dia default follows Settings › Threads.
         </p>
       </div>

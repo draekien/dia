@@ -143,7 +143,7 @@ function HealthSection({ status }: { readonly status: AdapterStatusJson | undefi
           <span className="flex items-baseline gap-2">
             <span>{healthLabel(health, checking)}</span>
             {checkedAt === undefined ? null : (
-              <span className="text-xs text-ink-muted tabular-nums">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 checked {formatWhen(checkedAt)}
               </span>
             )}
@@ -158,7 +158,7 @@ function HealthSection({ status }: { readonly status: AdapterStatusJson | undefi
             <span className="font-mono text-xs break-all" title={installPath ?? undefined}>
               {installPath ?? 'Not found'}
             </span>
-            <span className="text-xs text-ink-muted">
+            <span className="text-xs text-muted-foreground">
               {installPathOverride !== null
                 ? 'Chosen by you'
                 : installPathOf(health) === undefined
@@ -169,7 +169,7 @@ function HealthSection({ status }: { readonly status: AdapterStatusJson | undefi
         </SettingsRow>
       </dl>
       {detail === undefined ? null : (
-        <p className="max-h-32 overflow-y-auto font-mono text-xs break-words whitespace-pre-wrap text-ink">
+        <p className="max-h-32 overflow-y-auto font-mono text-xs break-words whitespace-pre-wrap text-foreground">
           {detail}
         </p>
       )}
@@ -226,7 +226,7 @@ function DefaultsSection({
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <div className="flex min-w-0 flex-col gap-1">
-        <span id="default-model-label" className="text-xs text-ink-muted">
+        <span id="default-model-label" className="text-xs text-muted-foreground">
           Model
         </span>
         <Select
@@ -251,7 +251,7 @@ function DefaultsSection({
         </Select>
       </div>
       <div className="flex min-w-0 flex-col gap-1">
-        <span id="default-thinking-label" className="text-xs text-ink-muted">
+        <span id="default-thinking-label" className="text-xs text-muted-foreground">
           Thinking
         </span>
         <Select
@@ -273,7 +273,7 @@ function DefaultsSection({
         </Select>
       </div>
       <div className="flex min-w-0 flex-col gap-1">
-        <span id="default-permissions-label" className="text-xs text-ink-muted">
+        <span id="default-permissions-label" className="text-xs text-muted-foreground">
           Permissions
         </span>
         <Select
@@ -330,7 +330,7 @@ function PreferenceToggle({
       aria-label={label}
       aria-pressed={pressed}
       aria-disabled={blockedReason !== undefined}
-      className={cn(pressed ? 'text-ink' : 'text-ink-muted', '[&_svg]:size-3.5')}
+      className={cn(pressed ? 'text-foreground' : 'text-muted-foreground', '[&_svg]:size-3.5')}
       onClick={blockedReason === undefined ? onToggle : undefined}
     >
       {children}
@@ -388,11 +388,13 @@ function ModelRow({
       data-model={entry.value}
     >
       <div className="flex min-w-0 flex-1 items-baseline gap-2">
-        <span className={cn('text-sm', hidden ? 'text-ink-muted' : 'text-ink')}>
+        <span className={cn('text-sm', hidden ? 'text-muted-foreground' : 'text-foreground')}>
           {entry.displayName}
         </span>
-        <span className="truncate font-mono text-xs text-ink-muted">{entry.value}</span>
-        {entry.offered ? null : <span className="text-xs text-ink-muted">No longer offered</span>}
+        <span className="truncate font-mono text-xs text-muted-foreground">{entry.value}</span>
+        {entry.offered ? null : (
+          <span className="text-xs text-muted-foreground">No longer offered</span>
+        )}
       </div>
       {entry.offered ? (
         <div className="flex shrink-0 items-center gap-0.5">
@@ -503,7 +505,7 @@ function ModelList({
   const section = (title: string, entries: ReadonlyArray<ModelRowEntry>) =>
     entries.length === 0 ? null : (
       <div className="flex flex-col gap-0.5">
-        <h4 className="px-2 py-1 text-xs text-ink-muted">{title}</h4>
+        <h4 className="px-2 py-1 text-xs text-muted-foreground">{title}</h4>
         <ul aria-label={title} className="flex flex-col">
           {entries.map(row)}
         </ul>
@@ -531,7 +533,7 @@ function ModelList({
             variant="ghost"
             aria-expanded={hiddenOpen}
             aria-controls={hiddenOpen ? 'hidden-models' : undefined}
-            className="self-start text-ink-muted"
+            className="self-start text-muted-foreground"
             onClick={() => setHiddenOpen((open) => !open)}
           >
             <ChevronRightIcon
@@ -597,10 +599,10 @@ function ModelsSection({
     return (
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm text-ink">Couldn't load models</span>
+          <span className="text-sm text-foreground">Couldn't load models</span>
           {refreshButton('Retry')}
         </div>
-        <p className="max-h-32 overflow-y-auto font-mono text-xs break-words whitespace-pre-wrap text-ink-muted">
+        <p className="max-h-32 overflow-y-auto font-mono text-xs break-words whitespace-pre-wrap text-muted-foreground">
           {state.message}
         </p>
       </div>
@@ -615,7 +617,7 @@ function ModelsSection({
       />
       <div className="flex items-center justify-between gap-2 px-2">
         <span
-          className="text-xs text-ink-muted tabular-nums"
+          className="text-xs text-muted-foreground tabular-nums"
           title={state.lastRefreshError ?? undefined}
         >
           {state.lastRefreshError === undefined ? 'List from' : "Couldn't refresh. List from"}{' '}
@@ -623,10 +625,10 @@ function ModelsSection({
         </span>
         {refreshButton('Refresh')}
       </div>
-      <p role="status" className="px-2 text-xs text-ink empty:hidden">
+      <p role="status" className="px-2 text-xs text-foreground empty:hidden">
         {refusal}
       </p>
-      <p className="px-2 text-xs text-ink-muted">
+      <p className="px-2 text-xs text-muted-foreground">
         Press <kbd className="font-mono">F</kbd> to favourite or <kbd className="font-mono">H</kbd>{' '}
         to hide the focused model.
       </p>

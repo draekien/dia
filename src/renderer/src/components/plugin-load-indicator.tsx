@@ -14,7 +14,10 @@ export function PluginLoadIndicator() {
   if (loading === 0) return null
 
   return (
-    <span role="status" className="flex items-center gap-1.5 text-xs text-ink-muted tabular-nums">
+    <span
+      role="status"
+      className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums"
+    >
       <Loader2Icon className="size-3.5 motion-safe:animate-spin" />
       Loading plugins {plugins.length - loading} of {plugins.length}
     </span>

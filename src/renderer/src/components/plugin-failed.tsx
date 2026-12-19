@@ -43,7 +43,7 @@ export function PluginFailed({ plugin, error, onRetry, size }: PluginFailedProps
     return (
       <Empty className={pluginFailedVariants({ size })}>
         <EmptyTitle className="flex items-center gap-1.5 font-normal text-xs">
-          <TriangleAlertIcon aria-hidden className="size-3 shrink-0 text-error" />
+          <TriangleAlertIcon aria-hidden className="size-3 shrink-0 text-destructive" />
           {title}
         </EmptyTitle>
         <EmptyDescription title={reason} className="w-full truncate pl-4.5 font-mono text-xs">
@@ -58,13 +58,13 @@ export function PluginFailed({ plugin, error, onRetry, size }: PluginFailedProps
   return (
     <Empty className={pluginFailedVariants({ size })}>
       <EmptyHeader>
-        <EmptyMedia variant="icon" className="bg-error/12 text-error">
+        <EmptyMedia variant="icon" className="bg-destructive/12 text-destructive">
           <TriangleAlertIcon aria-hidden />
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription
           title={reason}
-          className="line-clamp-2 w-full rounded-md bg-secondary px-2 py-1.5 text-left font-mono text-xs text-ink"
+          className="line-clamp-2 w-full rounded-md bg-secondary px-2 py-1.5 text-left font-mono text-xs text-foreground"
         >
           {reason}
         </EmptyDescription>

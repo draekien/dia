@@ -62,7 +62,7 @@ export function RetireThreadDialog({
                   </p>
                 )}
                 {!tab.archived && worktree !== undefined && (
-                  <p className="font-mono text-xs break-all text-ink">{worktree.path}</p>
+                  <p className="font-mono text-xs break-all text-foreground">{worktree.path}</p>
                 )}
                 <p>
                   {retirement === 'archive'

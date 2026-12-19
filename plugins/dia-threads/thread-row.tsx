@@ -118,7 +118,7 @@ function RenameField({ row, onDone }: { readonly row: OverviewRow; readonly onDo
         if (event.key === 'Enter' && Option.isSome(decoded)) commit()
         if (event.key === 'Escape') onDone()
       }}
-      className="w-full min-w-0 rounded-sm border border-ring bg-surface px-1 text-sm text-ink outline-none aria-invalid:border-error"
+      className="w-full min-w-0 rounded-sm border border-ring bg-card px-1 text-sm text-foreground outline-none aria-invalid:border-destructive"
     />
   )
 }
@@ -194,7 +194,7 @@ export function ThreadRow({
       <StatusIndicator status={row.summary.status} />
       <span className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
         {name}
-        <span className={cn('truncate text-xs text-ink-muted', line.mono && 'font-mono')}>
+        <span className={cn('truncate text-xs text-muted-foreground', line.mono && 'font-mono')}>
           {line.text}
         </span>
       </span>
@@ -245,9 +245,11 @@ export function ThreadRow({
             >
               {body(
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate text-sm text-ink">{row.name}</span>
+                  <span className="truncate text-sm text-foreground">{row.name}</span>
                   {marker !== null && (
-                    <span className="ml-auto shrink-0 text-xs font-medium text-ink">{marker}</span>
+                    <span className="ml-auto shrink-0 text-xs font-medium text-foreground">
+                      {marker}
+                    </span>
                   )}
                 </span>
               )}

@@ -145,7 +145,7 @@ export function TurnChangeView({ change, merge, onRevert, onMerge }: TurnChangeV
         </p>
       ))}
       {revertError === null ? null : (
-        <p role="alert" className="pt-1 pl-0.5 text-xs text-error">
+        <p role="alert" className="pt-1 pl-0.5 text-xs text-destructive">
           Could not revert {revertedLabel(change.commits)}: {revertError}
         </p>
       )}
@@ -175,7 +175,7 @@ export function TurnChangeView({ change, merge, onRevert, onMerge }: TurnChangeV
         </p>
       )}
       {mergeError === null ? null : (
-        <p role="alert" className="pt-1 pl-0.5 text-xs text-error">
+        <p role="alert" className="pt-1 pl-0.5 text-xs text-destructive">
           Could not merge: {mergeError}
         </p>
       )}

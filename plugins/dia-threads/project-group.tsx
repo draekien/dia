@@ -146,16 +146,16 @@ export function ProjectGroup({
                   <ChevronRightIcon
                     aria-hidden
                     className={cn(
-                      'size-3.5 shrink-0 text-ink-muted transition-transform duration-150 ease-out motion-reduce:transition-none',
+                      'size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none',
                       open && 'rotate-90'
                     )}
                   />
-                  <span className="truncate text-sm font-medium text-ink">
+                  <span className="truncate text-sm font-medium text-foreground">
                     {project.displayName}
                   </span>
                   <span className="ml-auto flex shrink-0 items-center gap-1.5">
                     {!open && <StatusIndicator status={urgent} />}
-                    <span className="min-w-4 text-right text-xs tabular-nums text-ink-muted">
+                    <span className="min-w-4 text-right text-xs tabular-nums text-muted-foreground">
                       {count}
                     </span>
                   </span>

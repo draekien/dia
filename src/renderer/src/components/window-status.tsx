@@ -9,7 +9,7 @@ import { Button } from './ui/button'
 function UpdateIndicator({ status }: { readonly status: UpdateStatus }) {
   if (status._tag === 'UpdateChecking') {
     return (
-      <span className="flex items-center gap-1.5 text-xs text-ink-muted">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Loader2Icon className="size-3.5 animate-spin" />
         Checking for updates…
       </span>
@@ -17,7 +17,7 @@ function UpdateIndicator({ status }: { readonly status: UpdateStatus }) {
   }
   if (status._tag === 'UpdateDownloading') {
     return (
-      <span className="flex items-center gap-1.5 text-xs text-ink-muted">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Loader2Icon className="size-3.5 animate-spin" />
         Updating… {Math.round(status.percent)}%
       </span>
@@ -40,7 +40,7 @@ function CommandPaletteHint() {
     <Button
       size="xs"
       variant="ghost"
-      className="gap-1.5 text-ink-muted"
+      className="gap-1.5 text-muted-foreground"
       onClick={openCommandPalette}
     >
       <span>Commands</span>

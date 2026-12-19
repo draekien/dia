@@ -22,7 +22,7 @@ export function ThreadsSettingsPage(): React.JSX.Element {
           <SettingsSectionHeading id="session-details-heading">
             Session details
           </SettingsSectionHeading>
-          <p className="text-xs text-ink-muted">
+          <p className="text-xs text-muted-foreground">
             Cards shown beside a thread. A card with nothing to show stays hidden until it has
             content.
           </p>

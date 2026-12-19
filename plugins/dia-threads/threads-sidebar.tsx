@@ -161,7 +161,7 @@ const NEW_THREAD = 'Mod+N'
 
 function Kbd({ children }: { readonly children: React.ReactNode }) {
   return (
-    <kbd className="pointer-events-none rounded-sm border border-border px-1 font-sans text-[0.6875rem] leading-4 text-ink-muted">
+    <kbd className="pointer-events-none rounded-sm border border-border px-1 font-sans text-[0.6875rem] leading-4 text-muted-foreground">
       {children}
     </kbd>
   )
@@ -208,13 +208,13 @@ function MetaGroup({
             <MetaMarker />
             <span
               aria-hidden
-              className="text-sm font-medium text-ink group-data-[collapsible=icon]:hidden"
+              className="text-sm font-medium text-foreground group-data-[collapsible=icon]:hidden"
             >
               Meta
             </span>
             <span
               aria-hidden
-              className="ml-auto text-xs text-ink-muted group-data-[collapsible=icon]:hidden"
+              className="ml-auto text-xs text-muted-foreground group-data-[collapsible=icon]:hidden"
             >
               No open proposals
             </span>
@@ -349,8 +349,8 @@ function ThreadsCaption() {
 function NoProjects({ onAdd }: { readonly onAdd: () => void }) {
   return (
     <div className="flex flex-col items-start gap-2 px-3 py-4">
-      <p className="text-sm text-ink">No projects yet</p>
-      <p className="text-xs text-ink-muted">
+      <p className="text-sm text-foreground">No projects yet</p>
+      <p className="text-xs text-muted-foreground">
         Add a directory to start threads in it. dia never changes the directory itself.
       </p>
       <Button size="sm" variant="outline" onClick={onAdd}>
@@ -391,7 +391,7 @@ function NoMatches({
   const query = filters.query.trim()
   return (
     <div className="flex flex-col items-start gap-2 px-3 py-4">
-      <p className="text-sm text-ink">
+      <p className="text-sm text-foreground">
         {query === ''
           ? 'No threads match these filters.'
           : `No threads or projects match "${query}".`}
@@ -695,7 +695,7 @@ export function ThreadsSidebar() {
     <>
       <Sidebar collapsible="icon">
         <SidebarHeader className="pt-0">
-          <div className="titlebar-drag flex h-8 items-center px-2 text-sm font-semibold tracking-tight text-ink select-none">
+          <div className="titlebar-drag flex h-8 items-center px-2 text-sm font-semibold tracking-tight text-foreground select-none">
             {!iconMode && 'dia'}
           </div>
           {!iconMode && (
@@ -704,7 +704,7 @@ export function ThreadsSidebar() {
                 <div className="relative min-w-0 flex-1">
                   <SearchIcon
                     aria-hidden
-                    className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-ink-muted"
+                    className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
                   />
                   <SidebarInput
                     ref={searchRef}
@@ -759,7 +759,7 @@ export function ThreadsSidebar() {
                 </Tooltip>
               </div>
               {notice !== null && (
-                <p role="status" className="text-xs text-error">
+                <p role="status" className="text-xs text-destructive">
                   {notice}
                 </p>
               )}

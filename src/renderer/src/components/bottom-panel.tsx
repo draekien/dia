@@ -151,7 +151,7 @@ export function BottomPanel({
             onSelect={(key) => selectBottomPanel(paneId, key)}
           />
         ) : (
-          <h2 className="truncate text-xs font-medium text-ink">{shown.title}</h2>
+          <h2 className="truncate text-xs font-medium text-foreground">{shown.title}</h2>
         )}
       </header>
       <div className="min-h-0 flex-1 overflow-hidden">

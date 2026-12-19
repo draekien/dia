@@ -160,7 +160,7 @@ function TerminalView({
   return (
     <div
       ref={container}
-      className="min-h-0 flex-1 overflow-hidden px-3 py-1 font-mono text-ink [&_.xterm-viewport]:bg-transparent!"
+      className="min-h-0 flex-1 overflow-hidden px-3 py-1 font-mono text-foreground [&_.xterm-viewport]:bg-transparent!"
     />
   )
 }
@@ -186,7 +186,7 @@ function TerminalTab({
       onClick={onSelect}
       className={cn(
         'flex h-6 max-w-48 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
-        selected ? 'bg-primary/10 text-ink hover:bg-primary/10' : 'text-ink-muted'
+        selected ? 'bg-primary/10 text-foreground hover:bg-primary/10' : 'text-muted-foreground'
       )}
     >
       <Status className="shrink-0">
@@ -252,7 +252,7 @@ export function TerminalsPanel({
   if (selected === undefined) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3">
-        <p className="text-sm text-ink-muted">No terminals</p>
+        <p className="text-sm text-muted-foreground">No terminals</p>
         <Button size="sm" variant="outline" onClick={open}>
           <PlusIcon data-icon="inline-start" />
           New terminal

@@ -47,9 +47,9 @@ const answerApproval = (ctx: Pick<PluginServices, 'name'>, id: string, answer: A
 function Change({ label, text }: { readonly label: string; readonly text: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-xs text-ink-muted">{label}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
       <pre className="max-h-64 min-h-9 scrollbar-app overflow-auto rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap break-words text-foreground/90">
-        {text === '' ? <span className="font-sans text-ink-muted">(empty)</span> : text}
+        {text === '' ? <span className="font-sans text-muted-foreground">(empty)</span> : text}
       </pre>
     </div>
   )
@@ -81,7 +81,7 @@ function Approval({
       </div>
       <AlertDialogFooter className="items-center">
         {waiting > 0 ? (
-          <span className="mr-auto text-xs text-ink-muted">{waiting} more waiting</span>
+          <span className="mr-auto text-xs text-muted-foreground">{waiting} more waiting</span>
         ) : null}
         <Button variant="outline" disabled={busy} onClick={() => answer('declined')}>
           Decline

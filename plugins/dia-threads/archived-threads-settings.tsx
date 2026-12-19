@@ -80,7 +80,9 @@ function ArchivedRow({
         }
       >
         <ListRowSubject>
-          <ListRowName className={deleting ? 'text-ink-muted' : undefined}>{tab.name}</ListRowName>
+          <ListRowName className={deleting ? 'text-muted-foreground' : undefined}>
+            {tab.name}
+          </ListRowName>
           {deleting && <ListRowDescription>{RETIREMENT_COPY.delete.running}</ListRowDescription>}
         </ListRowSubject>
       </ListRowLink>

@@ -73,7 +73,7 @@ function SkillList({
                 >
                   {check(name)}
                   <span className="truncate font-mono text-xs">{name}</span>
-                  <span className="text-xs text-ink-muted">(missing)</span>
+                  <span className="text-xs text-muted-foreground">(missing)</span>
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -91,7 +91,10 @@ function SkillList({
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate font-mono text-xs">{skill.name}</span>
                     {skill.description === '' ? null : (
-                      <span className="truncate text-xs text-ink-muted" title={skill.description}>
+                      <span
+                        className="truncate text-xs text-muted-foreground"
+                        title={skill.description}
+                      >
                         {skill.description}
                       </span>
                     )}
@@ -102,7 +105,7 @@ function SkillList({
           ))}
         </CommandList>
       </Command>
-      <p className="text-xs text-ink-muted">
+      <p className="text-xs text-muted-foreground">
         {value.length === 0
           ? 'None selected: sessions get every skill.'
           : `${value.length} selected`}
@@ -125,14 +128,16 @@ export function SkillPicker({
   return AsyncResult.match(result, {
     onInitial: () => <Skeleton className="h-40 w-full" aria-busy="true" />,
     onFailure: ({ cause }) => (
-      <p className="text-xs text-error">
+      <p className="text-xs text-destructive">
         {Cause.prettyErrors(cause)[0]?.message ?? 'Could not list the skills.'}
       </p>
     ),
     onSuccess: ({ value }) =>
       Option.match(value, {
         onNone: () => (
-          <p className="text-xs text-ink-muted">The skills plugin's host entry is not loaded.</p>
+          <p className="text-xs text-muted-foreground">
+            The skills plugin's host entry is not loaded.
+          </p>
         ),
         onSome: (skills) => <SkillList {...props} skills={skills} />
       })

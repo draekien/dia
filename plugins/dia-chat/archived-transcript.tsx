@@ -22,11 +22,11 @@ export function ArchivedTranscript({
   const chat = AsyncResult.getOrElse(loaded, () => emptyPaneChatState)
   const empty = AsyncResult.isSuccess(loaded) && chat.messages.length === 0
   return (
-    <div className="flex h-full flex-col bg-background text-ink">
+    <div className="flex h-full flex-col bg-background text-foreground">
       <TranscriptScroller
         contentClassName={transcriptColumn({ width })}
         overlay={
-          <p className="border-t border-border py-3 text-center text-xs text-ink-muted">
+          <p className="border-t border-border py-3 text-center text-xs text-muted-foreground">
             {empty
               ? 'This thread is archived. Its transcript is empty.'
               : 'This thread is archived. Its transcript is read-only.'}
