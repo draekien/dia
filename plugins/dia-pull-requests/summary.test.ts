@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PullRequestCheck } from './calls'
 import { failedPullRequest, readingPullRequest, readPullRequest } from './pull-requests.fake'
-import { cardLines, checksSummary } from './summary'
+import { cardLines, checksSummary, factLine } from './summary'
 
 const check = (state: PullRequestCheck['state']): PullRequestCheck => ({ name: state, state })
 
@@ -69,5 +69,37 @@ describe('cardLines', () => {
 
   it('shows only the state of an open pull request with no checks', () => {
     expect(cardLines(readPullRequest(295)).detail).toBe('Open')
+  })
+})
+
+describe('factLine', () => {
+  it('labels the line with the number and has no title while the pull request is read', () => {
+    expect(factLine(readingPullRequest(295))).toEqual({
+      label: '#295',
+      title: '',
+      detail: 'draekien/dia'
+    })
+  })
+
+  it('has no title and keeps the failure when the read failed', () => {
+    expect(factLine(failedPullRequest(295, 'GitHub CLI timed out'))).toEqual({
+      label: '#295',
+      title: '',
+      detail: 'GitHub CLI timed out'
+    })
+  })
+
+  it('splits the title from the number of a read pull request, keeping state and checks', () => {
+    const linked = readPullRequest(295, { title: 'Link pull requests', checks: [check('failed')] })
+    expect(factLine(linked)).toEqual({
+      label: '#295',
+      title: 'Link pull requests',
+      detail: 'Open, 1 check failing'
+    })
+  })
+
+  it('keeps a title that starts with a number intact', () => {
+    const linked = readPullRequest(29, { title: '5 fixes', state: 'merged' })
+    expect(factLine(linked)).toEqual({ label: '#29', title: '5 fixes', detail: 'Merged' })
   })
 })

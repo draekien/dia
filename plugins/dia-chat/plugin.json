@@ -1,8 +1,9 @@
 {
   "name": "dia-chat",
-  "api": "0.0.63",
+  "api": "0.0.64",
   "category": "feature",
+  "host": "host.ts",
   "renderer": "renderer.ts",
   "load": "eager",
-  "exports": ["slots.ts", "token-count.ts", "meter-color.ts"]
+  "exports": ["slots.ts", "token-count.ts", "meter-color.ts", "rail-categories.ts"]
 }

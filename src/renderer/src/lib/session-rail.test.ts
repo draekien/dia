@@ -1,23 +1,40 @@
 // @vitest-environment jsdom
+import { RegistryContext } from '@effect/atom-react'
 import { renderHook } from '@testing-library/react'
+import { createElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
-  hiddenRailCardsAtom,
-  railCardKey,
+  groupRailRows,
+  hiddenRailAtom,
+  type RailRowView,
   railLayout,
   railOpenAtom,
   railPeekAtom,
+  railRowKey,
   railShownAtom,
-  revealRailCard,
-  setRailCardHidden,
+  revealRailRow,
+  setRailCategoryHidden,
+  setRailRowHidden,
+  showAllRail,
   toggleRail,
-  useRailLayout
+  unplacedRailRows,
+  useRailLayout,
+  useRailRowShown
 } from './session-rail'
 import { appRegistry } from './workspace-atoms'
 
 const DEFAULT_COLUMN = 768
 const CARD_SPACE = 320
 const Body = () => null
+
+const row = (plugin: string, id: string, category: string, order = 10): RailRowView => ({
+  key: { plugin, id },
+  id,
+  order,
+  category,
+  name: id,
+  component: Body
+})
 beforeEach(() => {
   localStorage.clear()
   appRegistry.reset()
@@ -58,17 +75,56 @@ describe('railLayout', () => {
   })
 })
 
-describe('railCardKey', () => {
-  it('joins the adding plugin and the card id with a dot, the form saved hidden cards use', () => {
-    const card = {
-      key: { plugin: 'chat', id: 'context' },
-      id: 'context',
-      order: 10,
-      title: 'Context',
-      component: Body
-    }
+describe('railRowKey', () => {
+  it('joins the adding plugin and the row id with a dot, the form saved hidden rows use', () => {
+    expect(railRowKey(row('dia-chat', 'context', 'Session'))).toBe('dia-chat.context')
+  })
+})
 
-    expect(railCardKey(card)).toBe('chat.context')
+describe('groupRailRows', () => {
+  it('puts rows whose categories differ only in case and surrounding spaces on one card', () => {
+    const rows = [row('dia-chat', 'context', 'Session'), row('dia-cost', 'tokens', ' session ')]
+
+    const categories = groupRailRows(rows)
+
+    expect(categories.map((category) => category.rows.map(railRowKey))).toEqual([
+      ['dia-chat.context', 'dia-cost.tokens']
+    ])
+  })
+
+  it('titles a card as its first row spells the category, without surrounding spaces', () => {
+    const rows = [row('dia-cost', 'tokens', ' session '), row('dia-chat', 'context', 'Session')]
+
+    expect(groupRailRows(rows).map((category) => category.title)).toEqual(['session'])
+  })
+
+  it('orders cards by their first row in the order given', () => {
+    const rows = [
+      row('dia-chat', 'context', 'Session', 10),
+      row('dia-chat', 'tasks', 'Tasks', 40),
+      row('dia-cost', 'tokens', 'Session', 50)
+    ]
+
+    expect(groupRailRows(rows).map((category) => category.title)).toEqual(['Session', 'Tasks'])
+  })
+
+  it('leaves out a row whose category is empty or only spaces', () => {
+    const rows = [row('dia-x', 'blank', '   '), row('dia-x', 'empty', '')]
+
+    expect(groupRailRows(rows)).toEqual([])
+  })
+
+  it('returns no cards for no rows', () => {
+    expect(groupRailRows([])).toEqual([])
+  })
+})
+
+describe('unplacedRailRows', () => {
+  it('returns exactly the rows whose category is blank', () => {
+    const blank = row('dia-x', 'blank', ' ')
+    const placed = row('dia-chat', 'context', 'Session')
+
+    expect(unplacedRailRows([placed, blank])).toEqual([blank])
   })
 })
 
@@ -99,24 +155,102 @@ describe('toggleRail', () => {
   })
 })
 
-describe('hidden cards', () => {
-  it('saves a hidden card and shows it again', () => {
-    setRailCardHidden('chat.context', true)
-    expect(JSON.parse(localStorage.getItem('dia.rail.hidden') ?? '')).toEqual(['chat.context'])
-    setRailCardHidden('chat.context', false)
-    expect(appRegistry.get(hiddenRailCardsAtom)).toEqual([])
+describe('hidden rail parts', () => {
+  const context = row('dia-chat', 'context', 'Session')
+
+  it('saves a hidden row under its row key in dia.rail.hiddenParts', () => {
+    setRailRowHidden(context, true)
+
+    expect(JSON.parse(localStorage.getItem('dia.rail.hiddenParts') ?? '')).toEqual({
+      categories: [],
+      rows: ['dia-chat.context']
+    })
   })
 
-  it('treats an unreadable saved list as no hidden cards', () => {
-    localStorage.setItem('dia.rail.hidden', '{not json')
-    expect(appRegistry.get(hiddenRailCardsAtom)).toEqual([])
+  it('saves a hidden card under its lower-case category key', () => {
+    const [session] = groupRailRows([context])
+
+    setRailCategoryHidden(session, true)
+
+    expect(appRegistry.get(hiddenRailAtom).categories).toEqual(['session'])
   })
 
-  it('reveals a hidden card by unhiding it and showing the cards over the transcript when they do not fit', () => {
+  it('shows a hidden row again', () => {
+    setRailRowHidden(context, true)
+    setRailRowHidden(context, false)
+
+    expect(appRegistry.get(hiddenRailAtom).rows).toEqual([])
+  })
+
+  it('ignores the hidden cards saved under the old dia.rail.hidden key', () => {
+    localStorage.setItem('dia.rail.hidden', JSON.stringify(['dia-chat.context']))
+
+    expect(appRegistry.get(hiddenRailAtom)).toEqual({ categories: [], rows: [] })
+  })
+
+  it('treats an unreadable saved value as nothing hidden', () => {
+    localStorage.setItem('dia.rail.hiddenParts', '{not json')
+
+    expect(appRegistry.get(hiddenRailAtom)).toEqual({ categories: [], rows: [] })
+  })
+
+  it('shows every card and row again', () => {
+    setRailRowHidden(context, true)
+    setRailCategoryHidden(groupRailRows([context])[0], true)
+
+    showAllRail()
+
+    expect(appRegistry.get(hiddenRailAtom)).toEqual({ categories: [], rows: [] })
+  })
+
+  it('reveals a row by unhiding it and its card and showing the cards over the transcript when they do not fit', () => {
     recordFits(false)
-    setRailCardHidden('chat.context', true)
-    revealRailCard('chat.context')
-    expect(appRegistry.get(hiddenRailCardsAtom)).toEqual([])
+    setRailRowHidden(context, true)
+    setRailCategoryHidden(groupRailRows([context])[0], true)
+
+    revealRailRow(context)
+
+    expect(appRegistry.get(hiddenRailAtom)).toEqual({ categories: [], rows: [] })
     expect(appRegistry.get(railShownAtom)).toBe(true)
+  })
+})
+
+describe('useRailRowShown', () => {
+  const context = row('dia-chat', 'context', 'Session')
+  const shownOf = (view: RailRowView) =>
+    renderHook(() => useRailRowShown(view), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(RegistryContext.Provider, { value: appRegistry }, children)
+    }).result.current
+  const shownRail = () => {
+    recordFits(true)
+    appRegistry.set(railOpenAtom, true)
+  }
+
+  it('is true while the rail shows and neither the row nor its card is hidden', () => {
+    shownRail()
+
+    expect(shownOf(context)).toBe(true)
+  })
+
+  it('is false while the row is hidden', () => {
+    shownRail()
+    setRailRowHidden(context, true)
+
+    expect(shownOf(context)).toBe(false)
+  })
+
+  it("is false while the row's card is hidden, whatever case the card was hidden in", () => {
+    shownRail()
+    setRailCategoryHidden(groupRailRows([row('dia-cost', 'tokens', 'SESSION')])[0], true)
+
+    expect(shownOf(context)).toBe(false)
+  })
+
+  it('is false while the rail is off', () => {
+    recordFits(true)
+    appRegistry.set(railOpenAtom, false)
+
+    expect(shownOf(context)).toBe(false)
   })
 })

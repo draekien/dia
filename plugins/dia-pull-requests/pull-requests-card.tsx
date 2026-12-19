@@ -1,11 +1,11 @@
-import { openRightPanel } from '@dia/renderer-plugin'
+import { openRightPanel, RailFact } from '@dia/renderer-plugin'
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import { Effect, Option } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import type { MouseEvent } from 'react'
 import type { PullRequestAtoms } from './atoms'
 import type { LinkedPullRequest } from './calls'
-import { cardLines } from './summary'
+import { cardLines, factLine } from './summary'
 
 const isMac =
   typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
@@ -24,43 +24,50 @@ export const useRunPullRequests = (
   return AsyncResult.isSuccess(result) ? (Option.getOrUndefined(result.value) ?? []) : []
 }
 
-function Row({
+function Fact({
   pullRequest,
   onOpen
 }: {
   readonly pullRequest: LinkedPullRequest
   readonly onOpen: () => void
 }): React.JSX.Element {
-  const { name, detail } = cardLines(pullRequest)
+  const { label, title, detail } = factLine(pullRequest)
   return (
-    <li>
+    <RailFact label={label} title={OPEN_IN_BROWSER_HINT}>
       <a
         href={pullRequest.url}
         target="_blank"
         rel="noreferrer"
-        aria-label={`Show ${name} in the Pull request panel`}
-        title={OPEN_IN_BROWSER_HINT}
+        aria-label={`Show ${cardLines(pullRequest).name} in the Pull request panel`}
         onClick={(event) => {
           if (!opensPanel(event)) return
           event.preventDefault()
           onOpen()
         }}
-        className="-mx-1 flex min-w-0 flex-col rounded-sm px-1 py-0.5 hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="-mx-1 flex min-w-0 flex-1 items-baseline gap-2 rounded-sm px-1 hover:bg-foreground/4 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
       >
-        <span className="truncate">{name}</span>
-        <span className="truncate text-muted-foreground text-xs">{detail}</span>
+        {title !== '' && <span className="min-w-0 truncate">{title}</span>}
+        <span
+          className={
+            title === ''
+              ? 'min-w-0 truncate text-muted-foreground'
+              : 'shrink-0 text-muted-foreground text-xs'
+          }
+        >
+          {detail}
+        </span>
       </a>
-    </li>
+    </RailFact>
   )
 }
 
 /**
- * The `Pull requests` rail card body for the tab showing run `runId`: one row per linked pull
- * request; renders nothing while none is linked. Clicking a row shows it in the `Pull request`
+ * The session rail's Pull requests row for the tab showing run `runId`: one line per linked pull
+ * request, labelled with its number; renders nothing while none is linked. Clicking a row shows it in the `Pull request`
  * right panel, the list entry `panel` names; Ctrl+click (⌘+click on macOS) or a middle click
  * opens it in the browser instead.
  */
-export function PullRequestsCard({
+export function PullRequestsRow({
   runId,
   atoms,
   panel
@@ -73,9 +80,9 @@ export function PullRequestsCard({
   const setShown = useAtomSet(atoms.shown(runId))
   if (pullRequests.length === 0) return null
   return (
-    <ul className="flex flex-col gap-1">
+    <>
       {pullRequests.map((pullRequest) => (
-        <Row
+        <Fact
           key={pullRequest.url}
           pullRequest={pullRequest}
           onOpen={() => {
@@ -87,6 +94,6 @@ export function PullRequestsCard({
           }}
         />
       ))}
-    </ul>
+    </>
   )
 }

@@ -1,38 +1,62 @@
 // @vitest-environment jsdom
 import { RegistryContext } from '@effect/atom-react'
 import { HotkeyManager } from '@tanstack/react-hotkeys'
-import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
+import type { ComponentType } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type RailCardView, toggleRail, useRailLayout } from '../lib/session-rail'
+import { type RailRowView, toggleRail, useRailLayout } from '../lib/session-rail'
 import { appRegistry } from '../lib/workspace-atoms'
-import { RailCardChecklist, RailToggle, SessionRail } from './session-rail'
+import { RailChecklist, RailFact, RailToggle, SessionRail } from './session-rail'
 import { TooltipProvider } from './ui/tooltip'
 
 const COLUMN = 768
 const CARD_SPACE = 320
 
-const card = (id: string, order: number, title: string): RailCardView => ({
-  key: { plugin: 'chat', id },
+const row = (
+  plugin: string,
+  id: string,
+  order: number,
+  category: string,
+  component?: ComponentType<{ readonly paneId: string }>
+): RailRowView => ({
+  key: { plugin, id },
   id,
   order,
-  title,
-  component: ({ paneId }) => <p>{`${title} body for ${paneId}`}</p>
+  category,
+  name: `${id} row`,
+  component:
+    component ?? (({ paneId }) => <RailFact label={id}>{`${id} value for ${paneId}`}</RailFact>)
 })
 
-const CARDS = [card('context', 10, 'Context'), card('task-list', 20, 'Task list')]
+const ROWS = [
+  row('dia-chat', 'context', 10, 'Session'),
+  row('dia-cost', 'tokens', 20, 'session'),
+  row('dia-chat', 'tasks', 40, 'Tasks')
+]
 
 const fitCards = (fits: boolean) =>
   renderHook(() => useRailLayout(fits ? COLUMN + CARD_SPACE : COLUMN, COLUMN))
 
-const showRail = () =>
+const showRail = (rows: ReadonlyArray<RailRowView> = ROWS) =>
   render(
     <RegistryContext.Provider value={appRegistry}>
       <TooltipProvider>
         <RailToggle />
-        <SessionRail paneId="pane-1" cards={CARDS} />
+        <SessionRail paneId="pane-1" rows={rows} />
         <p>transcript</p>
       </TooltipProvider>
     </RegistryContext.Provider>
+  )
+
+const cardTitles = () =>
+  screen
+    .queryAllByRole('region')
+    .map((card) => within(card).getByRole('heading', { level: 3 }).textContent)
+
+const hide = (parts: { categories?: Array<string>; rows?: Array<string> }) =>
+  localStorage.setItem(
+    'dia.rail.hiddenParts',
+    JSON.stringify({ categories: parts.categories ?? [], rows: parts.rows ?? [] })
   )
 
 beforeEach(() => {
@@ -54,48 +78,80 @@ afterEach(() => {
   appRegistry.reset()
 })
 
+const Throws = () => {
+  throw new Error('row broke')
+}
+
 describe('SessionRail', () => {
-  it('shows every card body for the pane, in the order given', () => {
+  it('draws one card per category, titled as its first row spells it, in first-row order', () => {
     fitCards(true)
     showRail()
-    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
-      'Context',
-      'Task list'
-    ])
-    expect(screen.getByText('Context body for pane-1')).toBeTruthy()
+
+    expect(cardTitles()).toEqual(['Session', 'Tasks'])
   })
 
-  it('leaves the body wrapper of a card with nothing to show empty', () => {
-    fitCards(true)
-    render(
-      <RegistryContext.Provider value={appRegistry}>
-        <TooltipProvider>
-          <SessionRail
-            paneId="pane-1"
-            cards={[...CARDS, { ...card('usage', 30, 'Usage'), component: () => null }]}
-          />
-        </TooltipProvider>
-      </RegistryContext.Provider>
-    )
-    const body = (title: string) =>
-      screen.getByRole('region', { name: title }).querySelector('[data-rail-card-body]')
-
-    expect(body('Usage')?.childNodes).toHaveLength(0)
-    expect(body('Context')?.textContent).toBe('Context body for pane-1')
-  })
-
-  it('shows no card menu on a card', () => {
+  it('draws the facts of rows from two plugins that share a category on one card', () => {
     fitCards(true)
     showRail()
-    expect(screen.queryByRole('button', { name: /card options/ })).toBeNull()
+
+    const session = screen.getByRole('region', { name: 'Session' })
+    expect(within(session).getByText('context value for pane-1')).toBeTruthy()
+    expect(within(session).getByText('tokens value for pane-1')).toBeTruthy()
   })
 
-  it('offers to show every card once all are hidden', () => {
-    localStorage.setItem('dia.rail.hidden', JSON.stringify(['chat.context', 'chat.task-list']))
+  it('leaves the facts list of a card empty when all its rows render nothing', () => {
+    fitCards(true)
+    showRail([row('dia-chat', 'background', 30, 'Session', () => null)])
+
+    const session = screen.getByRole('region', { name: 'Session' })
+    expect(session.querySelector('[data-slot="card-facts"]')?.childElementCount).toBe(0)
+  })
+
+  it('leaves out a hidden row and keeps the rest of its card', () => {
+    hide({ rows: ['dia-cost.tokens'] })
     fitCards(true)
     showRail()
+
+    expect(screen.queryByText('tokens value for pane-1')).toBeNull()
+    expect(screen.getByText('context value for pane-1')).toBeTruthy()
+  })
+
+  it('leaves out a hidden card', () => {
+    hide({ categories: ['session'] })
+    fitCards(true)
+    showRail()
+
+    expect(cardTitles()).toEqual(['Tasks'])
+  })
+
+  it('offers to show every card once every row is hidden', () => {
+    hide({ rows: ['dia-chat.context', 'dia-cost.tokens', 'dia-chat.tasks'] })
+    fitCards(true)
+    showRail()
+
     fireEvent.click(screen.getByRole('button', { name: 'Show cards' }))
-    expect(screen.getAllByRole('heading')).toHaveLength(2)
+
+    expect(cardTitles()).toEqual(['Session', 'Tasks'])
+  })
+
+  it('renders nothing when every row names a blank category', () => {
+    fitCards(true)
+    showRail([row('dia-x', 'blank', 10, '  ')])
+
+    expect(screen.queryByRole('complementary', { name: 'Session details' })).toBeNull()
+  })
+
+  it('shows a row that throws as a failure inside its card, keeping the other rows', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    fitCards(true)
+    showRail([
+      row('dia-chat', 'context', 10, 'Session'),
+      row('dia-cost', 'tokens', 20, 'Session', Throws)
+    ])
+
+    const session = screen.getByRole('region', { name: 'Session' })
+    expect(within(session).getByRole('button', { name: /try again/i })).toBeTruthy()
+    expect(within(session).getByText('context value for pane-1')).toBeTruthy()
   })
 
   it('renders nothing while the cards do not fit and are not shown temporarily', () => {
@@ -124,40 +180,78 @@ describe('SessionRail', () => {
   })
 })
 
-describe('RailCardChecklist', () => {
+describe('RailFact', () => {
+  it('gives a fact its full text on hover through title', () => {
+    fitCards(true)
+    const long = 'Implement the session rail rows grouped by category'
+    showRail([
+      row('dia-chat', 'tasks', 40, 'Tasks', () => (
+        <RailFact label="Now" title={long}>
+          {long}
+        </RailFact>
+      ))
+    ])
+
+    expect(screen.getByText(long).closest('[title]')?.getAttribute('title')).toBe(long)
+  })
+})
+
+describe('RailChecklist', () => {
   const showRailWithChecklist = () =>
     render(
       <RegistryContext.Provider value={appRegistry}>
         <TooltipProvider>
-          <RailCardChecklist cards={CARDS} />
-          <SessionRail paneId="pane-1" cards={CARDS} />
+          <RailChecklist rows={ROWS} />
+          <SessionRail paneId="pane-1" rows={ROWS} />
         </TooltipProvider>
       </RegistryContext.Provider>
     )
 
-  it('checks every card the rail shows', () => {
-    localStorage.setItem('dia.rail.hidden', JSON.stringify(['chat.task-list']))
+  it('lists each card followed by its rows, in rail order', () => {
     fitCards(true)
     showRailWithChecklist()
-    expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-checked'))).toEqual([
-      'true',
-      'false'
-    ])
+
+    expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(
+      ['Session', 'context row', 'tokens row', 'Tasks', 'tasks row']
+    )
   })
 
-  it('hides an unchecked card on the rail', () => {
+  it('hides a row on the rail when its checkbox is unchecked', () => {
     fitCards(true)
     showRailWithChecklist()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Context' }))
-    expect(screen.queryByText('Context body for pane-1')).toBeNull()
-    expect(screen.getByText('Task list body for pane-1')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'tokens row' }))
+
+    expect(screen.queryByText('tokens value for pane-1')).toBeNull()
+    expect(screen.getByText('context value for pane-1')).toBeTruthy()
   })
 
-  it('shows a checked card on the rail again', () => {
-    localStorage.setItem('dia.rail.hidden', JSON.stringify(['chat.context']))
+  it('hides a card on the rail when its checkbox is unchecked', () => {
     fitCards(true)
     showRailWithChecklist()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Context' }))
-    expect(screen.getByText('Context body for pane-1')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Session' }))
+
+    expect(cardTitles()).toEqual(['Tasks'])
+  })
+
+  it("disables a row's checkbox while its card is unchecked", () => {
+    hide({ categories: ['session'] })
+    fitCards(true)
+    showRailWithChecklist()
+
+    expect(
+      screen.getByRole('checkbox', { name: 'context row' }).getAttribute('aria-disabled')
+    ).toBe('true')
+  })
+
+  it('shows a hidden row on the rail again when its checkbox is checked', () => {
+    hide({ rows: ['dia-chat.context'] })
+    fitCards(true)
+    showRailWithChecklist()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'context row' }))
+
+    expect(screen.getByText('context value for pane-1')).toBeTruthy()
   })
 })

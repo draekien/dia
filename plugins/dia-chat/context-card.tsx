@@ -3,6 +3,7 @@ import {
   cn,
   lastUserText,
   paneSendAtom,
+  RailFact,
   sendModeAtom,
   Tooltip,
   TooltipContent,
@@ -33,13 +34,14 @@ function CompactButton({
   const button = (
     <Button
       variant="outline"
-      className={cn('w-full', blocked && 'opacity-50')}
-      disabled={compacting}
-      aria-busy={compacting}
+      size="sm"
+      className={cn('shrink-0', blocked && 'opacity-50')}
+      loading={compacting}
+      aria-label="Compact conversation"
       aria-disabled={blocked || undefined}
       onClick={blocked ? undefined : onCompact}
     >
-      Compact conversation
+      Compact
     </Button>
   )
   if (!blocked) return button
@@ -51,16 +53,10 @@ function CompactButton({
   )
 }
 
-function Reading({ usage, colour }: { usage: ContextUsage; colour: string }): React.JSX.Element {
+function Meter({ usage, colour }: { usage: ContextUsage; colour: string }): React.JSX.Element {
   const percent = contextPercent(usage)
   return (
     <>
-      <div className="flex flex-col gap-0.5">
-        <p className="font-medium">{percent}% of context used</p>
-        <p className="text-muted-foreground text-xs" title={contextTokensExact(usage)}>
-          {contextTokensLine(usage)}
-        </p>
-      </div>
       {/* biome-ignore lint/a11y/useSemanticElements: a native meter cannot take the computed fill colour */}
       <div
         role="meter"
@@ -69,30 +65,33 @@ function Reading({ usage, colour }: { usage: ContextUsage; colour: string }): Re
         aria-valuemax={100}
         aria-valuenow={percent}
         aria-valuetext={`${percent}% of context used, ${contextTokensLine(usage)}`}
-        className="h-1.5 w-full overflow-hidden rounded-full bg-border"
+        className="h-1.5 min-w-8 flex-1 overflow-hidden rounded-full bg-border"
       >
         <div
           className="h-full rounded-full transition-[width,background-color] duration-300 motion-reduce:transition-none"
           style={{ width: `${percent}%`, backgroundColor: colour }}
         />
       </div>
+      <span className="shrink-0 font-medium tabular-nums" title={contextTokensExact(usage)}>
+        {percent}%
+      </span>
     </>
   )
 }
 
-/** The Context card's id within the chat plugin; its rail key is `chat.context`. */
-export const CONTEXT_CARD_ID = 'context'
+/** The Context row's id within the chat plugin; its rail key is `dia-chat.context`. */
+export const CONTEXT_ROW_ID = 'context'
 
 /** The slash command that compacts the conversation. */
 export const COMPACT_COMMAND = '/compact'
 
 /**
- * The context usage readout: the share and token counts of `usage` with a meter coloured by
- * {@link contextColor}, a Compact conversation button that calls `onCompact`, and why the last
- * compaction did not run. Pass `usage` null before the first reading, `failure` for the last
- * compaction that did not run, `compacting` while a `/compact` turn runs, and `running` while
- * any other turn runs, which disables Compact. Renders nothing while there is neither a reading
- * nor a failure.
+ * The context usage facts of the session rail's Context row: a `Context` line with a meter of
+ * `usage` coloured by {@link contextColor}, the share used and a Compact button that calls
+ * `onCompact`, then a `Compaction` line with why the last compaction did not run. Pass `usage`
+ * null before the first reading, `failure` for the last compaction that did not run, `compacting`
+ * while a `/compact` turn runs, and `running` while any other turn runs, which disables Compact.
+ * Renders nothing while there is neither a reading nor a failure.
  */
 export function ContextUsageView({
   usage,
@@ -112,23 +111,30 @@ export function ContextUsageView({
   const colour =
     usage === null || compacting ? 'var(--muted-foreground)' : contextColor(usage, failed)
   return (
-    <div className="flex flex-col gap-3">
-      {usage !== null && <Reading usage={usage} colour={colour} />}
-      <CompactButton running={running} compacting={compacting} onCompact={onCompact} />
+    <>
+      <RailFact label="Context">
+        {usage === null ? <span className="flex-1" /> : <Meter usage={usage} colour={colour} />}
+        <CompactButton running={running} compacting={compacting} onCompact={onCompact} />
+      </RailFact>
       {failure !== null && (
-        <p
-          className={cn('text-xs', failed ? 'text-destructive' : 'text-muted-foreground')}
-          role="status"
-        >
-          {failure.message}
-        </p>
+        <RailFact label="Compaction" title={failure.message}>
+          <span
+            role="status"
+            className={cn('truncate', failed ? 'text-destructive' : 'text-muted-foreground')}
+          >
+            {failure.message}
+          </span>
+        </RailFact>
       )}
-    </div>
+    </>
   )
 }
 
-/** The session rail's Context card body for `paneId`. Add it to `RailCardsSlot` with `addEntry`. */
-export function ContextCard({ paneId }: { readonly paneId: PaneId }): React.JSX.Element | null {
+/**
+ * The session rail's Context row for `paneId`: the facts of {@link ContextUsageView} for the
+ * pane's context usage. Add it to `RailRowsSlot` with `addEntry`.
+ */
+export function ContextRow({ paneId }: { readonly paneId: PaneId }): React.JSX.Element | null {
   const chat = usePaneChat(paneId)
   const usage = useRunSummaries().get(paneId)?.contextUsage ?? null
   const sendMessage = useAtomSet(paneSendAtom(paneId))

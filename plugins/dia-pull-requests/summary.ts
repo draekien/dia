@@ -49,3 +49,16 @@ export const cardLines = (
     }
   }
 }
+
+/**
+ * The parts of the session rail line for `pullRequest`: `label` is `#295`, `title` the pull
+ * request's title once read (empty before then and after a failed read), and `detail` the same
+ * muted text as {@link cardLines}.
+ */
+export const factLine = (
+  pullRequest: LinkedPullRequest
+): { readonly label: string; readonly title: string; readonly detail: string } => {
+  const label = `#${pullRequestRef(pullRequest.url).number}`
+  const { name, detail } = cardLines(pullRequest)
+  return { label, title: name.slice(label.length).trim(), detail }
+}

@@ -1,5 +1,5 @@
 import type { PluginServices } from '@dia/plugin'
-import { followHost } from '@dia/renderer-plugin'
+import { followHost, RailFact } from '@dia/renderer-plugin'
 import { exactTokens } from '@dia-plugin/dia-chat/token-count'
 import { useAtomValue } from '@effect/atom-react'
 import { Option } from 'effect'
@@ -11,7 +11,7 @@ import { tokenTotal } from './usage'
 export const makeUsageAtoms = (ctx: Pick<PluginServices, 'name'>) =>
   Atom.family((runId: string) => Atom.make(followHost(ctx, FollowRunUsage, { runId })))
 
-/** The atom family {@link makeUsageAtoms} makes; {@link UsageCard} and the turn line read its atoms. */
+/** The atom family {@link makeUsageAtoms} makes; {@link TokensRow} and the turn line read its atoms. */
 export type UsageAtoms = ReturnType<typeof makeUsageAtoms>
 
 /** Run `runId`'s latest usage from `usageAtoms`, or `undefined` before the first value arrives. */
@@ -21,11 +21,12 @@ export const useRunUsage = (usageAtoms: UsageAtoms, runId: string): RunUsage | u
 }
 
 /**
- * The session rail's Usage card body for run `runId`: one line with the exact number of tokens
+ * The session rail's Tokens row for run `runId`: one `Tokens` line with the exact number of tokens
  * the run's main agent loop has used across all its turns. Renders nothing until the run has used
- * a token. It follows `usageAtoms(runId)`.
+ * a token. It follows `usageAtoms(runId)`. Add it to `RailRowsSlot` with `addEntry`, binding
+ * `usageAtoms` in a `({ paneId })` closure.
  */
-export function UsageCard({
+export function TokensRow({
   runId,
   usageAtoms
 }: {
@@ -36,8 +37,8 @@ export function UsageCard({
   const total = usage === undefined ? 0 : tokenTotal(usage.total)
   if (total === 0) return null
   return (
-    <p className="tabular-nums">
-      {exactTokens(total)} <span className="text-muted-foreground">main agent</span>
-    </p>
+    <RailFact label="Tokens" title="Main agent loop, all turns">
+      <span className="tabular-nums">{exactTokens(total)}</span>
+    </RailFact>
   )
 }

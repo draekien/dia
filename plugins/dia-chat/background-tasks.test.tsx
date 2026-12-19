@@ -15,11 +15,15 @@ describe('BackgroundTaskList', () => {
     expect(container.childNodes).toHaveLength(0)
   })
 
-  it('lists each task description in the order given', () => {
+  it('shows one Running line per task with its description, in the order given', () => {
     render(<BackgroundTaskList tasks={[watcher, reviewer]} />)
-    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Run the test watcher',
-      'Review the diff'
+    expect(
+      screen
+        .getAllByRole('term')
+        .map((label) => [label.textContent, label.nextElementSibling?.textContent])
+    ).toEqual([
+      ['Running', 'Run the test watcher'],
+      ['Running', 'Review the diff']
     ])
   })
 })

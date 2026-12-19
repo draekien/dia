@@ -5,16 +5,20 @@ import { GalleryVerticalEndIcon } from 'lucide-react'
 import { useEffect, useId } from 'react'
 import {
   endRailPeek,
-  hiddenRailCardsAtom,
-  type RailCardView,
-  railCardKey,
+  groupRailRows,
+  hiddenRailAtom,
+  type RailCategory,
+  type RailRowView,
   railPeekAtom,
+  railRowKey,
   railShownAtom,
-  setRailCardHidden,
-  showAllRailCards,
+  setRailCategoryHidden,
+  setRailRowHidden,
+  showAllRail,
   toggleRail
 } from '../lib/session-rail'
 import { Button } from './button'
+import { Card, CardFact, CardFacts, CardName, CardSubject } from './card'
 import { Checkbox } from './checkbox'
 import { PluginBoundary } from './plugin-boundary'
 import { PluginFailed } from './plugin-failed'
@@ -46,83 +50,153 @@ function useEndPeekOnOutsideFocus(peeking: boolean): void {
   }, [peeking])
 }
 
-function CardChoice({
-  card,
-  hidden
+const RAIL_ROWS_AT = 'chat.railRows'
+
+/**
+ * One line of a session rail card: `label` in the card's label column and `children` on one line
+ * after it, with `title` as the full text on hover. A string child ends in an ellipsis at the card
+ * edge; an element child sits in a flex line, where text that should end in an ellipsis carries
+ * `truncate`. Render it only from the `component` of a rail row.
+ */
+export function RailFact({
+  label,
+  title,
+  children
 }: {
-  readonly card: RailCardView
-  readonly hidden: boolean
+  readonly label: string
+  readonly title?: string
+  readonly children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <CardFact label={label} title={title}>
+      {typeof children === 'string' ? (
+        children
+      ) : (
+        <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
+      )}
+    </CardFact>
+  )
+}
+
+function Choice({
+  label,
+  checked,
+  disabled,
+  onChange
+}: {
+  readonly label: string
+  readonly checked: boolean
+  readonly disabled?: boolean
+  readonly onChange: (checked: boolean) => void
 }): React.JSX.Element {
   const id = useId()
   return (
     <label
       htmlFor={id}
-      className="flex h-7 cursor-default items-center gap-2 text-sm text-foreground"
+      className="flex h-7 cursor-default items-center gap-2 text-sm text-foreground has-data-disabled:text-muted-foreground"
     >
       <Checkbox
         id={id}
-        checked={!hidden}
-        onCheckedChange={(next) => setRailCardHidden(railCardKey(card), next !== true)}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(next) => onChange(next === true)}
       />
-      {card.title}
+      {label}
     </label>
   )
 }
 
 /**
- * A checkbox for each of `cards`, in the order given, checked while the card is shown on the
- * session rail. Unchecking one hides that card on every pane; the choice is saved app-wide.
- * Render it in a settings page.
+ * The session rail's cards and rows for Settings: a checkbox per card, titled as on the rail, with
+ * a checkbox per row, labelled by its `name`, under it. Unchecking hides that card or row on every
+ * pane; a row's checkbox is disabled while its card is unchecked. The choice is saved app-wide.
  */
-export function RailCardChecklist({
-  cards
+export function RailChecklist({
+  rows
 }: {
-  readonly cards: ReadonlyArray<RailCardView>
+  readonly rows: ReadonlyArray<RailRowView>
 }): React.JSX.Element {
-  const hidden = useAtomValue(hiddenRailCardsAtom)
+  const hidden = useAtomValue(hiddenRailAtom)
   return (
-    <div className="flex flex-col gap-1">
-      {cards.map((card) => (
-        <CardChoice
-          key={railCardKey(card)}
-          card={card}
-          hidden={hidden.includes(railCardKey(card))}
-        />
-      ))}
+    <div className="flex flex-col gap-3">
+      {groupRailRows(rows).map((category) => {
+        const categoryShown = !hidden.categories.includes(category.key)
+        return (
+          <div key={category.key} className="flex flex-col">
+            <Choice
+              label={category.title}
+              checked={categoryShown}
+              onChange={(checked) => setRailCategoryHidden(category, !checked)}
+            />
+            <div className="flex flex-col pl-6">
+              {category.rows.map((row) => (
+                <Choice
+                  key={railRowKey(row)}
+                  label={row.name}
+                  checked={!hidden.rows.includes(railRowKey(row))}
+                  disabled={!categoryShown}
+                  onChange={(checked) => setRailRowHidden(row, !checked)}
+                />
+              ))}
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }
 
-function RailCardFrame({
-  card,
+function RowFailed({
+  row,
+  error,
+  retry
+}: {
+  readonly row: RailRowView
+  readonly error: unknown
+  readonly retry: () => void
+}): React.JSX.Element {
+  return (
+    <CardFact
+      label={row.name}
+      className="h-auto items-start py-1 *:last:overflow-visible *:last:whitespace-normal"
+    >
+      <PluginFailed plugin={row.key.plugin} error={error} onRetry={retry} size="card" />
+    </CardFact>
+  )
+}
+
+function CategoryCard({
+  category,
+  rows,
   paneId
 }: {
-  readonly card: RailCardView
+  readonly category: RailCategory
+  readonly rows: ReadonlyArray<RailRowView>
   readonly paneId: PaneId
 }): React.JSX.Element {
   const titleId = useId()
-  const Body = card.component
   return (
-    <section
-      aria-labelledby={titleId}
-      className="pointer-events-auto flex shrink-0 flex-col gap-2 rounded-lg border border-border bg-card p-3 text-sm has-[[data-rail-card-body]:empty]:hidden"
+    <Card
+      render={<section aria-labelledby={titleId} />}
+      className="pointer-events-auto shrink-0 gap-0 rounded-xl bg-muted p-1 has-[[data-slot=card-facts]:empty]:hidden"
     >
-      <h2 id={titleId} className="text-xs font-medium text-muted-foreground">
-        {card.title}
-      </h2>
-      <div data-rail-card-body>
-        <PluginBoundary
-          plugin={card.key.plugin}
-          at="chat.railCards"
-          resetKey={Body}
-          fallback={(error, retry) => (
-            <PluginFailed plugin={card.key.plugin} error={error} onRetry={retry} size="card" />
-          )}
-        >
-          <Body paneId={paneId} />
-        </PluginBoundary>
-      </div>
-    </section>
+      <CardSubject className="rounded-lg bg-card px-3 py-2 inset-ring inset-ring-border">
+        <CardName id={titleId}>{category.title}</CardName>
+      </CardSubject>
+      <CardFacts layout="labelled" className="px-3 py-2">
+        {rows.map((row) => (
+          <PluginBoundary
+            key={railRowKey(row)}
+            plugin={row.key.plugin}
+            at={RAIL_ROWS_AT}
+            resetKey={row.component}
+            fallback={(error, retry) => <RowFailed row={row} error={error} retry={retry} />}
+          >
+            <row.component paneId={paneId} />
+          </PluginBoundary>
+        ))}
+      </CardFacts>
+    </Card>
   )
 }
 
@@ -130,7 +204,7 @@ function NothingToShow(): React.JSX.Element {
   return (
     <Empty
       role="status"
-      className="pointer-events-auto flex-none rounded-lg border bg-card p-4 [[data-session-rail]:has([data-rail-card-body]:not(:empty))_&]:hidden"
+      className="pointer-events-auto flex-none rounded-xl border bg-card p-4 [[data-session-rail]:has([data-slot=card-facts]:not(:empty))_&]:hidden"
     >
       <EmptyHeader>
         <EmptyTitle>Nothing to show yet</EmptyTitle>
@@ -142,9 +216,9 @@ function NothingToShow(): React.JSX.Element {
 
 function AllCardsHidden(): React.JSX.Element {
   return (
-    <section className="pointer-events-auto flex items-center justify-between gap-2 rounded-lg border border-border bg-card py-2 pr-2 pl-3 text-xs text-muted-foreground">
+    <section className="pointer-events-auto flex items-center justify-between gap-2 rounded-xl border border-border bg-card py-2 pr-2 pl-3 text-xs text-muted-foreground">
       All cards hidden
-      <Button variant="ghost" size="sm" onClick={showAllRailCards}>
+      <Button variant="ghost" size="sm" onClick={showAllRail}>
         Show cards
       </Button>
     </section>
@@ -152,36 +226,49 @@ function AllCardsHidden(): React.JSX.Element {
 }
 
 /**
- * The session rail for `paneId`: `cards`, in the order given, stacked at the top
- * right of the nearest positioned ancestor, over whatever is beneath them. A card whose body renders
- * nothing is hidden until the body has content; while no shown card has content, one card reads
- * `Nothing to show yet`. Renders nothing while
- * the rail is off or the cards do not fit and are not shown temporarily. Render it inside the
- * pane's positioned container and size the transcript column with `useRailLayout`.
+ * The session rail for `paneId`: one card per category of `rows`, in the order of each category's
+ * first row, stacked at the top right of the nearest positioned ancestor, over whatever is beneath
+ * them. A card shows the rows the user did not hide, and is hidden while none of them draws a fact;
+ * while no card has a fact, the rail reads `Nothing to show yet`. Renders nothing while the rail is
+ * off, or the cards do not fit and are not shown temporarily. Render it inside the pane's
+ * positioned container and size the transcript column with `useRailLayout`.
  */
 export function SessionRail({
   paneId,
-  cards
+  rows
 }: {
   readonly paneId: PaneId
-  readonly cards: ReadonlyArray<RailCardView>
+  readonly rows: ReadonlyArray<RailRowView>
 }): React.JSX.Element | null {
   const shown = useAtomValue(railShownAtom)
-  const hidden = useAtomValue(hiddenRailCardsAtom)
-  const visible = cards.filter((card) => !hidden.includes(railCardKey(card)))
-  if (!shown || cards.length === 0) return null
+  const hidden = useAtomValue(hiddenRailAtom)
+  const categories = groupRailRows(rows)
+  if (!shown || categories.length === 0) return null
+  const cards = categories
+    .filter((category) => !hidden.categories.includes(category.key))
+    .map((category) => ({
+      category,
+      rows: category.rows.filter((row) => !hidden.rows.includes(railRowKey(row)))
+    }))
+    .filter((card) => card.rows.length > 0)
   return (
     <aside
       data-session-rail
       aria-label="Session details"
       className="pointer-events-none absolute top-4 right-4 bottom-4 z-20 flex w-72 animate-in flex-col gap-2 overflow-y-auto scrollbar-app duration-200 fade-in slide-in-from-right-2 motion-reduce:animate-none"
     >
-      {visible.length === 0 ? (
+      <h2 className="sr-only">Session details</h2>
+      {cards.length === 0 ? (
         <AllCardsHidden />
       ) : (
         <>
-          {visible.map((card) => (
-            <RailCardFrame key={railCardKey(card)} card={card} paneId={paneId} />
+          {cards.map((card) => (
+            <CategoryCard
+              key={card.category.key}
+              category={card.category}
+              rows={card.rows}
+              paneId={paneId}
+            />
           ))}
           <NothingToShow />
         </>

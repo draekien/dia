@@ -64,11 +64,26 @@ describe('TaskList', () => {
     expect(container.childNodes).toHaveLength(0)
   })
 
-  it('names each item with its status for screen readers', () => {
-    render(<TaskList todos={[readSchema, writeMigration]} />)
-    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Completed: Read the schema',
-      'In progress: Write the migration'
+  it("labels each item Done, Now or Next by its status, in the agent's order", () => {
+    const runChecks = { content: 'Run the checks', status: 'pending' } as const
+    render(<TaskList todos={[readSchema, writeMigration, runChecks]} />)
+    expect(
+      screen
+        .getAllByRole('term')
+        .map((label) => [label.textContent, label.nextElementSibling?.textContent])
+    ).toEqual([
+      ['Done', 'Read the schema'],
+      ['Now', 'Write the migration'],
+      ['Next', 'Run the checks']
     ])
+  })
+
+  it('strikes through a completed item only', () => {
+    render(<TaskList todos={[readSchema, writeMigration]} />)
+    expect(
+      ['Read the schema', 'Write the migration'].map((text) =>
+        screen.getByText(text).classList.contains('line-through')
+      )
+    ).toEqual([true, false])
   })
 })

@@ -3,7 +3,7 @@ import { addEntry, declareList, fillSlot, MAIN_TAB } from '@dia/renderer-plugin'
 import {
   BottomPanelsSlot,
   PanelsSlot,
-  RailCardsSlot,
+  RailRowsSlot,
   RequestCardKey,
   ThreadsSettingsSectionsSlot,
   ThreadTargetsSlot,
@@ -14,18 +14,18 @@ import {
 import { SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
 import { Effect } from 'effect'
 import { MessagesSquareIcon } from 'lucide-react'
-import { BackgroundTasksCard } from './background-tasks'
+import { BackgroundTasksRow } from './background-tasks'
 import { Chat } from './chat'
-import { CONTEXT_CARD_ID, ContextCard } from './context-card'
+import { CONTEXT_ROW_ID, ContextRow } from './context-card'
 import { SUBAGENTS_PANEL } from './hooks/use-shown-subagent'
 import { RequestCard } from './request-card'
 import { SubagentsPanel } from './subagents-panel'
-import { TaskListCard } from './task-list-card'
+import { TaskListRow } from './task-list-card'
 import { ThreadsSettingsPage } from './threads-settings'
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
-    yield* declareList(ctx, RailCardsSlot)
+    yield* declareList(ctx, RailRowsSlot)
     yield* declareList(ctx, ThreadsSettingsSectionsSlot)
     yield* declareList(ctx, PanelsSlot)
     yield* declareList(ctx, BottomPanelsSlot)
@@ -36,23 +36,26 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
     yield* fillSlot(ctx, MAIN_TAB, Chat)
     yield* ctx.provide(RequestCardKey, RequestCard)
     yield* Effect.logDebug('Request card provided', { key: RequestCardKey.name })
-    yield* addEntry(ctx, RailCardsSlot, {
-      id: CONTEXT_CARD_ID,
+    yield* addEntry(ctx, RailRowsSlot, {
+      id: CONTEXT_ROW_ID,
       order: 10,
-      title: 'Context',
-      component: ContextCard
+      category: 'Session',
+      name: 'Context',
+      component: ContextRow
     })
-    yield* addEntry(ctx, RailCardsSlot, {
-      id: 'background-tasks',
-      order: 20,
-      title: 'Background tasks',
-      component: BackgroundTasksCard
-    })
-    yield* addEntry(ctx, RailCardsSlot, {
-      id: 'task-list',
+    yield* addEntry(ctx, RailRowsSlot, {
+      id: 'background',
       order: 30,
-      title: 'Task list',
-      component: TaskListCard
+      category: 'Session',
+      name: 'Background tasks',
+      component: BackgroundTasksRow
+    })
+    yield* addEntry(ctx, RailRowsSlot, {
+      id: 'tasks',
+      order: 40,
+      category: 'Tasks',
+      name: 'Task list',
+      component: TaskListRow
     })
     yield* addEntry(ctx, SettingsPagesSlot, {
       id: 'threads',
