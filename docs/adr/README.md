@@ -76,7 +76,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0066](0066-plugin-owned-fields-in-kernel-contracts.md) | A kernel contract field whose shape a plugin owns is `unknown` in the kernel | accepted |
 | [0067](0067-hired-agent-sessions-run-headless-in-the-org-plugin.md) | Hired agents' sessions run headless inside the org plugin | superseded by ADR-0074 |
 | [0068](0068-plugin-host-entries-serve-streaming-calls.md) | Plugin host entries serve streaming calls, and a subscription holds no lease | accepted |
-| [0069](0069-org-work-is-issues-with-implement-task-statuses.md) | Make org work issues with implement-task statuses, and make dia tools follow the session's permission rules | accepted, amended by ADR-0071, ADR-0072, ADR-0075 and ADR-0091 |
+| [0069](0069-org-work-is-issues-with-deliver-statuses.md) | Make org work issues with deliver statuses, and make dia tools follow the session's permission rules | accepted, amended by ADR-0071, ADR-0072, ADR-0075 and ADR-0091 |
 | [0070](0070-plugins-attach-sessions-to-the-host.md) | Plugins attach the sessions they open to the Host, which shows each as a row in its project | superseded by ADR-0074 |
 | [0071](0071-executive-assistant-session.md) | Run one Executive assistant session in the org plugin, and route a direct request to one work issue | superseded by ADR-0091 |
 | [0072](0072-org-composes-capability-plugins.md) | Split the org plugin into capability plugins that own registries, and make the org compose them | accepted, amended by ADR-0073, ADR-0076 and ADR-0091 |
