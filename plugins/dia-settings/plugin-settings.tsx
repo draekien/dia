@@ -105,7 +105,7 @@ function ActivityRow({ activity, onRun }: ActivityRowProps) {
   const lastRun = activity.status.lastRun
 
   return (
-    <ListRow value={activityKey(activity)} data-activity={activity.id}>
+    <ListRow value={activityKey(activity)} data-activity={activity.id} className="flex-wrap">
       <ListRowLink render={<div />}>
         <ListRowSubject>
           <ListRowName className="font-normal text-foreground">{activity.label}</ListRowName>
@@ -127,7 +127,7 @@ function ActivityRow({ activity, onRun }: ActivityRowProps) {
         </Button>
       </ListRowAction>
       {lastRun?._tag === 'RunFailed' ? (
-        <p className="col-span-full max-h-32 overflow-y-auto px-1 pb-2 font-mono text-xs break-words whitespace-pre-wrap text-foreground">
+        <p className="basis-full max-h-32 overflow-y-auto px-1 pb-2 font-mono text-xs break-words whitespace-pre-wrap text-foreground">
           {lastRun.message}
         </p>
       ) : null}
@@ -165,7 +165,7 @@ function PluginRow({
   const overridden = plugin.origin === 'override'
 
   return (
-    <ListRow value={plugin.name} data-plugin={plugin.name}>
+    <ListRow value={plugin.name} data-plugin={plugin.name} className="flex-wrap">
       <ListRowLink render={<div />}>
         <ListRowSubject>
           <ListRowName className="text-foreground">{plugin.name}</ListRowName>
@@ -202,7 +202,7 @@ function PluginRow({
           ) : null}
         </div>
       </ListRowAction>
-      <div className="col-span-full flex flex-col gap-1.5 px-1 pb-3">
+      <div className="flex basis-full flex-col gap-1.5 px-1 pb-3">
         <p className="flex min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
           <span className="shrink-0">{overridden ? 'Folder' : 'Bundled'}</span>
           <span className="min-w-0 font-mono break-all" title={plugin.root}>
