@@ -1,17 +1,24 @@
 {
-  "version": 1,
   "skills": {
     "effect-ts": {
-      "source": "Effect-TS/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/effect-ts/SKILL.md",
-      "computedHash": "dcfe6036f4116f3cfd1dab8e51563f159937886cfedef8886476fd4e47416c2c"
+      "source": "Effect-TS/skills",
+      "sourceType": "github"
     },
     "effect-v3-to-v4": {
-      "source": "Effect-TS/skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/effect-v3-to-v4/SKILL.md",
-      "computedHash": "5d4d44e56b03a33d82884a177984d599c9ee19b22d69e6b6205c2205e7103219"
+      "source": "Effect-TS/skills",
+      "sourceType": "github"
+    },
+    "using-design-system": {
+      "commit": "0349ad9bb43c4cfc07f89fa856c751268ebc1db7",
+      "computedHash": "0404cb7f6a6bb33ddfa5ba3c10f213fabd32f4334cfdb0ae52e26e85fbc34628",
+      "skillPath": "skills/using-design-system/SKILL.md",
+      "source": "draekien/design-system",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
