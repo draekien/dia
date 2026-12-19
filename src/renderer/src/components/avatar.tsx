@@ -1,15 +1,14 @@
 import { Avatar as BaseAvatar } from '@base-ui/react/avatar'
 import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
-// biome-ignore lint/correctness/useImportExtensions: shadcn add copies this import into consumer projects, which may not allow .ts extensions
 import { cn } from '@renderer/lib/cn'
 import * as React from 'react'
 
 /** Props for {@link Avatar}. */
 export type AvatarProps = BaseAvatar.Root.Props & {
-  /** `"default"` is 20px and `"lg"` 24px. Inside an `AvatarGroup`, the group's size sets it instead. */
+  /** Inside an `AvatarGroup`, the group's size sets it instead. */
   size?: 'default' | 'lg'
-  /** `"circle"` for one person; `"square"` for a team or organisation. */
+  /** `"square"` for a team or organisation. */
   shape?: 'circle' | 'square'
 }
 
@@ -31,7 +30,7 @@ export function Avatar({
       className={cn(
         'relative inline-flex size-(--avatar-size) [--avatar-offset:calc(var(--avatar-size)*var(--avatar-overlap))] shrink-0 select-none items-center justify-center overflow-hidden bg-muted font-medium text-micro text-muted-foreground uppercase',
         size === 'lg' ? '[--avatar-size:--spacing(6)]' : '[--avatar-size:--spacing(5)]',
-        shape === 'square' ? 'rounded-floor' : 'rounded-full',
+        shape === 'square' ? 'rounded-sm' : 'rounded-full',
         className
       )}
       {...props}
@@ -39,7 +38,7 @@ export function Avatar({
   )
 }
 
-/** The person's picture; it fills the avatar, and `AvatarFallback` shows until it loads. */
+/** The person's picture; `AvatarFallback` shows until it loads. */
 export function AvatarImage({ className, ...props }: BaseAvatar.Image.Props): React.ReactElement {
   return (
     <BaseAvatar.Image
@@ -50,7 +49,7 @@ export function AvatarImage({ className, ...props }: BaseAvatar.Image.Props): Re
   )
 }
 
-/** The initials shown while there is no picture, such as "MO". */
+/** The initials shown while there is no picture. */
 export function AvatarFallback(props: BaseAvatar.Fallback.Props): React.ReactElement {
   return <BaseAvatar.Fallback data-slot="avatar-fallback" {...props} />
 }
@@ -64,18 +63,17 @@ const spreadClass = cn(
 
 /** Props for {@link AvatarGroup}. */
 export type AvatarGroupProps = useRender.ComponentProps<'span'> & {
-  /** How many avatars to draw before a "+N" avatar counts the rest. Defaults to 3; one more is drawn instead of "+1". */
+  /** One more avatar is drawn instead of a "+1" avatar. */
   max?: number
-  /** Sets every avatar in the group: `"default"` 20px, `"lg"` 24px. */
   size?: 'default' | 'lg'
   /** Names the group for screen readers, such as "6 watchers". Required when the group renders as a trigger, since its avatars are hidden from screen readers. */
   label?: string
 }
 
 /**
- * Several `Avatar`s overlapping by half their width. They spread 4px apart while the group, or the
- * button or link around it, is hovered, focused or open. Render it as a trigger, such as
- * `render={<Popover.Trigger />}`, so the names it hides can be reached.
+ * Several `Avatar`s that spread apart while the group, or the button or link around it, is hovered,
+ * focused or open. Render it as a trigger, such as `render={<Popover.Trigger />}`, so the names it
+ * hides can be reached.
  */
 export function AvatarGroup({
   max = 3,
@@ -96,7 +94,7 @@ export function AvatarGroup({
     props: mergeProps<'span'>(
       {
         className: cn(
-          'data-[size=default]:*:[--avatar-size:--spacing(5)] data-[size=lg]:*:[--avatar-size:--spacing(6)] inline-flex min-h-6 shrink-0 items-center outline-hidden [&:is(button,a)]:rounded-floor [&:is(button,a)]:focus-ring [&:is(button,a)]:pointer-coarse:min-h-11',
+          'data-[size=default]:*:[--avatar-size:--spacing(5)] data-[size=lg]:*:[--avatar-size:--spacing(6)] inline-flex min-h-6 shrink-0 items-center outline-hidden [&:is(button,a)]:rounded-sm [&:is(button,a)]:focus-ring [&:is(button,a)]:pointer-coarse:min-h-11 [&:is(button,a)]:min-w-6 [&:is(button,a)]:pointer-coarse:min-w-11',
           spreadClass,
           className
         ),

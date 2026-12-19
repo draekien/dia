@@ -1,29 +1,25 @@
-// biome-ignore lint/correctness/useImportExtensions: shadcn add copies this import into consumer projects, which may not allow .ts extensions
 import { Avatar, type AvatarProps } from '@renderer/components/avatar'
-// biome-ignore lint/correctness/useImportExtensions: shadcn add copies this import into consumer projects, which may not allow .ts extensions
 import { cn } from '@renderer/lib/cn'
 import type * as React from 'react'
 
 /**
- * A person, team or organisation drawn as its initials or picture, then its name. Compose
- * `EntityMedia`, then `EntityName`, then an optional `EntityDescription`. In an abbreviated
- * `ListRowFact` and in a `ListRowMedia` only the media is drawn, and the name and description
- * are read by screen readers only.
+ * In an abbreviated `ListRowFact` or a `ListRowMedia` only the media is drawn; screen readers
+ * still read the name and description.
  */
 export function Entity({ className, ...props }: React.ComponentProps<'span'>): React.ReactElement {
   return (
     <span
       data-slot="entity"
-      className={cn('inline-flex min-w-0 items-center gap-2', className)}
+      className={cn('inline-flex min-w-0 items-center gap-related', className)}
       {...props}
     />
   )
 }
 
 /**
- * A 24px `Avatar` holding the entity's initials, such as "MO", or an `AvatarImage` and an
- * `AvatarFallback`. Pass `shape="square"` for a team or organisation. Hidden from screen readers,
- * so `EntityName` carries the name.
+ * An `Avatar` holding the entity's initials, or an `AvatarImage` and an `AvatarFallback`. Pass
+ * `shape="square"` for a team or organisation. Hidden from screen readers, so `EntityName` carries
+ * the name.
  */
 export function EntityMedia({ size = 'lg', className, ...props }: AvatarProps): React.ReactElement {
   return (
@@ -35,7 +31,7 @@ export function EntityMedia({ size = 'lg', className, ...props }: AvatarProps): 
   )
 }
 
-/** The entity's name, such as "Mara Okafor". */
+/** Always render it: the media is hidden from screen readers, so they read the entity from it. */
 export function EntityName({
   className,
   ...props
@@ -50,10 +46,7 @@ export function EntityName({
   )
 }
 
-/**
- * One line after the name saying more about the entity, such as their team, in muted text. It
- * truncates before the name does.
- */
+/** One line after the name saying more about the entity; it truncates before the name does. */
 export function EntityDescription({
   className,
   ...props

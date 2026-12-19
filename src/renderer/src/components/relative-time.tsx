@@ -1,14 +1,11 @@
-// biome-ignore lint/correctness/useImportExtensions: shadcn add copies this import into consumer projects, which may not allow .ts extensions
 import { cn } from '@renderer/lib/cn'
 import type * as React from 'react'
 
 /** Props for {@link RelativeTime}. */
 export type RelativeTimeProps = Omit<React.ComponentProps<'time'>, 'children' | 'dateTime'> & {
-  /** The moment, as an ISO 8601 string. */
   dateTime: string
-  /** The moment to measure from, as an ISO 8601 string. Pass it in so server and browser render the same text. */
+  /** Pass it in rather than reading the clock, so server and browser render the same text. */
   now: string
-  /** The locale to format it in. Defaults to `"en"`. */
   locale?: Intl.LocalesArgument
 }
 

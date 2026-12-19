@@ -8,22 +8,45 @@ import { createCn } from 'cn/config'
 export const cn = createCn({
   extend: {
     theme: {
-      radius: ['2xl', '3xl', '4xl', 'card', 'checkbox', 'floor', 'lg', 'md', 'panel', 'sm', 'xl'],
-      spacing: ['hit-coarse', 'hit-min', 'related', 'row', 'row-inset', 'run', 'section'],
-      text: ['body', 'label', 'micro', 'title'],
+      radius: ['2xl', '3xl', '4xl', 'checkbox', 'lg', 'md', 'panel', 'sm', 'xl'],
+      spacing: [
+        'hit-coarse',
+        'hit-coarse-gap',
+        'hit-min',
+        'hit-outset',
+        'list-fact-max',
+        'list-fact-min',
+        'list-id-max',
+        'list-id-min',
+        'list-name-max',
+        'list-name-min',
+        'page',
+        'peek',
+        'related',
+        'row',
+        'row-inset',
+        'run',
+        'section'
+      ],
+      text: ['body', 'display', 'label', 'micro', 'title'],
       shadow: ['popover'],
       ease: ['out'],
-      container: ['abbreviate', 'hide']
+      container: ['abbreviate', 'card-abbreviate', 'card-hide', 'hide']
     },
     classGroups: {
       duration: [
         {
-          duration: ['quick']
+          duration: ['hold', 'quick', 'shimmer', 'streak']
+        }
+      ],
+      delay: [
+        {
+          delay: ['trail']
         }
       ],
       z: [
         {
-          z: ['popover']
+          z: ['popover', 'raised', 'toast']
         }
       ]
     }
