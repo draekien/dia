@@ -57,7 +57,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0046](0046-keep-harness-transcripts-on-removal.md) | Keep the agent harness's transcripts when dia removes a project or an agent | accepted |
 | [0047](0047-built-in-secret-rules-for-meta-repo-push.md) | Scan meta repo pushes with a built-in rule set, run in the Host over `git log -p` | accepted |
 | [0048](0048-rail-cards-from-many-plugins.md) | Let many plugins add cards to the session rail | superseded by ADR-0061 |
-| [0049](0049-base-ui-primitives-under-shadcn-ui.md) | Build the shadcn/ui wrappers on Base UI instead of Radix | accepted |
+| [0049](0049-base-ui-primitives-under-shadcn-ui.md) | Build the shadcn/ui wrappers on Base UI instead of Radix | accepted; location amended by ADR-0108 |
 | [0050](0050-host-keeps-tab-chat-state.md) | The Host keeps each tab's chat state and serves snapshots | superseded by ADR-0074 |
 | [0051](0051-session-event-store-in-host-db.md) | Store each agent's conversation as events in `host.db`, and use the Agent SDK transcript only to resume | accepted, amended by ADR-0052 and ADR-0074 |
 | [0052](0052-every-pane-event-in-the-agent-event-store.md) | Store every pane event in `agent_events` and send the renderer item updates instead of deltas | accepted, amended by ADR-0074 |
@@ -115,6 +115,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0105](0105-run-opened-lifecycle-hook.md) | `RunLifecycleHook` gains `opened`, called with the run's scope each time a tab opens the run | accepted |
 | [0106](0106-checkout-sync-plugin.md) | `dia-checkout-sync` fetches every project's checkout on a schedule and fast-forwards it when no work can be lost | accepted |
 | [0107](0107-design-system-tokens-theme.md) | Use draekien/design-system's tokens as dia's renderer theme | accepted |
+| [0108](0108-design-system-components-over-shadcn.md) | Use draekien/design-system's components wherever its registry ships one | accepted |
 
 ## Adding a new ADR
 
