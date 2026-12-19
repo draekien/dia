@@ -20,11 +20,27 @@ export interface SettingsPageProps {
   readonly onSectionShown: (section: SettingsSection | undefined) => void
 }
 
-/** A page of the Settings dialog. `label` is its nav entry and breadcrumb; `component` draws the page body. */
+/** The nav groups of the Settings dialog, in the order the nav shows them. */
+export const SETTINGS_GROUPS = [
+  { id: 'app', label: 'App' },
+  { id: 'agents', label: 'Agents' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'plugins', label: 'Plugins' }
+] as const
+
+/** The id of a Settings nav group: the group a page's nav entry shows under. */
+export type SettingsGroup = (typeof SETTINGS_GROUPS)[number]['id']
+
+/**
+ * A page of the Settings dialog. `label` is its nav entry and breadcrumb; `component` draws the
+ * page body. `group` is the nav group it shows under; a page without one, or with an id not in
+ * `SETTINGS_GROUPS`, shows under `plugins`. `order` orders the pages within a group.
+ */
 export interface SettingsPage {
   readonly id: string
   readonly order: number
   readonly label: string
+  readonly group?: SettingsGroup
   readonly icon: ComponentType<{ readonly className?: string }>
   readonly component: ComponentType<SettingsPageProps>
 }

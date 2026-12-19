@@ -28,6 +28,8 @@ type PlainButtonProps = Omit<ButtonPrimitive.Props, 'className'> &
     /**
      * Set while the action runs: the label shimmers, screen readers hear the button as busy, it
      * keeps focus and ignores presses. Announce the work in a polite live region beside it.
+     * The shimmer copies the label's text twice more into the DOM, hidden from screen readers, so
+     * query a loading button by its role and name, not by its text.
      */
     loading?: boolean | undefined
   }
@@ -38,6 +40,8 @@ const baseClass = cn(
   'data-disabled:cursor-not-allowed data-disabled:opacity-50 data-loading:cursor-progress data-loading:opacity-100',
   '[&_svg]:pointer-events-none [&_svg]:shrink-0'
 )
+
+const contentClass = 'inline-flex items-center gap-related'
 
 const coarseOutsetClass = 'pointer-coarse:after:absolute pointer-coarse:after:-inset-hit-outset'
 
@@ -93,6 +97,43 @@ function clearPress(element: HTMLElement): void {
   element.removeAttribute('data-press-origin')
 }
 
+function copyLabel(content: HTMLElement, shimmer: Element): void {
+  const label = [...content.childNodes].filter((node) => node !== shimmer)
+  for (const copy of shimmer.querySelectorAll('[data-slot=button-shimmer-label]')) {
+    copy.replaceChildren(...label.map((node) => node.cloneNode(true)))
+    for (const element of copy.querySelectorAll('[id]')) {
+      element.removeAttribute('id')
+    }
+  }
+}
+
+function useShimmerCopies(isLoading: boolean): React.RefObject<HTMLSpanElement | null> {
+  const contentRef = React.useRef<HTMLSpanElement>(null)
+
+  React.useLayoutEffect(() => {
+    const content = contentRef.current
+    const shimmer = content?.querySelector('[data-slot=button-shimmer]')
+    if (!isLoading || content == null || shimmer == null) {
+      return
+    }
+    copyLabel(content, shimmer)
+    const observer = new MutationObserver((records) => {
+      if (records.some((record) => !shimmer.contains(record.target))) {
+        copyLabel(content, shimmer)
+      }
+    })
+    observer.observe(content, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true
+    })
+    return () => observer.disconnect()
+  }, [isLoading])
+
+  return contentRef
+}
+
 function PlainButton({
   variant = 'primary',
   size,
@@ -109,6 +150,7 @@ function PlainButton({
   ...props
 }: PlainButtonProps): React.ReactElement {
   const isInteractive = !disabled && !loading && variant !== 'inline'
+  const contentRef = useShimmerCopies(loading)
 
   return (
     <ButtonPrimitive
@@ -168,8 +210,19 @@ function PlainButton({
       {...props}
     >
       {variant === 'hero' ? <span data-slot="button-streak" aria-hidden="true" /> : null}
-      <span data-slot="button-content" className="inline-flex items-center gap-related">
+      <span ref={contentRef} data-slot="button-content" className={contentClass}>
         {children}
+        {loading ? (
+          <span data-slot="button-shimmer" aria-hidden="true" inert>
+            <span data-slot="button-shimmer-window">
+              {(['base', 'band'] as const).map((tone) => (
+                <span key={tone} data-slot={`button-shimmer-${tone}`}>
+                  <span data-slot="button-shimmer-label" className={contentClass} />
+                </span>
+              ))}
+            </span>
+          </span>
+        ) : null}
       </span>
     </ButtonPrimitive>
   )

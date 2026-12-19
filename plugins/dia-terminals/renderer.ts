@@ -24,6 +24,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       id: 'terminals',
       order: 47,
       label: 'Terminals',
+      group: 'app',
       icon: SquareTerminalIcon,
       component: () => createElement(TerminalSettingsPage, { fontAtom })
     })

@@ -18,6 +18,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       id: 'general',
       order: 10,
       label: 'General',
+      group: 'app',
       icon: SlidersHorizontalIcon,
       component: GeneralSettings
     })
@@ -25,6 +26,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       id: 'plugins',
       order: 30,
       label: 'Plugins',
+      group: 'plugins',
       icon: PuzzleIcon,
       component: PluginSettings
     })

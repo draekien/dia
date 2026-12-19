@@ -14,6 +14,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       id: 'adapters',
       order: 20,
       label: 'Adapters',
+      group: 'agents',
       icon: BlocksIcon,
       component: AdapterSettings
     })

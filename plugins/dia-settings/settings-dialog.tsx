@@ -19,15 +19,30 @@ import {
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
   useList
 } from '@dia/renderer-plugin'
-import { SettingsPagesSlot, type SettingsSection } from '@dia-plugin/dia-settings/slots'
+import {
+  SETTINGS_GROUPS,
+  type SettingsGroup,
+  type SettingsPage,
+  SettingsPagesSlot,
+  type SettingsSection
+} from '@dia-plugin/dia-settings/slots'
 import { Effect } from 'effect'
-import { type CSSProperties, Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
 
 const pageId = (key: PageKey): string => `${key.plugin}/${key.id}`
 
@@ -38,8 +53,38 @@ type PageSections = {
 
 const NO_SECTIONS: PageSections = { requested: new Map(), shown: new Map() }
 
+const FALLBACK_GROUP: SettingsGroup = 'plugins'
+
+const knownGroup = (group: string | undefined): SettingsGroup | undefined =>
+  SETTINGS_GROUPS.find((known) => known.id === group)?.id
+
+const groupOf = (page: SettingsPage): SettingsGroup => knownGroup(page.group) ?? FALLBACK_GROUP
+
+const groupLabelId = (group: SettingsGroup): string => `settings-group-${group}`
+
+const groupPages = <Page extends SettingsPage>(pages: ReadonlyArray<Page>) =>
+  SETTINGS_GROUPS.map((group) => ({
+    ...group,
+    pages: pages.filter((page) => groupOf(page) === group.id)
+  })).filter((group) => group.pages.length > 0)
+
+function useUnknownGroupWarnings(pages: ReadonlyArray<SettingsPage & { readonly key: PageKey }>) {
+  useEffect(() => {
+    for (const page of pages) {
+      if (page.group === undefined || knownGroup(page.group) !== undefined) continue
+      Effect.runFork(
+        Effect.logWarning('Settings page names an unknown group', {
+          plugin: page.key.plugin,
+          id: page.key.id,
+          group: page.group
+        })
+      )
+    }
+  }, [pages])
+}
+
 /**
- * The Settings dialog: a nav of the pages in `SettingsPagesSlot` beside the selected page under a
+ * The Settings dialog: a nav of the pages in `SettingsPagesSlot`, under their `SETTINGS_GROUPS`, beside the selected page under a
  * breadcrumb of `Settings`, the page label and the section the page reports. Add it to the dialogs
  * list; it opens when `openSettings` is called and reopens on the page and section last viewed.
  */
@@ -52,6 +97,8 @@ export function SettingsDialog() {
   const [open, setOpen] = useState(false)
   const [selectedKey, setSelectedKey] = useState<PageKey | undefined>(undefined)
   const [sections, setSections] = useState<PageSections>(NO_SECTIONS)
+  useUnknownGroupWarnings(pages)
+  const navGroups = useMemo(() => groupPages(pages), [pages])
 
   useEffect(() => {
     const onOpen = (event: Event) => {
@@ -87,7 +134,7 @@ export function SettingsDialog() {
   const selected =
     (selectedKey === undefined
       ? undefined
-      : pages.find((page) => sameEntryKey(page.key, selectedKey))) ?? pages[0]
+      : pages.find((page) => sameEntryKey(page.key, selectedKey))) ?? navGroups[0]?.pages[0]
   const selectedId = selected === undefined ? undefined : pageId(selected.key)
 
   const onSectionShown = useCallback(
@@ -110,7 +157,7 @@ export function SettingsDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="h-[min(40rem,85vh)] overflow-hidden p-0 sm:max-w-4xl">
+      <DialogContent className="h-[min(48rem,calc(100vh-4rem))] overflow-hidden p-0 sm:max-w-[min(56rem,calc(100%-4rem))]">
         <DialogTitle className="sr-only">Settings</DialogTitle>
         <DialogDescription className="sr-only">
           Change how dia looks, behaves, which plugins it runs and where it pushes the meta repo.
@@ -121,29 +168,34 @@ export function SettingsDialog() {
         >
           <Sidebar collapsible="none" className="h-full border-r">
             <SidebarContent>
-              <SidebarGroup>
-                <SidebarGroupContent>
-                  <SidebarMenu aria-label="Settings sections">
-                    {pages.map((page) => (
-                      <SidebarMenuItem key={pageId(page.key)}>
-                        <SidebarMenuButton
-                          isActive={selected !== undefined && sameEntryKey(page.key, selected.key)}
-                          onClick={() => setSelectedKey(page.key)}
-                        >
-                          <PluginBoundary
-                            plugin={page.key.plugin}
-                            at={SettingsPagesSlot.name}
-                            resetKey={page.icon}
+              {navGroups.map((group) => (
+                <SidebarGroup key={group.id}>
+                  <SidebarGroupLabel id={groupLabelId(group.id)}>{group.label}</SidebarGroupLabel>
+                  <SidebarGroupContent>
+                    <SidebarMenu aria-labelledby={groupLabelId(group.id)}>
+                      {group.pages.map((page) => (
+                        <SidebarMenuItem key={pageId(page.key)}>
+                          <SidebarMenuButton
+                            isActive={
+                              selected !== undefined && sameEntryKey(page.key, selected.key)
+                            }
+                            onClick={() => setSelectedKey(page.key)}
                           >
-                            <page.icon />
-                          </PluginBoundary>
-                          <span>{page.label}</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </SidebarGroup>
+                            <PluginBoundary
+                              plugin={page.key.plugin}
+                              at={SettingsPagesSlot.name}
+                              resetKey={page.icon}
+                            >
+                              <page.icon />
+                            </PluginBoundary>
+                            <span>{page.label}</span>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      ))}
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </SidebarGroup>
+              ))}
             </SidebarContent>
           </Sidebar>
           <section aria-label="Settings page" className="flex h-full min-w-0 flex-1 flex-col">

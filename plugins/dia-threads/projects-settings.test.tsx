@@ -136,7 +136,7 @@ describe('ProjectsSettings', () => {
   it('opens the removal dialog for the project whose menu was used', async () => {
     render(<ProjectsSettings />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for skills' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More actions skills' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove project' }))
 
     expect(screen.getByRole('dialog').textContent).toContain('skills')
@@ -145,7 +145,7 @@ describe('ProjectsSettings', () => {
   it('reveals the project directory from the menu', async () => {
     render(<ProjectsSettings />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for skills' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More actions skills' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Reveal in Explorer' }))
 
     expect(vi.mocked(state.revealProject).mock.calls).toEqual([['F:/Dev/skills']])

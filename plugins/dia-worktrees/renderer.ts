@@ -23,6 +23,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       id: 'worktrees',
       order: 46,
       label: 'Worktrees',
+      group: 'projects',
       icon: GitBranchIcon,
       component: () => createElement(WorktreesSettings, { ctx, worktreesAtom, folderAtom })
     })

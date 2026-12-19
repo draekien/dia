@@ -1,6 +1,5 @@
 import {
   actions,
-  Button,
   closeSettings,
   DropdownMenu,
   DropdownMenuContent,
@@ -86,30 +85,21 @@ function ArchivedRow({
           {deleting && <ListRowDescription>{RETIREMENT_COPY.delete.running}</ListRowDescription>}
         </ListRowSubject>
       </ListRowLink>
-      <ListRowAction hidden={deleting}>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                ref={trigger}
-                size="icon"
-                variant="ghost"
-                aria-label={`Actions for ${tab.name}`}
-              />
-            }
-          >
-            <EllipsisIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => void unarchive(tab)}>Unarchive</DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onClick={() => onDelete(trigger.current)}>
-                Delete…
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </ListRowAction>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<ListRowAction ref={trigger} hidden={deleting} label="More actions" />}
+        >
+          <EllipsisIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuGroup>
+            <DropdownMenuItem onClick={() => void unarchive(tab)}>Unarchive</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onClick={() => onDelete(trigger.current)}>
+              Delete…
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </ListRow>
   )
 }

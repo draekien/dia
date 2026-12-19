@@ -24,6 +24,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       id: 'mcp',
       order: 45,
       label: 'MCP servers',
+      group: 'agents',
       icon: PlugIcon,
       component: () => createElement(McpServersSettings, { ctx, serversAtom })
     })

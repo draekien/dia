@@ -28,6 +28,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       id: 'text-generation',
       order: 25,
       label: 'Text generation',
+      group: 'agents',
       icon: TypeIcon,
       component: () => createElement(TextGenerationSettingsPage, { settingsAtom })
     })

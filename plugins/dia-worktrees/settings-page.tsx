@@ -269,44 +269,31 @@ function WorktreeRow({
         )}
       </ListRowLink>
       {leftover === undefined ? null : (
-        <ListRowAction>
-          <Button
-            ref={deleteButton}
-            variant="outline"
-            disabled={pending}
-            onClick={() => void act(DeleteLeftover)}
-          >
-            {pending ? 'Deleting…' : 'Delete files'}
-          </Button>
-        </ListRowAction>
+        <Button
+          ref={deleteButton}
+          variant="outline"
+          disabled={pending}
+          onClick={() => void act(DeleteLeftover)}
+        >
+          {pending ? 'Deleting…' : 'Delete files'}
+        </Button>
       )}
       {discardable ? (
-        <ListRowAction>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              disabled={pending}
-              render={
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={`Actions for ${entry.info.branch}`}
-                />
-              }
-            >
-              <EllipsisIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuGroup>
-                {decidable ? (
-                  <DropdownMenuItem onClick={() => void act(KeepWorktree)}>Keep</DropdownMenuItem>
-                ) : null}
-                <DropdownMenuItem variant="destructive" onClick={() => void act(DiscardWorktree)}>
-                  Remove
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </ListRowAction>
+        <DropdownMenu>
+          <DropdownMenuTrigger disabled={pending} render={<ListRowAction label="More actions" />}>
+            <EllipsisIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuGroup>
+              {decidable ? (
+                <DropdownMenuItem onClick={() => void act(KeepWorktree)}>Keep</DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem variant="destructive" onClick={() => void act(DiscardWorktree)}>
+                Remove
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       ) : null}
       {holdersLookup === undefined ? null : (
         <LockHoldersPopover

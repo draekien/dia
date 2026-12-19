@@ -9,7 +9,7 @@ Closes #413. Follows ADR-0107 (tokens). New ADR-0108 records the component rule.
 | Registry item | dia file after this change | Action |
 | --- | --- | --- |
 | `avatar`, `bullet`, `card`, `entity`, `figure`, `meter`, `preview-card`, `relative-time`, `status`, `table` | `src/renderer/src/components/<item>.tsx` (unchanged path) | re-pull |
-| `list` | `src/renderer/src/components/list.tsx` | re-pull, then apply the `ListRowAction` patch |
+| `list` | `src/renderer/src/components/list.tsx` | re-pull, then apply the `list.tsx` Local patches |
 | `button`, `checkbox`, `switch`, `toast` | `src/renderer/src/components/<item>.tsx` (new path) | install; delete `components/ui/<item>.tsx`; migrate callers |
 | `spinner`, `chip` | `src/renderer/src/components/<item>.tsx` | install; `spinner` replaces hand-rolled spinners |
 | `cn`, `tokens` | `src/renderer/src/lib/cn.ts`, `index.css` | installed as dependencies of the items; keep dia's current files (see Install procedure) |
@@ -35,7 +35,7 @@ A local patch is a difference from the registry file that dia keeps on purpose. 
 | --- | --- | --- |
 | `lib/cn.ts` | the registry's `///` line comment is replaced by a JSDoc on `cn`, which the root `CLAUDE.md` requires on every export | the registry gives `cn` a JSDoc |
 | `biome.json` | the `noMiddleDot` plugin's `includes` exclude `src/renderer/src/components/list.tsx` and `table.tsx`, whose tooltips read `Select · <name>` | the registry drops the `·` from those strings |
-| `list.tsx` | `ListRowAction` (one control at the end of a record row; a loading row draws an empty slot), as in dia's current file | draekien/design-system#142 merges |
+| `list.tsx` | `siblingAction` and the `List`'s `onKeyDown`: Tab on a `ListRowAction` moves to the next `ListRowAction` of the same row, and Shift+Tab to the previous one, before Tab moves into an open `ListPeek`; `actionClass` shows every action of a row while any one of them has keyboard focus. A row's actions form one action group, such as Reload beside a `…` menu in Settings › Plugins. The registry's Tab on an action moves only into peek, so a second action cannot be reached from the keyboard, and shows only the focused action. | the registry supports a row action group |
 | `list.tsx` | `focusTargets` keeps only targets whose nearest `[data-slot="list"]` ancestor is the list's own root, so a nested `List` is not walked by its parent. The registry's `focusTargets` returns `root.querySelectorAll(selector)` unscoped. | the registry scopes the keys itself |
 
 ## Interface
@@ -49,7 +49,7 @@ export * from './components/switch'   // Switch, SwitchProps (pending)
 export * from './components/toast'    // Toast, ToastProvider, useToastManager, ToastProps, ToastType, ToastPosition
 export * from './components/spinner'  // Spinner, SpinnerProps
 export * from './components/chip'     // Chip, ChipName, ChipMedia, ChipSegment, ChipAction, ChipMore
-export * from './components/list'     // adds ListGroup*, ListPeek; keeps ListRowAction. The explicit `useList` export from './lib/list-slots' keeps that name.
+export * from './components/list'     // adds ListGroup*, ListPeek, and the registry's ListRowAction (`label`, one ghost icon button; a menu trigger renders it through `render`). The explicit `useList` export from './lib/list-slots' keeps that name.
 export * from './components/table'    // adds TableValue; useTable gains a selector overload
 export { Toaster, toast } from './components/toaster'
 ```

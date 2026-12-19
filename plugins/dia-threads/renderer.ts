@@ -35,13 +35,15 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       id: 'projects',
       order: 15,
       label: 'Projects',
+      group: 'projects',
       icon: FolderIcon,
       component: ProjectsSettings
     })
     yield* addEntry(ctx, SettingsPagesSlot, {
       id: 'archived-threads',
-      order: 16,
+      order: 18,
       label: 'Archived threads',
+      group: 'agents',
       icon: ArchiveIcon,
       component: ArchivedThreadsSettings
     })
