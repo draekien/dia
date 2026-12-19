@@ -1,6 +1,6 @@
 {
   "name": "dia-checkout-sync",
-  "api": "0.0.61",
+  "api": "0.0.62",
   "category": "feature",
   "host": "host.ts",
   "renderer": "renderer.ts",

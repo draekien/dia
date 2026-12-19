@@ -44,6 +44,7 @@ const fakeGit = (checkouts: Record<string, Checkout>, fetches: Ref.Ref<ReadonlyA
       Ref.update(fetches, (seen) => [...seen, directory]).pipe(
         Effect.andThen(of(directory).fetch ?? Effect.void)
       ),
+    createMissingRemoteHead: () => Effect.void,
     remoteHead: () => Effect.succeedSome('origin/main'),
     resolveCommit: () => Effect.succeedSome('abc'),
     currentBranch: () => Effect.succeedSome('main'),

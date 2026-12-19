@@ -329,6 +329,41 @@ export const makeGit = Effect.gen(function* () {
     readonly author: GitAuthor
   }) => [...identity(author), 'commit', '--no-verify', '-m', message]
 
+  const remoteHead = (cwd: string, remote: string) =>
+    runOptional(cwd, ['symbolic-ref', '--quiet', '--short', `refs/remotes/${remote}/HEAD`], 1)
+
+  const configValue = (cwd: string, key: string) => runOptional(cwd, ['config', '--get', key], 1)
+
+  const followRemoteHeadSetting = Effect.fnUntraced(function* (cwd: string, remote: string) {
+    const remoteSetting = yield* configValue(cwd, `remote.${remote}.followRemoteHEAD`)
+    if (Option.isSome(remoteSetting)) return remoteSetting
+    return yield* configValue(cwd, 'fetch.followRemoteHEAD')
+  })
+
+  const createMissingRemoteHead = Effect.fnUntraced(function* (cwd: string, remote: string) {
+    if (Option.isSome(yield* remoteHead(cwd, remote))) return
+    const setting = yield* followRemoteHeadSetting(cwd, remote)
+    if (Option.contains(setting, 'never')) {
+      yield* Effect.logDebug('Left the remote HEAD ref unset, as followRemoteHEAD is never', {
+        cwd,
+        remote
+      })
+      return
+    }
+    const args = ['remote', 'set-head', remote, '--auto']
+    const output = yield* run(cwd, args)
+    if (output.exitCode === 1) {
+      yield* Effect.logDebug('Git could not choose a remote HEAD', {
+        cwd,
+        remote,
+        stderr: redactUrlCredentials(output.stderr.trim())
+      })
+      return
+    }
+    if (output.exitCode !== 0) return yield* failure(cwd, args, output)
+    yield* Effect.logInfo('Created the remote HEAD ref', { cwd, remote })
+  })
+
   const git: Git = {
     init: (cwd) => runOk(cwd, ['init']).pipe(Effect.asVoid),
     commitAll: Effect.fnUntraced(function* (cwd, commit) {
@@ -381,8 +416,8 @@ export const makeGit = Effect.gen(function* () {
             ]
           : ['worktree', 'add', path, branch]
       ).pipe(Effect.asVoid),
-    remoteHead: (cwd, remote) =>
-      runOptional(cwd, ['symbolic-ref', '--quiet', '--short', `refs/remotes/${remote}/HEAD`], 1),
+    remoteHead,
+    createMissingRemoteHead,
     switchBranch: (cwd, branch) => runOk(cwd, ['switch', branch]).pipe(Effect.asVoid),
     removeWorktree: (repo, path, { force }) =>
       runOk(repo, [
