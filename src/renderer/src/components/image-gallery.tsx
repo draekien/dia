@@ -295,7 +295,7 @@ const thumbnail = cva(
   {
     variants: {
       current: {
-        true: 'bg-muted ring-2 ring-primary',
+        true: 'ring-2 ring-primary',
         false: ''
       }
     }
@@ -317,7 +317,10 @@ function ThumbnailStrip({
       currentRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [current])
   return (
-    <ul aria-label="Images in this thread" className="flex shrink-0 gap-2 overflow-x-auto p-1">
+    <ul
+      aria-label="Images in this thread"
+      className="-mx-2 flex shrink-0 gap-2 overflow-x-auto p-1"
+    >
       {images.map((entry) => {
         const isCurrent = entry === current
         return (
@@ -351,7 +354,7 @@ function Thumbnail({ entry }: { readonly entry: Entry }): React.JSX.Element {
   const [failed, setFailed] = useState(false)
   if (failed) {
     return (
-      <span className="flex h-14 w-14 items-center justify-center rounded-sm bg-muted text-muted-foreground">
+      <span className="flex size-14 items-center justify-center rounded-sm bg-muted text-muted-foreground">
         <ImageOff className="size-4" />
       </span>
     )
