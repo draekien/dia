@@ -1,5 +1,11 @@
 import {
   Button,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   formatWhen,
   List,
   ListRow,
@@ -27,9 +33,9 @@ import {
   type PluginInfo,
   type PluginStatus
 } from '@shared/plugin/manifest'
-import { ByteSize } from 'effect'
-import { FolderIcon, PlayIcon, RefreshCwIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ByteSize, Effect } from 'effect'
+import { ChevronRightIcon, EllipsisIcon, PlayIcon, RefreshCwIcon } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { PluginPageActionsSlot } from './slots'
 
 const limitBytes = ByteSize.toNumberUnsafe(PLUGIN_MEMORY_LIMIT)
@@ -52,6 +58,18 @@ const statusDetail = (status: PluginStatus): string | undefined => {
       return status.message
     default:
       return undefined
+  }
+}
+
+const needsAttention = (plugin: PluginInfo, rejection: OverrideRejection | undefined): boolean => {
+  switch (plugin.status._tag) {
+    case 'Failed':
+    case 'RestartRequired':
+      return true
+    case 'Loaded':
+      return plugin.status.reloadError !== undefined || rejection?.name === plugin.name
+    default:
+      return rejection?.name === plugin.name
   }
 }
 
@@ -137,6 +155,8 @@ function ActivityRow({ activity, onRun }: ActivityRowProps) {
 
 interface PluginRowProps {
   readonly plugin: PluginInfo
+  readonly expanded: boolean
+  readonly onToggle: () => void
   readonly activities: ReadonlyArray<ActivityInfoJson>
   readonly onRunActivity: (id: string) => void
   readonly busy: boolean
@@ -149,6 +169,8 @@ interface PluginRowProps {
 
 function PluginRow({
   plugin,
+  expanded,
+  onToggle,
   activities,
   onRunActivity,
   busy,
@@ -163,10 +185,20 @@ function PluginRow({
   const unloaded = plugin.status._tag === 'Unloaded' || loading
   const disabled = busy || loading
   const overridden = plugin.origin === 'override'
+  const detailId = useId()
 
   return (
     <ListRow value={plugin.name} data-plugin={plugin.name} className="flex-wrap">
-      <ListRowLink render={<div />}>
+      <ListRowLink
+        render={<button type="button" />}
+        aria-expanded={expanded}
+        aria-controls={expanded ? detailId : undefined}
+        onClick={onToggle}
+      >
+        <ChevronRightIcon
+          aria-hidden="true"
+          className={cn('size-3.5 shrink-0 text-muted-foreground', expanded && 'rotate-90')}
+        />
         <ListRowSubject>
           <ListRowName className="text-foreground">{plugin.name}</ListRowName>
         </ListRowSubject>
@@ -181,65 +213,85 @@ function PluginRow({
         </ListRowFact>
       </ListRowLink>
       <ListRowAction>
-        <div className="flex shrink-0 items-center gap-1">
-          <Button size="sm" variant="outline" loading={disabled} onClick={onReload}>
-            <RefreshCwIcon data-icon="inline-start" />
-            {unloaded ? 'Load' : 'Reload'}
-          </Button>
-          {unloaded ? null : (
-            <Button size="sm" variant="ghost" disabled={disabled} onClick={onUnload}>
-              Unload
-            </Button>
-          )}
-          <Button size="sm" variant="ghost" disabled={disabled} onClick={onChooseOverride}>
-            <FolderIcon />
-            Set folder
-          </Button>
-          {overridden ? (
-            <Button size="sm" variant="ghost" disabled={disabled} onClick={onClearOverride}>
-              Use bundled
-            </Button>
-          ) : null}
-        </div>
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={`${unloaded ? 'Load' : 'Reload'} ${plugin.name}`}
+          loading={disabled}
+          onClick={onReload}
+        >
+          <RefreshCwIcon />
+        </Button>
       </ListRowAction>
-      <div className="flex basis-full flex-col gap-1.5 px-1 pb-3">
-        <p className="flex min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
-          <span className="shrink-0">{overridden ? 'Folder' : 'Bundled'}</span>
-          <span className="min-w-0 font-mono break-all" title={plugin.root}>
-            {plugin.root}
-          </span>
-        </p>
-        {detail === undefined ? null : (
-          <p className="max-h-32 overflow-y-auto font-mono text-xs break-words whitespace-pre-wrap text-foreground">
-            {detail}
-          </p>
-        )}
-        {rejection === undefined ? null : (
-          <p className="max-h-32 overflow-y-auto text-xs break-words text-foreground">
-            Not applied: <span className="font-mono whitespace-pre-wrap">{rejection.message}</span>
-          </p>
-        )}
-        {loading ? <Skeleton className="h-3 w-40" /> : null}
-        {plugin.memoryBytes > 0 ? (
-          <p className="text-xs text-muted-foreground tabular-nums">
-            Memory {formatMegabytes(plugin.memoryBytes)} of {formatMegabytes(limitBytes)}
-          </p>
-        ) : null}
-        {activities.length === 0 ? null : (
-          <List
-            className="mt-1 border-t pt-2"
-            aria-label={`Background activities of ${plugin.name}`}
+      <ListRowAction>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button size="icon" variant="ghost" aria-label={`Actions for ${plugin.name}`} />
+            }
           >
-            {activities.map((activity) => (
-              <ActivityRow
-                key={activity.id}
-                activity={activity}
-                onRun={() => onRunActivity(activity.id)}
-              />
-            ))}
-          </List>
-        )}
-      </div>
+            <EllipsisIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuGroup>
+              {unloaded ? null : (
+                <DropdownMenuItem disabled={disabled} onClick={onUnload}>
+                  Unload
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem disabled={disabled} onClick={onChooseOverride}>
+                Set folder…
+              </DropdownMenuItem>
+              {overridden ? (
+                <DropdownMenuItem disabled={disabled} onClick={onClearOverride}>
+                  Use bundled
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </ListRowAction>
+      {expanded ? (
+        <div id={detailId} className="flex basis-full flex-col gap-1.5 px-1 pb-3">
+          {detail === undefined ? null : (
+            <p className="max-h-32 overflow-y-auto font-mono text-xs break-words whitespace-pre-wrap text-foreground">
+              {detail}
+            </p>
+          )}
+          {rejection === undefined ? null : (
+            <p className="max-h-32 overflow-y-auto text-xs break-words text-foreground">
+              Not applied:{' '}
+              <span className="font-mono whitespace-pre-wrap">{rejection.message}</span>
+            </p>
+          )}
+          <p className="flex min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
+            <span className="shrink-0">{overridden ? 'Folder' : 'Bundled'}</span>
+            <span className="min-w-0 font-mono break-all" title={plugin.root}>
+              {plugin.root}
+            </span>
+          </p>
+          {loading ? <Skeleton className="h-3 w-40" /> : null}
+          {plugin.memoryBytes > 0 ? (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Memory {formatMegabytes(plugin.memoryBytes)} of {formatMegabytes(limitBytes)}
+            </p>
+          ) : null}
+          {activities.length === 0 ? null : (
+            <List
+              className="mt-1 border-t pt-2"
+              aria-label={`Background activities of ${plugin.name}`}
+            >
+              {activities.map((activity) => (
+                <ActivityRow
+                  key={activity.id}
+                  activity={activity}
+                  onRun={() => onRunActivity(activity.id)}
+                />
+              ))}
+            </List>
+          )}
+        </div>
+      ) : null}
     </ListRow>
   )
 }
@@ -266,6 +318,14 @@ function PluginPageActions() {
   )
 }
 
+const attentionFirst = (
+  plugins: ReadonlyArray<PluginInfo>,
+  rejection: OverrideRejection | undefined
+): ReadonlyArray<PluginInfo> =>
+  [...plugins].sort(
+    (a, b) => Number(needsAttention(b, rejection)) - Number(needsAttention(a, rejection))
+  )
+
 const SKELETON_ROWS = ['first', 'second', 'third']
 
 function PluginListSkeleton() {
@@ -284,31 +344,45 @@ function PluginListSkeleton() {
 }
 
 /**
- * The plugin list: every plugin with its state, the folder it loads from, the reason for its last
- * failed reload, and its memory use against the limit, with actions to load, reload and unload it
- * and to point it at a folder on disk or back at the bundled copy. Render it inside a scrolling
- * container; it sizes to its content. Each `PluginPageActionsSlot` entry shows as a button above
- * the list.
+ * The plugin list: one line per plugin with its state and a reload button, and a menu to unload
+ * it and to point it at a folder on disk or back at the bundled copy. Expanding a row shows the
+ * folder it loads from, the reason for its last failed load or reload, and its memory use against
+ * the limit. Plugins that failed, need a restart, or had a folder refused are listed first and
+ * expanded. Render it inside a scrolling container; it sizes to its content. Each
+ * `PluginPageActionsSlot` entry shows as a button above the list.
  */
 export function PluginSettings() {
   const { plugins, pending, rejection, reload, unload, chooseOverride, clearOverride } =
     usePlugins()
   const { activities, run } = useActivities()
   const announcement = useActivityAnnouncement(activities)
+  const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map())
+  const rows = plugins === undefined ? undefined : attentionFirst(plugins, rejection)
+  const isExpanded = (plugin: PluginInfo) =>
+    toggled.get(plugin.name) ?? needsAttention(plugin, rejection)
+  const toggle = (name: string | null) => {
+    const plugin = name === null ? undefined : plugins?.find((entry) => entry.name === name)
+    if (plugin === undefined) return
+    const expanded = !isExpanded(plugin)
+    setToggled((current) => new Map(current).set(plugin.name, expanded))
+    Effect.runFork(Effect.logDebug('Plugin row toggled', { plugin: plugin.name, expanded }))
+  }
 
   return (
-    <>
+    <div className="pt-3">
       <PluginPageActions />
-      {plugins === undefined ? (
+      {rows === undefined ? (
         <PluginListSkeleton />
-      ) : plugins.length === 0 ? (
+      ) : rows.length === 0 ? (
         <p className="px-4 py-6 text-sm text-muted-foreground">No plugins found.</p>
       ) : (
-        <List aria-label="Plugins">
-          {plugins.map((plugin) => (
+        <List aria-label="Plugins" peekValue={null} onPeekValueChange={toggle}>
+          {rows.map((plugin) => (
             <PluginRow
               key={plugin.name}
               plugin={plugin}
+              expanded={isExpanded(plugin)}
+              onToggle={() => toggle(plugin.name)}
               activities={activities?.filter((activity) => activity.plugin === plugin.name) ?? []}
               onRunActivity={(id) => run(plugin.name, id)}
               busy={pending.has(plugin.name)}
@@ -324,6 +398,6 @@ export function PluginSettings() {
       <p role="status" className="sr-only">
         {announcement}
       </p>
-    </>
+    </div>
   )
 }

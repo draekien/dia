@@ -68,7 +68,7 @@ export interface SettingsPage {
 
 - `DialogContent` sizes as `h-[min(48rem,calc(100vh-4rem))] sm:max-w-[min(56rem,calc(100%-4rem))]`: a 2 rem margin on each side from 640 px wide upward (below 640 px, `dialog.tsx:53`'s `max-w-[calc(100%-2rem)]` gives 1 rem). At 800 px the dialog spans 32–768 px.
 - The sidebar renders one `SidebarGroup` per entry of `SETTINGS_GROUPS` that has at least one page. Each builds `labelId = settings-group-<id>`, passes `id={labelId}` to its `SidebarGroupLabel` and `aria-labelledby={labelId}` to its `SidebarMenu` (`SidebarGroupLabel` generates no id, `sidebar.tsx:464`). This replaces `aria-label="Settings sections"`. Pages keep their `order` within a group. Empty groups are not drawn.
-- A page whose `group` is absent or not an id in `SETTINGS_GROUPS` is placed in `plugins`; an unknown id is logged from an effect keyed on the page's `plugin`, `id` and `group`, not from render, with `Effect.logWarning('Settings page names an unknown group', { plugin, id, group })`. No page is left out of the nav.
+- A page whose `group` is absent or not an id in `SETTINGS_GROUPS` is placed in `plugins`; an unknown id is logged from an effect that runs when the page list changes, not from render, with `Effect.logWarning('Settings page names an unknown group', { plugin, id, group })`. No page is left out of the nav.
 - With no page selected, the dialog selects the first page of the first non-empty group, the first entry the nav shows.
 
 ### `PluginSettings` (unchanged export, changed rendering)

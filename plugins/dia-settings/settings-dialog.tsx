@@ -34,7 +34,15 @@ import {
   type SettingsSection
 } from '@dia-plugin/dia-settings/slots'
 import { Effect } from 'effect'
-import { type CSSProperties, Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
 
 const pageId = (key: PageKey): string => `${key.plugin}/${key.id}`
 
@@ -53,6 +61,12 @@ const knownGroup = (group: string | undefined): SettingsGroup | undefined =>
 const groupOf = (page: SettingsPage): SettingsGroup => knownGroup(page.group) ?? FALLBACK_GROUP
 
 const groupLabelId = (group: SettingsGroup): string => `settings-group-${group}`
+
+const groupPages = <Page extends SettingsPage>(pages: ReadonlyArray<Page>) =>
+  SETTINGS_GROUPS.map((group) => ({
+    ...group,
+    pages: pages.filter((page) => groupOf(page) === group.id)
+  })).filter((group) => group.pages.length > 0)
 
 function useUnknownGroupWarnings(pages: ReadonlyArray<SettingsPage & { readonly key: PageKey }>) {
   useEffect(() => {
@@ -84,10 +98,7 @@ export function SettingsDialog() {
   const [selectedKey, setSelectedKey] = useState<PageKey | undefined>(undefined)
   const [sections, setSections] = useState<PageSections>(NO_SECTIONS)
   useUnknownGroupWarnings(pages)
-  const navGroups = SETTINGS_GROUPS.map((group) => ({
-    ...group,
-    pages: pages.filter((page) => groupOf(page) === group.id)
-  })).filter((group) => group.pages.length > 0)
+  const navGroups = useMemo(() => groupPages(pages), [pages])
 
   useEffect(() => {
     const onOpen = (event: Event) => {

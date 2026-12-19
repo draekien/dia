@@ -86,6 +86,28 @@ const rowOf = (name: string) => {
   return within(row)
 }
 
+const linkOf = (name: string) => rowOf(name).getByRole('button', { name: new RegExp(`^${name}`) })
+
+const expand = async (name: string) => {
+  await screen.findByText(name)
+  fireEvent.click(linkOf(name))
+}
+
+const openMenu = async (name: string) => {
+  await screen.findByText(name)
+  fireEvent.click(rowOf(name).getByRole('button', { name: `Actions for ${name}` }))
+}
+
+const chooseFromMenu = async (name: string, item: RegExp | string) => {
+  await openMenu(name)
+  fireEvent.click(await screen.findByRole('menuitem', { name: item }))
+}
+
+const rowOrder = () =>
+  Array.from(document.querySelectorAll<HTMLElement>('[data-plugin]')).map(
+    (row) => row.dataset.plugin
+  )
+
 afterEach(() => {
   cleanup()
   Reflect.deleteProperty(window, 'dia')
@@ -103,13 +125,96 @@ describe('PluginSettings', () => {
     ])
 
     render(<PluginSettings />)
+    await expand('chat')
+    await expand('theme')
 
-    await screen.findByText('chat')
     expect(rowOf('chat').getByText('Loaded')).toBeTruthy()
     expect(rowOf('chat').getByText('/work/chat')).toBeTruthy()
     expect(rowOf('chat').getByText('Folder')).toBeTruthy()
     expect(rowOf('theme').getByText('Not loaded')).toBeTruthy()
     expect(rowOf('theme').getByText('Bundled')).toBeTruthy()
+  })
+
+  it('shows a loaded plugin as one line with its name and status, without its folder or memory', async () => {
+    installBridge([info('chat', { root: '/work/chat', memoryBytes: 40_000_000 })])
+
+    render(<PluginSettings />)
+
+    await screen.findByText('chat')
+    expect([
+      rowOf('chat').queryByText('Loaded') !== null,
+      rowOf('chat').queryByText('/work/chat'),
+      rowOf('chat').queryByText(/^Memory/),
+      linkOf('chat').getAttribute('aria-expanded')
+    ]).toEqual([true, null, null, 'false'])
+  })
+
+  it('shows the folder and memory of a plugin when its row is expanded', async () => {
+    installBridge([info('chat', { root: '/work/chat', memoryBytes: 40_000_000 })])
+    render(<PluginSettings />)
+
+    await expand('chat')
+
+    expect([
+      rowOf('chat').queryByText('/work/chat') !== null,
+      rowOf('chat').queryByText('Memory 40.0 MB of 100.0 MB') !== null,
+      linkOf('chat').getAttribute('aria-expanded')
+    ]).toEqual([true, true, 'true'])
+  })
+
+  it('expands a row on Space and collapses it on a second Space', async () => {
+    installBridge([info('chat')])
+    render(<PluginSettings />)
+    await screen.findByText('chat')
+    const states: Array<string | null> = []
+
+    fireEvent.keyDown(linkOf('chat'), { key: ' ' })
+    states.push(linkOf('chat').getAttribute('aria-expanded'))
+    fireEvent.keyDown(linkOf('chat'), { key: ' ' })
+    states.push(linkOf('chat').getAttribute('aria-expanded'))
+
+    expect(states).toEqual(['true', 'false'])
+  })
+
+  it('lists a failed plugin first, expanded, with its error', async () => {
+    installBridge([
+      info('chat'),
+      info('mcp'),
+      info('org', { status: { _tag: 'Failed', message: 'Cannot find module ./store' } })
+    ])
+
+    render(<PluginSettings />)
+
+    await screen.findByText('Cannot find module ./store')
+    expect([rowOrder(), linkOf('org').getAttribute('aria-expanded')]).toEqual([
+      ['org', 'chat', 'mcp'],
+      'true'
+    ])
+  })
+
+  it('keeps a failed plugin collapsed once the user collapses it', async () => {
+    installBridge([info('org', { status: { _tag: 'Failed', message: 'Cannot find module' } })])
+    render(<PluginSettings />)
+    await screen.findByText('Cannot find module')
+
+    fireEvent.click(linkOf('org'))
+
+    expect([
+      linkOf('org').getAttribute('aria-expanded'),
+      rowOf('org').queryByText('Cannot find module')
+    ]).toEqual(['false', null])
+  })
+
+  it('expands a plugin that fails while the page is open', async () => {
+    const { replaceList, emitStatusChanged } = installBridge([info('org')])
+    render(<PluginSettings />)
+    await screen.findByText('org')
+
+    replaceList([info('org', { status: { _tag: 'Failed', message: 'Cannot find module' } })])
+    emitStatusChanged('org')
+
+    await screen.findByText('Cannot find module')
+    expect(linkOf('org').getAttribute('aria-expanded')).toBe('true')
   })
 
   it('shows the reason of the last failed reload under a plugin that kept running', async () => {
@@ -140,6 +245,8 @@ describe('PluginSettings', () => {
     installBridge([info('chat', { memoryBytes: 40_000_000 }), info('theme')])
 
     render(<PluginSettings />)
+    await expand('chat')
+    await expand('theme')
 
     await screen.findByText('Memory 40.0 MB of 100.0 MB')
     expect(rowOf('theme').queryByText(/^Memory/)).toBeNull()
@@ -150,8 +257,9 @@ describe('PluginSettings', () => {
     render(<PluginSettings />)
     await screen.findByText('chat')
     replaceList([info('chat', { memoryBytes: 12_000_000 })])
+    fireEvent.click(linkOf('chat'))
 
-    fireEvent.click(rowOf('chat').getByRole('button', { name: 'Reload' }))
+    fireEvent.click(rowOf('chat').getByRole('button', { name: 'Reload chat' }))
 
     await screen.findByText('Memory 12.0 MB of 100.0 MB')
     expect(bridge.plugins.load).toHaveBeenCalledWith('chat')
@@ -162,17 +270,17 @@ describe('PluginSettings', () => {
 
     render(<PluginSettings />)
 
-    await screen.findByText('theme')
-    expect(rowOf('theme').getByRole('button', { name: 'Load' })).toBeTruthy()
-    expect(rowOf('theme').queryByRole('button', { name: 'Unload' })).toBeNull()
+    await openMenu('theme')
+
+    expect(rowOf('theme').getByRole('button', { name: 'Load theme' })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: 'Unload' })).toBeNull()
   })
 
   it('unloads a plugin', async () => {
     const { bridge } = installBridge([info('chat')])
     render(<PluginSettings />)
-    await screen.findByText('chat')
 
-    fireEvent.click(rowOf('chat').getByRole('button', { name: 'Unload' }))
+    await chooseFromMenu('chat', 'Unload')
 
     await waitFor(() => expect(bridge.plugins.unload).toHaveBeenCalledWith('chat'))
   })
@@ -180,9 +288,8 @@ describe('PluginSettings', () => {
   it('points a plugin at the folder the user picks and reloads it', async () => {
     const { bridge } = installBridge([info('chat')])
     render(<PluginSettings />)
-    await screen.findByText('chat')
 
-    fireEvent.click(rowOf('chat').getByRole('button', { name: /Set folder/ }))
+    await chooseFromMenu('chat', /Set folder/)
 
     await waitFor(() => expect(bridge.plugins.load).toHaveBeenCalledWith('chat'))
     expect(bridge.plugins.setOverride).toHaveBeenCalledWith('chat', '/work/chat')
@@ -192,9 +299,8 @@ describe('PluginSettings', () => {
     const { bridge } = installBridge([info('chat')])
     bridge.pickDirectory.mockResolvedValueOnce(null)
     render(<PluginSettings />)
-    await screen.findByText('chat')
 
-    fireEvent.click(rowOf('chat').getByRole('button', { name: /Set folder/ }))
+    await chooseFromMenu('chat', /Set folder/)
 
     await waitFor(() => expect(bridge.pickDirectory).toHaveBeenCalled())
     expect(bridge.plugins.setOverride).not.toHaveBeenCalled()
@@ -208,9 +314,8 @@ describe('PluginSettings', () => {
       message: 'no plugin.json'
     } as never)
     render(<PluginSettings />)
-    await screen.findByText('chat')
 
-    fireEvent.click(rowOf('chat').getByRole('button', { name: /Set folder/ }))
+    await chooseFromMenu('chat', /Set folder/)
 
     await screen.findByText('no plugin.json')
     expect(bridge.plugins.load).not.toHaveBeenCalled()
@@ -222,12 +327,12 @@ describe('PluginSettings', () => {
     render(<PluginSettings />)
     await screen.findByText('chat')
 
-    fireEvent.click(rowOf('chat').getByRole('button', { name: 'Reload' }))
+    fireEvent.click(rowOf('chat').getByRole('button', { name: 'Reload chat' }))
     await screen.findByText('bridge closed')
 
     await waitFor(() =>
       expect(
-        (rowOf('chat').getByRole('button', { name: 'Reload' }) as HTMLButtonElement).disabled
+        (rowOf('chat').getByRole('button', { name: 'Reload chat' }) as HTMLButtonElement).disabled
       ).toBe(false)
     )
   })
@@ -238,10 +343,11 @@ describe('PluginSettings', () => {
       info('theme')
     ])
     render(<PluginSettings />)
-    await screen.findByText('chat')
-    expect(rowOf('theme').queryByRole('button', { name: 'Use bundled' })).toBeNull()
+    await openMenu('theme')
+    expect(screen.queryByRole('menuitem', { name: 'Use bundled' })).toBeNull()
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
 
-    fireEvent.click(rowOf('chat').getByRole('button', { name: 'Use bundled' }))
+    await chooseFromMenu('chat', 'Use bundled')
 
     await waitFor(() => expect(bridge.plugins.load).toHaveBeenCalledWith('chat'))
     expect(bridge.plugins.clearOverride).toHaveBeenCalledWith('chat')
@@ -258,7 +364,7 @@ describe('PluginSettings', () => {
     )
     render(<PluginSettings />)
     await screen.findByText('chat')
-    const reload = rowOf('chat').getByRole('button', { name: 'Reload' })
+    const reload = rowOf('chat').getByRole('button', { name: 'Reload chat' })
 
     fireEvent.click(reload)
     fireEvent.click(reload)
@@ -298,11 +404,16 @@ describe('PluginSettings', () => {
 
     render(<PluginSettings />)
 
-    await screen.findByText('claude-code')
-    const row = rowOf('claude-code')
-    const disabledOf = (name: string) =>
-      (row.getByRole('button', { name }) as HTMLButtonElement).disabled
-    expect(['Reload', 'Unload', 'Set folder'].map(disabledOf)).toEqual([false, false, false])
+    await openMenu('claude-code')
+    const reload = rowOf('claude-code').getByRole('button', { name: 'Reload claude-code' })
+    const itemDisabled = (name: RegExp | string) =>
+      screen.getByRole('menuitem', { name }).getAttribute('aria-disabled') === 'true'
+
+    expect([
+      (reload as HTMLButtonElement).disabled,
+      itemDisabled('Unload'),
+      itemDisabled(/Set folder/)
+    ]).toEqual([false, false, false])
   })
 
   it('shows a plugin the Host is still loading as Loading with its actions disabled', async () => {
@@ -310,12 +421,13 @@ describe('PluginSettings', () => {
 
     render(<PluginSettings />)
 
-    await screen.findByText('chat')
+    await openMenu('chat')
+
     expect(rowOf('chat').getByText('Loading…')).toBeTruthy()
-    expect(rowOf('chat').getByRole('button', { name: 'Load' }).getAttribute('aria-disabled')).toBe(
-      'true'
-    )
-    expect(rowOf('chat').queryByRole('button', { name: 'Unload' })).toBeNull()
+    expect(
+      rowOf('chat').getByRole('button', { name: 'Load chat' }).getAttribute('aria-disabled')
+    ).toBe('true')
+    expect(screen.queryByRole('menuitem', { name: 'Unload' })).toBeNull()
   })
 
   it('updates a row when the Host reports that the plugin changed state', async () => {
@@ -377,6 +489,7 @@ describe('PluginSettings', () => {
     )
 
     render(<PluginSettings />)
+    await expand('claude-code')
 
     await screen.findByText('Model list')
     expect(rowOf('claude-code').getByText(/^Failed .+, retries .+$/)).toBeTruthy()
@@ -389,6 +502,7 @@ describe('PluginSettings', () => {
       [modelList({ _tag: 'Scheduled', nextRunAt: DUE_AT })]
     )
     render(<PluginSettings />)
+    await expand('claude-code')
 
     fireEvent.click(await screen.findByRole('button', { name: 'Run Model list for claude-code' }))
 
@@ -398,6 +512,7 @@ describe('PluginSettings', () => {
   it('ignores Run now while the activity is running', async () => {
     const { bridge } = installBridge([info('claude-code')], [modelList({ _tag: 'Running' })])
     render(<PluginSettings />)
+    await expand('claude-code')
 
     fireEvent.click(await screen.findByRole('button', { name: 'Run Model list for claude-code' }))
 
@@ -410,6 +525,7 @@ describe('PluginSettings', () => {
       [modelList({ _tag: 'Scheduled', nextRunAt: DUE_AT })]
     )
     render(<PluginSettings />)
+    await expand('claude-code')
     await screen.findByText('Model list')
 
     changeActivities([modelList({ _tag: 'Running' })])
