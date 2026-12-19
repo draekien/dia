@@ -10,6 +10,7 @@ import {
 } from '@dia/plugin'
 import { AgentAdaptersKey } from '@dia-plugin/dia-agent-adapters/registry'
 import { AgentDefinitionRegistryKey } from '@dia-plugin/dia-agent-definitions/registry'
+import { RailCategoriesKey } from '@dia-plugin/dia-chat/rail-categories'
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import { Crypto, Effect, Stream } from 'effect'
@@ -17,7 +18,7 @@ import { FollowCreatorThread, MergeCreatorThread, RevertTurn, StartCreatorThread
 import { CREATOR_LABEL, registerCreatorDefinition } from './creator-definition'
 import { makeCreatorThreads } from './creator-threads'
 import { creatorMigrations } from './migrations'
-import { makeCreatorTools } from './plugin-tools'
+import { makeCreatorTools, makeRailCategoriesTool } from './plugin-tools'
 import { CreatorThreadStarterKey } from './threads'
 import { makeTurnChanges } from './turn-changes'
 
@@ -35,6 +36,11 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
         (tool) => tools.register(tool, { when: isCreatorScope }),
         { discard: true }
       ).pipe(Effect.tap(() => Effect.logInfo('Creator tools registered')))
+    )
+    yield* ctx.whenProvided([ToolsKey, RailCategoriesKey], ({ tools, chatRailCategories }) =>
+      tools
+        .register(makeRailCategoriesTool(chatRailCategories), { when: isCreatorScope })
+        .pipe(Effect.tap(() => Effect.logInfo('Creator rail_categories tool registered')))
     )
     yield* ctx.whenProvided([AgentDefinitionRegistryKey], ({ agentDefinitionRegistry }) =>
       registerCreatorDefinition(agentDefinitionRegistry, ctx.name)

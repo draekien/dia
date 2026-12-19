@@ -3,6 +3,7 @@
 import type { PaneChatState } from '@dia/renderer-plugin'
 import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
 import { cleanup, render, screen } from '@testing-library/react'
+import { Effect } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Chat } from './chat'
@@ -10,6 +11,11 @@ import { Chat } from './chat'
 const PANE = '00000000-0000-4000-8000-000000000101'
 
 const state = vi.hoisted(() => ({
+  view: { _tag: 'TabView', paneId: '00000000-0000-4000-8000-000000000101' } as {
+    _tag: string
+    paneId?: string
+  },
+  reports: [] as Array<{ target: unknown; tag: string; payload: unknown }>,
   workspace: undefined as Workspace | undefined,
   messages: [] as PaneChatState['messages']
 }))
@@ -18,7 +24,11 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
   const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
   return {
     ...original,
-    useView: () => ({ _tag: 'TabView', paneId: PANE }),
+    useView: () => state.view,
+    callHost: (target: unknown, rpc: { _tag: string }, payload: unknown) =>
+      Effect.sync(() => {
+        state.reports.push({ target, tag: rpc._tag, payload })
+      }),
     useWorkspace: () => state.workspace,
     useTabOpenedFromNewAgent: () => false,
     paneChatAtom: () =>
@@ -64,6 +74,9 @@ beforeEach(() => {
       disconnect() {}
     }
   )
+  vi.stubGlobal('dia', { plugins: { onStatusChanged: () => () => {} } })
+  state.view = { _tag: 'TabView', paneId: PANE }
+  state.reports = []
   state.workspace = archivedWorkspace()
   state.messages = [
     { id: 'u1', role: 'user', parts: [{ type: 'text', content: 'Fix the anchor' }] }
@@ -91,5 +104,17 @@ describe('Chat for an archived tab', () => {
     render(<Chat />)
 
     expect(document.body.textContent).toContain('This thread is archived. Its transcript is empty.')
+  })
+})
+
+describe('Chat rail category report', () => {
+  it('reports the session rail categories to the dia-chat host while it shows nothing for its view', () => {
+    state.view = { _tag: 'PageView' }
+
+    render(<Chat />)
+
+    expect(state.reports).toEqual([
+      { target: 'dia-chat', tag: 'ReportRailCategories', payload: { categories: [] } }
+    ])
   })
 })

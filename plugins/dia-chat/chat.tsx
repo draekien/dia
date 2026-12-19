@@ -4,13 +4,9 @@ import { Result } from 'effect'
 import { ArchivedTranscript } from './archived-transcript'
 import { NewThreadPage } from './new-thread-page'
 import Pane from './pane'
+import { RailCategoriesReporter } from './rail-categories-reporter'
 
-/**
- * The chat for the visible tab, filling the `main.tab` slot; an archived tab shows its transcript
- * read-only, and the new-thread view shows the new-thread page for its draft. Renders nothing for
- * any other view, or when the tab is gone.
- */
-export function Chat() {
+function ChatView() {
   const view = useView()
   const workspace = useWorkspace()
   const focusComposer = useTabOpenedFromNewAgent()
@@ -36,5 +32,20 @@ export function Chat() {
       projectName={project.displayName}
       branch={config.worktree?.branch}
     />
+  )
+}
+
+/**
+ * The chat for the visible tab, filling the `main.tab` slot; an archived tab shows its transcript
+ * read-only, and the new-thread view shows the new-thread page for its draft. Renders nothing for
+ * any other view, or when the tab is gone. While mounted it reports the session rail's categories
+ * to the dia-chat host entry.
+ */
+export function Chat() {
+  return (
+    <>
+      <RailCategoriesReporter />
+      <ChatView />
+    </>
   )
 }
