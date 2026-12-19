@@ -15,6 +15,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Spinner,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -557,7 +558,7 @@ function RefreshButton({ viewAtom }: { readonly viewAtom: ViewAtom }): React.JSX
             className="ml-auto"
             onClick={readAgain}
           >
-            <RefreshCwIcon className={cn(reading && 'motion-safe:animate-spin')} />
+            {reading ? <Spinner /> : <RefreshCwIcon />}
           </Button>
         }
       />

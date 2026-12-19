@@ -14,7 +14,8 @@ import {
   ItemDescription,
   ItemGroup,
   ItemMedia,
-  ItemTitle
+  ItemTitle,
+  Spinner
 } from '@dia/renderer-plugin'
 import type { ProjectEntry } from '@shared/domain/project'
 import {
@@ -22,7 +23,7 @@ import {
   type RemovalProgress,
   removalItemsOf
 } from '@shared/domain/project-removal'
-import { CheckIcon, Loader2Icon, XIcon } from 'lucide-react'
+import { CheckIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
 
 type ItemState =
@@ -63,10 +64,10 @@ function ItemStateIcon({ state }: { readonly state: ItemState }) {
       return null
     case 'Removing':
       return (
-        <Loader2Icon
-          aria-label="Removing"
-          className="size-4 animate-spin text-muted-foreground motion-reduce:animate-none"
-        />
+        <>
+          <Spinner className="text-muted-foreground" />
+          <span className="sr-only">Removing</span>
+        </>
       )
     case 'Removed':
       return <CheckIcon aria-label="Removed" className="size-4 text-muted-foreground" />
@@ -216,11 +217,7 @@ export function RemoveProjectDialog({ entry, onClose, returnFocus }: RemoveProje
             </>
           )}
           {phase === 'removing' && (
-            <Button disabled variant="destructive">
-              <Loader2Icon
-                data-icon="inline-start"
-                className="animate-spin motion-reduce:animate-none"
-              />
+            <Button loading variant="destructive">
               Removing…
             </Button>
           )}

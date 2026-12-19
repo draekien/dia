@@ -40,6 +40,7 @@ import {
   rewindRowState,
   rewindTargets,
   SessionRail,
+  Spinner,
   type StepsSection as StepsSectionBlock,
   sendModeAtom,
   sendModeForEnter,
@@ -86,15 +87,7 @@ import type { RunSummary } from '@shared/domain/run-summary'
 import { useForm, useStore } from '@tanstack/react-form'
 import { cva } from 'class-variance-authority'
 import { AsyncResult } from 'effect/reactivity'
-import {
-  AlertTriangle,
-  ArrowUp,
-  ListPlus,
-  Loader2Icon,
-  Plus,
-  RotateCcw,
-  SquareIcon
-} from 'lucide-react'
+import { AlertTriangle, ArrowUp, ListPlus, Plus, RotateCcw, SquareIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AttachmentChip, SentAttachments } from './attachment-chips'
 import { ClarifyingQuestionCard, type ClarifyingQuestionHandle } from './clarifying-question-card'
@@ -767,7 +760,7 @@ function PaneChat({
                   <div className="relative">
                     {chat.warmingCommands && (
                       <div className="mb-1.5 flex items-center gap-2 px-1 text-muted-foreground text-xs">
-                        <Loader2Icon className="size-3.5 animate-spin motion-reduce:animate-none" />
+                        <Spinner className="size-3.5" />
                         Loading commands…
                       </div>
                     )}

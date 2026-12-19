@@ -5,7 +5,6 @@ import type {
   WorkspaceProblem
 } from '@shared/domain/workspace-problem'
 import { Effect } from 'effect'
-import { Loader2Icon } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from './button'
 import {
@@ -180,13 +179,7 @@ function DeleteRowDialog({
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-          <Button variant="destructive" disabled={busy} onClick={run}>
-            {busy && (
-              <Loader2Icon
-                data-icon="inline-start"
-                className="animate-spin motion-reduce:animate-none"
-              />
-            )}
+          <Button variant="destructive" loading={busy} onClick={run}>
             {busy ? 'Deleting…' : failure !== null ? 'Try again' : 'Delete'}
           </Button>
         </AlertDialogFooter>
@@ -343,15 +336,10 @@ export function WorkspaceProblemsBanner(): React.JSX.Element | null {
                       </Button>
                       <Button
                         variant="outline"
-                        disabled={busy !== null}
+                        disabled={busy !== null && !rowBusy}
+                        loading={rowBusy}
                         onClick={() => resolve(conflict, 'import')}
                       >
-                        {rowBusy && (
-                          <Loader2Icon
-                            data-icon="inline-start"
-                            className="animate-spin motion-reduce:animate-none"
-                          />
-                        )}
                         {importLabel(conflict)}
                       </Button>
                     </ProblemRow>

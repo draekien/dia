@@ -1,8 +1,8 @@
 import {
   Button,
-  cn,
   followHost,
   formatResetTime,
+  Spinner,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -109,7 +109,7 @@ export function PlanLimitsView({
                 disabled={usage.refreshing}
                 onClick={onRefresh}
               >
-                <RefreshCwIcon className={cn(usage.refreshing && 'motion-safe:animate-spin')} />
+                {usage.refreshing ? <Spinner /> : <RefreshCwIcon />}
               </Button>
             }
           />

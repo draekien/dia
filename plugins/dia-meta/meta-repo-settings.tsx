@@ -17,7 +17,7 @@ import type {
   MetaRepoStateResult,
   SecretFinding
 } from '@shared/domain/meta-repo'
-import { Loader2Icon, ShieldAlertIcon, UploadIcon } from 'lucide-react'
+import { ShieldAlertIcon, UploadIcon } from 'lucide-react'
 import { type FormEvent, useEffect, useId, useState } from 'react'
 
 const SHORT_SHA_LENGTH = 7
@@ -159,8 +159,7 @@ function RemoteSection({
             autoComplete="off"
             className="h-8 font-mono text-xs md:text-xs"
           />
-          <Button type="submit" variant="outline" disabled={saving || url.trim() === ''}>
-            {saving ? <Loader2Icon className="motion-safe:animate-spin" /> : null}
+          <Button type="submit" variant="outline" loading={saving} disabled={url.trim() === ''}>
             {state.remoteUrl === null ? 'Add remote' : 'Change remote'}
           </Button>
         </div>
@@ -194,8 +193,8 @@ function PushSection({ state }: { readonly state: MetaRepoStateResult | undefine
         private keys and passwords, and refuses the push when it finds one.
       </p>
       <div>
-        <Button disabled={!ready || pushing} onClick={() => void push()}>
-          {pushing ? <Loader2Icon className="motion-safe:animate-spin" /> : <UploadIcon />}
+        <Button loading={pushing} disabled={!ready} onClick={() => void push()}>
+          <UploadIcon data-icon="inline-start" />
           {pushing ? 'Scanning and pushing' : 'Push'}
         </Button>
       </div>

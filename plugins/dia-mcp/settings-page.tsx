@@ -19,7 +19,6 @@ import {
 import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { Cause, Effect, Option, Result } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
-import { Loader2Icon } from 'lucide-react'
 import { useId, useState } from 'react'
 import { SaveUserServers, WatchServers } from './calls'
 import type { McpServerNameTaken, RegisteredServer } from './registry'
@@ -119,8 +118,7 @@ function UserServers({
         />
       </div>
       <div>
-        <Button disabled={saving || draft === baseline} onClick={() => void save()}>
-          {saving ? <Loader2Icon className="motion-safe:animate-spin" /> : null}
+        <Button loading={saving} disabled={draft === baseline} onClick={() => void save()}>
           Save
         </Button>
       </div>

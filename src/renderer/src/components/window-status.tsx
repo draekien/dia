@@ -1,6 +1,7 @@
+import { Spinner } from '@renderer/components/spinner'
 import type { UpdateStatus } from '@shared/domain/update'
 import { useFormatForDisplay } from '@tanstack/react-hotkeys'
-import { Loader2Icon, RotateCwIcon } from 'lucide-react'
+import { RotateCwIcon } from 'lucide-react'
 import { useUpdateStatus } from '../hooks/use-update-status'
 import { Button } from './button'
 import { COMMAND_PALETTE_HOTKEY, openCommandPalette } from './open-command-palette'
@@ -10,7 +11,7 @@ function UpdateIndicator({ status }: { readonly status: UpdateStatus }) {
   if (status._tag === 'UpdateChecking') {
     return (
       <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Loader2Icon className="size-3.5 animate-spin" />
+        <Spinner className="size-3.5" />
         Checking for updates…
       </span>
     )
@@ -18,7 +19,7 @@ function UpdateIndicator({ status }: { readonly status: UpdateStatus }) {
   if (status._tag === 'UpdateDownloading') {
     return (
       <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Loader2Icon className="size-3.5 animate-spin" />
+        <Spinner className="size-3.5" />
         Updating… {Math.round(status.percent)}%
       </span>
     )

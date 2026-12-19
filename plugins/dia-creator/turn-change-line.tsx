@@ -1,10 +1,16 @@
 // @effect-diagnostics asyncFunction:off -- React callbacks await Effect.runPromise; components hold no Effect runtime.
-import { Button, Tooltip, TooltipContent, TooltipTrigger, useWorkspace } from '@dia/renderer-plugin'
+import {
+  Button,
+  Spinner,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  useWorkspace
+} from '@dia/renderer-plugin'
 import { useAtomValue } from '@effect/atom-react'
 
 import { Option } from 'effect'
 import { AsyncResult, type Atom } from 'effect/reactivity'
-import { Loader2Icon } from 'lucide-react'
 import { useState } from 'react'
 import type { CreatorThreadState, TurnChange, TurnCommit } from './calls'
 
@@ -66,7 +72,7 @@ const revertedLabel = (commits: ReadonlyArray<TurnCommit>) => {
 function Pending({ label }: { readonly label: string }) {
   return (
     <span className="inline-flex items-center" role="status" aria-label={label}>
-      <Loader2Icon className="size-3 motion-safe:animate-spin" aria-hidden="true" />
+      <Spinner className="size-3" />
     </span>
   )
 }

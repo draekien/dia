@@ -28,7 +28,7 @@ import {
   type PluginStatus
 } from '@shared/plugin/manifest'
 import { ByteSize } from 'effect'
-import { FolderIcon, Loader2Icon, PlayIcon, RefreshCwIcon } from 'lucide-react'
+import { FolderIcon, PlayIcon, RefreshCwIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { PluginPageActionsSlot } from './slots'
 
@@ -119,10 +119,10 @@ function ActivityRow({ activity, onRun }: ActivityRowProps) {
           size="sm"
           variant="outline"
           aria-label={`Run ${activity.label} for ${activity.plugin}`}
-          aria-disabled={running}
-          onClick={running ? undefined : onRun}
+          loading={running}
+          onClick={onRun}
         >
-          {running ? <Loader2Icon className="motion-safe:animate-spin" /> : <PlayIcon />}
+          <PlayIcon data-icon="inline-start" />
           Run now
         </Button>
       </ListRowAction>
@@ -182,8 +182,8 @@ function PluginRow({
       </ListRowLink>
       <ListRowAction>
         <div className="flex shrink-0 items-center gap-1">
-          <Button size="sm" variant="outline" disabled={disabled} onClick={onReload}>
-            {disabled ? <Loader2Icon className="motion-safe:animate-spin" /> : <RefreshCwIcon />}
+          <Button size="sm" variant="outline" loading={disabled} onClick={onReload}>
+            <RefreshCwIcon data-icon="inline-start" />
             {unloaded ? 'Load' : 'Reload'}
           </Button>
           {unloaded ? null : (

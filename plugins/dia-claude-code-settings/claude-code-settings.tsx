@@ -49,7 +49,6 @@ import {
   ChevronRightIcon,
   EyeOffIcon,
   FileIcon,
-  Loader2Icon,
   RefreshCwIcon,
   StarIcon,
   XIcon
@@ -191,10 +190,10 @@ function HealthSection({ status }: { readonly status: AdapterStatusJson | undefi
         <Button
           size="sm"
           variant="ghost"
-          aria-disabled={checking}
-          onClick={checking ? undefined : () => void window.dia.adapter.checkHealth(ADAPTER)}
+          loading={checking}
+          onClick={() => void window.dia.adapter.checkHealth(ADAPTER)}
         >
-          {checking ? <Loader2Icon className="motion-safe:animate-spin" /> : <RefreshCwIcon />}
+          <RefreshCwIcon data-icon="inline-start" />
           Check
         </Button>
       </div>
@@ -573,14 +572,8 @@ function ModelsSection({
   }
 
   const refreshButton = (label: string) => (
-    <Button
-      type="button"
-      size="sm"
-      variant="outline"
-      aria-disabled={refreshing}
-      onClick={refreshing ? undefined : refresh}
-    >
-      {refreshing ? <Loader2Icon className="motion-safe:animate-spin" /> : <RefreshCwIcon />}
+    <Button type="button" size="sm" variant="outline" loading={refreshing} onClick={refresh}>
+      <RefreshCwIcon data-icon="inline-start" />
       {label}
     </Button>
   )

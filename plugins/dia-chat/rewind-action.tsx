@@ -1,7 +1,7 @@
-import { Button, type RewindRowState } from '@dia/renderer-plugin'
+import { Button, type RewindRowState, Spinner } from '@dia/renderer-plugin'
 import { cva } from 'class-variance-authority'
 import { Duration } from 'effect'
-import { AlertTriangle, Loader2Icon, RotateCcw } from 'lucide-react'
+import { AlertTriangle, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 /** How long the rewind control must be held before the rewind starts. */
@@ -63,10 +63,7 @@ export function RewindAction({ state, onStart, onDismiss }: RewindActionProps): 
     return (
       <div className={rewindRow({ revealed: true, className: 'text-muted-foreground' })}>
         <span role="status" className="flex items-center gap-1 px-1.5">
-          <Loader2Icon
-            aria-hidden="true"
-            className="size-3 animate-spin motion-reduce:animate-none"
-          />
+          <Spinner className="size-3" />
           Rewinding…
         </span>
       </div>
