@@ -43,17 +43,19 @@ const gitIn = (directory: string, args: ReadonlyArray<string>) =>
     spawner.exitCode(ChildProcess.make('git', [...args]).pipe(ChildProcess.setCwd(directory)))
   )
 
-const clonedRepo = Effect.gen(function* () {
-  const upstream = yield* committedRepo
-  const clone = `${upstream.directory}-clone`
-  yield* gitIn(upstream.directory, ['clone', '--quiet', upstream.directory, clone])
-  yield* Effect.addFinalizer(() =>
-    upstream.git
-      .stopFsmonitor(clone)
-      .pipe(Effect.andThen(upstream.fs.remove(clone, { recursive: true })), Effect.ignore)
-  )
-  return { ...upstream, clone }
-})
+const cloneOf = <C extends Effect.Success<typeof scratch>>(upstream: C) =>
+  Effect.gen(function* () {
+    const clone = `${upstream.directory}-clone`
+    yield* gitIn(upstream.directory, ['clone', '--quiet', upstream.directory, clone])
+    yield* Effect.addFinalizer(() =>
+      upstream.git
+        .stopFsmonitor(clone)
+        .pipe(Effect.andThen(upstream.fs.remove(clone, { recursive: true })), Effect.ignore)
+    )
+    return { ...upstream, clone }
+  })
+
+const clonedRepo = Effect.flatMap(committedRepo, cloneOf)
 
 const live = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeServices | Scope.Scope>) =>
   effect.pipe(Effect.scoped, Effect.provide(NodeServices.layer))
@@ -463,6 +465,106 @@ describe('makeGit', { timeout: 30_000 }, () => {
       })
     )
   )
+
+  describe('createMissingRemoteHead', () => {
+    const withoutRemoteHead = Effect.gen(function* () {
+      const context = yield* clonedRepo
+      const branch = Option.getOrElse(yield* context.git.currentBranch(context.directory), () => '')
+      yield* gitIn(context.clone, ['remote', 'set-head', 'origin', '--delete'])
+      return { ...context, branch }
+    })
+
+    it.live('creates origin/HEAD from the remote when it is not set', () =>
+      live(
+        Effect.gen(function* () {
+          const { git, clone, branch } = yield* withoutRemoteHead
+
+          yield* git.createMissingRemoteHead(clone, 'origin')
+
+          assert.deepStrictEqual(
+            yield* git.remoteHead(clone, 'origin'),
+            Option.some(`origin/${branch}`)
+          )
+        })
+      )
+    )
+
+    it.live('creates nothing when remote.origin.followRemoteHEAD is never', () =>
+      live(
+        Effect.gen(function* () {
+          const { git, clone } = yield* withoutRemoteHead
+          yield* gitIn(clone, ['config', 'remote.origin.followRemoteHEAD', 'never'])
+
+          yield* git.createMissingRemoteHead(clone, 'origin')
+
+          assert.isTrue(Option.isNone(yield* git.remoteHead(clone, 'origin')))
+        })
+      )
+    )
+
+    it.live('creates nothing when fetch.followRemoteHEAD is never and the remote sets none', () =>
+      live(
+        Effect.gen(function* () {
+          const { git, clone } = yield* withoutRemoteHead
+          yield* gitIn(clone, ['config', 'fetch.followRemoteHEAD', 'never'])
+
+          yield* git.createMissingRemoteHead(clone, 'origin')
+
+          assert.isTrue(Option.isNone(yield* git.remoteHead(clone, 'origin')))
+        })
+      )
+    )
+
+    it.live('follows remote.origin.followRemoteHEAD over fetch.followRemoteHEAD', () =>
+      live(
+        Effect.gen(function* () {
+          const { git, clone, branch } = yield* withoutRemoteHead
+          yield* gitIn(clone, ['config', 'fetch.followRemoteHEAD', 'never'])
+          yield* gitIn(clone, ['config', 'remote.origin.followRemoteHEAD', 'create'])
+
+          yield* git.createMissingRemoteHead(clone, 'origin')
+
+          assert.deepStrictEqual(
+            yield* git.remoteHead(clone, 'origin'),
+            Option.some(`origin/${branch}`)
+          )
+        })
+      )
+    )
+
+    it.live('leaves an origin/HEAD that names a deleted branch unchanged', () =>
+      live(
+        Effect.gen(function* () {
+          const { git, directory, clone } = yield* clonedRepo
+          const branch = Option.getOrElse(yield* git.currentBranch(directory), () => '')
+          yield* gitIn(directory, ['branch', '-m', branch, 'renamed'])
+          yield* gitIn(clone, ['fetch', '--quiet', '--prune', 'origin'])
+
+          yield* git.createMissingRemoteHead(clone, 'origin')
+
+          assert.deepStrictEqual(
+            yield* git.remoteHead(clone, 'origin'),
+            Option.some(`origin/${branch}`)
+          )
+          assert.isTrue(Option.isNone(yield* git.resolveCommit(clone, `origin/${branch}`)))
+        })
+      )
+    )
+
+    it.live('creates nothing, without failing, when the remote has no HEAD branch', () =>
+      live(
+        Effect.gen(function* () {
+          const upstream = yield* scratch
+          yield* gitIn(upstream.directory, ['init', '--quiet', '--bare'])
+          const { git, clone } = yield* cloneOf(upstream)
+
+          yield* git.createMissingRemoteHead(clone, 'origin')
+
+          assert.isTrue(Option.isNone(yield* git.remoteHead(clone, 'origin')))
+        })
+      )
+    )
+  })
 
   const upstreamAhead = Effect.gen(function* () {
     const context = yield* clonedRepo

@@ -209,6 +209,21 @@ describe('syncCheckout', { timeout: 30_000 }, () => {
     )
   )
 
+  it.live('creates a missing origin/HEAD and fast-forwards the checkout', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, upstream, clone } = yield* checkout
+        yield* run(clone, ['remote', 'set-head', 'origin', '--delete'])
+        yield* commit(upstream, 'b.txt', 'two\n')
+
+        const outcome = yield* syncCheckout(git, clone, IDLE)
+
+        assert.deepStrictEqual(outcome, FastForwarded.make({ commits: 1 }))
+        assert.deepStrictEqual(yield* git.remoteHead(clone, 'origin'), Option.some('origin/main'))
+      })
+    )
+  )
+
   it.live('skips a checkout whose origin/HEAD names a branch origin deleted', () =>
     live(
       Effect.gen(function* () {
@@ -276,6 +291,20 @@ describe('syncCheckout fetch timeout', () => {
   it.effect('reports a fetch that runs past the timeout as failed', () =>
     Effect.gen(function* () {
       const fiber = yield* syncCheckout(hangingFetch, '/repo', IDLE).pipe(Effect.forkChild)
+      yield* TestClock.adjust(FETCH_TIMEOUT)
+
+      assert.deepStrictEqual(yield* Fiber.join(fiber), Failed.make({ message: FETCH_TIMED_OUT }))
+    })
+  )
+
+  it.effect('reports creating origin/HEAD that runs past the timeout as failed', () =>
+    Effect.gen(function* () {
+      const hangingRemoteHead = {
+        remoteUrl: () => Effect.succeedSome('https://example.com/repo.git'),
+        fetch: () => Effect.void,
+        createMissingRemoteHead: () => Effect.never
+      } as unknown as Git
+      const fiber = yield* syncCheckout(hangingRemoteHead, '/repo', IDLE).pipe(Effect.forkChild)
       yield* TestClock.adjust(FETCH_TIMEOUT)
 
       assert.deepStrictEqual(yield* Fiber.join(fiber), Failed.make({ message: FETCH_TIMED_OUT }))

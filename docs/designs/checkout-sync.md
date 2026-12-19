@@ -2,7 +2,7 @@
 
 Decision: ADR-0106.
 
-**Scope:** module. A new plugin `dia-checkout-sync` (host and renderer entries), one new method on the `Git` seam (`src/host/services/git-seam.ts`) implemented in `dia-git`, a `PLUGIN_API_VERSION` bump with every `plugin.json` `api` field, and a glossary entry.
+**Scope:** module. A new plugin `dia-checkout-sync` (host and renderer entries), two new methods on the `Git` seam (`src/host/services/git-seam.ts`) implemented in `dia-git` (`fastForward`, and later `createMissingRemoteHead`), a `PLUGIN_API_VERSION` bump with each, followed by every `plugin.json` `api` field, and a glossary entry.
 
 **Purpose:** keep each project's checkout at its `origin` default branch without the user pulling: fetch `origin` when the plugin starts and on an interval, fast-forward the checkout when that cannot lose or disturb work, and show the result in the status bar.
 
@@ -27,7 +27,7 @@ Tests run real `git` in temporary directories and stub `Runs`; none reaches the 
 | 11 | A project with `isGitRepo: false` gets no result and does not change the status bar, and a project that stops being a git repository or leaves the workspace loses its result | test |
 | 12 | Withdrawing `GitKey` stops syncing and the status shows the schedule with no projects; providing it again starts a sync at once | test |
 | 13 | A schedule change while a fast-forward runs lets the fast-forward finish and records its `FastForwarded` result | test |
-| 14 | A checkout with no `origin` gives `NoRemote`; a detached HEAD gives `Skipped HeadDetached`; a missing or dangling `origin/HEAD` gives `Skipped NoDefaultBranch` | test |
+| 14 | A checkout with no `origin` gives `NoRemote`; a detached HEAD gives `Skipped HeadDetached`; a missing `origin/HEAD` that cannot be created (`followRemoteHEAD` is `never`, or `origin` advertises no `HEAD`), or a dangling one, gives `Skipped NoDefaultBranch`; a missing one that can be created is created and the checkout syncs | test |
 | 15 | A fetch that runs past `FETCH_TIMEOUT` gives `Failed { message: 'fetch timed out after 2 minutes' }` | test (`TestClock`) |
 | 16 | While the host entry is not serving, the status entry renders nothing and the settings select is disabled | component test |
 
@@ -48,6 +48,24 @@ readonly fastForward: (cwd: string, rev: string) => Effect.Effect<void, GitError
 - `'fastForward'` is added to `GIT_MEMBERS` (`git-seam.ts:274`), which `isGit` checks.
 - `plugins/dia-git/git.ts:332` is the only object implementing the full `Git`; test fakes (`plugins/dia-worktrees/ledger.test.ts:642` returns `GitCommands`, `plugins/dia-creator/creator-threads.test.ts:80` is a partial cast) need no change. `fastForward` is tested with the real `makeGit`, as `plugins/dia-git/git.test.ts` does.
 - Adding a method changes the plugin context, so `PLUGIN_API_VERSION` (`src/shared/plugin/manifest.ts:24`) is incremented by one patch version and every `plugins/*/plugin.json` `api` field follows it (`manifest.ts:18-19`).
+
+```ts
+/**
+ * Creates `refs/remotes/<remote>/HEAD` in `cwd` from the remote's advertised `HEAD` when it is
+ * not set, unless `remote.<remote>.followRemoteHEAD`, or else `fetch.followRemoteHEAD`, is
+ * `never`. An existing symbolic ref is left unchanged, even when it names a deleted branch. Contacts the
+ * remote only when the ref is missing. Succeeds without creating it when git cannot set one from
+ * the remote (the remote advertises no `HEAD`, several candidates, or its default branch is not
+ * fetched); read the result with {@link Git.remoteHead}. Fails when the remote cannot be reached.
+ */
+readonly createMissingRemoteHead: (cwd: string, remote: string) => Effect.Effect<void, GitError>
+```
+
+- Added after the plugin shipped, with `PLUGIN_API_VERSION` 0.0.62. A repository that was never cloned (`git init`, `git remote add`, `git push -u`) has no `origin/HEAD`; Git before 2.48 does not create one during a fetch, so step 3 skipped it on every sync.
+- It does what Git's `fetch.followRemoteHEAD=create` does: "Create `remotes/<name>/HEAD` if a ref exists on the remote, but not locally. An existing symbolic-ref will not be touched." (`Documentation/config/fetch.adoc` in `git/git`). `warn` "Behaves like create if the local symbolic-ref doesn't exist" (same file), `warn-if-not-<branch>` behaves like `warn` (`config/remote.adoc`), and `always` creates it, so only `never` stops creation. dia compares the value to `never` exactly; whether Git ignores case here is unverified.
+- `dia-git` runs `git remote set-head <remote> --auto`. Exit 1 means git could not choose one remote `HEAD`: `set_head` in `builtin/remote.c` reports "Cannot determine remote HEAD", "Multiple remote HEAD branches" and "Not a valid ref" through the same `result |= error(...)` at `v2.47.1` and `master`; observed with an empty bare remote on git 2.47.1. Exit 128 (remote unreachable) is a `GitError`.
+- It is a command with no result; `remoteHead` stays the query, and its other readers (`plugins/dia-git/branches.ts`, `plugins/dia-checkpoints/checkpoints.ts`) do not contact the remote. It is not folded into `fetch`, which `plugins/dia-meta/meta-push.ts` and `plugins/dia-worktrees/git-ops.ts` also call.
+- Because Git 2.48 and later create the ref during the fetch, its tests call it directly in `plugins/dia-git/git.test.ts`.
 
 ### Shared contract (`plugins/dia-checkout-sync/calls.ts`, listed in `plugin.json` `exports`)
 
@@ -149,7 +167,7 @@ The order is part of the rule: each check makes the git calls after it safe or m
 | Step | Check | Outcome when it stops here |
 | --- | --- | --- |
 | 1 | `remoteUrl(dir, 'origin')` is `None` | `NoRemote` |
-| 2 | `fetch(dir, 'origin')` (prunes branches `origin` deleted) fails, or runs past `FETCH_TIMEOUT` | `Failed { message }`; timeout message `fetch timed out after 2 minutes` |
+| 2 | `fetch(dir, 'origin')` (prunes branches `origin` deleted), then `createMissingRemoteHead(dir, 'origin')`, fails, or the two run past `FETCH_TIMEOUT` | `Failed { message }`; timeout message `fetch timed out after 2 minutes` |
 | 3 | `remoteHead(dir, 'origin')` is `None`, or `resolveCommit(dir, head)` is `None` | `Skipped NoDefaultBranch` |
 | 4 | `currentBranch(dir)` is `None` | `Skipped HeadDetached` |
 | 5 | current branch ≠ `defaultBranch` | `Skipped OffDefaultBranch` |
@@ -162,7 +180,7 @@ The order is part of the rule: each check makes the git calls after it safe or m
 
 A `GitError` at any step not listed (for example `remoteUrl` failing because git cannot start) gives `Failed`.
 
-- `git fetch` does not change `origin/HEAD`, so the default branch followed is the one recorded when the repository was cloned or `git remote set-head` last ran. If `origin` deleted or renamed that branch, the fetch prunes it and step 3 gives `NoDefaultBranch`. Observed on git 2.47.1; newer git's `remote.<name>.followRemoteHEAD` is unverified.
+- Step 2 creates a missing `origin/HEAD` from `origin`'s advertised `HEAD` unless `remote.origin.followRemoteHEAD`, or else `fetch.followRemoteHEAD`, is `never`, and leaves an existing one unchanged. So the default branch followed is the one recorded when the repository was cloned, `git remote set-head` last ran, or step 2 created it. If `origin` deleted or renamed that branch, the fetch prunes it and step 3 gives `NoDefaultBranch`.
 - Untracked files do not stop step 6. If the fast-forward would overwrite one, `git merge --ff-only` exits 1 and changes nothing (observed on git 2.47.1), and step 10 gives `Failed`.
 - Step 10 and the write of its result to `results` run as one `Effect.uninterruptible` region, so a schedule change never stops `git merge` partway and never loses a `FastForwarded` result. (On a withdrawn key the result is written and then cleared with the rest.) Every earlier step except the fetch only reads, and an interrupted fetch leaves the checkout's branch and files unchanged.
 - `isBusy` is read at step 7, after the fetch, so a run that became busy during the fetch is seen. A run that becomes busy after step 7 and before the fast-forward starts is not seen.

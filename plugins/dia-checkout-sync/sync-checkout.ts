@@ -16,13 +16,16 @@ import {
   UpToDate
 } from './calls'
 
-/** How long the fetch of one checkout may run, credential sign-in included, before it counts as failed. */
+/**
+ * How long one checkout's calls to `origin` (the fetch and the creation of a missing `origin/HEAD`)
+ * may run together, credential sign-in included, before they count as failed.
+ */
 export const FETCH_TIMEOUT = Duration.minutes(2)
 
 const REMOTE = 'origin'
 const REMOTE_PREFIX = `${REMOTE}/`
 
-/** The `Failed` message of a fetch stopped by {@link FETCH_TIMEOUT}. */
+/** The `Failed` message of a fetch, or a creation of `origin/HEAD`, stopped by {@link FETCH_TIMEOUT}. */
 export const FETCH_TIMED_OUT = `fetch timed out after ${Duration.toMinutes(FETCH_TIMEOUT)} minutes`
 
 const skipped = (reason: SkipReason) => Result.fail(Skipped.make({ reason }))
@@ -31,8 +34,11 @@ const stop = (outcome: SyncOutcome) => Result.fail(outcome)
 
 const commitCount = (log: string) => log.split(/\r?\n/).filter((line) => line.trim() !== '').length
 
-const fetched = (git: Git, directory: string) =>
-  git.fetch(directory, REMOTE).pipe(Effect.timeoutOption(FETCH_TIMEOUT))
+const refreshedFromOrigin = (git: Git, directory: string) =>
+  git.fetch(directory, REMOTE).pipe(
+    Effect.andThen(() => git.createMissingRemoteHead(directory, REMOTE)),
+    Effect.timeoutOption(FETCH_TIMEOUT)
+  )
 
 const hasTrackedChanges = (git: Git, directory: string) =>
   Effect.map(git.status(directory), (entries) => entries.some((entry) => entry.code !== '??'))
@@ -46,7 +52,7 @@ const checks = Effect.fnUntraced(function* (
   GitError
 > {
   if (Option.isNone(yield* git.remoteUrl(directory, REMOTE))) return stop(NoRemote.make({}))
-  if (Option.isNone(yield* fetched(git, directory)))
+  if (Option.isNone(yield* refreshedFromOrigin(git, directory)))
     return stop(Failed.make({ message: FETCH_TIMED_OUT }))
   const remoteHead = yield* git.remoteHead(directory, REMOTE)
   if (Option.isNone(remoteHead)) return skipped(NoDefaultBranch.make({}))
@@ -70,11 +76,12 @@ const checks = Effect.fnUntraced(function* (
 })
 
 /**
- * Syncs the checkout at `directory` with `origin` and returns what it did. It fetches `origin`,
- * then fast-forwards the checked-out branch to `origin`'s default branch only when that branch is
- * checked out, no tracked file has changes, `isBusy` is false and the checkout has no commit
- * `origin` lacks; otherwise it returns the reason it did not. Never fails: a git failure or a
- * fetch longer than {@link FETCH_TIMEOUT} returns `Failed`.
+ * Syncs the checkout at `directory` with `origin` and returns what it did. It fetches `origin`
+ * and creates a missing `origin/HEAD` from it, then fast-forwards the checked-out branch to
+ * `origin`'s default branch only when that branch is checked out, no tracked file has changes,
+ * `isBusy` is false and the checkout has no commit `origin` lacks; otherwise it returns the
+ * reason it did not. Never fails: a git failure, or calls to `origin` longer than
+ * {@link FETCH_TIMEOUT}, return `Failed`.
  *
  * The checks before the fast-forward can be interrupted even inside an uninterruptible region,
  * and the fast-forward cannot. Run it together with the write of its outcome under

@@ -16,4 +16,4 @@
 
 ## Implication
 
-On Git 2.48 and later, a user's checkout without `origin/HEAD` gets one at its first sync, so `NoDefaultBranch` is reached only when the remote advertises no `HEAD`, when `origin/HEAD` names a deleted branch, or when the user set `followRemoteHEAD` to `never`. A test that depends on the state of `refs/remotes/<name>/HEAD` after a fetch must pin `remote.<name>.followRemoteHEAD`, because CI's Git version is newer than a developer's.
+On Git 2.48 and later the fetch creates a missing `origin/HEAD`; on older Git, `syncCheckout` creates it after the fetch with `Git.createMissingRemoteHead`. A test of that method calls it directly, because on Git 2.48 and later the fetch has already created the ref. A test that depends on the state of `refs/remotes/<name>/HEAD` after a fetch must pin `remote.<name>.followRemoteHEAD`, because CI's Git version is newer than a developer's.

@@ -174,6 +174,16 @@ export interface Git {
     remote: string
   ) => Effect.Effect<Option.Option<string>, GitError>
   /**
+   * Creates `refs/remotes/<remote>/HEAD` in `cwd` from the remote's advertised `HEAD` when it is
+   * not set, unless `remote.<remote>.followRemoteHEAD`, or else `fetch.followRemoteHEAD`, is
+   * `never`. An existing symbolic ref is left unchanged, even when it names a deleted branch.
+   * Contacts the remote only when the ref is missing. Succeeds without creating it when git cannot
+   * set one from the remote (the remote advertises no `HEAD`, several candidates, or its default
+   * branch is not fetched); read the result with {@link Git.remoteHead}. Fails when the remote
+   * cannot be reached.
+   */
+  readonly createMissingRemoteHead: (cwd: string, remote: string) => Effect.Effect<void, GitError>
+  /**
    * Checks out local branch `branch` in `cwd`. A name with no local branch but one remote branch of
    * that name creates a local branch tracking it. Fails, leaving the working tree as it was, when
    * the switch would overwrite local changes.
@@ -295,6 +305,7 @@ const GIT_MEMBERS = [
   'push',
   'addWorktree',
   'remoteHead',
+  'createMissingRemoteHead',
   'switchBranch',
   'removeWorktree',
   'pruneWorktrees',
