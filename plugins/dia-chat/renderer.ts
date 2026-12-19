@@ -61,6 +61,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       id: 'threads',
       order: 17,
       label: 'Threads',
+      group: 'agents',
       icon: MessagesSquareIcon,
       component: ThreadsSettingsPage
     })

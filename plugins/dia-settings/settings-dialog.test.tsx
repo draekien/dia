@@ -7,11 +7,15 @@ import {
   openSettings,
   TooltipProvider
 } from '@dia/renderer-plugin'
-import { type SettingsPageProps, SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
+import {
+  type SettingsGroup,
+  type SettingsPageProps,
+  SettingsPagesSlot
+} from '@dia-plugin/dia-settings/slots'
 import type { PluginRegistry } from '@shared/plugin/plugin-registry'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Effect } from 'effect'
-import { BlocksIcon, FolderGitIcon } from 'lucide-react'
+import { BlocksIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
@@ -50,10 +54,17 @@ const addsPage =
     order: number,
     label: string,
     component: ComponentType<SettingsPageProps>,
-    icon = BlocksIcon
+    group?: string
   ): PluginSetup<PluginServices> =>
   (ctx) =>
-    addEntry(ctx, SettingsPagesSlot, { id, order, label, icon, component })
+    addEntry(ctx, SettingsPagesSlot, {
+      id,
+      order,
+      label,
+      icon: BlocksIcon,
+      component,
+      ...(group === undefined ? {} : { group: group as SettingsGroup })
+    })
 
 const MetaPage = () => <div>Meta repo page</div>
 
@@ -61,8 +72,8 @@ const startWithPages = (extra: Record<string, PluginSetup<PluginServices>> = {})
   act(() =>
     startRendererRegistry({
       'dia-settings': settings,
-      'dia-agent-adapters': addsPage('adapters', 20, 'Adapters', SectionedPage),
-      'dia-meta': addsPage('meta', 40, 'Meta repo', MetaPage, FolderGitIcon),
+      'dia-agent-adapters': addsPage('adapters', 20, 'Adapters', SectionedPage, 'agents'),
+      'dia-meta': addsPage('meta', 40, 'Meta repo', MetaPage, 'plugins'),
       ...extra
     })
   )
@@ -98,10 +109,19 @@ const breadcrumb = () =>
     .getAllByRole('listitem')
     .map((item) => item.textContent)
 
-const navItems = () =>
-  within(screen.getByRole('list', { name: 'Settings sections' }))
-    .getAllByRole('button')
-    .map((item) => item.textContent)
+const NAV_GROUP_LABELS = /^(App|Agents|Projects|Plugins)$/
+
+const navGroups = () =>
+  screen.getAllByRole('list', { name: NAV_GROUP_LABELS }).map((list) => [
+    list.getAttribute('aria-labelledby') === null
+      ? null
+      : document.getElementById(list.getAttribute('aria-labelledby') ?? '')?.textContent,
+    within(list)
+      .getAllByRole('button')
+      .map((item) => item.textContent)
+  ])
+
+const navItems = () => navGroups().flatMap(([, items]) => items as ReadonlyArray<string>)
 
 beforeEach(() => {
   theme.setTheme.mockClear()
@@ -129,12 +149,40 @@ describe('SettingsDialog navigation', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('lists the pages in order and starts on the first', async () => {
+  it('lists the pages under their nav groups and starts on the first', async () => {
     await renderDialog()
     await open()
 
-    expect([navItems(), breadcrumb()]).toEqual([
-      ['General', 'Adapters', 'Plugins', 'Meta repo'],
+    expect([navGroups(), breadcrumb()]).toEqual([
+      [
+        ['App', ['General']],
+        ['Agents', ['Adapters']],
+        ['Plugins', ['Plugins', 'Meta repo']]
+      ],
+      ['Settings', 'General']
+    ])
+  })
+
+  it('shows a page that names no group under Plugins', async () => {
+    await renderDialog({ org: addsPage('org', 50, 'Org', MetaPage) })
+    await open()
+
+    expect(navGroups().at(-1)).toEqual(['Plugins', ['Plugins', 'Meta repo', 'Org']])
+  })
+
+  it('shows a page that names an unknown group under Plugins', async () => {
+    await renderDialog({ org: addsPage('org', 50, 'Org', MetaPage, 'billing') })
+    await open()
+
+    expect(navGroups().at(-1)).toEqual(['Plugins', ['Plugins', 'Meta repo', 'Org']])
+  })
+
+  it('starts on the first page the nav shows, not the page with the lowest order', async () => {
+    await renderDialog({ early: addsPage('early', 1, 'Early', MetaPage, 'projects') })
+    await open()
+
+    expect([navGroups().map(([label]) => label), breadcrumb()]).toEqual([
+      ['App', 'Agents', 'Projects', 'Plugins'],
       ['Settings', 'General']
     ])
   })

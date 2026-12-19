@@ -24,6 +24,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       id: CHECKOUT_SYNC_PAGE,
       order: 48,
       label: 'Checkout sync',
+      group: 'projects',
       icon: FolderSyncIcon,
       component: () => createElement(CheckoutSyncSettingsPage, { statusAtom })
     })

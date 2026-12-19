@@ -12,6 +12,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       id: 'meta',
       order: 40,
       label: 'Meta repo',
+      group: 'plugins',
       icon: FolderGitIcon,
       component: MetaRepoSettings
     })
