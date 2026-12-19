@@ -1,7 +1,6 @@
-import { cn, type PaneMessage } from '@dia/renderer-plugin'
+import { cn, type PaneMessage, RailFact } from '@dia/renderer-plugin'
 import type { PaneId } from '@shared/domain/pane'
 import { Option, Schema } from 'effect'
-import { CheckIcon, CircleDotIcon, CircleIcon } from 'lucide-react'
 import { useMemo } from 'react'
 import { usePaneChat } from './use-pane-chat'
 
@@ -31,43 +30,45 @@ export const latestTodos = (messages: ReadonlyArray<PaneMessage>): ReadonlyArray
   return []
 }
 
-const statuses = {
-  pending: { Icon: CircleIcon, label: 'Pending' },
-  in_progress: { Icon: CircleDotIcon, label: 'In progress' },
-  completed: { Icon: CheckIcon, label: 'Completed' }
+const labels = {
+  pending: 'Next',
+  in_progress: 'Now',
+  completed: 'Done'
 } as const
 
-/** The agent's task list `todos`, each with its status. Renders nothing when it is empty. */
+/**
+ * The agent's task list `todos` as session rail facts: one line per item, labelled `Done`, `Now`
+ * or `Next` by its status, with the item in foreground text while in progress, struck through once
+ * completed, and muted otherwise. Renders nothing when the list is empty.
+ */
 export function TaskList({ todos }: { todos: ReadonlyArray<TodoItem> }): React.JSX.Element | null {
   if (todos.length === 0) return null
   return (
-    <ul className="flex flex-col gap-1.5">
-      {todos.map((todo, index) => {
-        const { Icon, label } = statuses[todo.status]
-        return (
-          <li
-            // biome-ignore lint/suspicious/noArrayIndexKey: TodoWrite items carry no id, and two items may share their text
-            key={index}
+    <>
+      {todos.map((todo, index) => (
+        <RailFact
+          // biome-ignore lint/suspicious/noArrayIndexKey: TodoWrite items carry no id, and two items may share their text
+          key={index}
+          label={labels[todo.status]}
+          title={todo.content}
+        >
+          <span
             className={cn(
-              'flex items-start gap-2',
-              todo.status === 'in_progress' ? 'text-foreground' : 'text-muted-foreground',
+              'truncate',
+              todo.status !== 'in_progress' && 'text-muted-foreground',
               todo.status === 'completed' && 'line-through'
             )}
           >
-            <Icon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 break-words">
-              <span className="sr-only">{label}: </span>
-              {todo.content}
-            </span>
-          </li>
-        )
-      })}
-    </ul>
+            {todo.content}
+          </span>
+        </RailFact>
+      ))}
+    </>
   )
 }
 
-/** The session rail's Task list card body for `paneId`. Add it to `RailCardsSlot` with `addEntry`. */
-export function TaskListCard({ paneId }: { readonly paneId: PaneId }): React.JSX.Element | null {
+/** The session rail's Task list row for `paneId`. Add it to `RailRowsSlot` with `addEntry`. */
+export function TaskListRow({ paneId }: { readonly paneId: PaneId }): React.JSX.Element | null {
   const chat = usePaneChat(paneId)
   const todos = useMemo(() => latestTodos(chat.messages), [chat.messages])
   return <TaskList todos={todos} />

@@ -53,13 +53,21 @@ const compactButton = () =>
   screen.getByRole<HTMLButtonElement>('button', { name: 'Compact conversation' })
 
 describe('ContextUsageView', () => {
-  it('shows the share, the token counts and a meter', () => {
+  it('shows the share used with the exact token counts on hover', () => {
     show({})
-    expect(screen.getByText('88% of context used')).toBeTruthy()
-    expect(screen.getByText('~176k of ~200k tokens').getAttribute('title')).toBe(
-      '176,000 of 200,000 tokens'
+    expect(screen.getByText('88%').getAttribute('title')).toBe('176,000 of 200,000 tokens')
+  })
+
+  it('names the share and the rounded token counts on the meter', () => {
+    show({})
+    expect(screen.getByRole('meter').getAttribute('aria-valuetext')).toBe(
+      '88% of context used, ~176k of ~200k tokens'
     )
-    expect(screen.getByRole('meter').getAttribute('aria-valuenow')).toBe('88')
+  })
+
+  it('puts the meter and Compact on one Context line', () => {
+    show({})
+    expect(screen.getAllByRole('term').map((label) => label.textContent)).toEqual(['Context'])
   })
 
   it('renders nothing before the first reading while no compaction has failed', () => {
@@ -89,10 +97,13 @@ describe('ContextUsageView', () => {
     expect(onCompact).not.toHaveBeenCalled()
   })
 
-  it('marks Compact busy while compaction runs', () => {
-    show({ running: true, compacting: true })
-    expect(compactButton().disabled).toBe(true)
-    expect(compactButton().getAttribute('aria-busy')).toBe('true')
+  it('marks Compact busy and ignores clicks while compaction runs', () => {
+    const onCompact = show({ running: true, compacting: true })
+    fireEvent.click(compactButton())
+    expect([compactButton().getAttribute('aria-busy'), onCompact.mock.calls.length]).toEqual([
+      'true',
+      0
+    ])
   })
 
   it('shows why the last compaction did not run', () => {

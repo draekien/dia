@@ -4,7 +4,7 @@ import type { TokenUsage } from '@dia/plugin'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { followed, RUN } from './usage.fake'
-import { UsageCard } from './usage-card'
+import { TokensRow } from './usage-card'
 
 afterEach(cleanup)
 
@@ -15,13 +15,16 @@ const total: TokenUsage = {
   cacheWriteTokens: 0
 }
 
-describe('UsageCard', () => {
-  it('separates the token count from "main agent" with a space, not a character', async () => {
-    render(<UsageCard runId={RUN} usageAtoms={followed({ turns: [], total })} />)
+describe('TokensRow', () => {
+  it('shows the exact tokens of the main agent loop on a Tokens line', async () => {
+    render(<TokensRow runId={RUN} usageAtoms={followed({ turns: [], total })} />)
 
-    const line = (await screen.findByText('main agent')).parentElement
+    const label = await screen.findByRole('term')
 
-    expect(line?.textContent).toBe('620,773 tokens main agent')
+    expect([label.textContent, label.nextElementSibling?.textContent]).toEqual([
+      'Tokens',
+      '620,773 tokens'
+    ])
   })
 
   it('renders nothing once the run is known to have used no tokens', async () => {
@@ -33,15 +36,15 @@ describe('UsageCard', () => {
     }
     render(
       <>
-        <div data-testid="empty-card">
-          <UsageCard runId={RUN} usageAtoms={followed({ turns: [], total: none })} />
+        <div data-testid="empty-row">
+          <TokensRow runId={RUN} usageAtoms={followed({ turns: [], total: none })} />
         </div>
-        <UsageCard runId={RUN} usageAtoms={followed({ turns: [], total })} />
+        <TokensRow runId={RUN} usageAtoms={followed({ turns: [], total })} />
       </>
     )
 
-    await screen.findByText('main agent')
+    await screen.findByText('620,773 tokens')
 
-    expect(screen.getByTestId('empty-card').childNodes).toHaveLength(0)
+    expect(screen.getByTestId('empty-row').childNodes).toHaveLength(0)
   })
 })

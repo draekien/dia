@@ -1,25 +1,49 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- the test reads the shipped plugin sources from disk.
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- the test builds paths into the plugins directory.
-import { join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { assert, describe, it } from '@effect/vitest'
 
 const PLUGINS = 'plugins'
 const RUNTIME_SHARED_IMPORT = /(?:import|export)\s+(?!type\b)[^']*from\s+'@shared\//
+const PLUGIN_IMPORT = /(?:from\s+|import\s*\(?\s*)'(\.{1,2}\/[^']+|@dia-plugin\/[^']+)'/g
 
-const hostPlugins = readdirSync(PLUGINS).filter((name) => {
+const hostEntries = readdirSync(PLUGINS).flatMap((name) => {
   const manifest = JSON.parse(readFileSync(join(PLUGINS, name, 'plugin.json'), 'utf8'))
-  return typeof manifest.host === 'string'
+  return typeof manifest.host === 'string' ? [{ plugin: name, entry: manifest.host as string }] : []
 })
 
+const resolveSource = (specifier: string): string | undefined =>
+  [specifier, `${specifier}.ts`, `${specifier}.tsx`, join(specifier, 'index.ts')].find(
+    (candidate) => /\.tsx?$/.test(candidate) && existsSync(candidate)
+  )
+
+const sourcePath = (importer: string, specifier: string): string =>
+  specifier.startsWith('@dia-plugin/')
+    ? join(PLUGINS, specifier.slice('@dia-plugin/'.length))
+    : join(dirname(importer), specifier)
+
+const hostSources = (pluginRoot: string, entry: string): ReadonlyArray<string> => {
+  const seen = new Set<string>()
+  const pending = [join(pluginRoot, entry)]
+  for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
+    if (seen.has(file)) continue
+    seen.add(file)
+    for (const [, specifier] of readFileSync(file, 'utf8').matchAll(PLUGIN_IMPORT)) {
+      const imported = resolveSource(sourcePath(file, specifier ?? ''))
+      if (imported?.startsWith(PLUGINS)) pending.push(imported)
+    }
+  }
+  return [...seen]
+}
+
 describe('host plugin sources', () => {
-  for (const plugin of hostPlugins) {
-    it(`${plugin} imports no runtime value from @shared, which the packaged loader cannot resolve`, () => {
-      const offenders = readdirSync(join(PLUGINS, plugin), { recursive: true, encoding: 'utf8' })
-        .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
-        .filter((file) =>
-          RUNTIME_SHARED_IMPORT.test(readFileSync(join(PLUGINS, plugin, file), 'utf8'))
-        )
+  for (const { plugin, entry } of hostEntries) {
+    it(`${plugin} loads no runtime value from @shared into its host entry, which the packaged loader cannot resolve`, () => {
+      const root = join(PLUGINS, plugin)
+      const offenders = hostSources(root, entry)
+        .filter((file) => RUNTIME_SHARED_IMPORT.test(readFileSync(file, 'utf8')))
+        .map((file) => relative(PLUGINS, file))
 
       assert.deepStrictEqual(offenders, [])
     })

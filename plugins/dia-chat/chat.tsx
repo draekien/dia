@@ -2,15 +2,18 @@ import { useTabOpenedFromNewAgent, useView, useWorkspace } from '@dia/renderer-p
 import { tabOf } from '@shared/domain/workspace'
 import { Result } from 'effect'
 import { ArchivedTranscript } from './archived-transcript'
+import { useRailCategoriesReport } from './hooks/use-rail-categories-report'
 import { NewThreadPage } from './new-thread-page'
 import Pane from './pane'
 
 /**
  * The chat for the visible tab, filling the `main.tab` slot; an archived tab shows its transcript
  * read-only, and the new-thread view shows the new-thread page for its draft. Renders nothing for
- * any other view, or when the tab is gone.
+ * any other view, or when the tab is gone. While mounted it reports the session rail's categories
+ * to the dia-chat host entry.
  */
 export function Chat() {
+  useRailCategoriesReport()
   const view = useView()
   const workspace = useWorkspace()
   const focusComposer = useTabOpenedFromNewAgent()

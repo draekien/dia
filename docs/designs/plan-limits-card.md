@@ -1,5 +1,7 @@
 # Plan limits card
 
+> Superseded in part by `docs/designs/session-rail-tray-cards.md` and ADR-0109: `RailRowsSlot` replaces `RailCardsSlot`, and the rail draws one card per row category.
+
 A session rail card that shows how much of the account's plan limits the thread's agent adapter has used: the session (5-hour) window, the weekly window for all models, and each per-model weekly window. Scope: module (one optional adapter capability, its Claude Code implementation, two plugin RPCs, one rail card).
 
 ## Success criteria

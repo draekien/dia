@@ -8,7 +8,7 @@ import { appRegistry } from '../../src/renderer/src/lib/workspace-atoms'
 import type { PullRequestAtoms } from './atoms'
 import { PullRequestPanel } from './pull-request-panel'
 import { fakeAtoms, readPullRequest } from './pull-requests.fake'
-import { PullRequestsCard } from './pull-requests-card'
+import { PullRequestsRow } from './pull-requests-card'
 
 beforeAll(() => {
   vi.stubGlobal(
@@ -30,7 +30,7 @@ const showTab = (runId: string, atoms: PullRequestAtoms) =>
   render(
     <RegistryContext.Provider value={appRegistry}>
       <TooltipProvider>
-        <PullRequestsCard runId={runId} atoms={atoms} panel={PANEL} />
+        <PullRequestsRow runId={runId} atoms={atoms} panel={PANEL} />
         <div
           ref={(element) => {
             if (element) Object.defineProperty(element, 'clientWidth', { value: 1200 })
@@ -64,7 +64,7 @@ const row = (name: string) =>
 
 const panelRegion = () => screen.queryByRole('complementary', { name: 'Pull request' })
 
-describe('PullRequestsCard', () => {
+describe('PullRequestsRow', () => {
   it('opens the Pull request panel on the clicked pull request', async () => {
     showTab('run-click', twoLinked())
 
@@ -88,20 +88,27 @@ describe('PullRequestsCard', () => {
     expect(panelRegion()).toBeNull()
   })
 
+  it('labels each linked pull request line with its number', async () => {
+    showTab('run-labels', twoLinked())
+    await row('#1 First change')
+
+    expect(screen.getAllByRole('term').map((label) => label.textContent)).toEqual(['#1', '#2'])
+  })
+
   it('renders nothing once the run is known to have no linked pull request', async () => {
     render(
       <RegistryContext.Provider value={appRegistry}>
         <TooltipProvider>
-          <div data-testid="empty-card">
-            <PullRequestsCard runId="run-empty" atoms={fakeAtoms([])} panel={PANEL} />
+          <div data-testid="empty-row">
+            <PullRequestsRow runId="run-empty" atoms={fakeAtoms([])} panel={PANEL} />
           </div>
-          <PullRequestsCard runId="run-linked" atoms={twoLinked()} panel={PANEL} />
+          <PullRequestsRow runId="run-linked" atoms={twoLinked()} panel={PANEL} />
         </TooltipProvider>
       </RegistryContext.Provider>
     )
 
     await row('#1 First change')
 
-    expect(screen.getByTestId('empty-card').childNodes).toHaveLength(0)
+    expect(screen.getByTestId('empty-row').childNodes).toHaveLength(0)
   })
 })

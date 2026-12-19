@@ -1,5 +1,7 @@
 # Plugin-owned contracts (issue #201)
 
+> Superseded in part by `docs/designs/session-rail-tray-cards.md` and ADR-0109: `RailRowsSlot` replaces `RailCardsSlot`, and the rail draws one card per row category.
+
 Superseded in part by `docs/designs/org-job-titles.md` (#209): the org contract names roles as job titles (`JobTitle`, `jobTitles`, `jobTitleId`).
 
 ## Purpose

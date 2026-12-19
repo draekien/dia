@@ -10,18 +10,21 @@ import type { Effect } from 'effect'
 import type { ComponentType } from 'react'
 
 /**
- * A card on the session rail. The rail draws the card's frame and `title`; `component` draws its
- * body for the visible pane, or renders `null` when there is nothing to show, which hides the card.
+ * A row on the session rail. `category` names the card the row joins: rows whose categories are
+ * equal ignoring case share one card, titled as the first of them in list order spells it, and
+ * placed by that row's `order`. `name` labels the row's checkbox in Settings › Threads › Session
+ * details. `component` draws zero or more `RailFact`s for the visible pane, or renders `null`.
  */
-export interface RailCard {
+export interface RailRow {
   readonly id: string
   readonly order: number
-  readonly title: string
+  readonly category: string
+  readonly name: string
   readonly component: ComponentType<{ readonly paneId: PaneId }>
 }
 
-/** The session rail's cards, declared by the chat plugin. Add a card with `addEntry(ctx, RailCardsSlot, card)`. */
-export const RailCardsSlot = ListSlot.make<RailCard>('chat.railCards')
+/** The session rail's rows, declared by the chat plugin. Add a row with `addEntry(ctx, RailRowsSlot, row)`. */
+export const RailRowsSlot = ListSlot.make<RailRow>('chat.railRows')
 
 /** A section of the Settings › Threads page, below Session details. `component` draws the whole section. */
 export interface ThreadsSettingsSection {

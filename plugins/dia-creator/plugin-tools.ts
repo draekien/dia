@@ -6,7 +6,8 @@ import {
   toolError,
   toolText
 } from '@dia/plugin'
-import { Effect, Schema } from 'effect'
+import type { ReportedRailCategories } from '@dia-plugin/dia-chat/rail-categories'
+import { Effect, Option, Schema } from 'effect'
 
 const problemOf = (info: PluginInfo): string | undefined => {
   switch (info.status._tag) {
@@ -75,3 +76,30 @@ export const makeCreatorTools = (plugins: PluginControl): ReadonlyArray<DiaTool>
       )
   })
 ]
+
+const NOTHING_REPORTED =
+  'No dia window has shown a thread since dia started, so no session rail categories are known.'
+
+/**
+ * The Creator-only `rail_categories` dia tool over `railCategories`: the session rail's cards as
+ * the dia window last drew them, each with its title and its rows (plugin, id, name, order), as
+ * JSON, or a sentence saying no window has reported them yet. Register it for Creator run scopes
+ * only.
+ */
+export const makeRailCategoriesTool = (railCategories: ReportedRailCategories): DiaTool =>
+  diaTool({
+    name: 'rail_categories',
+    description:
+      "List the session rail's cards, each with its title and rows (plugin, id, name, order), as the dia window last drew them. Read it before adding a rail row, so the row names an existing category.",
+    input: Schema.Struct({}),
+    run: Effect.fn('CreatorTools.railCategories')(function* () {
+      const reported = yield* railCategories.current
+      yield* Effect.logDebug('Listed session rail categories for a Creator run', {
+        categories: Option.match(reported, { onNone: () => null, onSome: (list) => list.length })
+      })
+      return Option.match(reported, {
+        onNone: () => toolText(NOTHING_REPORTED),
+        onSome: (categories) => toolText(JSON.stringify(categories, null, 2))
+      })
+    })
+  })

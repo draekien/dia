@@ -45,7 +45,7 @@ export { BottomPanel } from './components/bottom-panel'
 export { PluginBoundary, type PluginFallback } from './components/plugin-boundary'
 export { PluginFailed } from './components/plugin-failed'
 export { RightPanel } from './components/right-panel'
-export { RailCardChecklist, SessionRail } from './components/session-rail'
+export { RailChecklist, RailFact, SessionRail } from './components/session-rail'
 export * from './components/ui/breadcrumb'
 export * from './components/ui/sidebar'
 export {
@@ -61,9 +61,14 @@ export { addEntry, declareList, useList } from './lib/list-slots'
 export { callHost, followHost, type PluginTarget } from './lib/plugin-messages'
 export { openRightPanel, useRightPanelShows } from './lib/right-panel'
 export {
-  revealRailCard,
-  useRailCardShown,
-  useRailLayout
+  groupRailRows,
+  type RailCategory,
+  type RailRowView,
+  railRowKey,
+  revealRailRow,
+  unplacedRailRows,
+  useRailLayout,
+  useRailRowShown
 } from './lib/session-rail'
 export {
   fillSlot,

@@ -36,7 +36,7 @@ import {
   paneSendAtom,
   paneSendQueuedNowAtom,
   RightPanel,
-  revealRailCard,
+  railRowKey,
   rewindRowState,
   rewindTargets,
   SessionRail,
@@ -57,7 +57,6 @@ import {
   useDisabledPermissionModes,
   useList,
   useModelCatalog,
-  useRailCardShown,
   useRailLayout,
   useRightPanelShows,
   useRunSummaries,
@@ -66,7 +65,7 @@ import {
 import {
   BottomPanelsSlot,
   PanelsSlot,
-  RailCardsSlot,
+  RailRowsSlot,
   type TurnFooter,
   TurnFootersSlot
 } from '@dia-plugin/dia-chat/slots'
@@ -99,8 +98,9 @@ import {
 } from './composer-action'
 import { useComposerCompletion } from './composer-completion'
 import { PermissionModeSelect, ThinkingLevelSelect } from './composer-setting-selects'
-import { CONTEXT_CARD_ID } from './context-card'
-import { contextColor, contextNeedsAttention, contextPercent } from './context-meter'
+import { CONTEXT_ROW_ID } from './context-card'
+import { contextNeedsAttention } from './context-meter'
+import { ContextWarning } from './context-warning'
 import { SUBAGENTS_PANEL, useShownSubagent } from './hooks/use-shown-subagent'
 import { useToolCallViews } from './hooks/use-tool-call-views'
 import { Markdown } from './markdown'
@@ -139,7 +139,7 @@ interface PaneProps {
   fixedSettings?: boolean
 }
 
-const CONTEXT_CARD_KEY = `chat.${CONTEXT_CARD_ID}`
+const CONTEXT_ROW_KEY = `dia-chat.${CONTEXT_ROW_ID}`
 
 /** The classes of the centred transcript column, capped at the app-wide transcript `width`. */
 export const transcriptColumn = cva('mx-auto w-full', {
@@ -484,7 +484,7 @@ function TurnFooters({
 }
 
 function ChatSessionRail({ paneId }: { readonly paneId: string }) {
-  return <SessionRail paneId={paneId} cards={useList(RailCardsSlot)} />
+  return <SessionRail paneId={paneId} rows={useList(RailRowsSlot)} />
 }
 
 function ChatRightPanel({ paneId }: { readonly paneId: string }) {
@@ -580,13 +580,11 @@ function PaneChat({
   const historyLoaded = AsyncResult.isSuccess(useAtomValue(paneChatAtom(paneId)))
   const lastMessage = lastConversationMessage(chat.messages)
   const emptySession = chat.messages.length === 0 && !isLoading && chat.queued.length === 0
-  const contextCardShown = useRailCardShown(CONTEXT_CARD_KEY)
+  const contextRow = useList(RailRowsSlot).find((row) => railRowKey(row) === CONTEXT_ROW_KEY)
   const compactFailed = chat.compactionFailure?.reason === 'failed'
   const contextUsage = summary?.contextUsage
   const contextWarning =
-    !contextCardShown &&
-    contextUsage !== undefined &&
-    contextNeedsAttention(contextUsage, compactFailed)
+    contextUsage !== undefined && contextNeedsAttention(contextUsage, compactFailed)
       ? contextUsage
       : null
   const activitySignature = useMemo(() => turnProgressSignature(chat), [chat])
@@ -923,17 +921,12 @@ function PaneChat({
                           />
                         </>
                       )}
-                      {contextWarning !== null && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="ml-auto font-medium"
-                          style={{ color: contextColor(contextWarning, compactFailed) }}
-                          onClick={() => revealRailCard(CONTEXT_CARD_KEY)}
-                        >
-                          {contextPercent(contextWarning)}% context
-                        </Button>
+                      {contextWarning !== null && contextRow !== undefined && (
+                        <ContextWarning
+                          row={contextRow}
+                          usage={contextWarning}
+                          compactFailed={compactFailed}
+                        />
                       )}
                     </div>
                   </div>

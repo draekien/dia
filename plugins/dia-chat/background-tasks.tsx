@@ -1,10 +1,12 @@
+import { RailFact } from '@dia/renderer-plugin'
 import type { BackgroundTask } from '@shared/domain/background-task'
 import type { PaneId } from '@shared/domain/pane'
 import { usePaneChat } from './use-pane-chat'
 
 /**
- * The list of the agent's background `tasks` (background shells, subagents): each task's
- * description, in the order given. Renders nothing when the list is empty.
+ * The agent's background `tasks` (background shells, subagents) as session rail facts: one
+ * `Running` line per task with its description, in the order given. Renders nothing when the list
+ * is empty.
  */
 export function BackgroundTaskList({
   tasks
@@ -13,18 +15,18 @@ export function BackgroundTaskList({
 }): React.JSX.Element | null {
   if (tasks.length === 0) return null
   return (
-    <ul className="flex flex-col gap-1.5">
+    <>
       {tasks.map((task) => (
-        <li key={task.taskId} className="break-words">
+        <RailFact key={task.taskId} label="Running" title={task.description}>
           {task.description}
-        </li>
+        </RailFact>
       ))}
-    </ul>
+    </>
   )
 }
 
-/** The session rail's Background tasks card body for `paneId`. Add it to `RailCardsSlot` with `addEntry`. */
-export function BackgroundTasksCard({
+/** The session rail's Background tasks row for `paneId`. Add it to `RailRowsSlot` with `addEntry`. */
+export function BackgroundTasksRow({
   paneId
 }: {
   readonly paneId: PaneId

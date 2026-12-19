@@ -1,7 +1,8 @@
 import { type PluginControl, PluginNotFound, toolError, toolText } from '@dia/plugin'
 import { assert, describe, it } from '@effect/vitest'
-import { Effect } from 'effect'
-import { makeCreatorTools } from './plugin-tools'
+import { Effect, Option } from 'effect'
+import type { RailCategoryReport } from '../dia-chat/rail-categories'
+import { makeCreatorTools, makeRailCategoriesTool } from './plugin-tools'
 
 const SCOPE = { runId: 'run-1', labels: ['dia-creator'], context: undefined }
 
@@ -60,6 +61,48 @@ describe('makeCreatorTools', () => {
       const result = yield* tool('plugin_inspect').run({ name: 'missing' }, SCOPE)
 
       assert.deepStrictEqual(result, toolError('No plugin named missing'))
+    })
+  )
+})
+
+const SESSION: RailCategoryReport = {
+  title: 'Session',
+  rows: [
+    { plugin: 'dia-chat', id: 'context', name: 'Context', order: 10 },
+    { plugin: 'dia-cost', id: 'tokens', name: 'Tokens', order: 20 }
+  ]
+}
+
+const railCategoriesTool = (reported: Option.Option<ReadonlyArray<RailCategoryReport>>) =>
+  makeRailCategoriesTool({ current: Effect.succeed(reported) })
+
+describe('makeRailCategoriesTool', () => {
+  it.effect('says no categories are known before a window has reported them', () =>
+    Effect.gen(function* () {
+      const result = yield* railCategoriesTool(Option.none()).run({}, SCOPE)
+
+      assert.deepStrictEqual(
+        result,
+        toolText(
+          'No dia window has shown a thread since dia started, so no session rail categories are known.'
+        )
+      )
+    })
+  )
+
+  it.effect('returns an empty list when the window reported no categories', () =>
+    Effect.gen(function* () {
+      const result = yield* railCategoriesTool(Option.some([])).run({}, SCOPE)
+
+      assert.deepStrictEqual(result, toolText('[]'))
+    })
+  )
+
+  it.effect('returns each reported category with its rows as JSON', () =>
+    Effect.gen(function* () {
+      const result = yield* railCategoriesTool(Option.some([SESSION])).run({}, SCOPE)
+
+      assert.deepStrictEqual(result, toolText(JSON.stringify([SESSION], null, 2)))
     })
   )
 })

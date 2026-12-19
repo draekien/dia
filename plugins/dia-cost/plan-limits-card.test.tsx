@@ -33,7 +33,7 @@ describe('PlanLimitsView', () => {
 
     expect(meterValues()).toEqual([
       ['Session', '41'],
-      ['Weekly, all models', '72'],
+      ['Weekly', '72'],
       ['Weekly, Fable', '0']
     ])
   })
@@ -47,7 +47,7 @@ describe('PlanLimitsView', () => {
       />
     )
 
-    expect(meterValues()).toEqual([['Weekly, all models', '72']])
+    expect(meterValues()).toEqual([['Weekly', '72']])
   })
 
   it('renders nothing when the adapter has no plan limits', () => {
@@ -62,7 +62,7 @@ describe('PlanLimitsView', () => {
     expect(container.innerHTML).toBe('')
   })
 
-  it('names when a window resets only when the reading says so', () => {
+  it('names on the meter when a window resets, only when the reading says so', () => {
     render(
       <PlanLimitsView
         usage={limits({
@@ -74,7 +74,11 @@ describe('PlanLimitsView', () => {
       />
     )
 
-    expect(screen.getAllByText(/^Resets /)).toHaveLength(1)
+    expect(
+      screen
+        .getAllByRole('meter')
+        .map((meter) => /, Resets /.test(meter.getAttribute('aria-valuetext') ?? ''))
+    ).toEqual([true, false])
   })
 
   it('calls onRefresh when the refresh button is pressed', () => {

@@ -2,6 +2,7 @@ import {
   Button,
   followHost,
   formatResetTime,
+  RailFact,
   Spinner,
   Tooltip,
   TooltipContent,
@@ -24,13 +25,13 @@ export const makePlanUsageAtoms = () =>
     Atom.make(followHost('dia-agent-adapters', FollowPlanUsage, { adapter }))
   )
 
-/** The atom family {@link makePlanUsageAtoms} makes; {@link PlanLimitsCard} reads its atoms. */
+/** The atom family {@link makePlanUsageAtoms} makes; {@link PlanLimitsRow} reads its atoms. */
 export type PlanUsageAtoms = ReturnType<typeof makePlanUsageAtoms>
 
 const timeOf = (time: DateTime.Utc, nowMs: number): string =>
   formatResetTime(DateTime.toEpochMillis(time), nowMs)
 
-function WindowRow({
+function WindowFact({
   label,
   window,
   nowMs
@@ -41,12 +42,9 @@ function WindowRow({
 }): React.JSX.Element {
   const percent = Math.round(window.usedPercent)
   const resets = window.resetsAt === null ? null : `Resets ${timeOf(window.resetsAt, nowMs)}`
+  const reading = resets === null ? `${percent}% used` : `${percent}% used, ${resets}`
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate">{label}</span>
-        <span className="font-medium tabular-nums">{percent}%</span>
-      </div>
+    <RailFact label={label} title={reading}>
       {/* biome-ignore lint/a11y/useSemanticElements: a native meter cannot take the computed fill colour */}
       <div
         role="meter"
@@ -54,8 +52,8 @@ function WindowRow({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        aria-valuetext={resets === null ? `${percent}% used` : `${percent}% used, ${resets}`}
-        className="h-1.5 w-full overflow-hidden rounded-full bg-border"
+        aria-valuetext={reading}
+        className="h-1.5 min-w-8 flex-1 overflow-hidden rounded-full bg-border"
       >
         <div
           className="h-full rounded-full transition-[width,background-color] duration-300 motion-reduce:transition-none"
@@ -65,22 +63,23 @@ function WindowRow({
           }}
         />
       </div>
-      {resets !== null && <p className="text-muted-foreground text-xs">{resets}</p>}
-    </div>
+      <span className="w-9 shrink-0 text-right font-medium tabular-nums">{percent}%</span>
+    </RailFact>
   )
 }
 
-const rowsOf = (limits: PlanLimits): ReadonlyArray<{ label: string; window: PlanWindow }> => [
+const windowsOf = (limits: PlanLimits): ReadonlyArray<{ label: string; window: PlanWindow }> => [
   ...(limits.session === null ? [] : [{ label: 'Session', window: limits.session }]),
-  ...(limits.weekly === null ? [] : [{ label: 'Weekly, all models', window: limits.weekly }]),
+  ...(limits.weekly === null ? [] : [{ label: 'Weekly', window: limits.weekly }]),
   ...limits.models.map((window) => ({ label: `Weekly, ${window.model}`, window }))
 ]
 
 /**
- * The plan limits of one adapter: a row with a meter for the session window, the weekly window
- * and each per-model weekly window present in `usage`, then when they were read and a refresh
- * button that calls `onRefresh`. Times are shown relative to `nowMs` (epoch milliseconds).
- * Renders nothing for `NoPlanLimits`, so the session rail hides the card.
+ * The plan limits of one adapter as session rail facts: a line with a meter for the session
+ * window, the weekly window and each per-model weekly window present in `usage`, each naming its
+ * reset time on hover, then a `Read` line with when they were read and a refresh button that calls
+ * `onRefresh`. Times are shown relative to `nowMs` (epoch milliseconds). Renders nothing for
+ * `NoPlanLimits`, so the session rail hides the row.
  */
 export function PlanLimitsView({
   usage,
@@ -93,12 +92,12 @@ export function PlanLimitsView({
 }): React.JSX.Element | null {
   if (usage._tag === 'NoPlanLimits') return null
   return (
-    <div className="flex flex-col gap-3">
-      {rowsOf(usage).map(({ label, window }) => (
-        <WindowRow key={label} label={label} window={window} nowMs={nowMs} />
+    <>
+      {windowsOf(usage).map(({ label, window }) => (
+        <WindowFact key={label} label={label} window={window} nowMs={nowMs} />
       ))}
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-muted-foreground text-xs">Read {timeOf(usage.readAt, nowMs)}</p>
+      <RailFact label="Read">
+        <span className="flex-1 truncate text-muted-foreground">{timeOf(usage.readAt, nowMs)}</span>
         <Tooltip>
           <TooltipTrigger
             render={
@@ -115,8 +114,8 @@ export function PlanLimitsView({
           />
           <TooltipContent>Read the plan limits again</TooltipContent>
         </Tooltip>
-      </div>
-    </div>
+      </RailFact>
+    </>
   )
 }
 
@@ -137,12 +136,13 @@ function AdapterPlanLimits({
 }
 
 /**
- * The session rail's Plan limits card body for pane `paneId`: the plan limits of the adapter the
+ * The session rail's Plan limits row for pane `paneId`: the plan limits of the adapter the
  * pane's thread runs on, followed through `planUsageAtoms`, with a refresh button that calls
  * `refresh` with the adapter id. Renders nothing until the pane's adapter and its plan limits are
- * known, and when the adapter reports none. Add it to `RailCardsSlot` with `addEntry`.
+ * known, and when the adapter reports none. Add it to `RailRowsSlot` with `addEntry`, binding
+ * `planUsageAtoms` and `refresh` in a `({ paneId })` closure.
  */
-export function PlanLimitsCard({
+export function PlanLimitsRow({
   paneId,
   planUsageAtoms,
   refresh
