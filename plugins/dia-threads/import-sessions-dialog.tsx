@@ -277,7 +277,7 @@ function ListingMessage({ title, description, directory }: ListingMessageProps) 
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>{description}</EmptyDescription>
         {directory !== undefined && (
-          <p className="font-mono text-xs break-all text-ink">{directory}</p>
+          <p className="font-mono text-xs break-all text-foreground">{directory}</p>
         )}
       </EmptyHeader>
     </Empty>

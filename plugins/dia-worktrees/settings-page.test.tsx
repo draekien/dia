@@ -450,7 +450,7 @@ describe('Worktree folder section', () => {
 
     await waitFor(() =>
       expect(
-        document.querySelector('[aria-labelledby="worktree-folder-heading"] .text-error')
+        document.querySelector('[aria-labelledby="worktree-folder-heading"] .text-destructive')
       ).not.toBeNull()
     )
     expect(chooseButton()).toBeNull()

@@ -108,9 +108,9 @@ function ActivityRow({ activity, onRun }: ActivityRowProps) {
     <ListRow value={activityKey(activity)} data-activity={activity.id}>
       <ListRowLink render={<div />}>
         <ListRowSubject>
-          <ListRowName className="font-normal text-ink">{activity.label}</ListRowName>
+          <ListRowName className="font-normal text-foreground">{activity.label}</ListRowName>
         </ListRowSubject>
-        <ListRowFact className="text-xs text-ink-muted tabular-nums">
+        <ListRowFact className="text-xs text-muted-foreground tabular-nums">
           {activityLabel(activity)}
         </ListRowFact>
       </ListRowLink>
@@ -127,7 +127,7 @@ function ActivityRow({ activity, onRun }: ActivityRowProps) {
         </Button>
       </ListRowAction>
       {lastRun?._tag === 'RunFailed' ? (
-        <p className="col-span-full max-h-32 overflow-y-auto px-1 pb-2 font-mono text-xs break-words whitespace-pre-wrap text-ink">
+        <p className="col-span-full max-h-32 overflow-y-auto px-1 pb-2 font-mono text-xs break-words whitespace-pre-wrap text-foreground">
           {lastRun.message}
         </p>
       ) : null}
@@ -168,13 +168,13 @@ function PluginRow({
     <ListRow value={plugin.name} data-plugin={plugin.name}>
       <ListRowLink render={<div />}>
         <ListRowSubject>
-          <ListRowName className="text-ink">{plugin.name}</ListRowName>
+          <ListRowName className="text-foreground">{plugin.name}</ListRowName>
         </ListRowSubject>
         <ListRowFact>
           <Status>
             <StatusMedia
               fill={STATUS_FILL[plugin.status._tag]}
-              className={plugin.status._tag === 'Failed' ? 'text-error' : undefined}
+              className={plugin.status._tag === 'Failed' ? 'text-destructive' : undefined}
             />
             <StatusName>{pluginStatusLabel(plugin.status)}</StatusName>
           </Status>
@@ -203,25 +203,25 @@ function PluginRow({
         </div>
       </ListRowAction>
       <div className="col-span-full flex flex-col gap-1.5 px-1 pb-3">
-        <p className="flex min-w-0 items-baseline gap-2 text-xs text-ink-muted">
+        <p className="flex min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
           <span className="shrink-0">{overridden ? 'Folder' : 'Bundled'}</span>
           <span className="min-w-0 font-mono break-all" title={plugin.root}>
             {plugin.root}
           </span>
         </p>
         {detail === undefined ? null : (
-          <p className="max-h-32 overflow-y-auto font-mono text-xs break-words whitespace-pre-wrap text-ink">
+          <p className="max-h-32 overflow-y-auto font-mono text-xs break-words whitespace-pre-wrap text-foreground">
             {detail}
           </p>
         )}
         {rejection === undefined ? null : (
-          <p className="max-h-32 overflow-y-auto text-xs break-words text-ink">
+          <p className="max-h-32 overflow-y-auto text-xs break-words text-foreground">
             Not applied: <span className="font-mono whitespace-pre-wrap">{rejection.message}</span>
           </p>
         )}
         {loading ? <Skeleton className="h-3 w-40" /> : null}
         {plugin.memoryBytes > 0 ? (
-          <p className="text-xs text-ink-muted tabular-nums">
+          <p className="text-xs text-muted-foreground tabular-nums">
             Memory {formatMegabytes(plugin.memoryBytes)} of {formatMegabytes(limitBytes)}
           </p>
         ) : null}
@@ -302,7 +302,7 @@ export function PluginSettings() {
       {plugins === undefined ? (
         <PluginListSkeleton />
       ) : plugins.length === 0 ? (
-        <p className="px-4 py-6 text-sm text-ink-muted">No plugins found.</p>
+        <p className="px-4 py-6 text-sm text-muted-foreground">No plugins found.</p>
       ) : (
         <List aria-label="Plugins">
           {plugins.map((plugin) => (

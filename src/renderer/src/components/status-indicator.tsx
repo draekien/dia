@@ -8,10 +8,10 @@ const statusDot = cva('', {
     status: {
       StatusNeedsInput: 'text-pulse-amber',
       StatusFailed: 'text-pulse-red',
-      StatusParked: 'text-ink-muted',
-      StatusWorking: 'text-ink-muted animate-pulse-slow motion-reduce:animate-none',
+      StatusParked: 'text-muted-foreground',
+      StatusWorking: 'text-muted-foreground animate-pulse-slow motion-reduce:animate-none',
       StatusFinished: 'text-pulse-green',
-      StatusIdle: 'text-ink-muted'
+      StatusIdle: 'text-muted-foreground'
     }
   }
 })

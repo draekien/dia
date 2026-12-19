@@ -229,7 +229,7 @@ function ScriptDialog({
               value={draft.command}
               onChange={(event) => change({ command: event.target.value })}
             />
-            <p className="text-xs text-ink-muted">
+            <p className="text-xs text-muted-foreground">
               Runs in PowerShell on Windows, in your shell elsewhere.
             </p>
           </div>
@@ -275,7 +275,7 @@ function ScriptDialog({
           <div className="flex items-center justify-between gap-4">
             <div className="flex flex-col gap-0.5">
               <Label htmlFor={ids.worktree}>Only in worktrees</Label>
-              <span className="text-xs text-ink-muted">
+              <span className="text-xs text-muted-foreground">
                 Skip it in threads that work in the project's own checkout
               </span>
             </div>
@@ -321,10 +321,10 @@ function ScriptRow({
           <ListRowName>{script.name}</ListRowName>
           <ListRowDescription className="font-mono">{script.command}</ListRowDescription>
         </ListRowSubject>
-        <ListRowFact className="text-xs text-ink-muted">
+        <ListRowFact className="text-xs text-muted-foreground">
           {TRIGGER_FACT[script.trigger._tag]}
         </ListRowFact>
-        <ListRowFact narrow="hide" className="text-xs text-ink-muted">
+        <ListRowFact narrow="hide" className="text-xs text-muted-foreground">
           {script.worktreeOnly ? 'Worktrees only' : 'All threads'}
         </ListRowFact>
       </ListRowLink>
@@ -378,7 +378,7 @@ export function ThreadScriptsSection({ project }: { readonly project: Project })
           <SettingsSectionHeading id="thread-scripts-heading">
             Thread scripts
           </SettingsSectionHeading>
-          <p className="text-xs text-ink-muted">
+          <p className="text-xs text-muted-foreground">
             Commands dia runs in a thread's folder when the thread starts or ends, in this order.
           </p>
         </div>
@@ -398,7 +398,7 @@ export function ThreadScriptsSection({ project }: { readonly project: Project })
           <Skeleton className="h-8 w-full" />
         </div>
       ) : scripts.length === 0 ? (
-        <p className="text-sm text-ink-muted">
+        <p className="text-sm text-muted-foreground">
           No scripts yet. Add one to install dependencies or start a dev server in each new thread.
         </p>
       ) : (

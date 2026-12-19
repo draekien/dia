@@ -102,7 +102,7 @@ function BranchItem({
   return (
     <CommandItem value={branch.name} onSelect={onPick}>
       <span className="truncate">{branch.name}</span>
-      {note === undefined ? null : <span className="text-ink-muted text-xs">{note}</span>}
+      {note === undefined ? null : <span className="text-muted-foreground text-xs">{note}</span>}
       <CheckIcon className={checked ? 'ml-auto' : 'ml-auto invisible'} />
     </CommandItem>
   )
@@ -200,7 +200,7 @@ export function WorkspaceMenu({
             <Button
               variant="ghost"
               size="xs"
-              className="max-w-64 text-ink-muted"
+              className="max-w-64 text-muted-foreground"
               aria-label={`Workspace: ${label}`}
             >
               <GitBranchIcon data-icon="inline-start" />
@@ -213,7 +213,7 @@ export function WorkspaceMenu({
           <div className="flex items-center justify-between gap-3 px-3 py-2.5">
             <div className="flex flex-col">
               <Label htmlFor={switchId}>Worktree</Label>
-              <span className="text-ink-muted text-xs">
+              <span className="text-muted-foreground text-xs">
                 {worktree === null
                   ? 'Work in the checkout on its branch'
                   : 'A new branch in its own directory'}
@@ -229,7 +229,7 @@ export function WorkspaceMenu({
             />
           </div>
           {refusal === null ? null : (
-            <p role="alert" className="border-t px-3 py-2 text-error text-xs">
+            <p role="alert" className="border-t px-3 py-2 text-destructive text-xs">
               {refusal}
             </p>
           )}
@@ -239,7 +239,7 @@ export function WorkspaceMenu({
             />
             <CommandList>
               {branches._tag === 'Failed' ? (
-                <p className="px-3 py-2 text-ink-muted text-xs">
+                <p className="px-3 py-2 text-muted-foreground text-xs">
                   Could not read branches: {branches.reason}
                 </p>
               ) : (

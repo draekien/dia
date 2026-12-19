@@ -46,7 +46,7 @@ const USAGE_LIMIT_RESUME_ITEMS: ReadonlyArray<ChoiceItem<UsageLimitResume>> = [
 function SettingRow({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4 py-3">
-      <span className="text-sm text-ink">{label}</span>
+      <span className="text-sm text-foreground">{label}</span>
       {children}
     </div>
   )

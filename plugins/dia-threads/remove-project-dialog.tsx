@@ -65,13 +65,13 @@ function ItemStateIcon({ state }: { readonly state: ItemState }) {
       return (
         <Loader2Icon
           aria-label="Removing"
-          className="size-4 animate-spin text-ink-muted motion-reduce:animate-none"
+          className="size-4 animate-spin text-muted-foreground motion-reduce:animate-none"
         />
       )
     case 'Removed':
-      return <CheckIcon aria-label="Removed" className="size-4 text-ink-muted" />
+      return <CheckIcon aria-label="Removed" className="size-4 text-muted-foreground" />
     case 'Failed':
-      return <XIcon aria-label="Not removed" className="size-4 text-ink" />
+      return <XIcon aria-label="Not removed" className="size-4 text-foreground" />
   }
 }
 
@@ -144,7 +144,7 @@ export function RemoveProjectDialog({ entry, onClose, returnFocus }: RemoveProje
         </DialogHeader>
 
         {items.length === 0 ? (
-          <p className="text-sm text-ink-muted">This project has no threads.</p>
+          <p className="text-sm text-muted-foreground">This project has no threads.</p>
         ) : (
           <ItemGroup aria-label="Items to remove" className="max-h-64 overflow-y-auto">
             {items.map((item) => {
@@ -178,8 +178,9 @@ export function RemoveProjectDialog({ entry, onClose, returnFocus }: RemoveProje
 
         {phase === 'confirm' && (
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="remove-project-name" className="text-xs text-ink-muted">
-              Type <span className="font-medium text-ink">{project.displayName}</span> to confirm
+            <label htmlFor="remove-project-name" className="text-xs text-muted-foreground">
+              Type <span className="font-medium text-foreground">{project.displayName}</span> to
+              confirm
             </label>
             <Input
               id="remove-project-name"
@@ -193,12 +194,12 @@ export function RemoveProjectDialog({ entry, onClose, returnFocus }: RemoveProje
           </div>
         )}
         {phase === 'failed' && (
-          <p role="alert" className="text-sm text-ink">
+          <p role="alert" className="text-sm text-foreground">
             Some items were not removed. The project stays in the sidebar until they are.
           </p>
         )}
         {phase === 'lost' && (
-          <p role="alert" className="text-sm text-ink">
+          <p role="alert" className="text-sm text-foreground">
             The connection to dia's background process was lost before removal finished.
           </p>
         )}

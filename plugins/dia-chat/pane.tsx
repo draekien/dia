@@ -1076,7 +1076,7 @@ function Pane({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a drop guard only, so a file dropped outside the composer does not navigate the window
     <div
-      className="flex h-full bg-background text-ink"
+      className="flex h-full bg-background text-foreground"
       onDragOver={(event) => {
         if (event.defaultPrevented || !event.dataTransfer.types.includes('Files')) return
         event.preventDefault()

@@ -14,7 +14,21 @@ const cssBlock = (selector: string): string => {
 }
 
 const cssVariable = (block: string, name: string): string | undefined =>
-  new RegExp(`--${name}: ([^;]+);`).exec(block)?.[1]
+  new RegExp(`(?<![w-])--${name}: ([^;]+);`).exec(block)?.[1]
+
+const PREVIEW_SOURCE_VARIABLE: Readonly<Record<keyof typeof PREVIEW_TOKENS.light, string>> = {
+  background: 'background',
+  surface: 'card',
+  ink: 'foreground',
+  'ink-muted': 'muted-foreground',
+  border: 'border',
+  primary: 'primary',
+  'chart-1': 'chart-1',
+  'chart-2': 'chart-2',
+  'chart-3': 'chart-3',
+  'chart-4': 'chart-4',
+  'chart-5': 'chart-5'
+}
 
 describe('previewDocument', () => {
   it('fits a capture request when the html is the longest an agent may pass', () => {
@@ -74,7 +88,8 @@ describe('PREVIEW_TOKENS', () => {
   ] as const)('match the %s values in index.css', (theme, selector) => {
     const block = cssBlock(selector)
     for (const [name, value] of Object.entries(PREVIEW_TOKENS[theme])) {
-      expect({ name, value: cssVariable(block, name) }).toEqual({ name, value })
+      const source = PREVIEW_SOURCE_VARIABLE[name as keyof typeof PREVIEW_SOURCE_VARIABLE]
+      expect({ name, value: cssVariable(block, source) }).toEqual({ name, value })
     }
   })
 })

@@ -1,8 +1,8 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
 @import './typeset.css';
 @import 'shadcn/tailwind.css';
+@import '@fontsource-variable/mona-sans/wdth.css';
 @source '../../../plugins';
 
 /* Class-based dark mode: the theme provider toggles `.dark` on <html>, and the
@@ -10,20 +10,12 @@
    (e.g. `dark:bg-input/30`) to key off that class rather than the OS setting. */
 @custom-variant dark (&:is(.dark *));
 
-/* Light theme (default). Cool-neutral Control Room palette at the light end of
-   the ramp: near-white surfaces, dark cool ink, pulse/accent hues darkened so
-   they hold contrast on light. The `.dark` block mirrors it at the dark end. */
 :root {
-  --background: oklch(0.97 0.004 255);
-  --surface: oklch(0.995 0.001 255);
-  --ink: oklch(0.25 0.015 255);
-  --ink-muted: oklch(0.5 0.02 255);
-  --border: oklch(0.9 0.006 255);
-  --primary: oklch(0.52 0.18 265);
-  --primary-ink: oklch(0.99 0.01 265);
-  --secondary: oklch(0.93 0.008 255);
-  --ring: oklch(0.52 0.18 265);
-  --error: oklch(0.52 0.2 25);
+  --background: oklch(0.985 0 0);
+  --border: oklch(0.925 0.003 286);
+  --primary: oklch(0.6895 0.181 45.98);
+  --secondary: oklch(0.967 0.001 286.375);
+  --ring: oklch(0.64 0.2 40);
   --pulse-amber: oklch(0.7 0.15 70);
   --pulse-red: oklch(0.55 0.22 25);
   --pulse-green: oklch(0.55 0.15 145);
@@ -50,20 +42,32 @@
   --meter-value-min: 4ch;
   --preview-card-enter-scale: 0.97;
   --status-media-ring: 1.5px;
+  --card-aside-max: 33cqw;
+  --card-media-height: 56.25cqw;
+  --card-media-width: 100cqw;
+  --accent: oklch(0.967 0.001 286.375);
+  --accent-foreground: oklch(0.21 0.006 285.885);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --control-border: oklch(0.64 0.012 286);
+  --destructive: oklch(0.577 0.245 27.325);
+  --foreground: oklch(0.145 0 0);
+  --input: oklch(0.925 0.003 286);
+  --muted: oklch(0.967 0.001 286.375);
+  --muted-foreground: oklch(0.49 0.012 286);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary-foreground: oklch(0.145 0 0);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+  --streak: oklch(1 0 0 / 28%);
 }
 
-/* Dark theme -- the original Control Room palette. */
 .dark {
-  --background: oklch(0.16 0.008 255);
-  --surface: oklch(0.21 0.01 255);
-  --ink: oklch(0.94 0.005 255);
-  --ink-muted: oklch(0.64 0.015 255);
-  --border: oklch(0.32 0.012 255);
-  --primary: oklch(0.62 0.14 265);
-  --primary-ink: oklch(0.98 0.01 265);
-  --secondary: oklch(0.4 0.02 250);
-  --ring: oklch(0.62 0.14 265);
-  --error: oklch(0.58 0.19 25);
+  --background: oklch(0.141 0.005 285.823);
+  --border: oklch(1 0 0 / 10%);
+  --primary: oklch(0.6895 0.181 45.98);
+  --secondary: oklch(0.274 0.006 286.033);
+  --ring: oklch(0.6895 0.181 45.98);
   --pulse-amber: oklch(0.75 0.16 70);
   --pulse-red: oklch(0.62 0.22 25);
   --pulse-green: oklch(0.72 0.17 145);
@@ -77,42 +81,49 @@
   --syntax-fg: oklch(0.85 0.02 255);
   --syntax-addition: oklch(0.87 0.14 150);
   --syntax-deletion: oklch(0.85 0.09 25);
+  --accent: oklch(0.274 0.006 286.033);
+  --accent-foreground: oklch(0.985 0 0);
+  --card: oklch(0.21 0.006 285.885);
+  --card-foreground: oklch(0.985 0 0);
+  --control-border: oklch(0.49 0.012 286);
+  --destructive: oklch(0.704 0.191 22.216);
+  --foreground: oklch(0.985 0 0);
+  --input: oklch(1 0 0 / 15%);
+  --muted: oklch(0.274 0.006 286.033);
+  --muted-foreground: oklch(0.705 0.015 286.067);
+  --popover: oklch(0.21 0.006 285.885);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.145 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --streak: oklch(1 0 0 / 28%);
 }
 
 @theme inline {
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --color-background: var(--background);
-  --color-surface: var(--surface);
-  --color-ink: var(--ink);
-  --color-ink-muted: var(--ink-muted);
   --color-border: var(--border);
   --color-primary: var(--primary);
-  --color-primary-ink: var(--primary-ink);
   --color-secondary: var(--secondary);
   --color-ring: var(--ring);
-  --color-error: var(--error);
   --color-pulse-amber: var(--pulse-amber);
   --color-pulse-red: var(--pulse-red);
   --color-pulse-green: var(--pulse-green);
 
-  /* shadcn/ui's generated components (select, switch) reference these standard
-     semantic names -- mapped onto the Control Room roles above rather than
-     duplicating a second color system. */
-  --color-foreground: var(--ink);
-  --color-popover: var(--surface);
-  --color-popover-foreground: var(--ink);
-  --color-accent: var(--secondary);
-  --color-accent-foreground: var(--ink);
-  --color-secondary-foreground: var(--ink);
-  --color-input: var(--border);
-  --color-muted: var(--surface);
-  --color-muted-foreground: var(--ink-muted);
-  --color-destructive: var(--error);
-  --color-primary-foreground: var(--primary-ink);
-  --color-card: var(--surface);
-  --color-card-foreground: var(--ink);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-input: var(--input);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
 
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -120,12 +131,12 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
 
-  --color-sidebar: var(--surface);
-  --color-sidebar-foreground: var(--ink);
+  --color-sidebar: var(--card);
+  --color-sidebar-foreground: var(--foreground);
   --color-sidebar-primary: var(--primary);
-  --color-sidebar-primary-foreground: var(--primary-ink);
-  --color-sidebar-accent: var(--secondary);
-  --color-sidebar-accent-foreground: var(--ink);
+  --color-sidebar-primary-foreground: var(--primary-foreground);
+  --color-sidebar-accent: var(--accent);
+  --color-sidebar-accent-foreground: var(--accent-foreground);
   --color-sidebar-border: var(--border);
   --color-sidebar-ring: var(--ring);
 
@@ -174,7 +185,25 @@
   --container-hide: 40rem;
   --container-card-abbreviate: 16rem;
   --container-card-hide: 13rem;
-  --card-aside-max: 33cqw;
+  --color-control-border: var(--control-border);
+  --color-streak: var(--streak);
+  --spacing-list-fact-max: 12rem;
+  --spacing-list-fact-min: 2rem;
+  --spacing-list-id-max: 6rem;
+  --spacing-list-id-min: 4rem;
+  --spacing-list-name-max: 20rem;
+  --spacing-list-name-min: 6rem;
+  --spacing-page: 3rem;
+  --spacing-peek: 22rem;
+  --text-display: 1.5rem;
+  --text-display--font-weight: 600;
+  --text-display--line-height: 1.33;
+  --text-display--letter-spacing: 0rem;
+  --transition-duration-hold: 1200ms;
+  --transition-duration-shimmer: 2000ms;
+  --transition-duration-streak: 700ms;
+  --transition-delay-trail: 60ms;
+  --z-index-toast: 60;
 }
 
 .typeset-docs {
@@ -203,7 +232,7 @@
     background-color: var(--border);
   }
   ::-webkit-scrollbar-thumb:hover {
-    background-color: color-mix(in oklch, var(--border) 65%, var(--ink));
+    background-color: color-mix(in oklch, var(--border) 65%, var(--foreground));
   }
   ::-webkit-scrollbar-track,
   ::-webkit-scrollbar-corner {
@@ -217,7 +246,7 @@
   }
 
   /* Tailwind v4's `border`/`divide` utilities default to `currentColor`; without
-     this a bare `border` renders as ink, not the neutral divider. Matches shadcn. */
+     this a bare `border` renders in the text colour, not the neutral divider. Matches shadcn. */
   *,
   ::after,
   ::before {
@@ -226,7 +255,7 @@
 
   body {
     background-color: var(--background);
-    color: var(--ink);
+    color: var(--foreground);
   }
 }
 
@@ -302,12 +331,11 @@
 
 /* Code-surface overrides for typeset. These sit outside `@layer components`,
    so they win over typeset.css regardless of specificity. Two reasons they
-   exist: (1) typeset maps inline code and `pre` onto `--color-muted`, which in
-   this project resolves to `--surface` -- the same color as the message bubble
-   -- so both need a distinct tint to stay legible; (2) typeset has no concept
+   exist: (1) typeset maps inline code and `pre` onto `--color-muted`, the same
+   color as the message bubble, so both need a distinct tint to stay legible; (2) typeset has no concept
    of the dia-highlight line-number gutter this pane renders. */
 .typeset :not(pre) > code {
-  background-color: color-mix(in oklch, var(--ink) 9%, transparent);
+  background-color: color-mix(in oklch, var(--foreground) 9%, transparent);
 }
 
 .typeset pre {
@@ -337,8 +365,8 @@
   left: 0;
   width: 2rem;
   padding-right: 0.75rem;
-  border-right: 1px solid color-mix(in oklch, var(--ink) 12%, transparent);
-  color: var(--ink-muted);
+  border-right: 1px solid color-mix(in oklch, var(--foreground) 12%, transparent);
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
   text-align: right;
   user-select: none;
@@ -363,7 +391,7 @@
 }
 
 .dia-code [data-mark='highlighted'] {
-  background-color: color-mix(in oklch, var(--ink) 7%, transparent);
+  background-color: color-mix(in oklch, var(--foreground) 7%, transparent);
 }
 
 .dia-code [data-mark='added'] {
@@ -380,7 +408,7 @@
 
 .typeset pre::-webkit-scrollbar-thumb {
   border-radius: 4px;
-  background-color: color-mix(in oklch, var(--ink) 20%, transparent);
+  background-color: color-mix(in oklch, var(--foreground) 20%, transparent);
 }
 
 .typeset pre::-webkit-scrollbar-track {

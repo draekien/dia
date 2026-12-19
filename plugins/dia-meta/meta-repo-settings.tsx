@@ -38,12 +38,12 @@ function FindingRow({ finding }: { readonly finding: SecretFinding }) {
         <ListRowSubject>
           <ListRowName>{finding.description}</ListRowName>
         </ListRowSubject>
-        <ListRowFact className="font-mono text-xs text-ink-muted tabular-nums">
+        <ListRowFact className="font-mono text-xs text-muted-foreground tabular-nums">
           <span title={`Commit ${finding.commit}`}>
             {finding.commit.slice(0, SHORT_SHA_LENGTH)}
           </span>
         </ListRowFact>
-        <ListRowFact className="font-mono text-xs text-ink-muted">
+        <ListRowFact className="font-mono text-xs text-muted-foreground">
           <span className="break-all" title={location}>
             {location}
           </span>
@@ -57,7 +57,7 @@ function PushOutcome({ result }: { readonly result: MetaRepoPushResult }) {
   switch (result._tag) {
     case 'MetaRepoPushed':
       return (
-        <p className="text-sm text-ink">
+        <p className="text-sm text-foreground">
           {result.commitCount === 0
             ? 'The remote already had every commit of '
             : `Pushed ${plural(result.commitCount, 'commit')} of `}
@@ -68,7 +68,7 @@ function PushOutcome({ result }: { readonly result: MetaRepoPushResult }) {
     case 'MetaRepoPushRefused':
       return (
         <div className="flex flex-col gap-2">
-          <p className="flex items-start gap-2 text-sm text-error">
+          <p className="flex items-start gap-2 text-sm text-destructive">
             <ShieldAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>
               Push refused. dia found {plural(result.findings.length, 'possible secret')} in the
@@ -80,14 +80,14 @@ function PushOutcome({ result }: { readonly result: MetaRepoPushResult }) {
               <FindingRow key={findingKey(finding)} finding={finding} />
             ))}
           </List>
-          <p className="text-xs text-ink-muted">
+          <p className="text-xs text-muted-foreground">
             A later commit that deletes the value does not help: the commit that added it would
             still be pushed. Rewrite the commits that add it, then push again.
           </p>
         </div>
       )
     case 'MetaRepoFailed':
-      return <p className="text-sm break-words text-error">{result.message}</p>
+      return <p className="text-sm break-words text-destructive">{result.message}</p>
   }
 }
 
@@ -112,7 +112,7 @@ function RemoteSection({
     )
   }
   if (state._tag === 'MetaRepoFailed') {
-    return <p className="text-sm text-ink-muted">{state.message}</p>
+    return <p className="text-sm text-muted-foreground">{state.message}</p>
   }
 
   const submit = async (event: FormEvent) => {
@@ -130,14 +130,14 @@ function RemoteSection({
       <dl className="flex flex-col gap-2">
         <SettingsRow label="Remote">
           {state.remoteUrl === null ? (
-            <span className="text-ink-muted">None</span>
+            <span className="text-muted-foreground">None</span>
           ) : (
             <span className="font-mono text-xs break-all">{state.remoteUrl}</span>
           )}
         </SettingsRow>
         <SettingsRow label="Branch">
           {state.branch === null ? (
-            <span className="text-ink-muted">No branch checked out</span>
+            <span className="text-muted-foreground">No branch checked out</span>
           ) : (
             <span className="font-mono text-xs">{state.branch}</span>
           )}
@@ -165,12 +165,12 @@ function RemoteSection({
           </Button>
         </div>
         {error === undefined ? null : (
-          <p id={errorId} className="text-xs text-error">
+          <p id={errorId} className="text-xs text-destructive">
             {error}
           </p>
         )}
       </form>
-      <p className="text-xs text-ink-muted">
+      <p className="text-xs text-muted-foreground">
         dia pushes with your own git credentials, from a credential helper or an ssh agent.
       </p>
     </div>
@@ -189,7 +189,7 @@ function PushSection({ state }: { readonly state: MetaRepoStateResult | undefine
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-ink-muted">
+      <p className="text-sm text-muted-foreground">
         Before every push, dia scans the commits the remote does not have yet for API keys, tokens,
         private keys and passwords, and refuses the push when it finds one.
       </p>

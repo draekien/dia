@@ -34,10 +34,10 @@ function AdapterRow({
     <SidebarMenuItem>
       <SidebarMenuButton size="lg" isActive={selected} onClick={onSelect}>
         <div className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-medium text-ink">
+          <span className="truncate text-sm font-medium text-foreground">
             {panel?.label ?? plugin.name}
           </span>
-          <span className="truncate text-xs text-ink-muted">
+          <span className="truncate text-xs text-muted-foreground">
             {panel === undefined ? (
               pluginStatusLabel(plugin.status)
             ) : (
@@ -99,7 +99,7 @@ export function AdapterSettings({
   if (adapters.length === 0) {
     return (
       <div className="flex flex-col items-start gap-3 px-4 py-6">
-        <p className="text-sm text-ink-muted">No adapter plugin is installed</p>
+        <p className="text-sm text-muted-foreground">No adapter plugin is installed</p>
         <Button
           size="xs"
           variant="outline"
@@ -127,7 +127,7 @@ export function AdapterSettings({
         ))}
       </SidebarMenu>
       {panel === undefined ? (
-        <p className="px-4 py-6 text-sm text-ink-muted">This adapter has no settings.</p>
+        <p className="px-4 py-6 text-sm text-muted-foreground">This adapter has no settings.</p>
       ) : (
         <PluginBoundary
           key={panel.id}

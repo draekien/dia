@@ -49,10 +49,10 @@ function SettingField({
   return (
     <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,auto)] sm:gap-6">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span id={labelId} className="text-sm text-ink">
+        <span id={labelId} className="text-sm text-foreground">
           {label}
         </span>
-        <span className="text-xs text-ink-muted">{description}</span>
+        <span className="text-xs text-muted-foreground">{description}</span>
       </div>
       <div className="flex min-w-0 flex-col gap-2">{children(labelId)}</div>
     </div>
@@ -140,7 +140,7 @@ export function TerminalSettingsPage({
           {settings === undefined ? (
             <Skeleton className="h-4 w-64" />
           ) : (
-            <p className="text-xs text-ink-muted">{detectedLine(settings.detected)}</p>
+            <p className="text-xs text-muted-foreground">{detectedLine(settings.detected)}</p>
           )}
         </div>
         {settings === undefined ? null : (

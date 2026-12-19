@@ -67,7 +67,7 @@ function ServerList({
                 >
                   {check(name)}
                   <span className="truncate font-mono text-xs">{name}</span>
-                  <span className="text-xs text-ink-muted">(missing)</span>
+                  <span className="text-xs text-muted-foreground">(missing)</span>
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -89,7 +89,7 @@ function ServerList({
           ))}
         </CommandList>
       </Command>
-      <p className="text-xs text-ink-muted">
+      <p className="text-xs text-muted-foreground">
         {value.length === 0 ? 'None selected.' : `${value.length} selected`}
       </p>
     </div>
@@ -109,14 +109,16 @@ export function McpServerPicker({
   return AsyncResult.match(result, {
     onInitial: () => <Skeleton className="h-40 w-full" aria-busy="true" />,
     onFailure: ({ cause }) => (
-      <p className="text-xs text-error">
+      <p className="text-xs text-destructive">
         {Cause.prettyErrors(cause)[0]?.message ?? 'Could not list the MCP servers.'}
       </p>
     ),
     onSuccess: ({ value }) =>
       Option.match(value, {
         onNone: () => (
-          <p className="text-xs text-ink-muted">The mcp plugin's host entry is not loaded.</p>
+          <p className="text-xs text-muted-foreground">
+            The mcp plugin's host entry is not loaded.
+          </p>
         ),
         onSome: (servers) => <ServerList {...props} servers={servers} />
       })

@@ -75,10 +75,12 @@ export function AboutDialog({
         </DialogHeader>
         <div className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between">
-            <span className="text-sm text-ink-muted">Version</span>
-            <span className="font-mono text-sm text-ink">{version ? `v${version}` : '—'}</span>
+            <span className="text-sm text-muted-foreground">Version</span>
+            <span className="font-mono text-sm text-foreground">
+              {version ? `v${version}` : '—'}
+            </span>
           </div>
-          {description !== '' && <p className="text-sm text-ink-muted">{description}</p>}
+          {description !== '' && <p className="text-sm text-muted-foreground">{description}</p>}
         </div>
         <DialogFooter>
           {status._tag === 'UpdateReady' ? (

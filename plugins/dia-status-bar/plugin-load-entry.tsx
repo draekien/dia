@@ -35,12 +35,12 @@ export function PluginLoadEntry() {
           <Button
             variant="ghost"
             size="xs"
-            className="text-ink"
+            className="text-foreground"
             onClick={actions.openPluginsPage}
           />
         }
       >
-        <CircleAlertIcon aria-hidden className="text-error" />
+        <CircleAlertIcon aria-hidden className="text-destructive" />
         {`${failed.length} plugin${failed.length === 1 ? '' : 's'} failed to load`}
       </TooltipTrigger>
       <TooltipContent side="top" className="font-mono">

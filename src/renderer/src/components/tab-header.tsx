@@ -29,9 +29,9 @@ function TranscriptWidthButton() {
         }
       />
       <PopoverContent side="bottom" align="end" className="flex w-64 flex-col gap-2">
-        <span className="text-xs font-medium text-ink">Transcript width</span>
+        <span className="text-xs font-medium text-foreground">Transcript width</span>
         <TranscriptWidthToggle />
-        <span className="text-xs text-ink-muted">Applies to every tab.</span>
+        <span className="text-xs text-muted-foreground">Applies to every tab.</span>
       </PopoverContent>
     </Popover>
   )
@@ -61,7 +61,7 @@ function WorktreeChip({ worktree }: { readonly worktree: { path: string; branch:
   return (
     <span
       title={worktree.path}
-      className="truncate rounded-sm border border-border px-1.5 py-0.5 font-mono text-xs text-ink-muted"
+      className="truncate rounded-sm border border-border px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
     >
       {worktree.branch}
     </span>

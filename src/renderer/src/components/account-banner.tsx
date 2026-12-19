@@ -90,7 +90,7 @@ export function AccountBanner(): React.JSX.Element {
       className={cn(
         'outline-none',
         banner !== null &&
-          'flex min-h-9 shrink-0 items-center gap-2 border-b px-4 py-1.5 text-xs text-ink-muted'
+          'flex min-h-9 shrink-0 items-center gap-2 border-b px-4 py-1.5 text-xs text-muted-foreground'
       )}
     >
       {banner !== null && <BannerContent banner={banner} onResume={resume} />}

@@ -49,7 +49,10 @@ function CheckRow({
   readonly children: React.ReactNode
 }) {
   return (
-    <label htmlFor={id} className="flex h-7 cursor-default items-center gap-2 text-sm text-ink">
+    <label
+      htmlFor={id}
+      className="flex h-7 cursor-default items-center gap-2 text-sm text-foreground"
+    >
       <Checkbox id={id} checked={checked} onCheckedChange={(next) => onChange(next === true)} />
       {children}
     </label>
@@ -93,7 +96,7 @@ export function FilterPopover({ filters, counts, onChange }: FilterPopoverProps)
         }
       />
       <PopoverContent align="start" className="flex w-64 flex-col gap-1 p-3">
-        <span className="pb-1 text-xs font-medium text-ink-muted">Show status</span>
+        <span className="pb-1 text-xs font-medium text-muted-foreground">Show status</span>
         {STATUS_TAGS.map((tag) => (
           <CheckRow
             key={tag}
@@ -105,7 +108,7 @@ export function FilterPopover({ filters, counts, onChange }: FilterPopoverProps)
               <StatusIndicator status={SAMPLE_STATUS[tag]} still />
               <StatusName>{statusLabel(SAMPLE_STATUS[tag])}</StatusName>
             </Status>
-            <Figure value={counts[tag]} className="text-xs text-ink-muted" />
+            <Figure value={counts[tag]} className="text-xs text-muted-foreground" />
           </CheckRow>
         ))}
         <Separator className="my-1.5" />

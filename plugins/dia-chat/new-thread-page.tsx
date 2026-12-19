@@ -189,12 +189,12 @@ function TargetPicker({
   if (projects.length === 0 && entries.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3">
-        <h1 className="font-semibold text-2xl text-ink">What are we building today?</h1>
+        <h1 className="font-semibold text-2xl text-foreground">What are we building today?</h1>
         <Button variant="outline" onClick={addProject}>
           <FolderPlusIcon data-icon="inline-start" />
           Add a project…
         </Button>
-        {refusal === null ? null : <p className="text-error text-sm">{refusal}</p>}
+        {refusal === null ? null : <p className="text-destructive text-sm">{refusal}</p>}
       </div>
     )
   }
@@ -207,15 +207,15 @@ function TargetPicker({
   const preposition = resolved?._tag === 'Plugin' ? 'with' : 'in'
   return (
     <div className="flex flex-col items-center gap-2">
-      <h1 className="text-balance text-center font-semibold text-2xl text-ink">
+      <h1 className="text-balance text-center font-semibold text-2xl text-foreground">
         What are we building today {preposition}{' '}
         <DropdownMenu>
           <DropdownMenuTrigger
-            className="inline-flex items-baseline gap-1 rounded-sm underline decoration-border decoration-1 underline-offset-4 outline-none hover:decoration-ink-muted focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex items-baseline gap-1 rounded-sm underline decoration-border decoration-1 underline-offset-4 outline-none hover:decoration-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={`Start the thread in: ${name}`}
           >
             {name}
-            <ChevronDownIcon className="size-4 self-center text-ink-muted" />
+            <ChevronDownIcon className="size-4 self-center text-muted-foreground" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="center" className="min-w-56">
             {projects.length === 0 ? null : (
@@ -262,7 +262,7 @@ function TargetPicker({
         </DropdownMenu>
         ?
       </h1>
-      {refusal === null ? null : <p className="text-error text-sm">{refusal}</p>}
+      {refusal === null ? null : <p className="text-destructive text-sm">{refusal}</p>}
     </div>
   )
 }
@@ -422,7 +422,7 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
   })
 
   return (
-    <div className="flex h-full flex-col items-center justify-center overflow-y-auto bg-background p-6 text-ink">
+    <div className="flex h-full flex-col items-center justify-center overflow-y-auto bg-background p-6 text-foreground">
       <div className="flex w-full max-w-2xl flex-col gap-6">
         <TargetPicker
           resolved={resolved}
@@ -433,7 +433,7 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
         {resolved?._tag === 'Project' ? <InstallNotice status={adapterStatus} /> : null}
         <div className="flex flex-col gap-1">
           {state.step === 'failed' ? (
-            <p role="alert" className="mb-1 text-error text-sm">
+            <p role="alert" className="mb-1 text-destructive text-sm">
               {state.reason}
             </p>
           ) : null}

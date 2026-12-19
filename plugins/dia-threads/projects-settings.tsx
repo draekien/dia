@@ -55,7 +55,7 @@ function NoProjects() {
         <FolderPlusIcon data-icon="inline-start" />
         Add project
       </Button>
-      {refusal === null ? null : <p className="text-sm text-error">{refusal}</p>}
+      {refusal === null ? null : <p className="text-sm text-destructive">{refusal}</p>}
     </Empty>
   )
 }
@@ -78,13 +78,16 @@ function ProjectsFolder() {
         <SettingsSectionHeading id="projects-folder-heading">
           Projects folder
         </SettingsSectionHeading>
-        <p className="text-xs text-ink-muted">Add project opens the folder picker here.</p>
+        <p className="text-xs text-muted-foreground">Add project opens the folder picker here.</p>
       </div>
       <div className="flex items-center justify-between gap-4">
         {projectsFolder === null ? (
-          <span className="text-sm text-ink-muted">Not set</span>
+          <span className="text-sm text-muted-foreground">Not set</span>
         ) : (
-          <span className="min-w-0 truncate font-mono text-xs text-ink" title={projectsFolder}>
+          <span
+            className="min-w-0 truncate font-mono text-xs text-foreground"
+            title={projectsFolder}
+          >
             {projectsFolder}
           </span>
         )}
@@ -179,19 +182,19 @@ function ProjectPage({
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6">
       <div className="flex flex-col items-start gap-2">
-        <Button size="xs" variant="ghost" className="-ml-2 text-ink-muted" onClick={onBack}>
+        <Button size="xs" variant="ghost" className="-ml-2 text-muted-foreground" onClick={onBack}>
           <ChevronLeftIcon data-icon="inline-start" />
           Projects
         </Button>
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-base font-medium text-ink">{project.displayName}</h2>
-          <p className="truncate font-mono text-xs text-ink-muted" title={project.directory}>
+          <h2 className="text-base font-medium text-foreground">{project.displayName}</h2>
+          <p className="truncate font-mono text-xs text-muted-foreground" title={project.directory}>
             {project.directory}
           </p>
         </div>
       </div>
       {sections.length === 0 ? (
-        <p className="text-sm text-ink-muted">No plugin adds settings for a project.</p>
+        <p className="text-sm text-muted-foreground">No plugin adds settings for a project.</p>
       ) : (
         sections.map((section) => (
           <PluginBoundary

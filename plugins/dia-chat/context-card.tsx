@@ -110,13 +110,17 @@ export function ContextUsageView({
 }): React.JSX.Element | null {
   if (usage === null && failure === null) return null
   const failed = failure?.reason === 'failed'
-  const colour = usage === null || compacting ? 'var(--ink-muted)' : contextColor(usage, failed)
+  const colour =
+    usage === null || compacting ? 'var(--muted-foreground)' : contextColor(usage, failed)
   return (
     <div className="flex flex-col gap-3">
       {usage !== null && <Reading usage={usage} colour={colour} />}
       <CompactButton running={running} compacting={compacting} onCompact={onCompact} />
       {failure !== null && (
-        <p className={cn('text-xs', failed ? 'text-error' : 'text-muted-foreground')} role="status">
+        <p
+          className={cn('text-xs', failed ? 'text-destructive' : 'text-muted-foreground')}
+          role="status"
+        >
           {failure.message}
         </p>
       )}

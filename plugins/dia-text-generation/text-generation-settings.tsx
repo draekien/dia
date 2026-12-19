@@ -73,7 +73,7 @@ function Field({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <span id={id} className="text-xs text-ink-muted">
+      <span id={id} className="text-xs text-muted-foreground">
         {label}
       </span>
       <Select

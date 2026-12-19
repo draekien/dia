@@ -9,8 +9,8 @@ function NoChatPlugin() {
   return (
     <div className="flex h-full items-center justify-center p-6">
       <div className="flex max-w-sm flex-col items-start gap-3">
-        <h1 className="text-base font-semibold text-ink">No chat plugin is loaded</h1>
-        <p className="text-sm text-ink-muted">
+        <h1 className="text-base font-semibold text-foreground">No chat plugin is loaded</h1>
+        <p className="text-sm text-muted-foreground">
           Threads keep running. Their conversations, and new threads, show here once a chat plugin
           loads.
         </p>
@@ -56,7 +56,7 @@ export function NoLayoutPlugin() {
         <WindowStatus />
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center p-6">
-        <p className="max-w-sm text-sm text-ink-muted">
+        <p className="max-w-sm text-sm text-muted-foreground">
           No layout plugin is loaded, so Settings and the command palette are unavailable. Restart
           dia to load the layout plugin again.
         </p>

@@ -58,10 +58,10 @@ function DraftRow({
         onClick={() => actions.openDraft(draft.draftId)}
       >
         <PenLineIcon />
-        <span className={draft.text.trim() === '' ? 'truncate text-ink-muted' : 'truncate'}>
+        <span className={draft.text.trim() === '' ? 'truncate text-muted-foreground' : 'truncate'}>
           {title}
         </span>
-        <span className="ml-auto shrink-0 text-ink-muted text-xs group-data-[collapsible=icon]:hidden">
+        <span className="ml-auto shrink-0 text-muted-foreground text-xs group-data-[collapsible=icon]:hidden">
           {targetName}
         </span>
       </SidebarMenuButton>
