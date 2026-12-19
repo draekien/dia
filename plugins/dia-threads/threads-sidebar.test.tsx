@@ -112,6 +112,7 @@ afterEach(() => {
   cleanup()
   HotkeyManager.resetInstance()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 function Harness({ initialOpen }: { readonly initialOpen: boolean }) {
@@ -184,7 +185,6 @@ describe('ThreadsSidebar expanded', () => {
         ['Opened the thread rename field', { paneId: paneId(3), focused: true }]
       ])
     )
-    log.mockRestore()
   })
 
   it('logs where focus went when the rename field loses it, and why the field closed', () => {
@@ -193,7 +193,7 @@ describe('ThreadsSidebar expanded', () => {
     row.focus()
     fireEvent.keyDown(row, { key: 'F2' })
     const other = screen.getByRole('button', { name: /^docs, / })
-    const windowFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
 
     act(() => other.focus())
@@ -211,8 +211,6 @@ describe('ThreadsSidebar expanded', () => {
         ['Closed the thread rename field', { paneId: paneId(2), reason: 'blur', renamed: false }]
       ])
     )
-    log.mockRestore()
-    windowFocus.mockRestore()
   })
 
   it('marks the visible tab with aria-current', () => {
