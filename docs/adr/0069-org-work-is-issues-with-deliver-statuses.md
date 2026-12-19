@@ -4,7 +4,7 @@ date: 2026-11-08
 decision-makers: William Pei
 ---
 
-# Make org work issues with implement-task statuses, and make dia tools follow the session's permission rules
+# Make org work issues with deliver statuses, and make dia tools follow the session's permission rules
 
 ## Context and Problem Statement
 
@@ -13,7 +13,7 @@ The org plugin calls its units of work tasks and gives a task four states (`wait
 ## Decision Drivers
 
 * The user knows Linear, and wants the same words for the same things.
-* The `implement-task` phases (understand, design, implement, test, verify, review) are the progress the user wants to see on an issue.
+* The `deliver` phases (understand, design, implement, test, verify, review) are the progress the user wants to see on an issue.
 * A hired agent must be able to plan an objective into issues the user accepts or declines.
 * A dia tool must obey the same allow, ask and deny rules and the same permission mode as any other tool.
 * The built-in job titles must let an agent call the org tools without the user editing them first.
@@ -26,10 +26,10 @@ The org plugin calls its units of work tasks and gives a task four states (`wait
 
 ## Decision Outcome
 
-Chosen option: "Rename tasks to issues, use ten statuses, add a planning issue and three agent tools, and make dia tools follow permission rules", with tool permissions option B, because it matches Linear's words, shows the `implement-task` phase on each issue, lets an agent plan, and leaves permission decisions to the rules the user already sets.
+Chosen option: "Rename tasks to issues, use ten statuses, add a planning issue and three agent tools, and make dia tools follow permission rules", with tool permissions option B, because it matches Linear's words, shows the `deliver` phase on each issue, lets an agent plan, and leaves permission decisions to the rules the user already sets.
 
 * **Vocabulary.** `docs/glossary.md` defines Objective, Issue, Sub-issue, Planning issue, Retro issue, Assignee, Triage and Comment, aligned with Linear.
-* **Statuses.** An issue has one of ten statuses: `triage`, `todo`, `understanding`, `designing`, `implementing`, `testing`, `verifying`, `in_review`, `done`, `canceled`. The six started statuses map to the phases of `implement-task`. The old `finished` state is dropped: finishing a `work` issue moves it to `done` and creates its `retro` sub-issue in `todo`. An objective is `completed` when it has issues and every one is `done` or `canceled`.
+* **Statuses.** An issue has one of ten statuses: `triage`, `todo`, `understanding`, `designing`, `implementing`, `testing`, `verifying`, `in_review`, `done`, `canceled`. The six started statuses map to the phases of `deliver`. The old `finished` state is dropped: finishing a `work` issue moves it to `done` and creates its `retro` sub-issue in `todo`. An objective is `completed` when it has issues and every one is `done` or `canceled`.
 * **Planning issue.** (Amended by ADR-0071: route `direct` creates one `work` issue for the named hired agent instead.) `CreateObjective` creates the objective and its `planning` issue "Plan: <title>" in `todo`, assigned to the objective's assignee. The dispatcher starts the planning issue at once when it has an assignee. With no assignee it waits until the user assigns it.
 * **Agent tools.** A hired agent's session gets `create_issue` (adds a `triage` issue to the session's objective), `update_issue` (changes title, description, or the status of the session's own issue to a started status) and `comment_issue`. Each acts only within the session's objective.
 * **Triage.** The user accepts a `triage` issue (to `todo`) or declines it (to `canceled`), one at a time or for every `triage` issue of the objective.

@@ -6,5 +6,11 @@
   "todo": {
     "backend": "github",
     "githubLabels": "todo"
+  },
+  "deliver": {
+    "defaultMode": "auto",
+    "pr": {
+      "babysit": true
+    }
   }
 }
