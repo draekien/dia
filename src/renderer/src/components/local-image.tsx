@@ -1,3 +1,4 @@
+import { useGalleryImage } from '@renderer/components/image-gallery'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@renderer/components/ui/dialog'
 import { localImageUrl } from '@shared/local-image'
 import { cva } from 'class-variance-authority'
@@ -39,19 +40,21 @@ export interface LocalImageProps {
 /**
  * An image file on the user's disk at the absolute `path`. `size` is `thumbnail` (64 px tall),
  * `inline` (at most 480 px wide and 320 px tall) or `panel` (at most the width of its container, at
- * its natural size below that). Clicking it opens a dialog titled with `path`
- * that shows the image at fit size. When the image cannot be loaded, for any reason, it shows
- * "Image no longer at <path>" instead.
+ * its natural size below that). Inside an `ImageGallery` it joins the gallery and clicking it opens
+ * the gallery's viewer on it; elsewhere clicking it opens a dialog titled with `path` that shows the
+ * image at fit size. When the image cannot be loaded, for any reason, it shows
+ * "Image no longer at <path>" instead, and stays in its gallery.
  */
 export function LocalImage({ path, alt, size }: LocalImageProps): React.JSX.Element {
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState(false)
   const label = alt !== undefined && alt !== '' ? alt : fileNameOf(path)
   const src = localImageUrl(path)
+  const gallery = useGalleryImage({ src, label, title: path })
 
   if (failed) {
     return (
-      <span className="text-xs text-muted-foreground">
+      <span ref={gallery?.attach} className="text-xs text-muted-foreground">
         Image no longer at <code className="font-mono break-all">{path}</code>
       </span>
     )
@@ -60,11 +63,12 @@ export function LocalImage({ path, alt, size }: LocalImageProps): React.JSX.Elem
   return (
     <>
       <button
+        ref={gallery?.attach}
         type="button"
         aria-label={`Open ${label}`}
         title={path}
         className={frame({ size })}
-        onClick={() => setOpen(true)}
+        onClick={gallery?.open ?? (() => setOpen(true))}
       >
         <img
           src={src}
@@ -78,22 +82,24 @@ export function LocalImage({ path, alt, size }: LocalImageProps): React.JSX.Elem
           }}
         />
       </button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="flex h-[90vh] flex-col gap-3 sm:max-w-[min(96vw,1400px)]">
-          <DialogHeader>
-            <DialogTitle className="truncate pr-8 font-mono" title={path}>
-              {path}
-            </DialogTitle>
-          </DialogHeader>
-          {open && (
-            <img
-              src={src}
-              alt={label}
-              className="min-h-0 w-full flex-1 rounded-md object-contain"
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      {gallery === undefined && (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent className="flex h-[90vh] flex-col gap-3 sm:max-w-[min(96vw,1400px)]">
+            <DialogHeader>
+              <DialogTitle className="truncate pr-8 font-mono" title={path}>
+                {path}
+              </DialogTitle>
+            </DialogHeader>
+            {open && (
+              <img
+                src={src}
+                alt={label}
+                className="min-h-0 w-full flex-1 rounded-md object-contain"
+              />
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   )
 }

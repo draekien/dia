@@ -171,6 +171,16 @@ export * from './components/checkbox'
 export * from './components/chip'
 export * from './components/entity'
 export * from './components/figure'
+export {
+  type GalleryImage,
+  ImageAttribution,
+  type ImageAttributionProps,
+  ImageGallery,
+  type ImageGalleryProps,
+  NEXT_IMAGE_HOTKEY,
+  PREVIOUS_IMAGE_HOTKEY,
+  useGalleryImage
+} from './components/image-gallery'
 export { InstallNotice, installProblem } from './components/install-notice'
 export * from './components/list'
 export { LocalImage, type LocalImageProps } from './components/local-image'
