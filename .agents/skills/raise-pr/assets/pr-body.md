@@ -28,6 +28,8 @@
 
 **Design passes:** <for a change with a user-facing surface: the `impeccable` layout and clarify findings from deliver's **Polish the screens** phase, as a `Finding | Before | After` table; otherwise delete this line>.
 
+**Performance pass:** <from deliver's **Optimise performance** phase: a `Hot path | Before | After` table with measured values and input sizes, "no hot path" with the paths checked, or "skipped: no runtime effect">.
+
 **Checks:** `pnpm typecheck` exits 0 · `pnpm lint` <result> · `pnpm test` <N> files / <N> tests passed<, new tests; for a bug fix, which were red before the change>.
 
 **Review passes:** `/simplify` and `/code-review medium --fix` ran. Applied: <fixes>. Not fixed:

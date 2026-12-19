@@ -1,6 +1,6 @@
 ---
 name: deliver
-description: "Takes a dia task from request to merged PR: understand it, design it, implement it, polish its screens, simplify and review it, prove it and raise the PR, babysit the PR until the user merges, then clean up. Runs gated or auto; set-default changes the defaults."
+description: "Takes a dia task from request to merged PR: understand it, design it, implement it, polish its screens, optimise its performance, simplify and review it, prove it and raise the PR, babysit the PR until the user merges, then clean up. Runs gated or auto; set-default changes the defaults."
 argument-hint: "[set-default] [--mode gated|auto] [--gated|--auto] [--babysit|--no-babysit] [--reviewer <name>] [--draft|--no-draft] [--worktree|--no-worktree] [--worktree-dir <path>] [task-description-or-issue]"
 disable-model-invocation: true
 metadata:
@@ -139,11 +139,26 @@ Record each finding with its before and after values (`gap-4` → `gap-8`, "Rese
 
 Completion criterion: every changed screen has a layout and a clarify result (findings or "none"), `detect` reports no finding that was not fixed or recorded with its reason, the record lists the states and the 800 px width as checked, and the **check commands** exit 0 on the committed head.
 
+## Optimise performance
+
+Run this phase when **Understand** recorded a runtime effect; skip it otherwise.
+
+1. **List the hot paths.** From `git diff origin/main...HEAD`, list each changed code path that runs at app startup, on every render, on every user interaction, on every agent event or stream message, or on every RPC call. A path that runs once per settings save is not hot. If the list is empty, record "no hot path" with the paths you checked, and end the phase.
+2. **Measure each hot path before changing it**, with input at the size a long-running user reaches (a thread with 5,000 events, 50 open threads), not the size a test fixture uses:
+   - **Renderer** — load and apply the `impeccable` skill's `optimize.md` playbook to the changed screens. Measure in the running app through `verify-in-app`'s `cdp-eval.mjs`: the time from the interaction to the next paint, long tasks over 50 ms, and how many times the changed component renders per interaction.
+   - **Host and plugins** — time the path with `vitest bench` or a script in the **scratch directory**: RPC round-trip time, time per event processed, query time, and startup time added. Check that the work per item does not grow with the number of items already processed.
+3. **Fix only what the measurement shows is slow**: an interaction over 100 ms, a long task over 50 ms, a render that repeats with unchanged props, work per item that grows with the item count, or an RPC call repeated where one would do. Leave a path that measures under these limits unchanged.
+4. Measure each fixed path again with the same input, commit the fixes, and run the **check commands**.
+
+Record each hot path with its before and after values (`thread open, 5,000 events: 420 ms` → `90 ms`), or "under limits" with its measured value, for the PR body's "Performance pass" line.
+
+Completion criterion: every hot path in the diff has a measured value on the committed head, each value over a limit in step 3 is fixed or recorded with the reason it was not, and the **check commands** exit 0 on the committed head; or the phase is recorded as skipped (no runtime effect) or as "no hot path" with the paths checked.
+
 ## Simplify and review
 
 Run the `raise-pr` skill, passing `--base <parent-branch>` for a stacked task. It covers this phase and **Prove** in one run: `/simplify`, then `/code-review medium --fix`, then the **check commands**, then the proof through `verify-in-app`, then `gh pr create`. Do not run its steps separately. Before it runs, give it:
 
-- the red results from **Implement** and the "Design passes" record from **Polish the screens**;
+- the red results from **Implement**, the "Design passes" record from **Polish the screens** and the "Performance pass" record from **Optimise performance**;
 - the files in `.deliver.local/before/`, to copy into the proof record's media directory after `verify-in-app` has run, so the body shows before and after side by side;
 - for a change with no runtime effect, that no app run is made;
 - `pr.draft` and `pr.reviewer`, applied as **Prove** states.
@@ -162,7 +177,7 @@ The PR body follows `.agents/skills/raise-pr/assets/pr-body.md`, and the title i
 
 For a stacked task, once two or more of its PRs are open, run `gh stack submit --auto` to link them on GitHub: `gh stack sync` does not add a PR that `gh pr create` opened to a stack that already exists, and reports `Stack on GitHub is up to date with <n> PRs` with the old count. Then return to **Design** for the next PR of the stack, until every PR recorded under **Stacking** is open.
 
-Completion criterion: the PR is open, in the draft state `pr.draft` names, with a review requested from `pr.reviewer` when it is set; its body shows the proof, the before state when one was captured, the red results, the check results, the unapplied review findings and the **Not covered** list; and for a stacked task `gh stack view` lists every branch of the stack with its PR.
+Completion criterion: the PR is open, in the draft state `pr.draft` names, with a review requested from `pr.reviewer` when it is set; its body shows the proof, the before state when one was captured, the red results, the performance pass, the check results, the unapplied review findings and the **Not covered** list; and for a stacked task `gh stack view` lists every branch of the stack with its PR.
 
 ## Babysit
 
