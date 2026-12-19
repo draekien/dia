@@ -12,8 +12,8 @@ import { TranscriptItem, TranscriptScroller } from './transcript-scroller'
 /**
  * The transcript of the archived agent in tab `paneId`, read-only: the messages of its stored
  * conversation with no composer, settings or rewind, above a caption that says the agent is
- * archived. Its images share one image viewer. Showing it starts no session. `cwd` is the tab's working directory, for attachment
- * paths.
+ * archived. Its images share one image viewer. Showing it starts no session. `cwd` is the tab's
+ * working directory, for attachment paths.
  */
 export function ArchivedTranscript({
   paneId,

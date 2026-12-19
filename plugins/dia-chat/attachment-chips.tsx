@@ -61,8 +61,8 @@ function ImageChipTrigger({
 
 /**
  * One attachment chip: an image thumbnail that opens a preview (inside an `ImageGallery`, the
- * gallery's viewer), or a file or folder icon with
- * its path as `attachmentLabel` shows it for `cwd`. A rejected draft shows its reason, and a path
+ * gallery's viewer), or a file or folder icon with its path as `attachmentLabel` shows it for
+ * `cwd`. A rejected draft shows its reason, and a path
  * that was missing when sent shows `missing`, both in the error colour. Pass `onRemove` to show a
  * remove button named `Remove <label>`; without it the chip is read-only.
  */

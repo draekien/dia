@@ -177,8 +177,6 @@ export {
   type ImageAttributionProps,
   ImageGallery,
   type ImageGalleryProps,
-  NEXT_IMAGE_HOTKEY,
-  PREVIOUS_IMAGE_HOTKEY,
   useGalleryImage
 } from './components/image-gallery'
 export { InstallNotice, installProblem } from './components/install-notice'

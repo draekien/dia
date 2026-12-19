@@ -176,8 +176,8 @@ export function ImageGallery({ children }: ImageGalleryProps): React.JSX.Element
   const open = useSyncExternalStore(store.subscribe, store.isOpen)
 
   useEffect(() => {
-    if (store.requested() !== undefined && store.current() === undefined) store.close()
-  })
+    if (!open && store.requested() !== undefined) store.close()
+  }, [open, store])
 
   return (
     <GalleryContext value={store}>
@@ -236,7 +236,19 @@ function Viewer({ store }: { readonly store: GalleryStore }): React.JSX.Element 
         <ViewerImage key={entry.src} entry={entry} />
         <StepButton direction="next" target={next} onShow={() => showEntry(next)} />
       </div>
-      <ThumbnailStrip images={images} current={current} onShow={showEntry} />
+      <ul
+        aria-label="Images in this thread"
+        className="-mx-2 flex shrink-0 gap-2 overflow-x-auto p-1"
+      >
+        {images.map((image) => (
+          <StripItem
+            key={image.src}
+            entry={image}
+            isCurrent={image === current}
+            onShow={showEntry}
+          />
+        ))}
+      </ul>
     </>
   )
 }
@@ -305,27 +317,6 @@ const thumbnail = cva(
     }
   }
 )
-
-function ThumbnailStrip({
-  images,
-  current,
-  onShow
-}: {
-  readonly images: ReadonlyArray<Entry>
-  readonly current: Entry | undefined
-  readonly onShow: (entry: Entry) => void
-}): React.JSX.Element {
-  return (
-    <ul
-      aria-label="Images in this thread"
-      className="-mx-2 flex shrink-0 gap-2 overflow-x-auto p-1"
-    >
-      {images.map((entry) => (
-        <StripItem key={entry.src} entry={entry} isCurrent={entry === current} onShow={onShow} />
-      ))}
-    </ul>
-  )
-}
 
 const StripItem = memo(function StripItem({
   entry,
