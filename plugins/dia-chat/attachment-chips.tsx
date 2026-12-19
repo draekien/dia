@@ -56,7 +56,14 @@ function ImageChipTrigger({
   const gallery = useGalleryImage({ src, label })
   if (gallery === undefined) return <ImagePreview label={label} src={src} />
   const { attach, open } = gallery
-  return <AttachmentTrigger ref={attach} aria-label={`Preview ${label}`} onClick={open} />
+  return (
+    <AttachmentTrigger
+      ref={attach}
+      aria-label={`Preview ${label}`}
+      aria-haspopup="dialog"
+      onClick={open}
+    />
+  )
 }
 
 /**

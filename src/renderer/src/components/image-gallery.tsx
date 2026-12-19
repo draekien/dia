@@ -161,6 +161,7 @@ export function useGalleryImage(
 
 /** Props of {@link ImageGallery}. */
 export interface ImageGalleryProps {
+  readonly label: string
   readonly children: React.ReactNode
 }
 
@@ -169,9 +170,10 @@ export interface ImageGalleryProps {
  * {@link useGalleryImage} joins the gallery in document order, once per `src`, and opening one
  * shows a dialog over all of them: previous and next buttons and the `←` and `→` keys move through
  * them, and a strip of thumbnails marks the one shown. Renders `children` and the viewer, and adds
- * no element around `children`.
+ * no element around `children`. `label` names the strip for assistive technology, such as
+ * `Images in this thread`.
  */
-export function ImageGallery({ children }: ImageGalleryProps): React.JSX.Element {
+export function ImageGallery({ label, children }: ImageGalleryProps): React.JSX.Element {
   const [store] = useState(createGalleryStore)
   const open = useSyncExternalStore(store.subscribe, store.isOpen)
 
@@ -189,14 +191,20 @@ export function ImageGallery({ children }: ImageGalleryProps): React.JSX.Element
         }}
       >
         <DialogContent className="flex h-[90vh] flex-col gap-3 sm:max-w-[min(96vw,1400px)]">
-          <Viewer store={store} />
+          <Viewer store={store} label={label} />
         </DialogContent>
       </Dialog>
     </GalleryContext>
   )
 }
 
-function Viewer({ store }: { readonly store: GalleryStore }): React.JSX.Element | null {
+function Viewer({
+  store,
+  label
+}: {
+  readonly store: GalleryStore
+  readonly label: string
+}): React.JSX.Element | null {
   const images = useSyncExternalStore(store.subscribe, store.images)
   const current = useSyncExternalStore(store.subscribe, store.current)
   const [lastShown, setLastShown] = useState(current)
@@ -236,10 +244,7 @@ function Viewer({ store }: { readonly store: GalleryStore }): React.JSX.Element 
         <ViewerImage key={entry.src} entry={entry} />
         <StepButton direction="next" target={next} onShow={() => showEntry(next)} />
       </div>
-      <ul
-        aria-label="Images in this thread"
-        className="-mx-2 flex shrink-0 gap-2 overflow-x-auto p-1"
-      >
+      <ul aria-label={label} className="-mx-2 flex shrink-0 gap-2 overflow-x-auto p-1">
         {images.map((image) => (
           <StripItem
             key={image.src}

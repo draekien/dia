@@ -38,7 +38,7 @@ export function ArchivedTranscript({
           </p>
         }
       >
-        <ImageGallery>
+        <ImageGallery label="Images in this thread">
           {chat.messages.map((message) => (
             <TranscriptItem key={message.id} anchor={message.role === 'user'}>
               <MessageView message={message} cwd={cwd} paneId={paneId} />

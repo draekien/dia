@@ -17,7 +17,7 @@ Issue: [#414](https://github.com/draekien/dia/issues/414). Scope: module.
 | 5 | User attached image 1; the agent added image 2 | Thumbnail and header of image 1 read `You`, of image 2 read `Agent` | `attachment-chips.test.tsx` (`MessageView`s inside a gallery) |
 | 6 | Click the user's attached image chip in the transcript | The same viewer opens on that image, with the agent's images in the strip | `attachment-chips.test.tsx` |
 | 7 | One image path drawn twice (step-section strip and tool-call row) | One thumbnail in the strip | `image-gallery.test.tsx` |
-| 8 | A `LocalImage` outside any gallery (File panel) | Clicking it opens its own single-image dialog, as today | `local-image.test.tsx` |
+| 8 | A `LocalImage` outside any gallery (File panel) | Clicking it opens its own single-image dialog, as today | `image-gallery.test.tsx` |
 | 9 | Viewing image A; A leaves the transcript; A is drawn again | The viewer stays closed | `image-gallery.test.tsx` |
 | 10 | Open the viewer from a thumbnail, press `Esc` | The viewer closes and focus returns to the clicked thumbnail | `image-gallery.test.tsx` |
 | 11 | Viewing image A; A's element unmounts and an element with the same `src` mounts in one commit, or A fails to load | The viewer stays open on A | `image-gallery.test.tsx` |
@@ -28,7 +28,7 @@ Issue: [#414](https://github.com/draekien/dia/issues/414). Scope: module.
 
 ```tsx
 /** Props of {@link ImageGallery}. */
-export interface ImageGalleryProps { readonly children: React.ReactNode }
+export interface ImageGalleryProps { readonly label: string; readonly children: React.ReactNode }
 
 /**
  * A scope whose images share one viewer. Every image drawn inside it through
@@ -36,7 +36,7 @@ export interface ImageGalleryProps { readonly children: React.ReactNode }
  * opening one shows the viewer over all of them. Renders `children` and the
  * viewer, and adds no DOM element around `children`.
  */
-export function ImageGallery({ children }: ImageGalleryProps): React.JSX.Element
+export function ImageGallery({ label, children }: ImageGalleryProps): React.JSX.Element
 
 /**
  * Names who added the images drawn inside it (`You`, `Agent`). The viewer shows
@@ -72,10 +72,10 @@ Callers:
 | --- | --- |
 | `plugin-api.ts` (renderer) | Exports `ImageGallery`, `ImageAttribution`, `useGalleryImage` and `GalleryImage`. `PLUGIN_API_VERSION` (`src/shared/plugin/manifest.ts`) goes from `0.0.64` to `0.0.65`, with the `api` of all 36 `plugins/*/plugin.json` (ADR-0032). |
 | `LocalImage` | Calls `useGalleryImage({ src: localImageUrl(path), label, title: path })`. It calls the hook before its `if (failed)` return. With a result, the button's `ref` is `attach` and its click calls `open`, and it renders no dialog of its own. Without one it keeps its dialog. A failed image renders its "Image no longer at" text with `ref={attach}`, so it stays in the gallery and the list does not depend on which images loaded. |
-| `AttachmentChip` | Renders a new `ImageChipTrigger({ label, src })` only for a `ContentAttachment`, with `src` memoised by `useMemo` over the attachment. `ImageChipTrigger` calls `useGalleryImage({ src, label })`: with a result it renders `AttachmentTrigger` with `ref={attach}` and `onClick={open}`, without one the existing `ImagePreview`. The registered element is the trigger, which covers the chip (`absolute inset-0`). Composer and queued chips render outside a gallery and are unchanged. |
+| `AttachmentChip` | Renders a new `ImageChipTrigger({ label, attachment })` only for a `ContentAttachment`; it memoises the data URL `src` with `useMemo` over the attachment. `ImageChipTrigger` calls `useGalleryImage({ src, label })`: with a result it renders `AttachmentTrigger` with `ref={attach}` and `onClick={open}`, without one the existing `ImagePreview`. The registered element is the trigger, which covers the chip (`absolute inset-0`). Composer and queued chips render outside a gallery and are unchanged. |
 | `MessageView` (`dia-chat/pane.tsx`) | Wraps a user or assistant turn in `<ImageAttribution label={isUser ? 'You' : 'Agent'}>`. |
-| `Pane` (`dia-chat/pane.tsx`) | Wraps every child of `TranscriptScroller` (the message map, the activity line, setup steps, Retry) in `<ImageGallery>`. The composer and queued messages (the scroller's footer prop) and the right panel (File panel) are outside it. |
-| `ArchivedTranscript` | Wraps its messages in `<ImageGallery>`. |
+| `Pane` (`dia-chat/pane.tsx`) | Wraps every child of `TranscriptScroller` (the message map, the activity line, setup steps, Retry) in `<ImageGallery label="Images in this thread">`. The composer and queued messages (the scroller's footer prop) and the right panel (File panel) are outside it. |
+| `ArchivedTranscript` | Wraps its messages in `<ImageGallery label="Images in this thread">`. |
 
 `MarkdownImage` (dia-markdown), `ToolCallRow` and `ImageStrip` need no change: they draw `LocalImage`. A remote Markdown image is not a `LocalImage` and never joins.
 

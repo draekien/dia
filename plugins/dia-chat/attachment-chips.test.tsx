@@ -111,7 +111,7 @@ const agentTurn: PaneMessage = {
 
 function Thread({ messages }: { readonly messages: ReadonlyArray<PaneMessage> }) {
   return (
-    <ImageGallery>
+    <ImageGallery label="Images in this thread">
       {messages.map((message) => (
         <MessageView key={message.id} message={message} cwd={cwd} />
       ))}

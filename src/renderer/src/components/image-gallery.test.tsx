@@ -18,7 +18,7 @@ const D = 'C:/shots/d.png'
 
 function Transcript({ paths }: { readonly paths: ReadonlyArray<string> }): React.JSX.Element {
   return (
-    <ImageGallery>
+    <ImageGallery label="Images in this thread">
       {paths.map((path, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a test transcript may draw one path twice
         <LocalImage key={`${path}-${index}`} path={path} size="thumbnail" />
@@ -29,7 +29,7 @@ function Transcript({ paths }: { readonly paths: ReadonlyArray<string> }): React
 
 function Keyed({ generation }: { readonly generation: number }): React.JSX.Element {
   return (
-    <ImageGallery>
+    <ImageGallery label="Images in this thread">
       <LocalImage key={generation} path={A} size="thumbnail" />
       <LocalImage path={B} size="thumbnail" />
     </ImageGallery>
@@ -124,7 +124,7 @@ describe('ImageGallery', () => {
 
   it('names who added each image on its thumbnail and in the header', () => {
     render(
-      <ImageGallery>
+      <ImageGallery label="Images in this thread">
         <ImageAttribution label="You">
           <LocalImage path={A} size="thumbnail" />
         </ImageAttribution>
