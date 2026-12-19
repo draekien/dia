@@ -6,6 +6,7 @@ import { Effect } from 'effect'
 import { ChevronLeft, ChevronRight, ImageOff } from 'lucide-react'
 import {
   createContext,
+  memo,
   useCallback,
   useContext,
   useEffect,
@@ -200,17 +201,20 @@ function Viewer({ store }: { readonly store: GalleryStore }): React.JSX.Element 
   const current = useSyncExternalStore(store.subscribe, store.current)
   const [lastShown, setLastShown] = useState(current)
   if (current !== undefined && current !== lastShown) setLastShown(current)
+  const showEntry = useCallback(
+    (target: Entry | undefined) => {
+      if (target === undefined || store.requested() === undefined) return
+      logViewer('Image viewer moved', target)
+      store.show(target.src)
+    },
+    [store]
+  )
   const entry = current ?? lastShown
   if (entry === undefined) return null
 
   const index = current === undefined ? -1 : images.indexOf(current)
   const previous = index > 0 ? images[index - 1] : undefined
   const next = index >= 0 ? images[index + 1] : undefined
-  const showEntry = (target: Entry | undefined) => {
-    if (target === undefined || store.requested() === undefined) return
-    logViewer('Image viewer moved', target)
-    store.show(target.src)
-  }
 
   return (
     <>
@@ -311,44 +315,54 @@ function ThumbnailStrip({
   readonly current: Entry | undefined
   readonly onShow: (entry: Entry) => void
 }): React.JSX.Element {
-  const currentRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (current !== undefined)
-      currentRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-  }, [current])
   return (
     <ul
       aria-label="Images in this thread"
       className="-mx-2 flex shrink-0 gap-2 overflow-x-auto p-1"
     >
-      {images.map((entry) => {
-        const isCurrent = entry === current
-        return (
-          <li key={entry.src}>
-            <button
-              ref={isCurrent ? currentRef : undefined}
-              type="button"
-              aria-label={
-                entry.attribution === undefined
-                  ? `Show ${entry.label}`
-                  : `Show ${entry.label}, added by ${entry.attribution}`
-              }
-              aria-current={isCurrent ? 'true' : undefined}
-              title={entry.title ?? entry.label}
-              className={thumbnail({ current: isCurrent })}
-              onClick={() => onShow(entry)}
-            >
-              <Thumbnail entry={entry} />
-              {entry.attribution !== undefined && (
-                <span className="text-muted-foreground text-xs">{entry.attribution}</span>
-              )}
-            </button>
-          </li>
-        )
-      })}
+      {images.map((entry) => (
+        <StripItem key={entry.src} entry={entry} isCurrent={entry === current} onShow={onShow} />
+      ))}
     </ul>
   )
 }
+
+const StripItem = memo(function StripItem({
+  entry,
+  isCurrent,
+  onShow
+}: {
+  readonly entry: Entry
+  readonly isCurrent: boolean
+  readonly onShow: (entry: Entry) => void
+}): React.JSX.Element {
+  const button = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (isCurrent) button.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [isCurrent])
+  return (
+    <li>
+      <button
+        ref={button}
+        type="button"
+        aria-label={
+          entry.attribution === undefined
+            ? `Show ${entry.label}`
+            : `Show ${entry.label}, added by ${entry.attribution}`
+        }
+        aria-current={isCurrent ? 'true' : undefined}
+        title={entry.title ?? entry.label}
+        className={thumbnail({ current: isCurrent })}
+        onClick={() => onShow(entry)}
+      >
+        <Thumbnail entry={entry} />
+        {entry.attribution !== undefined && (
+          <span className="text-muted-foreground text-xs">{entry.attribution}</span>
+        )}
+      </button>
+    </li>
+  )
+})
 
 function Thumbnail({ entry }: { readonly entry: Entry }): React.JSX.Element {
   const [failed, setFailed] = useState(false)
