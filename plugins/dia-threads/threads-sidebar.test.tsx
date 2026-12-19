@@ -112,6 +112,7 @@ afterEach(() => {
   cleanup()
   HotkeyManager.resetInstance()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 function Harness({ initialOpen }: { readonly initialOpen: boolean }) {
@@ -169,6 +170,47 @@ describe('ThreadsSidebar expanded', () => {
     fireEvent.keyDown(row, { key: 'F2' })
 
     expect(screen.getByRole('textbox', { name: 'Rename review' })).toBeTruthy()
+  })
+
+  it('logs Rename chosen from the row menu and whether the field it opens has focus', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    render(<Harness initialOpen />)
+
+    fireEvent.contextMenu(screen.getByRole('button', { name: /^docs, / }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Rename/ }))
+
+    expect(log.mock.calls.map((call) => call.slice(1))).toEqual(
+      expect.arrayContaining([
+        ['Chose Rename from the thread row menu', { paneId: paneId(3) }],
+        ['Opened the thread rename field', { paneId: paneId(3), focused: true }]
+      ])
+    )
+  })
+
+  it('logs where focus went when the rename field loses it, and why the field closed', () => {
+    render(<Harness initialOpen />)
+    const row = screen.getByRole('button', { name: /^review, / })
+    row.focus()
+    fireEvent.keyDown(row, { key: 'F2' })
+    const other = screen.getByRole('button', { name: /^docs, / })
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    act(() => other.focus())
+
+    expect(log.mock.calls.map((call) => call.slice(1))).toEqual(
+      expect.arrayContaining([
+        [
+          'The thread rename field lost focus',
+          {
+            paneId: paneId(2),
+            relatedTarget: `button "${other.getAttribute('aria-label')}"`,
+            windowFocused: true
+          }
+        ],
+        ['Closed the thread rename field', { paneId: paneId(2), reason: 'blur', renamed: false }]
+      ])
+    )
   })
 
   it('marks the visible tab with aria-current', () => {
