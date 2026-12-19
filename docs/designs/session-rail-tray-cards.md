@@ -116,7 +116,7 @@ Removed: `RailCardView`, `railCardKey`, `hiddenRailCardsAtom`, `setRailCardHidde
 | --- | --- |
 | `RailFact({ label, title?, children })` | One fact line of a rail card: `label` in the label column, `children` on one line; `title` is the full text on hover. A string child ends in an ellipsis at the card edge. An element child is wrapped in `<span className="flex min-w-0 flex-1 items-center gap-2">`; text inside it that should end in an ellipsis carries `truncate`. Render it only from a `RailRow` component. |
 | `SessionRail({ paneId, rows })` | The rail for `paneId`: one tray card per category of `groupRailRows(rows)` that is not hidden, holding its rows that are not hidden |
-| `RailChecklist({ rows })` | Settings checklist: one checkbox per category, titled as on the card, with a checkbox per row (labelled by `name`) under it. A row's checkbox is disabled while its category is unchecked. |
+| `RailChecklist({ rows })` | Settings checklist: one checkbox per category, titled as on the card. A category with two or more rows has a checkbox per row (labelled by `name`) under it, disabled while its category is unchecked. A category with one row has no row checkbox: its checkbox is checked while neither the category nor the row is hidden, and setting it sets both. |
 | `RailToggle()` | Unchanged |
 
 `RailFact` renders the registry `CardFact` with `label`, `title` and `children`, and takes no `className`. The layout comes from the card's `CardFacts layout="labelled"`, which makes each fact one line (`h-hit-min`, `whitespace-nowrap`). `RailFact` limits the props a plugin can pass, so a change to the registry `CardFact` props does not reach plugins.

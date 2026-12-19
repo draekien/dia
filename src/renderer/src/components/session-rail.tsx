@@ -107,9 +107,10 @@ function Choice({
 }
 
 /**
- * The session rail's cards and rows for Settings: a checkbox per card, titled as on the rail, with
- * a checkbox per row, labelled by its `name`, under it. Unchecking hides that card or row on every
- * pane; a row's checkbox is disabled while its card is unchecked. The choice is saved app-wide.
+ * The session rail's cards and rows for Settings: a checkbox per card, titled as on the rail, and,
+ * for a card with two or more rows, a checkbox per row, labelled by its `name`, under it. Unchecking
+ * hides that card or row on every pane; a row's checkbox is disabled while its card is unchecked.
+ * The choice is saved app-wide.
  */
 export function RailChecklist({
   rows
@@ -121,6 +122,20 @@ export function RailChecklist({
     <div className="flex flex-col gap-3">
       {groupRailRows(rows).map((category) => {
         const categoryShown = !hidden.categories.includes(category.key)
+        const [onlyRow] = category.rows
+        if (category.rows.length === 1) {
+          return (
+            <Choice
+              key={category.key}
+              label={category.title}
+              checked={categoryShown && !hidden.rows.includes(railRowKey(onlyRow))}
+              onChange={(checked) => {
+                setRailCategoryHidden(category, !checked)
+                setRailRowHidden(onlyRow, !checked)
+              }}
+            />
+          )
+        }
         return (
           <div key={category.key} className="flex flex-col">
             <Choice

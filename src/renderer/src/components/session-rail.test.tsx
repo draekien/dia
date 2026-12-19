@@ -207,13 +207,32 @@ describe('RailChecklist', () => {
       </RegistryContext.Provider>
     )
 
-  it('lists each card followed by its rows, in rail order', () => {
+  it('lists each card in rail order, followed by its rows when it has two or more', () => {
     fitCards(true)
     showRailWithChecklist()
 
     expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(
-      ['Session', 'context row', 'tokens row', 'Tasks', 'tasks row']
+      ['Session', 'context row', 'tokens row', 'Tasks']
     )
+  })
+
+  it('hides a card with one row when its checkbox is unchecked', () => {
+    fitCards(true)
+    showRailWithChecklist()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tasks' }))
+
+    expect(cardTitles()).toEqual(['Session'])
+  })
+
+  it('shows a card with one row again when its row was hidden and its checkbox is checked', () => {
+    hide({ rows: ['dia-chat.tasks'] })
+    fitCards(true)
+    showRailWithChecklist()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tasks' }))
+
+    expect(cardTitles()).toEqual(['Session', 'Tasks'])
   })
 
   it('hides a row on the rail when its checkbox is unchecked', () => {
