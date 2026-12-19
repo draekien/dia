@@ -23,6 +23,7 @@ const PREVIEW_SOURCE_VARIABLE: Readonly<Record<keyof typeof PREVIEW_TOKENS.light
   'ink-muted': 'muted-foreground',
   border: 'border',
   primary: 'primary',
+  'primary-text': 'primary-text',
   'chart-1': 'chart-1',
   'chart-2': 'chart-2',
   'chart-3': 'chart-3',

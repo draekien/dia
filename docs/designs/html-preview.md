@@ -46,8 +46,9 @@ export const HtmlPreviewInput = Schema.Struct({
     description:
       'A self-contained HTML document or fragment. Inline <style> and <script> only: the preview ' +
       'loads nothing from the network and cannot navigate. Use the CSS variables ' +
-      '--dia-background, --dia-surface, --dia-ink, --dia-ink-muted, --dia-border, --dia-primary ' +
-      'and --dia-chart-1 to --dia-chart-5 to match dia’s light or dark theme.'
+      '--dia-background, --dia-surface, --dia-ink, --dia-ink-muted, --dia-border, --dia-primary, ' +
+      "--dia-primary-text and --dia-chart-1 to --dia-chart-5 to match dia's light or dark theme. " +
+      'Use --dia-primary for fills and borders, and --dia-primary-text for orange text and links.'
   }),
   screenshotWidth: Schema.optionalKey(
     Schema.Int.check(Schema.isBetween({ minimum: 320, maximum: 1600 })).annotate({
@@ -145,8 +146,9 @@ body { margin: 12px; }
   `Content-Security-Policy`). The values are paperclip's
   (`.repos/paperclip/ui/src/lib/html-preview.ts`).
 - Tokens: `PREVIEW_TOKENS`, a `{ light, dark }` table of the `index.css` values of `--background`,
-  `--surface`, `--ink`, `--ink-muted`, `--border`, `--primary` and `--chart-1` to `--chart-5`,
-  emitted as `--dia-<name>`. The font is `system-ui`: Geist is loaded in neither context.
+  `--card`, `--foreground`, `--muted-foreground`, `--border`, `--primary`, `--primary-text` and `--chart-1` to
+  `--chart-5`, emitted as `--dia-background`, `--dia-surface`, `--dia-ink`, `--dia-ink-muted`,
+  `--dia-border`, `--dia-primary`, `--dia-primary-text` and `--dia-chart-1` to `--dia-chart-5`. The font is `system-ui`: Mona Sans is loaded in neither context.
 - Theme: the renderer passes dia's resolved theme, so the iframe's tokens are fixed in the
   document. The capture passes none, so its tokens follow `prefers-color-scheme`, which in the
   capture window is the OS setting (`nativeTheme.themeSource` is never set, so it is `system`).
