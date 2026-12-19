@@ -644,7 +644,7 @@ const actionMarker = { 'data-list-row-action': '', 'data-slot': 'button', 'data-
 
 const actionClass = cn(
   buttonClass({ variant: 'ghost', size: 'icon-sm' }),
-  'ms-related text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 aria-expanded:text-foreground aria-expanded:opacity-100 aria-pressed:text-foreground pointer-coarse:size-11 pointer-coarse:opacity-100 pointer-coarse:after:hidden group-hover/list-row:opacity-100 group-has-[[data-slot=list-row-link]:focus-visible]/list-row:opacity-100 [&[aria-pressed]]:opacity-100'
+  'ms-related text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 aria-expanded:text-foreground aria-expanded:opacity-100 aria-pressed:text-foreground pointer-coarse:size-11 pointer-coarse:opacity-100 pointer-coarse:after:hidden group-hover/list-row:opacity-100 group-has-[[data-slot=list-row-link]:focus-visible]/list-row:opacity-100 group-has-[[data-list-row-action]:focus-visible]/list-row:opacity-100 [&[aria-pressed]]:opacity-100'
 )
 
 /** Props for {@link ListRowAction}. */

@@ -246,7 +246,7 @@ function PluginRow({
         </DropdownMenuContent>
       </DropdownMenu>
       {expanded ? (
-        <div id={detailId} className="flex basis-full flex-col gap-1.5 pr-1 pb-3 pl-6.5">
+        <div id={detailId} className="flex basis-full flex-col gap-1.5 pr-1 pb-3 pl-14.5">
           {detail === undefined ? null : (
             <p className="max-h-32 overflow-y-auto font-mono text-xs break-words whitespace-pre-wrap text-foreground">
               {detail}
