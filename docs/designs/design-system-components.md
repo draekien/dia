@@ -24,7 +24,7 @@ Out of scope: stock shadcn components the registry does not ship (`dialog`, `sel
    - `git checkout -- src/renderer/src/index.css`. The tokens are already installed (ADR-0107); a re-run adds self-referencing `@theme inline` lines (`docs/reasoning/2026-12-19-shadcn-theme-item-install-leftovers.md`). If `git diff` shows a token value that differs from the registry, take only that value.
    - `src/renderer/src/lib/cn.ts`: keep dia's file if the CLI's differs only in formatting. Registry files import `@renderer/lib/cn`; the remaining `components/ui/` files keep importing `@renderer/lib/utils`.
    - After the revert, `pnpm typecheck` must pass. If it fails on a missing package, add only that package with `pnpm add`.
-3. `pnpm exec biome check --write src/renderer/src/components`. Re-add each `// biome-ignore lint/correctness/useImportExtensions: ...` line above an `@renderer/lib/cn` or sibling-component import that `pnpm lint` reports.
+3. `pnpm exec biome check --write src/renderer/src/components`.
 4. Check the result against the registry. For each item: download `registry/components/<item>.tsx` from `draekien/design-system` with `gh api repos/draekien/design-system/contents/registry/components/<item>.tsx -H "Accept: application/vnd.github.raw"`, replace `"@/components/` with `"@renderer/components/` and `"@/lib/cn"` with `"@renderer/lib/cn"`, format it and dia's file with `pnpm exec biome check --write --linter-enabled=false --stdin-file-path=src/renderer/src/components/<item>.tsx`, and `diff -w` the two. The only differences may be the Local patches; the PR quotes the per-file changed-line counts.
 
 ## Local patches
@@ -33,7 +33,7 @@ A local patch is a difference from the registry file that dia keeps on purpose. 
 
 | File | Patch | Drops out when |
 | --- | --- | --- |
-| every re-pulled file | `biome-ignore lint/correctness/useImportExtensions` above imports Biome flags | dia's Biome config stops requiring import extensions |
+| `biome.json` | the `noMiddleDot` plugin's `includes` exclude `src/renderer/src/components/list.tsx` and `table.tsx`, whose tooltips read `Select · <name>` | the registry drops the `·` from those strings |
 | `list.tsx` | `ListRowAction` (one control at the end of a record row; a loading row draws an empty slot), as in dia's current file | draekien/design-system#142 merges |
 | `list.tsx` | `focusTargets` keeps only targets whose nearest `[data-slot="list"]` ancestor is the list's own root, so a nested `List` is not walked by its parent. The registry's `focusTargets` returns `root.querySelectorAll(selector)` unscoped. | the registry scopes the keys itself |
 
@@ -102,18 +102,18 @@ Each `<Button>` keeps its meaning under the registry's looks:
 | `icon-lg` | 40 px | `icon` | 32 px |
 
 - An icon size requires `aria-label` in the registry's types; a button without one gets the label its `Tooltip` or `sr-only` text already shows.
-- `buttonVariants({ variant, size })` callers (`alert-dialog.tsx`, `questionnaire.tsx`, `plugins/dia-pull-requests/pull-request-panel.tsx`) call `buttonClass({ variant, size })` with the mapped look, and also set `data-slot="button"` and `data-variant`, which the registry requires on an element styled by `buttonClass` so it gets the hover and press layers. `AlertDialogAction`/`Cancel` and the questionnaire parts type their `variant`/`size` props as `ButtonLook`.
+- `buttonVariants({ variant, size })` callers (`alert-dialog.tsx`, `questionnaire.tsx`, `plugins/dia-pull-requests/pull-request-panel.tsx`) call `buttonClass({ variant, size })` with the mapped look, and also set `data-slot="button"` and `data-variant`, which the registry requires on an element styled by `buttonClass` so it gets the hover and press layers. That `data-slot="button"` replaces their own `alert-dialog-action`, `alert-dialog-cancel` and `questionnaire-*` slot names, which nothing read. `AlertDialogAction`/`Cancel` and the questionnaire parts type their `variant`/`size` props as `ButtonLook` without `inline` and `hero`, defaulting to `primary` and `md`.
 - The shadcn wrappers that render `Button` move onto the registry looks:
-  - `ui/attachment.tsx` `AttachmentAction`: default `size` `icon-xs` → `icon-sm`; it requires `aria-label`, which `plugins/dia-chat/attachment-chips.tsx` passes.
-  - `ui/sidebar.tsx` `SidebarTrigger`: `size="icon"` with `aria-label="Toggle Sidebar"` in place of its `sr-only` span; its props are `ButtonProps` minus `size` and `aria-label` through a distributive omit. Its `size-7` override stays and is listed in the PR. Its one caller, `plugins/dia-layout/layout.tsx:139`, passes no props.
-  - `ui/input-group.tsx` `InputGroupButton`: `variant` is typed as the registry `ButtonLook['variant']` (default `ghost`); callers passing `variant="default"` (`plugins/dia-chat/pane.tsx:426`) pass `primary`. Its props are `ButtonProps` minus `size` through a distributive omit, so the `aria-label` requirement of icon sizes survives. Its `h-6`/`size-6` classes override the registry height because `cn` resolves Tailwind conflicts (`lib/cn.ts`).
+  - `ui/attachment.tsx` `AttachmentAction`: renders a ghost `icon-sm` button; its props narrow to `aria-label` (required, which `plugins/dia-chat/attachment-chips.tsx` passes), `className`, `onClick` and `children`.
+  - `ui/sidebar.tsx` `SidebarTrigger`: `size="icon"` with `aria-label="Toggle Sidebar"` in place of its `sr-only` span; its props narrow to `className`. Its `size-7` override stays and is listed in the PR. Its one caller, `plugins/dia-layout/layout.tsx:139`, passes no props.
+  - `ui/input-group.tsx` `InputGroupButton`: takes `ButtonProps` unchanged and renders `<Button type="button" variant="ghost" {...props} />`, so a caller's `variant` and `size` win and the `aria-label` requirement of icon sizes survives; `inputGroupButtonVariants` and its `h-6`/`size-6` classes are removed. Callers move `icon-xs` → `icon-sm`, the Send button `icon-sm` → `icon`, and `variant="default"` (`plugins/dia-chat/pane.tsx`) → `primary`.
   - `ui/questionnaire.tsx`, `ui/alert-dialog.tsx`: `variant`/`size` props typed as `ButtonLook`.
 - A button rendered as a trigger (`render={<Button ... />}`: `ui/dialog.tsx`, `plugins/dia-checkout-sync/status-entry.tsx`, `bottom-panel.tsx`, `right-panel.tsx`, `session-rail.tsx`, `tab-header.tsx`) keeps that form: the registry's `ButtonProps` include `render`, and it forbids only rendering a link through it.
 - `className` overrides on a `<Button>` that set height, padding, colour or radius are removed where the mapped look already gives the same result; others stay and are listed in the PR.
 
 ## Spinner migration
 
-Each `Loader2Icon`/`RefreshCwIcon` with `animate-spin` that shows work in progress becomes `<Spinner />`. A refresh button whose icon spins while refreshing (`plan-limits-card.tsx`, `changes-panel.tsx`) shows `<Spinner />` in place of the icon while busy and the `RefreshCwIcon` otherwise. Where the button itself is the busy action (for example Save while saving), the spinner child is removed and the button sets `loading`: the registry Button then shimmers its label, sets `aria-busy` and ignores presses. It draws no spinner.
+Each `Loader2Icon`/`RefreshCwIcon` with `animate-spin` that shows work in progress becomes `<Spinner />`. A refresh button whose icon spins while refreshing (`plan-limits-card.tsx`, `changes-panel.tsx`) shows `<Spinner />` in place of the icon while busy and the `RefreshCwIcon` otherwise. Where the button itself is the busy action (for example Save while saving), the spinner child is removed and the button sets `loading`: the registry Button then shimmers its label, sets `aria-busy` and `aria-disabled` (not the native `disabled`) and ignores presses. It draws no spinner. In `workspace-problems.tsx`, a row's button sets `loading` while its own row is busy and `disabled` while another row is.
 
 ## Design Rationale
 
@@ -137,7 +137,7 @@ Each `Loader2Icon`/`RefreshCwIcon` with `animate-spin` that shows work in progre
 4. `src/renderer/src/components/ui/{button,checkbox,switch,toast}.tsx` do not exist.
 5. `git grep -n 'animate-spin' -- src plugins` prints matches only in `components/spinner.tsx`.
 6. Plugin files import `Button`, `Spinner` and `toast` from `@dia/renderer-plugin` and `pnpm typecheck` passes. A new test in `src/renderer/src/plugin-api.test.ts` imports `./plugin-api` and asserts that `Button`, `Checkbox`, `Switch`, `Spinner`, `Chip`, `Toaster` and `toast` are defined.
-7. `src/renderer/src/components/toaster.test.tsx` renders `<Toaster>` and calls `toast.add({ type: 'error', title })`: the toast shows the title and the error mark. In the app, the same call renders the registry Toast (screenshot).
+7. `src/renderer/src/components/toaster.test.tsx` renders `<Toaster>` and calls `toast.add({ type: 'error', title, description })` from outside React: the toast shows the title and the description, and `toast.close(id)` removes it. In the app, the same call renders the registry Toast with the error mark (screenshot).
 8. `verify-in-app` records, in both themes: clicking Send sends the message; a confirmation dialog's Cancel closes it and its action runs; Settings › Plugins shows each row's `ListRowAction` buttons and a `Spinner` while an action runs; a `Switch` toggles and shows its On/Off words. It records one screenshot of a button from each changed size (`default`, `lg`, `icon`, `icon-lg` before) measuring 32 px.
 9. `pnpm typecheck`, `pnpm lint`, `pnpm test` exit 0.
 10. ADR-0108 is in `docs/adr/README.md`, and ADR-0049's index row notes it is amended by ADR-0108.
