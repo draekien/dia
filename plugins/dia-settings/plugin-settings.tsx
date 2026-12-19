@@ -65,17 +65,14 @@ const statusDetail = (status: PluginStatus): string | undefined => {
   }
 }
 
-const needsAttention = (plugin: PluginInfo, rejection: OverrideRejection | undefined): boolean => {
-  switch (plugin.status._tag) {
-    case 'Failed':
-    case 'RestartRequired':
-      return true
-    case 'Loaded':
-      return plugin.status.reloadError !== undefined || rejection?.name === plugin.name
-    default:
-      return rejection?.name === plugin.name
-  }
-}
+const needsAttention = (
+  { name, status }: PluginInfo,
+  rejection: OverrideRejection | undefined
+): boolean =>
+  rejection?.name === name ||
+  status._tag === 'Failed' ||
+  status._tag === 'RestartRequired' ||
+  (status._tag === 'Loaded' && status.reloadError !== undefined)
 
 const activityLabel = ({ status }: ActivityInfoJson): string => {
   if (status._tag === 'Running') return 'Running…'
