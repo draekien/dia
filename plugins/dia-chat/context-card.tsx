@@ -4,6 +4,7 @@ import {
   lastUserText,
   paneSendAtom,
   RailFact,
+  Spinner,
   sendModeAtom,
   Tooltip,
   TooltipContent,
@@ -13,6 +14,7 @@ import {
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import type { CompactionFailure, ContextUsage } from '@shared/domain/context-usage'
 import type { PaneId } from '@shared/domain/pane'
+import { LayersMinusIcon } from 'lucide-react'
 import {
   contextColor,
   contextPercent,
@@ -31,24 +33,26 @@ function CompactButton({
   onCompact: () => void
 }): React.JSX.Element {
   const blocked = running && !compacting
-  const button = (
-    <Button
-      variant="outline"
-      size="sm"
-      className={cn('shrink-0', blocked && 'opacity-50')}
-      loading={compacting}
-      aria-label="Compact conversation"
-      aria-disabled={blocked || undefined}
-      onClick={blocked ? undefined : onCompact}
-    >
-      Compact
-    </Button>
-  )
-  if (!blocked) return button
   return (
     <Tooltip>
-      <TooltipTrigger render={button} />
-      <TooltipContent>Available when this turn ends</TooltipContent>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className={cn('shrink-0', blocked && 'opacity-50')}
+            loading={compacting}
+            aria-label="Compact conversation"
+            aria-disabled={blocked || undefined}
+            onClick={blocked ? undefined : onCompact}
+          >
+            {compacting ? <Spinner /> : <LayersMinusIcon />}
+          </Button>
+        }
+      />
+      <TooltipContent>
+        {blocked ? 'Available when this turn ends' : 'Compact conversation'}
+      </TooltipContent>
     </Tooltip>
   )
 }
