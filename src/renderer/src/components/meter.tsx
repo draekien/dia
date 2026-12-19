@@ -1,5 +1,4 @@
 import { Meter as BaseMeter } from '@base-ui/react/meter'
-// biome-ignore lint/correctness/useImportExtensions: shadcn add copies this import into consumer projects, which may not allow .ts extensions
 import { cn } from '@renderer/lib/cn'
 import type * as React from 'react'
 
@@ -10,16 +9,15 @@ export type MeterProps = Omit<BaseMeter.Root.Props, 'children' | 'locale'> & {
 }
 
 /**
- * A measurement within a known range, drawn as a 64px bar and its value, such as how much of an
- * invoice is paid. Name it with `aria-label`. In an abbreviated `ListRowFact` the bar is dropped
- * and the value stays.
+ * A measurement within a known range, such as how much of an invoice is paid. Name it with
+ * `aria-label`. In an abbreviated `ListRowFact` the bar is dropped and the value stays.
  */
 export function Meter({ locale = 'en', className, ...props }: MeterProps): React.ReactElement {
   return (
     <BaseMeter.Root
       data-slot="meter"
       locale={locale}
-      className={cn('inline-flex items-center gap-2', className)}
+      className={cn('inline-flex items-center gap-related', className)}
       {...props}
     >
       <BaseMeter.Track

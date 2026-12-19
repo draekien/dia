@@ -4,6 +4,7 @@ import { Result } from 'effect'
 import { RulerIcon } from 'lucide-react'
 import { useView, useWorkspace } from '../plugin-api'
 import { BottomPanelToggle } from './bottom-panel'
+import { Button } from './button'
 import { RightPanelToggle } from './right-panel'
 import { RailToggle } from './session-rail'
 import { TranscriptWidthToggle } from './transcript-width-toggle'
@@ -14,7 +15,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator
 } from './ui/breadcrumb'
-import { Button } from './ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { WindowStatus } from './window-status'
 
@@ -23,7 +23,7 @@ function TranscriptWidthButton() {
     <Popover>
       <PopoverTrigger
         render={
-          <Button variant="ghost" size="icon-xs" aria-label="Transcript width">
+          <Button variant="ghost" size="icon-sm" aria-label="Transcript width">
             <RulerIcon />
           </Button>
         }

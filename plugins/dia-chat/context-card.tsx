@@ -32,7 +32,6 @@ function CompactButton({
   const blocked = running && !compacting
   const button = (
     <Button
-      size="sm"
       variant="outline"
       className={cn('w-full', blocked && 'opacity-50')}
       disabled={compacting}

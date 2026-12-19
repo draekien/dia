@@ -1,6 +1,6 @@
 import type { AdapterStatusJson } from '@renderer/hooks/use-adapter-status'
+import { Button } from './button'
 import { CLAUDE_CODE_SETTINGS, openSettings } from './settings/open-settings'
-import { Button } from './ui/button'
 
 /**
  * Why agents cannot start with the install in `status`, or `undefined` when nothing blocks them
@@ -35,7 +35,7 @@ export function InstallNotice({ status }: { readonly status: AdapterStatusJson |
       <span className="min-w-0 flex-1">{problem}</span>
       <Button
         type="button"
-        size="xs"
+        size="sm"
         variant="ghost"
         onClick={() => openSettings(CLAUDE_CODE_SETTINGS)}
       >

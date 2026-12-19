@@ -84,7 +84,7 @@ export function RetireThreadDialog({
 
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button variant={retirement === 'delete' ? 'destructive' : 'default'} onClick={confirm}>
+          <Button variant={retirement === 'delete' ? 'destructive' : 'primary'} onClick={confirm}>
             {copy.verb}
           </Button>
         </AlertDialogFooter>

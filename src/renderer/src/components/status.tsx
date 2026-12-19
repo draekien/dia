@@ -1,9 +1,8 @@
-// biome-ignore lint/correctness/useImportExtensions: shadcn add copies this import into consumer projects, which may not allow .ts extensions
 import { cn } from '@renderer/lib/cn'
 import type * as React from 'react'
 
 /**
- * A state drawn as a dot and its name. Compose `StatusMedia`, then `StatusName`, then an optional
+ * A state's dot and name. Compose `StatusMedia`, then `StatusName`, then an optional
  * `StatusDescription`. In an abbreviated `ListRowFact` and in a `ListRowMedia` only the dot is
  * drawn, and the name and description are read by screen readers only.
  */
@@ -11,7 +10,7 @@ export function Status({ className, ...props }: React.ComponentProps<'span'>): R
   return (
     <span
       data-slot="status"
-      className={cn('inline-flex min-w-0 items-center gap-2', className)}
+      className={cn('inline-flex min-w-0 items-center gap-related', className)}
       {...props}
     />
   )
@@ -25,11 +24,10 @@ const dotFill = {
 
 /** Props for {@link StatusMedia}. */
 export type StatusMediaProps = Omit<React.ComponentProps<'span'>, 'children'> & {
-  /** How much of the dot is filled: `"none"` (dashed ring) for a state not started, `"half"` in progress, `"full"` done. */
   fill: keyof typeof dotFill
 }
 
-/** A 10px dot whose fill tells states apart by shape, not colour. Hidden from screen readers. */
+/** The state's dot. Hidden from screen readers, so `StatusName` must state the state. */
 export function StatusMedia({ fill, className, ...props }: StatusMediaProps): React.ReactElement {
   return (
     <span
@@ -60,10 +58,7 @@ export function StatusName({
   )
 }
 
-/**
- * One line after the name saying more about the state, such as "since 3 Oct", in muted text. It
- * truncates before the name does.
- */
+/** One line after the name saying more about the state, such as "since 3 Oct". */
 export function StatusDescription({
   className,
   ...props

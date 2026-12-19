@@ -15,6 +15,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Spinner,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -160,7 +161,7 @@ function CouldNotRead({ onRetry }: { readonly onRetry: () => void }): React.JSX.
     <State
       title="Could not read the changes"
       action={
-        <Button variant="outline" size="sm" onClick={onRetry}>
+        <Button variant="outline" onClick={onRetry}>
           Try again
         </Button>
       }
@@ -498,7 +499,7 @@ function WorkingTreeFiles({
         <State
           title="No commits yet"
           action={
-            <Button variant="outline" size="sm" onClick={() => onChoose('SinceSessionStart')}>
+            <Button variant="outline" onClick={() => onChoose('SinceSessionStart')}>
               Show since session start
             </Button>
           }
@@ -552,12 +553,12 @@ function RefreshButton({ viewAtom }: { readonly viewAtom: ViewAtom }): React.JSX
         render={
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             aria-label="Refresh"
             className="ml-auto"
             onClick={readAgain}
           >
-            <RefreshCwIcon className={cn(reading && 'motion-safe:animate-spin')} />
+            {reading ? <Spinner /> : <RefreshCwIcon />}
           </Button>
         }
       />

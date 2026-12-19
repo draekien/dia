@@ -212,7 +212,7 @@ function StopOrRemove({ info }: { readonly info: TerminalInfo }): React.JSX.Elem
   const { terminalId } = info
   return (
     <Button
-      size="xs"
+      size="sm"
       variant="ghost"
       onClick={() =>
         run(
@@ -253,7 +253,7 @@ export function TerminalsPanel({
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3">
         <p className="text-sm text-muted-foreground">No terminals</p>
-        <Button size="sm" variant="outline" onClick={open}>
+        <Button variant="outline" onClick={open}>
           <PlusIcon data-icon="inline-start" />
           New terminal
         </Button>
@@ -275,7 +275,7 @@ export function TerminalsPanel({
           ))}
         </div>
         <StopOrRemove info={selected} />
-        <Button size="icon-xs" variant="ghost" aria-label="New terminal" onClick={open}>
+        <Button size="icon-sm" variant="ghost" aria-label="New terminal" onClick={open}>
           <PlusIcon />
         </Button>
       </div>

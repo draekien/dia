@@ -171,11 +171,10 @@ function FolderControls({
         ))}
       </span>
       <div className="flex shrink-0 gap-2">
-        <Button size="sm" variant="outline" onClick={choose}>
+        <Button variant="outline" onClick={choose}>
           Choose…
         </Button>
         <Button
-          size="sm"
           variant="ghost"
           disabled={!folder.chosen}
           onClick={() => void Effect.runPromise(saveFolder(ctx, null))}
@@ -273,7 +272,6 @@ function WorktreeRow({
         <ListRowAction>
           <Button
             ref={deleteButton}
-            size="sm"
             variant="outline"
             disabled={pending}
             onClick={() => void act(DeleteLeftover)}
@@ -289,7 +287,7 @@ function WorktreeRow({
               disabled={pending}
               render={
                 <Button
-                  size="icon-sm"
+                  size="icon"
                   variant="ghost"
                   aria-label={`Actions for ${entry.info.branch}`}
                 />
@@ -355,7 +353,7 @@ export function WorktreesSettings({
           onFailure: ({ cause }) => (
             <div className="flex flex-col items-start gap-3">
               <p className="text-sm text-destructive">{Cause.prettyErrors(cause)[0]?.message}</p>
-              <Button size="sm" variant="outline" onClick={retry}>
+              <Button variant="outline" onClick={retry}>
                 Try again
               </Button>
             </div>

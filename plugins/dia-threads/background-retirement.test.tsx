@@ -3,7 +3,7 @@
 
 import { Toaster } from '@dia/renderer-plugin'
 import type { PaneId } from '@shared/domain/pane'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { archiveAllInBackground, retireInBackground, useRetirement } from './background-retirement'
 
@@ -48,8 +48,14 @@ const renderProbe = () =>
   )
 
 const retirementShown = () => screen.getByLabelText('retirement').textContent
-const toastTitles = () =>
-  [...document.querySelectorAll('[data-slot="toast-title"]')].map((title) => title.textContent)
+const toastTitles = () => {
+  const stack = screen.queryByRole('region', { name: 'Notifications' })
+  return stack === null
+    ? []
+    : within(stack)
+        .queryAllByRole('heading')
+        .map((title) => title.textContent)
+}
 
 afterEach(() => {
   cleanup()
@@ -275,10 +281,10 @@ describe('archiveAllInBackground', () => {
     await act(async () => archiveAllInBackground(bulkTargets(6)))
     for (let settled = 0; settled < 6; settled++) await bridge.settle('Locked\ngit said more')
 
-    await screen.findByText('Could not archive 6 threads')
+    const toast = await screen.findByRole('dialog', { name: 'Could not archive 6 threads' })
     expect([
       toastTitles(),
-      document.querySelector('[data-slot="toast-description"]')?.textContent
+      document.getElementById(toast.getAttribute('aria-describedby') ?? '')?.textContent
     ]).toEqual([
       ['Could not archive 6 threads'],
       'thread-1: Locked; thread-2: Locked; thread-3: Locked; thread-4: Locked; thread-5: Locked; and 1 more'

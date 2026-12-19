@@ -15,10 +15,10 @@ import {
   useBottomPanelsAvailable
 } from '../lib/bottom-panel'
 import { type RightPanelView, shownPanel } from '../lib/right-panel'
+import { Button } from './button'
 import { PluginBoundary } from './plugin-boundary'
 import { PluginFailed } from './plugin-failed'
 import { PanelSwitcher } from './right-panel'
-import { Button } from './ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 const KEY_STEP = 16
@@ -196,7 +196,7 @@ export function BottomPanelToggle({
         render={
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label="Bottom panel"
             aria-pressed={open}
             onClick={() => toggleBottomPanel(paneId)}

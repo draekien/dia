@@ -113,7 +113,7 @@ export default setup
 | `id` | Unique within the plugin. |
 | `side` | `start` puts the entry in the left group, `end` in the right group. |
 | `order` | Sorts the entries in a group. The lowest `order` sits nearest the window edge. |
-| `component` | A React component that draws the whole entry, including its tooltip and click action. Draw it as `<Button variant="ghost" size="xs">` from `@dia/renderer-plugin`, as dia's own entries do. |
+| `component` | A React component that draws the whole entry, including its tooltip and click action. Draw it as `<Button variant="ghost" size="sm">` from `@dia/renderer-plugin`, as dia's own entries do. |
 
 - Unloading the plugin removes its entry. Reloading `dia-layout` draws the entry again without reloading the plugin.
 - Create the state the entry shows in setup with `Atom.keepAlive`, as above. Without `keepAlive`, the state returns to its initial value whenever the status bar is drawn again, for example after `dia-layout` reloads.

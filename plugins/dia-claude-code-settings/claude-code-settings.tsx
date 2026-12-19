@@ -49,7 +49,6 @@ import {
   ChevronRightIcon,
   EyeOffIcon,
   FileIcon,
-  Loader2Icon,
   RefreshCwIcon,
   StarIcon,
   XIcon
@@ -174,13 +173,13 @@ function HealthSection({ status }: { readonly status: AdapterStatusJson | undefi
         </p>
       )}
       <div className="flex items-center gap-1">
-        <Button size="xs" variant="outline" disabled={checking} onClick={() => void change()}>
+        <Button size="sm" variant="outline" disabled={checking} onClick={() => void change()}>
           <FileIcon />
           Change
         </Button>
         {installPathOverride === null ? null : (
           <Button
-            size="xs"
+            size="sm"
             variant="ghost"
             disabled={checking}
             onClick={() => void window.dia.adapter.setInstallPath(ADAPTER, null)}
@@ -189,12 +188,12 @@ function HealthSection({ status }: { readonly status: AdapterStatusJson | undefi
           </Button>
         )}
         <Button
-          size="xs"
+          size="sm"
           variant="ghost"
-          aria-disabled={checking}
-          onClick={checking ? undefined : () => void window.dia.adapter.checkHealth(ADAPTER)}
+          loading={checking}
+          onClick={() => void window.dia.adapter.checkHealth(ADAPTER)}
         >
-          {checking ? <Loader2Icon className="motion-safe:animate-spin" /> : <RefreshCwIcon />}
+          <RefreshCwIcon data-icon="inline-start" />
           Check
         </Button>
       </div>
@@ -324,7 +323,7 @@ function PreferenceToggle({
   const button = (
     <Button
       type="button"
-      size="icon-xs"
+      size="icon-sm"
       variant="ghost"
       tabIndex={-1}
       aria-label={label}
@@ -416,7 +415,7 @@ function ModelRow({
           </PreferenceToggle>
         </div>
       ) : (
-        <Button type="button" size="xs" variant="ghost" tabIndex={-1} onClick={() => onSet(null)}>
+        <Button type="button" size="sm" variant="ghost" tabIndex={-1} onClick={() => onSet(null)}>
           <XIcon />
           Remove
         </Button>
@@ -529,7 +528,7 @@ function ModelList({
         <div className="flex flex-col gap-0.5">
           <Button
             type="button"
-            size="xs"
+            size="sm"
             variant="ghost"
             aria-expanded={hiddenOpen}
             aria-controls={hiddenOpen ? 'hidden-models' : undefined}
@@ -573,14 +572,8 @@ function ModelsSection({
   }
 
   const refreshButton = (label: string) => (
-    <Button
-      type="button"
-      size="xs"
-      variant="outline"
-      aria-disabled={refreshing}
-      onClick={refreshing ? undefined : refresh}
-    >
-      {refreshing ? <Loader2Icon className="motion-safe:animate-spin" /> : <RefreshCwIcon />}
+    <Button type="button" size="sm" variant="outline" loading={refreshing} onClick={refresh}>
+      <RefreshCwIcon data-icon="inline-start" />
       {label}
     </Button>
   )

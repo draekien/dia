@@ -5,8 +5,8 @@ import type {
   WorkspaceProblem
 } from '@shared/domain/workspace-problem'
 import { Effect } from 'effect'
-import { Loader2Icon } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { Button } from './button'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -16,7 +16,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from './ui/alert-dialog'
-import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 
 type Unreadable = UnreadableProject | UnreadableAgent
@@ -180,13 +179,7 @@ function DeleteRowDialog({
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-          <Button variant="destructive" disabled={busy} onClick={run}>
-            {busy && (
-              <Loader2Icon
-                data-icon="inline-start"
-                className="animate-spin motion-reduce:animate-none"
-              />
-            )}
+          <Button variant="destructive" loading={busy} onClick={run}>
             {busy ? 'Deleting…' : failure !== null ? 'Try again' : 'Delete'}
           </Button>
         </AlertDialogFooter>
@@ -276,7 +269,7 @@ export function WorkspaceProblemsBanner(): React.JSX.Element | null {
       </span>
       <Button
         variant="ghost"
-        size="xs"
+        size="sm"
         onClick={() => {
           refresh()
           setOpen(true)
@@ -311,10 +304,10 @@ export function WorkspaceProblemsBanner(): React.JSX.Element | null {
                       </span>
                     }
                   >
-                    <Button variant="ghost" size="sm" onClick={() => keep(problem)}>
+                    <Button variant="ghost" onClick={() => keep(problem)}>
                       Keep for later
                     </Button>
-                    <Button variant="outline" size="sm" onClick={() => setDeleting(problem)}>
+                    <Button variant="outline" onClick={() => setDeleting(problem)}>
                       Delete…
                     </Button>
                   </ProblemRow>
@@ -336,7 +329,6 @@ export function WorkspaceProblemsBanner(): React.JSX.Element | null {
                     >
                       <Button
                         variant="ghost"
-                        size="sm"
                         disabled={busy !== null}
                         onClick={() => resolve(conflict, 'discard')}
                       >
@@ -344,16 +336,10 @@ export function WorkspaceProblemsBanner(): React.JSX.Element | null {
                       </Button>
                       <Button
                         variant="outline"
-                        size="sm"
                         disabled={busy !== null}
+                        loading={rowBusy}
                         onClick={() => resolve(conflict, 'import')}
                       >
-                        {rowBusy && (
-                          <Loader2Icon
-                            data-icon="inline-start"
-                            className="animate-spin motion-reduce:animate-none"
-                          />
-                        )}
                         {importLabel(conflict)}
                       </Button>
                     </ProblemRow>

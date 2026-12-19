@@ -40,6 +40,7 @@ import {
   rewindRowState,
   rewindTargets,
   SessionRail,
+  Spinner,
   type StepsSection as StepsSectionBlock,
   sendModeAtom,
   sendModeForEnter,
@@ -86,15 +87,7 @@ import type { RunSummary } from '@shared/domain/run-summary'
 import { useForm, useStore } from '@tanstack/react-form'
 import { cva } from 'class-variance-authority'
 import { AsyncResult } from 'effect/reactivity'
-import {
-  AlertTriangle,
-  ArrowUp,
-  ListPlus,
-  Loader2Icon,
-  Plus,
-  RotateCcw,
-  SquareIcon
-} from 'lucide-react'
+import { AlertTriangle, ArrowUp, ListPlus, Plus, RotateCcw, SquareIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AttachmentChip, SentAttachments } from './attachment-chips'
 import { ClarifyingQuestionCard, type ClarifyingQuestionHandle } from './clarifying-question-card'
@@ -330,9 +323,8 @@ export function MessageView({
           {text}
           {link !== undefined && (
             <Button
-              variant="link"
-              size="xs"
-              className="h-auto px-1 py-0"
+              variant="inline"
+              className="px-1"
               onClick={() =>
                 actions.openPage({ plugin: link.plugin, id: link.page, target: link.target })
               }
@@ -425,8 +417,8 @@ export function ComposerActionButton({
           render={
             <InputGroupButton
               type="button"
-              variant={isStop ? 'outline' : action.disabled ? 'secondary' : 'default'}
-              size="icon-sm"
+              variant={isStop ? 'outline' : action.disabled ? 'secondary' : 'primary'}
+              size="icon"
               className="ml-auto transition-colors duration-150 motion-reduce:transition-none"
               aria-label={action.label}
               disabled={!isStop && action.disabled}
@@ -768,7 +760,7 @@ function PaneChat({
                   <div className="relative">
                     {chat.warmingCommands && (
                       <div className="mb-1.5 flex items-center gap-2 px-1 text-muted-foreground text-xs">
-                        <Loader2Icon className="size-3.5 animate-spin motion-reduce:animate-none" />
+                        <Spinner className="size-3.5" />
                         Loading commands…
                       </div>
                     )}
@@ -860,7 +852,7 @@ function PaneChat({
                             render={
                               <InputGroupButton
                                 type="button"
-                                size="icon-xs"
+                                size="icon-sm"
                                 variant="ghost"
                                 className="-ml-1.5 translate-y-2.5"
                                 aria-label="Attach files"
@@ -935,7 +927,7 @@ function PaneChat({
                         <Button
                           type="button"
                           variant="ghost"
-                          size="xs"
+                          size="sm"
                           className="ml-auto font-medium"
                           style={{ color: contextColor(contextWarning, compactFailed) }}
                           onClick={() => revealRailCard(CONTEXT_CARD_KEY)}
@@ -975,7 +967,7 @@ function PaneChat({
               <Button
                 type="button"
                 variant="outline"
-                size="xs"
+                size="sm"
                 onClick={() => {
                   textareaRef.current?.focus()
                   actions.resumeParkedAgent(paneId)
@@ -1006,7 +998,7 @@ function PaneChat({
       )}
       {attention._tag === 'Errored' && retryText !== undefined && (
         <div className="flex px-1">
-          <Button type="button" variant="outline" size="xs" className="gap-1" onClick={resend}>
+          <Button type="button" variant="outline" size="sm" className="gap-1" onClick={resend}>
             <RotateCcw />
             Retry
           </Button>

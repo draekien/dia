@@ -1,4 +1,4 @@
-import { Loader2Icon } from 'lucide-react'
+import { Spinner } from '@renderer/components/spinner'
 import { usePluginList } from '../hooks/use-plugin-list'
 
 /**
@@ -18,7 +18,7 @@ export function PluginLoadIndicator() {
       role="status"
       className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums"
     >
-      <Loader2Icon className="size-3.5 motion-safe:animate-spin" />
+      <Spinner className="size-3.5" />
       Loading plugins {plugins.length - loading} of {plugins.length}
     </span>
   )

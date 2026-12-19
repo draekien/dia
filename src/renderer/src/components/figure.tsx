@@ -1,20 +1,17 @@
-// biome-ignore lint/correctness/useImportExtensions: shadcn add copies this import into consumer projects, which may not allow .ts extensions
 import { cn } from '@renderer/lib/cn'
 import type * as React from 'react'
 
 /** Props for {@link Figure}. */
 export type FigureProps = Omit<React.ComponentProps<'data'>, 'children' | 'value'> & {
-  /** The number. */
   value: number
-  /** How to format it, as `Intl.NumberFormat` options, for example `{ style: "currency", currency: "AUD" }`. */
   format?: Intl.NumberFormatOptions
-  /** The locale to format it in. Defaults to `"en"` so server and browser render the same text. */
+  /** Pass one explicitly so server and browser render the same text. */
   locale?: Intl.LocalesArgument
 }
 
 /**
- * A number the caller compares down a list, in tabular figures and pushed to the end of its
- * column. In an abbreviated `ListRowFact` it switches to compact notation, such as `$13K`.
+ * A number the caller compares down a list. In an abbreviated `ListRowFact` it switches to compact
+ * notation, such as `$13K`.
  */
 export function Figure({
   value,

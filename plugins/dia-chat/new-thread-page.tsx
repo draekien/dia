@@ -27,6 +27,7 @@ import {
   ProjectTarget,
   paneChatAtom,
   REGISTER_PROJECT_REFUSAL_TEXT,
+  Spinner,
   TabSetupSteps,
   type ThreadTarget,
   Tooltip,
@@ -72,7 +73,7 @@ import { CreateTab } from '@shared/ipc/contract'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import { Effect } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { ChevronDownIcon, FolderIcon, FolderPlusIcon, Loader2Icon, Plus } from 'lucide-react'
+import { ChevronDownIcon, FolderIcon, FolderPlusIcon, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { AttachmentChip } from './attachment-chips'
 import { composerAction } from './composer-action'
@@ -463,7 +464,7 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
             <div className="relative">
               {slashCommands.loading && (
                 <div className="mb-1.5 flex items-center gap-2 px-1 text-muted-foreground text-xs">
-                  <Loader2Icon className="size-3.5 animate-spin motion-reduce:animate-none" />
+                  <Spinner className="size-3.5" />
                   Loading commands…
                 </div>
               )}
@@ -520,7 +521,7 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
                           render={
                             <InputGroupButton
                               type="button"
-                              size="icon-xs"
+                              size="icon-sm"
                               variant="ghost"
                               className="-ml-1.5 translate-y-2.5"
                               aria-label="Attach files"

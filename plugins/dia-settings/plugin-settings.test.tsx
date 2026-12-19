@@ -312,9 +312,9 @@ describe('PluginSettings', () => {
 
     await screen.findByText('chat')
     expect(rowOf('chat').getByText('Loading…')).toBeTruthy()
-    expect(
-      (rowOf('chat').getByRole('button', { name: 'Load' }) as HTMLButtonElement).disabled
-    ).toBe(true)
+    expect(rowOf('chat').getByRole('button', { name: 'Load' }).getAttribute('aria-disabled')).toBe(
+      'true'
+    )
     expect(rowOf('chat').queryByRole('button', { name: 'Unload' })).toBeNull()
   })
 

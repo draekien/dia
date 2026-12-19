@@ -232,7 +232,7 @@ export function TranscriptScroller({
           <Button
             type="button"
             variant="outline"
-            size="icon-sm"
+            size="icon"
             aria-label="Scroll to end"
             data-active={!following}
             inert={following}

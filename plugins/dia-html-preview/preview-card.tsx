@@ -114,7 +114,7 @@ export function PreviewCard({ part }: { readonly part: ToolCallPart }): React.JS
         </ItemTitle>
       </ItemContent>
       <ItemActions>
-        <Button variant="ghost" size="xs" onClick={() => setExpanded(true)}>
+        <Button variant="ghost" size="sm" onClick={() => setExpanded(true)}>
           <Maximize2 data-icon="inline-start" />
           Expand
         </Button>

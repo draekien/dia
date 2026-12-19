@@ -234,7 +234,7 @@ export function ClarifyingQuestionCard({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon-sm"
+                      size="icon"
                       aria-label="Remove your answer"
                       onClick={() => clearTyped(key)}
                     >
@@ -248,10 +248,10 @@ export function ClarifyingQuestionCard({
           )
         })}
         <QuestionnaireActions>
-          <QuestionnairePrevious variant="ghost" size="sm" />
-          <QuestionnaireSkip variant="ghost" size="sm" />
-          <QuestionnaireNext size="sm" />
-          <QuestionnaireSubmit size="sm" />
+          <QuestionnairePrevious variant="ghost" />
+          <QuestionnaireSkip variant="ghost" />
+          <QuestionnaireNext />
+          <QuestionnaireSubmit />
         </QuestionnaireActions>
         <p className="text-muted-foreground text-xs">Or type your own answer in the message box</p>
       </Questionnaire>

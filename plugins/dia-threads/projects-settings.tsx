@@ -51,7 +51,7 @@ function NoProjects() {
         <EmptyTitle>No projects</EmptyTitle>
         <EmptyDescription>Add a directory to start threads in it.</EmptyDescription>
       </EmptyHeader>
-      <Button size="sm" variant="outline" onClick={addProject}>
+      <Button variant="outline" onClick={addProject}>
         <FolderPlusIcon data-icon="inline-start" />
         Add project
       </Button>
@@ -92,11 +92,10 @@ function ProjectsFolder() {
           </span>
         )}
         <div className="flex shrink-0 gap-2">
-          <Button size="sm" variant="outline" onClick={choose}>
+          <Button variant="outline" onClick={choose}>
             Choose…
           </Button>
           <Button
-            size="sm"
             variant="ghost"
             disabled={projectsFolder === null}
             onClick={() => setProjectsFolder(null)}
@@ -141,7 +140,7 @@ function ProjectRow({
             render={
               <Button
                 ref={trigger}
-                size="icon-sm"
+                size="icon"
                 variant="ghost"
                 aria-label={`Actions for ${project.displayName}`}
               />
@@ -182,7 +181,7 @@ function ProjectPage({
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6">
       <div className="flex flex-col items-start gap-2">
-        <Button size="xs" variant="ghost" className="-ml-2 text-muted-foreground" onClick={onBack}>
+        <Button size="sm" variant="ghost" className="-ml-2 text-muted-foreground" onClick={onBack}>
           <ChevronLeftIcon data-icon="inline-start" />
           Projects
         </Button>

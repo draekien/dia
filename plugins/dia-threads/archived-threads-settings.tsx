@@ -92,7 +92,7 @@ function ArchivedRow({
             render={
               <Button
                 ref={trigger}
-                size="icon-sm"
+                size="icon"
                 variant="ghost"
                 aria-label={`Actions for ${tab.name}`}
               />

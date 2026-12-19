@@ -158,7 +158,7 @@ function ShownFilePanel({
           )}
           <Button
             variant="ghost"
-            size="xs"
+            size="sm"
             className="ms-auto"
             onClick={() => void actions.revealPath(absolute)}
           >

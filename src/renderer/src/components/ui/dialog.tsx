@@ -1,5 +1,5 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
-import { Button } from '@renderer/components/ui/button'
+import { Button } from '@renderer/components/button'
 import { cn } from '@renderer/lib/utils'
 import { HotkeysProvider } from '@tanstack/react-hotkeys'
 import { XIcon } from 'lucide-react'
@@ -11,7 +11,7 @@ function Dialog({ ...props }: DialogPrimitive.Root.Props) {
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
+  return <DialogPrimitive.Trigger {...props} />
 }
 
 function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {

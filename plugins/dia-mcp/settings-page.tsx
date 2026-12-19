@@ -19,7 +19,6 @@ import {
 import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { Cause, Effect, Option, Result } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
-import { Loader2Icon } from 'lucide-react'
 import { useId, useState } from 'react'
 import { SaveUserServers, WatchServers } from './calls'
 import type { McpServerNameTaken, RegisteredServer } from './registry'
@@ -119,8 +118,7 @@ function UserServers({
         />
       </div>
       <div>
-        <Button size="sm" disabled={saving || draft === baseline} onClick={() => void save()}>
-          {saving ? <Loader2Icon className="motion-safe:animate-spin" /> : null}
+        <Button loading={saving} disabled={draft === baseline} onClick={() => void save()}>
           Save
         </Button>
       </div>
@@ -183,7 +181,7 @@ export function McpServersSettings({
         onFailure: ({ cause }) => (
           <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-destructive">{Cause.prettyErrors(cause)[0]?.message}</p>
-            <Button size="sm" variant="outline" onClick={retry}>
+            <Button variant="outline" onClick={retry}>
               Try again
             </Button>
           </div>

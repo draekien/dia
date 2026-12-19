@@ -8,7 +8,7 @@ function ContextMenu({ ...props }: ContextMenuPrimitive.Root.Props) {
 }
 
 function ContextMenuTrigger({ ...props }: ContextMenuPrimitive.Trigger.Props) {
-  return <ContextMenuPrimitive.Trigger data-slot="context-menu-trigger" {...props} />
+  return <ContextMenuPrimitive.Trigger {...props} />
 }
 
 function ContextMenuGroup({ ...props }: ContextMenuPrimitive.Group.Props) {

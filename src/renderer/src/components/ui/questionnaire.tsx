@@ -1,4 +1,4 @@
-import { type Button, buttonVariants } from '@renderer/components/ui/button'
+import { type ButtonLook, buttonClass } from '@renderer/components/button'
 import { cn } from '@renderer/lib/utils'
 import { Questionnaire as QuestionnairePrimitive } from '@shadcn/react/questionnaire'
 import { CheckIcon } from 'lucide-react'
@@ -196,18 +196,17 @@ function QuestionnaireActions({ className, ...props }: React.ComponentProps<'div
 function QuestionnairePrevious({
   children,
   className,
-  size = 'default',
+  size = 'md',
   variant = 'outline',
   ...props
 }: React.ComponentProps<typeof QuestionnairePrimitive.Previous> &
-  Pick<React.ComponentProps<typeof Button>, 'size' | 'variant'>) {
+  Exclude<ButtonLook, { variant: 'inline' | 'hero' }>) {
   return (
     <QuestionnairePrimitive.Previous
-      data-slot="questionnaire-previous"
-      data-size={size}
+      data-slot="button"
       data-variant={variant}
       className={cn(
-        buttonVariants({ size, variant }),
+        buttonClass({ size, variant }),
         'col-start-1 row-start-1 min-h-11 justify-self-start sm:min-h-0',
         className
       )}
@@ -221,18 +220,17 @@ function QuestionnairePrevious({
 function QuestionnaireSkip({
   children,
   className,
-  size = 'default',
+  size = 'md',
   variant = 'outline',
   ...props
 }: React.ComponentProps<typeof QuestionnairePrimitive.Skip> &
-  Pick<React.ComponentProps<typeof Button>, 'size' | 'variant'>) {
+  Exclude<ButtonLook, { variant: 'inline' | 'hero' }>) {
   return (
     <QuestionnairePrimitive.Skip
-      data-slot="questionnaire-skip"
-      data-size={size}
+      data-slot="button"
       data-variant={variant}
       className={cn(
-        buttonVariants({ size, variant }),
+        buttonClass({ size, variant }),
         'col-start-2 row-start-1 min-h-11 justify-self-end sm:min-h-0',
         className
       )}
@@ -246,18 +244,17 @@ function QuestionnaireSkip({
 function QuestionnaireNext({
   children,
   className,
-  size = 'default',
-  variant = 'default',
+  size = 'md',
+  variant = 'primary',
   ...props
 }: React.ComponentProps<typeof QuestionnairePrimitive.Next> &
-  Pick<React.ComponentProps<typeof Button>, 'size' | 'variant'>) {
+  Exclude<ButtonLook, { variant: 'inline' | 'hero' }>) {
   return (
     <QuestionnairePrimitive.Next
-      data-slot="questionnaire-next"
-      data-size={size}
+      data-slot="button"
       data-variant={variant}
       className={cn(
-        buttonVariants({ size, variant }),
+        buttonClass({ size, variant }),
         'col-start-3 row-start-1 min-h-11 justify-self-end sm:min-h-0',
         className
       )}
@@ -271,18 +268,17 @@ function QuestionnaireNext({
 function QuestionnaireSubmit({
   children,
   className,
-  size = 'default',
-  variant = 'default',
+  size = 'md',
+  variant = 'primary',
   ...props
 }: React.ComponentProps<typeof QuestionnairePrimitive.Submit> &
-  Pick<React.ComponentProps<typeof Button>, 'size' | 'variant'>) {
+  Exclude<ButtonLook, { variant: 'inline' | 'hero' }>) {
   return (
     <QuestionnairePrimitive.Submit
-      data-slot="questionnaire-submit"
-      data-size={size}
+      data-slot="button"
       data-variant={variant}
       className={cn(
-        buttonVariants({ size, variant }),
+        buttonClass({ size, variant }),
         'col-start-3 row-start-1 min-h-11 justify-self-end sm:min-h-0',
         className
       )}

@@ -7,7 +7,7 @@ import { runSummariesAtom } from '@renderer/lib/workspace-atoms'
 import { formatResetTime } from '@shared/format-reset-time'
 import { Duration } from 'effect'
 import { useRef } from 'react'
-import { Button } from './ui/button'
+import { Button } from './button'
 
 const agents = (count: number): string => (count === 1 ? '1 agent' : `${count} agents`)
 
@@ -31,7 +31,7 @@ function BannerContent({
             Claude Code is not signed in. Run <code className="font-mono">claude auth login</code>,
             then
           </span>
-          <Button variant="ghost" size="xs" onClick={() => onResume(banner.paneIds)}>
+          <Button variant="ghost" size="sm" onClick={() => onResume(banner.paneIds)}>
             Retry
           </Button>
         </>
@@ -45,7 +45,7 @@ function BannerContent({
       return (
         <>
           <span>{`${lead}, ${agents(banner.paneIds.length)} waiting`}</span>
-          <Button variant="ghost" size="xs" onClick={() => onResume(banner.paneIds)}>
+          <Button variant="ghost" size="sm" onClick={() => onResume(banner.paneIds)}>
             Resume all
           </Button>
         </>

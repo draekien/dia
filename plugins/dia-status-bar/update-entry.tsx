@@ -1,11 +1,12 @@
 import {
   Button,
+  Spinner,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
   useUpdateStatus
 } from '@dia/renderer-plugin'
-import { DownloadIcon, Loader2Icon } from 'lucide-react'
+import { DownloadIcon } from 'lucide-react'
 
 /**
  * The status bar entry for dia's self-update. While an update downloads it shows the progress;
@@ -17,7 +18,7 @@ export function UpdateEntry() {
   if (status._tag === 'UpdateDownloading') {
     return (
       <span className="flex h-6 items-center gap-1 px-1.5 text-xs font-medium text-muted-foreground">
-        <Loader2Icon aria-hidden className="size-3 animate-spin" />
+        <Spinner className="size-3" />
         Updating… {Math.round(status.percent)}%
       </span>
     )
@@ -29,7 +30,7 @@ export function UpdateEntry() {
         render={
           <Button
             variant="ghost"
-            size="xs"
+            size="sm"
             className="text-foreground"
             onClick={() => window.dia.installUpdate()}
           />

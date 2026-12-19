@@ -70,7 +70,7 @@ function RemoteImage({
   return (
     <Button
       variant="outline"
-      size="xs"
+      size="sm"
       title={src}
       onClick={(event) => {
         event.preventDefault()

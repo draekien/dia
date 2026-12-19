@@ -81,7 +81,7 @@ export function FilterPopover({ filters, counts, onChange }: FilterPopoverProps)
         render={
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             aria-label={active ? 'Filter threads, filters active' : 'Filter threads'}
             className="relative"
           >
@@ -122,7 +122,6 @@ export function FilterPopover({ filters, counts, onChange }: FilterPopoverProps)
         <Separator className="my-1.5" />
         <Button
           variant="ghost"
-          size="sm"
           className="justify-start"
           onClick={() => onChange({ ...NO_FILTERS, query: filters.query })}
         >

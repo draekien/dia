@@ -34,7 +34,7 @@ export function PluginLoadEntry() {
         render={
           <Button
             variant="ghost"
-            size="xs"
+            size="sm"
             className="text-foreground"
             onClick={actions.openPluginsPage}
           />

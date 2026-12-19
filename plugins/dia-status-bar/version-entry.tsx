@@ -24,7 +24,7 @@ export function VersionEntry() {
           render={
             <Button
               variant="ghost"
-              size="xs"
+              size="sm"
               className="font-mono font-normal text-muted-foreground"
               onClick={() => setAboutOpen(true)}
             />

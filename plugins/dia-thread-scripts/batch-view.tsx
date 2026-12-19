@@ -149,7 +149,7 @@ function ScriptRow({
         </Marker>
         {threadOpen && running ? (
           <Button
-            size="xs"
+            size="sm"
             variant="ghost"
             aria-label={`Stop ${run.name}`}
             onClick={() => stopScript(batchId, run.scriptId)}
@@ -160,7 +160,7 @@ function ScriptRow({
         ) : null}
         {threadOpen && !running ? (
           <Button
-            size="icon-xs"
+            size="icon-sm"
             variant="ghost"
             aria-label={`Run ${run.name} in a terminal`}
             title="Run in a terminal"
@@ -220,12 +220,12 @@ function Batch({ view, paneId }: { readonly view: ScriptBatchView; readonly pane
         {threadOpen && (view.canRetry || holding) ? (
           <ItemActions>
             {view.canRetry ? (
-              <Button size="xs" variant="outline" onClick={() => retry(batch.batchId)}>
+              <Button size="sm" variant="outline" onClick={() => retry(batch.batchId)}>
                 Retry
               </Button>
             ) : null}
             {holding ? (
-              <Button size="xs" variant="ghost" onClick={() => sendAnyway(batch.batchId)}>
+              <Button size="sm" variant="ghost" onClick={() => sendAnyway(batch.batchId)}>
                 Send anyway
               </Button>
             ) : null}

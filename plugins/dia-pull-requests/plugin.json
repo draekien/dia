@@ -1,6 +1,6 @@
 {
   "name": "dia-pull-requests",
-  "api": "0.0.62",
+  "api": "0.0.63",
   "category": "feature",
   "host": "host.ts",
   "renderer": "renderer.ts",

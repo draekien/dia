@@ -28,7 +28,7 @@ import {
   type PluginStatus
 } from '@shared/plugin/manifest'
 import { ByteSize } from 'effect'
-import { FolderIcon, Loader2Icon, PlayIcon, RefreshCwIcon } from 'lucide-react'
+import { FolderIcon, PlayIcon, RefreshCwIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { PluginPageActionsSlot } from './slots'
 
@@ -105,7 +105,7 @@ function ActivityRow({ activity, onRun }: ActivityRowProps) {
   const lastRun = activity.status.lastRun
 
   return (
-    <ListRow value={activityKey(activity)} data-activity={activity.id}>
+    <ListRow value={activityKey(activity)} data-activity={activity.id} className="flex-wrap">
       <ListRowLink render={<div />}>
         <ListRowSubject>
           <ListRowName className="font-normal text-foreground">{activity.label}</ListRowName>
@@ -116,18 +116,18 @@ function ActivityRow({ activity, onRun }: ActivityRowProps) {
       </ListRowLink>
       <ListRowAction>
         <Button
-          size="xs"
+          size="sm"
           variant="outline"
           aria-label={`Run ${activity.label} for ${activity.plugin}`}
-          aria-disabled={running}
-          onClick={running ? undefined : onRun}
+          loading={running}
+          onClick={onRun}
         >
-          {running ? <Loader2Icon className="motion-safe:animate-spin" /> : <PlayIcon />}
+          <PlayIcon data-icon="inline-start" />
           Run now
         </Button>
       </ListRowAction>
       {lastRun?._tag === 'RunFailed' ? (
-        <p className="col-span-full max-h-32 overflow-y-auto px-1 pb-2 font-mono text-xs break-words whitespace-pre-wrap text-foreground">
+        <p className="basis-full max-h-32 overflow-y-auto px-1 pb-2 font-mono text-xs break-words whitespace-pre-wrap text-foreground">
           {lastRun.message}
         </p>
       ) : null}
@@ -165,7 +165,7 @@ function PluginRow({
   const overridden = plugin.origin === 'override'
 
   return (
-    <ListRow value={plugin.name} data-plugin={plugin.name}>
+    <ListRow value={plugin.name} data-plugin={plugin.name} className="flex-wrap">
       <ListRowLink render={<div />}>
         <ListRowSubject>
           <ListRowName className="text-foreground">{plugin.name}</ListRowName>
@@ -182,27 +182,27 @@ function PluginRow({
       </ListRowLink>
       <ListRowAction>
         <div className="flex shrink-0 items-center gap-1">
-          <Button size="xs" variant="outline" disabled={disabled} onClick={onReload}>
-            {disabled ? <Loader2Icon className="motion-safe:animate-spin" /> : <RefreshCwIcon />}
+          <Button size="sm" variant="outline" loading={disabled} onClick={onReload}>
+            <RefreshCwIcon data-icon="inline-start" />
             {unloaded ? 'Load' : 'Reload'}
           </Button>
           {unloaded ? null : (
-            <Button size="xs" variant="ghost" disabled={disabled} onClick={onUnload}>
+            <Button size="sm" variant="ghost" disabled={disabled} onClick={onUnload}>
               Unload
             </Button>
           )}
-          <Button size="xs" variant="ghost" disabled={disabled} onClick={onChooseOverride}>
+          <Button size="sm" variant="ghost" disabled={disabled} onClick={onChooseOverride}>
             <FolderIcon />
             Set folder
           </Button>
           {overridden ? (
-            <Button size="xs" variant="ghost" disabled={disabled} onClick={onClearOverride}>
+            <Button size="sm" variant="ghost" disabled={disabled} onClick={onClearOverride}>
               Use bundled
             </Button>
           ) : null}
         </div>
       </ListRowAction>
-      <div className="col-span-full flex flex-col gap-1.5 px-1 pb-3">
+      <div className="flex basis-full flex-col gap-1.5 px-1 pb-3">
         <p className="flex min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
           <span className="shrink-0">{overridden ? 'Folder' : 'Bundled'}</span>
           <span className="min-w-0 font-mono break-all" title={plugin.root}>
@@ -256,7 +256,7 @@ function PluginPageActions() {
           at={PluginPageActionsSlot.name}
           resetKey={action}
         >
-          <Button variant="outline" size="sm" onClick={action.run}>
+          <Button variant="outline" onClick={action.run}>
             <action.icon data-icon="inline-start" />
             {action.label}
           </Button>
