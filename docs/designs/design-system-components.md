@@ -113,7 +113,7 @@ Each `<Button>` keeps its meaning under the registry's looks:
 
 ## Spinner migration
 
-Each `Loader2Icon`/`RefreshCwIcon` with `animate-spin` that shows work in progress becomes `<Spinner />`. A refresh button whose icon spins while refreshing (`plan-limits-card.tsx`, `changes-panel.tsx`) shows `<Spinner />` in place of the icon while busy and the `RefreshCwIcon` otherwise. Where the button itself is the busy action (for example Save while saving), the spinner child is removed and the button sets `loading`: the registry Button then shimmers its label, sets `aria-busy` and `aria-disabled` (not the native `disabled`) and ignores presses. It draws no spinner. In `workspace-problems.tsx`, a row's button sets `loading` while its own row is busy and `disabled` while another row is.
+Each `Loader2Icon`/`RefreshCwIcon` with `animate-spin` that shows work in progress becomes `<Spinner />`. A refresh button whose icon spins while refreshing (`plan-limits-card.tsx`, `changes-panel.tsx`) shows `<Spinner />` in place of the icon while busy and the `RefreshCwIcon` otherwise. Where the button itself is the busy action (for example Save while saving), the spinner child is removed and the button sets `loading`: the registry Button then shimmers its label, sets `aria-busy` and `aria-disabled` (not the native `disabled`) and ignores presses. It draws no spinner. In `workspace-problems.tsx`, a row's button sets `loading` while its own row is busy and `disabled` while any row is.
 
 ## Design Rationale
 

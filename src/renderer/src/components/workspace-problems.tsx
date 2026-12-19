@@ -336,7 +336,7 @@ export function WorkspaceProblemsBanner(): React.JSX.Element | null {
                       </Button>
                       <Button
                         variant="outline"
-                        disabled={busy !== null && !rowBusy}
+                        disabled={busy !== null}
                         loading={rowBusy}
                         onClick={() => resolve(conflict, 'import')}
                       >
