@@ -213,13 +213,13 @@ function Sidebar({
   )
 }
 
+/** The icon button that opens and closes the enclosing `SidebarProvider`'s sidebar. */
 function SidebarTrigger({ className }: { readonly className?: string }) {
   const { toggleSidebar } = useSidebar()
 
   return (
     <Button
       data-sidebar="trigger"
-      data-slot="sidebar-trigger"
       variant="ghost"
       size="icon"
       aria-label="Toggle Sidebar"

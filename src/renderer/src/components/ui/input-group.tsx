@@ -66,6 +66,7 @@ function InputGroupAddon({
   )
 }
 
+/** A `Button` inside an `InputGroup`: ghost and `type="button"` unless the caller sets them. */
 function InputGroupButton(props: ButtonProps) {
   return <Button type="button" variant="ghost" {...props} />
 }

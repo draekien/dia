@@ -75,7 +75,7 @@ components:
     padding: "0 12px"
     height: "32px"
   button-outline:
-    backgroundColor: "{colors.ground}"
+    backgroundColor: "transparent"
     textColor: "{colors.ink}"
     typography: "{typography.body}"
     rounded: "{rounded.sm}"

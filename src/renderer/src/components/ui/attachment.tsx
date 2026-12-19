@@ -129,6 +129,7 @@ function AttachmentActions({ className, ...props }: React.ComponentProps<'div'>)
   )
 }
 
+/** An icon-only ghost button in `AttachmentActions`, named by `aria-label`, such as a remove button. */
 function AttachmentAction({
   className,
   ...props
@@ -138,15 +139,7 @@ function AttachmentAction({
   readonly onClick?: () => void
   readonly children?: React.ReactNode
 }) {
-  return (
-    <Button
-      data-slot="attachment-action"
-      variant="ghost"
-      size="icon-sm"
-      className={className}
-      {...props}
-    />
-  )
+  return <Button variant="ghost" size="icon-sm" className={className} {...props} />
 }
 
 function AttachmentTrigger({

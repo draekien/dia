@@ -98,7 +98,7 @@ function Actions({
         rel="noreferrer"
         data-slot="button"
         data-variant="outline"
-        className={buttonClass({ variant: 'outline', size: 'sm' })}
+        className={`${buttonClass({ variant: 'outline', size: 'sm' })} gap-related`}
       >
         <ExternalLinkIcon data-icon="inline-start" aria-hidden="true" />
         Open in browser
