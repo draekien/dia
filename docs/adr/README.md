@@ -68,7 +68,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0057](0057-plugin-pages-and-plugin-messages.md) | Let a renderer plugin add pages, and let a plugin's renderer entry call its own host entry over one `CallPlugin` RPC | accepted, amended by ADR-0061, ADR-0068 and ADR-0074 |
 | [0059](0059-plugin-module-exports.md) | Let a plugin export source modules that other plugins import | accepted, amended by ADR-0061 and ADR-0065 |
 | [0060](0060-typed-plugin-service-keys.md) | Type a plugin service by a key its provider exports | accepted, amended by ADR-0062 |
-| [0061](0061-list-slots.md) | List slots: a plugin declares a list it draws, and other plugins add entries to it | accepted |
+| [0061](0061-list-slots.md) | List slots: a plugin declares a list it draws, and other plugins add entries to it | accepted, amended by ADR-0109 |
 | [0062](0062-host-service-keys.md) | Type the services the Host reads by keys defined in `src/` | accepted, amended by ADR-0065, ADR-0073, ADR-0074 and ADR-0086 |
 | [0063](0063-settings-and-palette-plugins.md) | Plugins own the Settings dialog, the command palette and their entries | accepted, amended by ADR-0065 |
 | [0064](0064-job-titles-and-task-kinds.md) | Name what an agent is hired as a job title, ship seven built-in job titles, and make planning and retro kinds of task | superseded by ADR-0091 |
@@ -116,6 +116,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0106](0106-checkout-sync-plugin.md) | `dia-checkout-sync` fetches every project's checkout on a schedule and fast-forwards it when no work can be lost | accepted |
 | [0107](0107-design-system-tokens-theme.md) | Use draekien/design-system's tokens as dia's renderer theme | accepted |
 | [0108](0108-design-system-components-over-shadcn.md) | Use draekien/design-system's components wherever its registry ships one | accepted |
+| [0109](0109-session-rail-rows-grouped-by-category.md) | Session rail rows name a category, and the rail draws one card per category | accepted |
 
 ## Adding a new ADR
 

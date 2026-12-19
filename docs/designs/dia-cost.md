@@ -1,5 +1,7 @@
 # `dia-cost` plugin
 
+> Superseded in part by `docs/designs/session-rail-tray-cards.md` and ADR-0109: `RailRowsSlot` replaces `RailCardsSlot`, and the rail draws one card per row category.
+
 Issue: draekien/dia#251, step 13 of `docs/plans/2026-11-13-foundation.md`. Decisions: ADR-0076. Builds on `dia-run-events` (`docs/designs/dia-run-events.md`) and `dia-runs` (run id = pane id).
 
 `dia-cost` shows, on a `Usage` card of the chat session rail, the tokens each turn of a run used (input, output, cache read, cache write) and the run's total. The adapter reports each turn's usage as a run event; `dia-cost` reads those events from the run's log and follows new ones. The name `dia-cost` is the issue's provisional name and is kept.

@@ -1,5 +1,7 @@
 # List slots
 
+> Superseded in part by `docs/designs/session-rail-tray-cards.md` and ADR-0109: `RailRowsSlot` replaces `RailCardsSlot`, and the rail draws one card per row category.
+
 Issue #200. A renderer plugin declares a list slot that it draws; other plugins add entries to it for the lifetime of their scope, typed by a key the owner exports.
 
 ## Success criteria

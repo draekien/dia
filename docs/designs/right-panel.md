@@ -1,5 +1,7 @@
 # Right panel
 
+> Superseded in part by `docs/designs/session-rail-tray-cards.md` and ADR-0109: `RailRowsSlot` replaces `RailCardsSlot`, and the rail draws one card per row category.
+
 Issue #137 (part of #72). A region to the right of the transcript in each chat tab, drawn by the chat plugin, that any number of plugins add panels to. The diff viewer (#139) is the first plugin that will add one. The visual rules are in `DESIGN.md` › Components › Right panel.
 
 Decisions confirmed with the user, which replace the issue's where they differ:
