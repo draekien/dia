@@ -189,7 +189,7 @@ The `.th-*` colour rules and the `pre.th-code--line-numbers` and `th-line--*` ru
   text-decoration: var(--shiki-dark-text-decoration);
 }
 .dia-code [data-line]::before { content: attr(data-line); }
-.dia-code [data-mark='highlighted'] { background-color: color-mix(in oklch, var(--ink) 7%, transparent); }
+.dia-code [data-mark='highlighted'] { background-color: color-mix(in oklch, var(--foreground) 7%, transparent); }
 .dia-code [data-mark='added'] { background-color: color-mix(in oklch, var(--syntax-addition) 14%, transparent); }
 .dia-code [data-mark='removed'] { background-color: color-mix(in oklch, var(--syntax-deletion) 14%, transparent); }
 ```

@@ -39,7 +39,7 @@ choices here are non-obvious and were deliberate.
 - **White-alpha literals don't survive a theme flip.** The code-block inline-code
   background, line-number border, and scrollbar thumb were `oklch(1 0 0 / …)`
   (white tints, fine on dark). They're now
-  `color-mix(in oklch, var(--ink) N%, transparent)` so they tint with the ink
+  `color-mix(in oklch, var(--foreground) N%, transparent)` so they tint with the foreground
   colour and read correctly in both modes.
 
 ## Implication
