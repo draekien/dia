@@ -4,13 +4,22 @@ import { ImageGallery, type PaneMessage } from '@dia/renderer-plugin'
 import { ContentAttachment, PathAttachment } from '@shared/domain/attachment'
 import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AttachmentChip } from './attachment-chips'
 import { MessageView } from './pane'
+
+beforeEach(() => {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+})
 
 afterEach(() => {
   cleanup()
   HotkeyManager.resetInstance()
+  Reflect.deleteProperty(globalThis, 'ResizeObserver')
 })
 
 const cwd = 'F:/repo'

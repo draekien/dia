@@ -10,7 +10,29 @@ const NATURAL = 1000
 const FIT_PERCENT = (VIEWPORT / NATURAL) * 100
 const STEP = 1.25
 
+const resizeCallbacks = new Set<() => void>()
+const resizeViewport = (side: number) => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(side)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(side)
+  act(() => {
+    for (const notify of resizeCallbacks) notify()
+  })
+}
+
 beforeEach(() => {
+  globalThis.ResizeObserver = class {
+    readonly #notify: () => void
+    constructor(callback: ResizeObserverCallback) {
+      this.#notify = () => callback([], this)
+    }
+    observe() {
+      resizeCallbacks.add(this.#notify)
+    }
+    unobserve() {}
+    disconnect() {
+      resizeCallbacks.delete(this.#notify)
+    }
+  }
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(VIEWPORT)
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(VIEWPORT)
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
@@ -25,6 +47,8 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   HotkeyManager.resetInstance()
+  Reflect.deleteProperty(globalThis, 'ResizeObserver')
+  Reflect.deleteProperty(Element.prototype, 'setPointerCapture')
 })
 
 const showLoaded = () => {
@@ -104,6 +128,19 @@ describe('ZoomableImage', () => {
     press('0')
 
     expect(zoomLevel()).toBe(`${FIT_PERCENT}%`)
+  })
+
+  it('stays at fit when the viewport shrinks after zooming back out to fit', () => {
+    showLoaded()
+    press('+')
+    press('-')
+
+    resizeViewport(VIEWPORT * 0.8)
+
+    expect([zoomLevel(), zoomOut()]).toEqual([
+      `${FIT_PERCENT * 0.8}%`,
+      expect.objectContaining({ disabled: true })
+    ])
   })
 
   it('returns to fit when the zoom level is clicked', () => {

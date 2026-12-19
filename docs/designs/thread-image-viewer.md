@@ -101,10 +101,10 @@ Callers:
 
 ## Zoom
 
-`ViewerImage` renders `ZoomableImage` (`zoomable-image.tsx`, internal to the renderer, not in the plugin API) with `key={src}`, so showing another image remounts it at fit (Z7).
+`ViewerImage` renders `ZoomableImage` (`zoomable-image.tsx`, internal to the renderer, not in the plugin API). `ZoomableImage` keys its stateful surface by `src`, so showing another image starts at fit (Z7).
 
 - **View**: `{ scale, x, y }`, where `scale` is the rendered size ÷ the natural size and `x`/`y` is the image centre's offset from the viewport centre in CSS pixels. Fit is the largest scale at which the whole image shows (`object-contain`), so a small image is enlarged. The maximum is `max(8, fit)`.
-- **Maths** (`image-zoom.ts`, pure): `fitView`, `maxScale`, `zoomTo(frame, view, scale, point)` (clamps the scale between fit and the maximum and keeps the image point under `point` in place) and `panBy(frame, view, delta)`. Both clamp the offset so the image never leaves a gap on an axis it fills, and stays centred on an axis it does not.
+- **Maths** (`image-zoom.ts`, pure): `fitView`, `maxScale`, `zoomTo(frame, view, scale, point)` (clamps the scale between fit and the maximum and keeps the image point under `point` in place) and `panBy(frame, view, delta)`. Both clamp the offset so the image never leaves a gap on an axis it fills, and stays centred on an axis it does not. The component stores fit as no view at all: any change that ends at or below the fit scale stores fit, so a later resize keeps the image at fit.
 - **Measurement**: the viewport size comes from `clientWidth`/`clientHeight`, re-read by a `ResizeObserver`; the natural size from the image's `load` event. Until both are known the image renders `object-contain` with no zoom bar. A resize re-clamps the stored view.
 - **Input**: a zoom bar centred at the bottom of the image holds **Zoom out**, the zoom level (a button named `Fit to window, zoom <n>%` that returns to fit) and **Zoom in**, each with a tooltip of its key. `+` (alternate `=`), `-` and `0` register with `useHotkey` inside the dialog's scope. A non-passive `wheel` listener zooms on Ctrl+wheel (Chromium reports a trackpad pinch as Ctrl+wheel) by `1.25 ** (-deltaY / 100)` at the pointer, and pans on a plain wheel while zoomed. Pointer capture drives the drag pan. `←`/`→` still change the image while zoomed.
 

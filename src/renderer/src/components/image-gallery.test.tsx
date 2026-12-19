@@ -6,9 +6,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ImageAttribution, ImageGallery } from './image-gallery'
 import { LocalImage } from './local-image'
 
+beforeEach(() => {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+})
+
 afterEach(() => {
   cleanup()
   HotkeyManager.resetInstance()
+  Reflect.deleteProperty(globalThis, 'ResizeObserver')
 })
 
 const A = 'C:/shots/a.png'
