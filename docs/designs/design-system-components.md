@@ -33,6 +33,7 @@ A local patch is a difference from the registry file that dia keeps on purpose. 
 
 | File | Patch | Drops out when |
 | --- | --- | --- |
+| `lib/cn.ts` | the registry's `///` line comment is replaced by a JSDoc on `cn`, which the root `CLAUDE.md` requires on every export | the registry gives `cn` a JSDoc |
 | `biome.json` | the `noMiddleDot` plugin's `includes` exclude `src/renderer/src/components/list.tsx` and `table.tsx`, whose tooltips read `Select · <name>` | the registry drops the `·` from those strings |
 | `list.tsx` | `ListRowAction` (one control at the end of a record row; a loading row draws an empty slot), as in dia's current file | draekien/design-system#142 merges |
 | `list.tsx` | `focusTargets` keeps only targets whose nearest `[data-slot="list"]` ancestor is the list's own root, so a nested `List` is not walked by its parent. The registry's `focusTargets` returns `root.querySelectorAll(selector)` unscoped. | the registry scopes the keys itself |
