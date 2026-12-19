@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { HotkeyManager } from '@tanstack/react-hotkeys'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ZoomableImage } from './zoomable-image'
 
@@ -32,7 +32,7 @@ const showLoaded = () => {
   fireEvent.load(screen.getByRole('img', { name: 'a.png' }))
 }
 
-const zoomLevel = () => screen.getByRole('button', { name: /^Fit to window/ }).textContent
+const zoomLevel = () => screen.getByRole('button', { name: /fit to window$/ }).textContent
 const zoomIn = () => screen.getByRole('button', { name: 'Zoom in' })
 const zoomOut = () => screen.getByRole('button', { name: 'Zoom out' })
 const surface = () => screen.getByRole('img', { name: 'a.png' }).parentElement as HTMLElement
@@ -56,6 +56,17 @@ describe('ZoomableImage', () => {
     press('+')
 
     expect(zoomLevel()).toBe(`${Math.round(FIT_PERCENT * STEP)}%`)
+  })
+
+  it('zooms in once per press when two presses arrive before a render', () => {
+    showLoaded()
+
+    act(() => {
+      press('+')
+      press('+')
+    })
+
+    expect(zoomLevel()).toBe(`${Math.round(FIT_PERCENT * STEP * STEP)}%`)
   })
 
   it('zooms in one step on =, the unshifted + key', () => {
@@ -99,7 +110,7 @@ describe('ZoomableImage', () => {
     showLoaded()
     press('+')
 
-    fireEvent.click(screen.getByRole('button', { name: /^Fit to window/ }))
+    fireEvent.click(screen.getByRole('button', { name: /fit to window$/ }))
 
     expect(zoomLevel()).toBe(`${FIT_PERCENT}%`)
   })

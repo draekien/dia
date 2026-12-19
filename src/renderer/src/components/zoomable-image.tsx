@@ -80,10 +80,8 @@ export function ZoomableImage({ src, alt, onError }: ZoomableImageProps): React.
     setZoom((current) => next(frame, settle(frame, current)))
   }
   const stepBy = (factor: number) => {
-    if (frame === undefined || view === undefined) return
-    const next = zoomTo(frame, view, view.scale * factor, CENTRE)
-    logZoom('Image zoom stepped', next)
-    setZoom(next)
+    Effect.runSync(Effect.logDebug('Image zoom stepped', { factor }))
+    change((at, from) => zoomTo(at, from, from.scale * factor, CENTRE))
   }
   const resetToFit = () => {
     if (view !== undefined) logZoom('Image zoom reset to fit', view)
@@ -135,9 +133,7 @@ export function ZoomableImage({ src, alt, onError }: ZoomableImageProps): React.
     const last = lastPointer.current
     if (last === undefined) return
     lastPointer.current = { x: event.clientX, y: event.clientY }
-    change((current, base) =>
-      panBy(current, base, { x: event.clientX - last.x, y: event.clientY - last.y })
-    )
+    change((at, from) => panBy(at, from, { x: event.clientX - last.x, y: event.clientY - last.y }))
   }
   const endDrag = () => {
     lastPointer.current = undefined
@@ -221,7 +217,7 @@ function ZoomBar({
 }): React.JSX.Element {
   const format = useFormatForDisplay()
   return (
-    <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-lg border bg-background p-1 shadow-sm">
+    <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-lg border bg-background p-1 shadow-md">
       <Button
         variant="ghost"
         size="icon"
@@ -236,7 +232,7 @@ function ZoomBar({
         variant="ghost"
         size="sm"
         className="min-w-14 justify-center tabular-nums"
-        aria-label={`Fit to window, zoom ${percent}%`}
+        aria-label={`${percent}%, fit to window`}
         title={`Fit to window (${format(FIT_HOTKEY)})`}
         onClick={onFit}
       >

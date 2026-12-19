@@ -217,7 +217,7 @@ describe('ImageGallery zoom', () => {
   const loadShownImage = (name: string) =>
     fireEvent.load(within(viewer()).getByRole('img', { name }))
   const zoomLevel = () =>
-    within(viewer()).getByRole('button', { name: /^Fit to window/ }).textContent
+    within(viewer()).getByRole('button', { name: /fit to window$/ }).textContent
 
   it('zooms the shown image on + inside the viewer', () => {
     render(<Transcript paths={[A, B]} />)
