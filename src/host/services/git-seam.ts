@@ -176,10 +176,11 @@ export interface Git {
   /**
    * Creates `refs/remotes/<remote>/HEAD` in `cwd` from the remote's advertised `HEAD` when it is
    * not set, unless `remote.<remote>.followRemoteHEAD`, or else `fetch.followRemoteHEAD`, is
-   * `never`. An existing ref is left unchanged, even when it names a deleted branch. Contacts the
-   * remote only when the ref is missing. Succeeds without creating it when git cannot set one from
-   * the remote (the remote advertises no `HEAD`, several candidates, or its default branch is not
-   * fetched); read the result with {@link Git.remoteHead}. Fails when the remote cannot be reached.
+   * `never`. An existing symbolic ref is left unchanged, even when it names a deleted branch.
+   * Contacts the remote only when the ref is missing. Succeeds without creating it when git cannot
+   * set one from the remote (the remote advertises no `HEAD`, several candidates, or its default
+   * branch is not fetched); read the result with {@link Git.remoteHead}. Fails when the remote
+   * cannot be reached.
    */
   readonly createMissingRemoteHead: (cwd: string, remote: string) => Effect.Effect<void, GitError>
   /**

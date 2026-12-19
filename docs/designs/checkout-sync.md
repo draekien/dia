@@ -2,7 +2,7 @@
 
 Decision: ADR-0106.
 
-**Scope:** module. A new plugin `dia-checkout-sync` (host and renderer entries), two new methods on the `Git` seam (`src/host/services/git-seam.ts`) implemented in `dia-git` (`fastForward`, and later `createMissingRemoteHead`), a `PLUGIN_API_VERSION` bump with each with every `plugin.json` `api` field, and a glossary entry.
+**Scope:** module. A new plugin `dia-checkout-sync` (host and renderer entries), two new methods on the `Git` seam (`src/host/services/git-seam.ts`) implemented in `dia-git` (`fastForward`, and later `createMissingRemoteHead`), a `PLUGIN_API_VERSION` bump with each, followed by every `plugin.json` `api` field, and a glossary entry.
 
 **Purpose:** keep each project's checkout at its `origin` default branch without the user pulling: fetch `origin` when the plugin starts and on an interval, fast-forward the checkout when that cannot lose or disturb work, and show the result in the status bar.
 
@@ -53,7 +53,7 @@ readonly fastForward: (cwd: string, rev: string) => Effect.Effect<void, GitError
 /**
  * Creates `refs/remotes/<remote>/HEAD` in `cwd` from the remote's advertised `HEAD` when it is
  * not set, unless `remote.<remote>.followRemoteHEAD`, or else `fetch.followRemoteHEAD`, is
- * `never`. An existing ref is left unchanged, even when it names a deleted branch. Contacts the
+ * `never`. An existing symbolic ref is left unchanged, even when it names a deleted branch. Contacts the
  * remote only when the ref is missing. Succeeds without creating it when git cannot set one from
  * the remote (the remote advertises no `HEAD`, several candidates, or its default branch is not
  * fetched); read the result with {@link Git.remoteHead}. Fails when the remote cannot be reached.

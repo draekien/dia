@@ -79,8 +79,9 @@ const checks = Effect.fnUntraced(function* (
  * Syncs the checkout at `directory` with `origin` and returns what it did. It fetches `origin`
  * and creates a missing `origin/HEAD` from it, then fast-forwards the checked-out branch to
  * `origin`'s default branch only when that branch is checked out, no tracked file has changes,
- * `isBusy` is false and the checkout has no commit `origin` lacks; otherwise it returns the reason it did not. Never fails: a git failure, or calls
- * to `origin` longer than {@link FETCH_TIMEOUT}, return `Failed`.
+ * `isBusy` is false and the checkout has no commit `origin` lacks; otherwise it returns the
+ * reason it did not. Never fails: a git failure, or calls to `origin` longer than
+ * {@link FETCH_TIMEOUT}, return `Failed`.
  *
  * The checks before the fast-forward can be interrupted even inside an uninterruptible region,
  * and the fast-forward cannot. Run it together with the write of its outcome under
