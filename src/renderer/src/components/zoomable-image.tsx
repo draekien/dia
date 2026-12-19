@@ -75,11 +75,11 @@ function ZoomSurface({ src, alt, onError }: ZoomableImageProps): React.JSX.Eleme
   const [viewportRef, viewport] = useElementSize<HTMLDivElement>()
   const [natural, setNatural] = useState<Size>()
   const [zoom, setZoom] = useState<ZoomView>()
-  const lastPointer = useRef<Point>(undefined)
+  const drag = useRef<Point & { readonly pointerId: number }>(undefined)
 
   const frame = natural !== undefined && viewport !== undefined ? { natural, viewport } : undefined
   const layout = frame === undefined ? undefined : { frame, view: settle(frame, zoom) }
-  const zoomed = zoom !== undefined
+  const zoomed = layout !== undefined && layout.view.scale > fitView(layout.frame).scale
   const atMax = layout !== undefined && layout.view.scale >= maxScale(layout.frame)
 
   const change = (next: (frame: ZoomFrame, view: ZoomView) => ZoomView) => {
@@ -127,18 +127,18 @@ function ZoomSurface({ src, alt, onError }: ZoomableImageProps): React.JSX.Eleme
     change((at, view) => zoomTo(at, view, 1, point))
   }
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!zoomed) return
+    if (!zoomed || event.button !== 0 || drag.current !== undefined) return
     event.currentTarget.setPointerCapture(event.pointerId)
-    lastPointer.current = { x: event.clientX, y: event.clientY }
+    drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
   }
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    const last = lastPointer.current
-    if (last === undefined) return
-    lastPointer.current = { x: event.clientX, y: event.clientY }
+    const last = drag.current
+    if (last === undefined || event.pointerId !== last.pointerId) return
+    drag.current = { pointerId: last.pointerId, x: event.clientX, y: event.clientY }
     change((at, view) => panBy(at, view, { x: event.clientX - last.x, y: event.clientY - last.y }))
   }
-  const endDrag = () => {
-    lastPointer.current = undefined
+  const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerId === drag.current?.pointerId) drag.current = undefined
   }
 
   const width = layout === undefined ? 0 : layout.frame.natural.width * layout.view.scale
@@ -180,12 +180,11 @@ function ZoomSurface({ src, alt, onError }: ZoomableImageProps): React.JSX.Eleme
                   transform: `translate(${layout.view.x}px, ${layout.view.y}px)`
                 }
           }
-          onLoad={(event) =>
-            setNatural({
-              width: event.currentTarget.naturalWidth,
-              height: event.currentTarget.naturalHeight
-            })
-          }
+          onLoad={(event) => {
+            const { naturalWidth, naturalHeight } = event.currentTarget
+            if (naturalWidth > 0 && naturalHeight > 0)
+              setNatural({ width: naturalWidth, height: naturalHeight })
+          }}
           onError={onError}
         />
       </div>

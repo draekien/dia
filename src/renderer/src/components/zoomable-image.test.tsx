@@ -143,6 +143,61 @@ describe('ZoomableImage', () => {
     ])
   })
 
+  it('acts at fit when the viewport grows past the zoomed size', () => {
+    showLoaded()
+    press('+')
+
+    resizeViewport(NATURAL)
+
+    expect([zoomLevel(), zoomOut()]).toEqual(['100%', expect.objectContaining({ disabled: true })])
+  })
+
+  it('shows an image with no natural size at fit, with no zoom bar', () => {
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(0)
+    vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(0)
+
+    showLoaded()
+
+    const image = screen.getByRole('img', { name: 'a.png' })
+    expect([image.style.width, screen.queryByRole('button', { name: 'Zoom in' })]).toEqual([
+      '',
+      null
+    ])
+  })
+
+  it('does not pan on a right-button drag', () => {
+    showLoaded()
+    fireEvent.doubleClick(surface(), { clientX: centre, clientY: centre })
+
+    fireEvent.pointerDown(surface(), { pointerId: 1, button: 2, clientX: centre, clientY: centre })
+    fireEvent.pointerMove(surface(), { pointerId: 1, clientX: centre + 40, clientY: centre })
+
+    expect(offset()).toBe('translate(0px, 0px)')
+  })
+
+  it('ignores a second pointer while the first one drags', () => {
+    showLoaded()
+    fireEvent.doubleClick(surface(), { clientX: centre, clientY: centre })
+
+    fireEvent.pointerDown(surface(), { pointerId: 1, clientX: centre, clientY: centre })
+    fireEvent.pointerDown(surface(), { pointerId: 2, clientX: centre + 200, clientY: centre })
+    fireEvent.pointerMove(surface(), { pointerId: 2, clientX: centre + 240, clientY: centre })
+
+    expect(offset()).toBe('translate(0px, 0px)')
+  })
+
+  it('keeps dragging after a second pointer lifts', () => {
+    showLoaded()
+    fireEvent.doubleClick(surface(), { clientX: centre, clientY: centre })
+
+    fireEvent.pointerDown(surface(), { pointerId: 1, clientX: centre, clientY: centre })
+    fireEvent.pointerDown(surface(), { pointerId: 2, clientX: centre + 200, clientY: centre })
+    fireEvent.pointerUp(surface(), { pointerId: 2 })
+    fireEvent.pointerMove(surface(), { pointerId: 1, clientX: centre + 40, clientY: centre })
+
+    expect(offset()).toBe('translate(40px, 0px)')
+  })
+
   it('returns to fit when the zoom level is clicked', () => {
     showLoaded()
     press('+')
