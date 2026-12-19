@@ -338,8 +338,8 @@ describe('PluginSettings', () => {
 
     await waitFor(() =>
       expect(
-        (rowOf('chat').getByRole('button', { name: 'Reload chat' }) as HTMLButtonElement).disabled
-      ).toBe(false)
+        rowOf('chat').getByRole('button', { name: 'Reload chat' }).getAttribute('aria-disabled')
+      ).toBeNull()
     )
   })
 
@@ -380,6 +380,27 @@ describe('PluginSettings', () => {
     expect(bridge.plugins.load).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps keyboard focus on Reload while the reload runs', async () => {
+    const { bridge } = installBridge([info('chat')])
+    let finish: () => void = () => {}
+    bridge.plugins.load.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(info('chat'))
+        })
+    )
+    render(<PluginSettings />)
+    await screen.findByText('chat')
+    const reload = rowOf('chat').getByRole('button', { name: 'Reload chat' })
+    reload.focus()
+
+    fireEvent.click(reload)
+
+    await waitFor(() => expect(reload.getAttribute('aria-disabled')).toBe('true'))
+    expect(document.activeElement).toBe(reload)
+    finish()
+  })
+
   it('says so when there are no plugins', async () => {
     render(<PluginSettings />)
 
@@ -416,7 +437,7 @@ describe('PluginSettings', () => {
       screen.getByRole('menuitem', { name }).getAttribute('aria-disabled') === 'true'
 
     expect([
-      (reload as HTMLButtonElement).disabled,
+      reload.getAttribute('aria-disabled') === 'true',
       itemDisabled('Unload'),
       itemDisabled(/Set folder/)
     ]).toEqual([false, false, false])
@@ -431,8 +452,8 @@ describe('PluginSettings', () => {
 
     expect(rowOf('chat').getByText('Loading…')).toBeTruthy()
     expect(
-      (rowOf('chat').getByRole('button', { name: 'Load chat' }) as HTMLButtonElement).disabled
-    ).toBe(true)
+      rowOf('chat').getByRole('button', { name: 'Load chat' }).getAttribute('aria-disabled')
+    ).toBe('true')
     expect(screen.queryByRole('menuitem', { name: 'Unload' })).toBeNull()
   })
 

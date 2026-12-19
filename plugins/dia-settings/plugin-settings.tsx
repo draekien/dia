@@ -217,7 +217,18 @@ function PluginRow({
           <ListRowName className="text-foreground">{plugin.name}</ListRowName>
         </ListRowSubject>
       </ListRowLink>
-      <ListRowAction label={unloaded ? 'Load' : 'Reload'} disabled={disabled} onClick={onReload}>
+      <ListRowAction
+        label={unloaded ? 'Load' : 'Reload'}
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={unloaded ? 'Load' : 'Reload'}
+            loading={disabled}
+          />
+        }
+        onClick={onReload}
+      >
         <RefreshCwIcon />
       </ListRowAction>
       <DropdownMenu>
