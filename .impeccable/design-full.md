@@ -144,8 +144,9 @@ This system explicitly rejects two adjacent aesthetics: the generic AI-chat-SaaS
 The palette is the draekien/design-system tokens: a neutral grey ramp (hue about 286) with one orange accent and three severity colours. The frontmatter holds the light theme; the `.dark` block in `src/renderer/src/index.css` redefines every role at the dark end of the same ramp, and `.impeccable/design.json` lists both values.
 
 ### Primary
-- **Signal Orange** (`--primary`): the selected sidebar row and sub-navigation entry (as a `bg-primary/10` tint), the one primary action in a dialog, the composer's send button when it can send, links, and every focus ring (`--ring` has the same value). Never used for status.
+- **Signal Orange** (`--primary`): the selected sidebar row and sub-navigation entry (as a `bg-primary/10` tint), the one primary action in a dialog, the composer's send button when it can send, and every focus ring (`--ring`: the same value in the dark theme, `oklch(0.64 0.2 40)` in the light theme). Used only as a fill or ring, never as text. Never used for status.
 - **Orange Ink** (`--primary-foreground`): dark text and icons on a Signal Orange fill.
+- **Orange Text** (`--primary-text`): orange text and icons on the background: the `link` button variant, a link's hover colour in `Empty` and `Item` descriptions, and the update icon in the status bar. Light `oklch(0.55 0.18 38)`; dark the same value as Signal Orange.
 
 ### Tertiary
 - **Needs-input Amber** (`--pulse-amber`): an agent that needs input, a context window near its auto-compact threshold, and other warnings.
@@ -228,6 +229,8 @@ The status dot's fill tells states apart by shape before colour: a dashed ring (
 - **Ghost:** text only, with a Quiet Fill on hover, for the majority of buttons in dense rows and menus.
 - **Secondary:** a Quiet Fill button, used where an action must read as neutral, such as the composer's action button while there is nothing to send.
 - **Destructive:** an Error Red fill, only on the step that confirms a deletion: an alert dialog, or a button that turned into its own confirm in place inside a popover over a dialog (Settings › Worktrees › End → Confirm), where an alert dialog would stack a third overlay.
+- **Link:** Orange Text, underlined on hover.
+- **Toggle group:** an unselected item has Muted Ink text; the selected item has a Quiet Fill and dark text.
 - **Sizes:** `xs` 24px, `sm` 32px, `default` 36px, `lg` 40px, and square `icon` sizes of the same heights.
 - **Focus:** the border turns to the ring colour and a 3px ring at 50% opacity (`focus-visible:ring-[3px] ring-ring/50`); no scale or bounce. Disabled is 50% opacity.
 
