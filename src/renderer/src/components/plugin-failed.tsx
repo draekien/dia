@@ -49,7 +49,7 @@ export function PluginFailed({ plugin, error, onRetry, size }: PluginFailedProps
         <EmptyDescription title={reason} className="w-full truncate pl-4.5 font-mono text-xs">
           {reason}
         </EmptyDescription>
-        <Button variant="inline" className="ml-4.5 h-auto p-0" onClick={onRetry}>
+        <Button variant="inline" className="ml-4.5" onClick={onRetry}>
           Try again
         </Button>
       </Empty>

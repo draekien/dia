@@ -324,7 +324,7 @@ export function MessageView({
           {link !== undefined && (
             <Button
               variant="inline"
-              className="h-auto px-1 py-0"
+              className="px-1"
               onClick={() =>
                 actions.openPage({ plugin: link.plugin, id: link.page, target: link.target })
               }
