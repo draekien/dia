@@ -6,7 +6,7 @@ import { assert, describe, it } from '@effect/vitest'
 
 const PLUGINS = 'plugins'
 const RUNTIME_SHARED_IMPORT = /(?:import|export)\s+(?!type\b)[^']*from\s+'@shared\//
-const RELATIVE_IMPORT = /from\s+'(\.{1,2}\/[^']+)'/g
+const RELATIVE_IMPORT = /(?:from\s+|import\s*\(?\s*)'(\.{1,2}\/[^']+)'/g
 
 const hostEntries = readdirSync(PLUGINS).flatMap((name) => {
   const manifest = JSON.parse(readFileSync(join(PLUGINS, name, 'plugin.json'), 'utf8'))

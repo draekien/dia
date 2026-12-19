@@ -174,7 +174,7 @@ Each row is one exported component in the file named in the table. It replaces t
 
 ### Category report and `rail_categories`
 
-- `plugins/dia-chat/rail-categories-reporter.tsx`: `RailCategoriesReporter` renders nothing and calls `useRailCategoriesReport` from `plugins/dia-chat/hooks/use-rail-categories-report.ts`, which reads `window.dia` and so sits in `hooks/`. The hook reports `groupRailRows(useList(RailRowsSlot))`, mapped to `RailCategoryReport`, with `callHost('dia-chat', ReportRailCategories, …)`. It reports on mount, whenever the rows change, and again on each `window.dia.plugins.onStatusChanged` event for `dia-chat`, so a reloaded host entry gets the list again. A failure is logged with `Effect.logWarning`. In the same effect, it logs `Effect.logWarning('A rail row names no category and is not shown', { plugin, id })` for each row `unplacedRailRows` returns whose key it has not warned about before, tracked in a `useRef` set. The current `Chat` body becomes `ChatView`, and `Chat` returns `<><RailCategoriesReporter /><ChatView /></>`. `Chat` is mounted only while a thread or the new-thread page is shown, so the host holds no report before then.
+- `plugins/dia-chat/hooks/use-rail-categories-report.ts`: `useRailCategoriesReport`, called at the top of `Chat`, reads `window.dia` and so sits in `hooks/`. It reports `groupRailRows(useList(RailRowsSlot))`, mapped to `RailCategoryReport`, with `callHost('dia-chat', ReportRailCategories, …)`. It reports on mount, whenever the rows change, and again on each `window.dia.plugins.onStatusChanged` event for `dia-chat`, so a reloaded host entry gets the list again. A failure is logged with `Effect.logWarning`. In the same effect, it logs `Effect.logWarning('A rail row names no category and is not shown', { plugin, id })` for each row `unplacedRailRows` returns whose key it has not warned about before, tracked in a `useRef` set. `Chat` is mounted only while a thread or the new-thread page is shown, so the host holds no report before then.
 - `plugins/dia-chat/host.ts` (new; `plugin.json` gains `"host": "host.ts"`): holds a `Ref` of the last report. It serves `ReportRailCategories` by replacing the `Ref` and logging the category count with `Effect.logDebug`, and provides `RailCategoriesKey`.
 - `plugins/dia-creator/plugin-tools.ts`: a new `makeRailCategoriesTool(railCategories)` returns the `rail_categories` `diaTool`, with input `Schema.Struct({})`, `run` written as `Effect.fn('CreatorTools.railCategories')`, and an `Effect.logDebug` of the count. Its description: `List the session rail's cards, each with its title and rows (plugin, id, name, order), as the dia window last drew them. Read it before adding a rail row, so the row names an existing category.` It returns `No dia window has shown a thread since dia started, so no session rail categories are known.` for `None`, and the report as JSON for `Some`, including `[]`. `plugins/dia-creator/host.ts` registers it with `{ when: isCreatorScope }` inside `ctx.whenProvided([ToolsKey, RailCategoriesKey], ({ tools, chatRailCategories }) => …)`. `rail_categories` reads `ReportedRailCategories.current`.
 
@@ -202,7 +202,7 @@ Adds `RailFact`, `RailChecklist`, `groupRailRows`, `railRowKey`, `revealRailRow`
 - **`components/session-rail.tsx`**: draws the cards, facts, checklist and toggle.
 - **`dia-chat/slots.ts`**: the `RailRow` contract.
 - **Row components**: one per plugin concern. Each owns its data and draws its facts.
-- **`dia-chat/rail-categories.ts`, `rail-categories-reporter.tsx`, `hooks/use-rail-categories-report.ts`, `host.ts`**: the last reported grouping, held on the host.
+- **`dia-chat/rail-categories.ts`, `hooks/use-rail-categories-report.ts`, `host.ts`**: the last reported grouping, held on the host.
 - **`dia-creator/plugin-tools.ts`**: exposes that grouping to Creator runs.
 
 ## Tests
@@ -225,7 +225,7 @@ Adds `RailFact`, `RailChecklist`, `groupRailRows`, `railRowKey`, `revealRailRow`
 - `context-warning.test.tsx`: the warning shows while the Context row or its card is hidden, shows nothing while the row is on the rail, and its click unhides both and shows the rail.
 - `plugins/dia-chat/host.test.ts`: `current` is `None` before a report, and a `ReportRailCategories` call replaces it with `Some(categories)`.
 - `hooks/use-rail-categories-report.test.tsx`: reports the grouped rows on mount, leaving out a row with no category; reports again on a `dia-chat` status change and not on another plugin's.
-- `chat.test.tsx`: the reporter is mounted while `Chat` shows nothing for its view.
+- `chat.test.tsx`: `Chat` reports the categories while it shows nothing for its view.
 - `summary.test.ts`: `factLine` for a PR being read, a failed read, an open PR with checks, and a merged PR.
 - `plugins/dia-creator/plugin-tools.test.ts`: `rail_categories` returns the message for `None`, `[]` for `Some([])`, and the report as JSON otherwise.
 - `threads-settings.test.tsx`: unchanged; the checklist's behaviour is tested in `session-rail.test.tsx`.
@@ -271,7 +271,7 @@ Adds `RailFact`, `RailChecklist`, `groupRailRows`, `railRowKey`, `revealRailRow`
 - *Correctness*: `RAIL_ROWS_AT` was undefined → `at="chat.railRows"`.
 - *CQS*: `groupRailRows` is pure; `SessionRail` warns once per dropped row; `hiddenRailAtom` writes log.
 - *POLA*: `ContextWarning` renders only while the Context row exists; `useRailRowShown` takes a required row.
-- *Minimize Complexity*: `Chat` = reporter + `ChatView`, one mount point.
+- *Minimize Complexity*: `Chat` calls `useRailCategoriesReport`, one mount point.
 - *Names as Documentation*: report field `category` → `title`; `RailCategories` → `ReportedRailCategories`.
 - *Match existing style*: `NonEmptyReadonlyArray` type import from `effect/Array`, as `pane-workspace.ts:63` does.
 - *Accessibility*: an `sr-only` `h2` heads the rail, so card `h3`s skip no level.

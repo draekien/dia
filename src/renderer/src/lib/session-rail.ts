@@ -118,18 +118,6 @@ export const railShownAtom = Atom.make((get): boolean =>
   get(railFitsAtom) ? get(railOpenAtom) : get(railPeekAtom)
 ).pipe(Atom.keepAlive)
 
-const railRowShownAtom = Atom.family((keys: string) => {
-  const [categoryKey, rowKey] = keys.split('|')
-  return Atom.make((get): boolean => {
-    const hidden = get(hiddenRailAtom)
-    return (
-      get(railShownAtom) &&
-      !hidden.categories.includes(categoryKey) &&
-      !hidden.rows.includes(rowKey)
-    )
-  })
-})
-
 /**
  * Where a transcript column of at most `columnMax` px sits in a pane `width` px wide, given
  * whether the rail is `open`. `fits` says the cards fit beside the column; `shiftLeft` is how far
@@ -237,5 +225,11 @@ export const revealRailRow = (row: RailRowView): void => {
 
 /** Whether `row` is on screen now: the rail is shown and neither the row nor its card is hidden. */
 export function useRailRowShown(row: RailRowView): boolean {
-  return useAtomValue(railRowShownAtom(`${categoryKeyOf(row.category)}|${railRowKey(row)}`))
+  const shown = useAtomValue(railShownAtom)
+  const hidden = useAtomValue(hiddenRailAtom)
+  return (
+    shown &&
+    !hidden.categories.includes(categoryKeyOf(row.category)) &&
+    !hidden.rows.includes(railRowKey(row))
+  )
 }
