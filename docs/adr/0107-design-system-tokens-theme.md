@@ -37,7 +37,7 @@ This ADR relates to ADR-0005 (Tailwind CSS and shadcn/ui), which it does not cha
 
 * Good, because a component copied from the registry draws with the same colours as on https://design-system.wpei.me.
 * Good, because new code has one name for each colour.
-* Bad, because the primary colour changes from indigo to orange, and orange `text-primary` on the light background measures 2.84:1, below the 4.5:1 text contrast threshold. The sites that use it are reviewed in the running app.
+* Bad, because the primary colour changes from indigo to orange, and the design system uses orange only as a fill: orange `text-primary` on the light background measured 2.84:1. dia adds `--primary-text` (light `oklch(0.55 0.18 38)`, 5.07:1; dark `oklch(0.6895 0.181 45.98)`, 6.70:1) for orange text and icons until the design system has the same role.
 * Bad, because the change touches 69 files, which conflicts with open branches that use the old utility names.
 
 ## Pros and Cons of the Options

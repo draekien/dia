@@ -4,6 +4,7 @@ description: A desktop app that runs Claude Agent SDK agents for many projects i
 colors:
   signal-orange: "oklch(0.6895 0.181 45.98)"
   orange-ink: "oklch(0.145 0 0)"
+  orange-text: "oklch(0.55 0.18 38)"
   ground: "oklch(0.985 0 0)"
   raised-sheet: "oklch(1 0 0)"
   ink: "oklch(0.145 0 0)"

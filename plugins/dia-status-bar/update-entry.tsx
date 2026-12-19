@@ -35,7 +35,7 @@ export function UpdateEntry() {
           />
         }
       >
-        <DownloadIcon aria-hidden className="text-primary" />
+        <DownloadIcon aria-hidden className="text-primary-text" />
         Restart to update
       </TooltipTrigger>
       <TooltipContent side="top">Version {status.version} is ready to install.</TooltipContent>
