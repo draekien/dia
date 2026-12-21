@@ -44,7 +44,7 @@ function CompactButton({
             aria-label="Compact conversation"
             aria-busy={compacting || undefined}
             aria-disabled={blocked || undefined}
-            onClick={running || compacting ? undefined : onCompact}
+            onClick={blocked || compacting ? undefined : onCompact}
           >
             {compacting ? <Spinner /> : <LayersMinusIcon />}
           </Button>
