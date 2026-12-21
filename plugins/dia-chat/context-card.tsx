@@ -43,7 +43,7 @@ function CompactButton({
             className={cn('shrink-0', blocked && 'opacity-50')}
             aria-label="Compact conversation"
             aria-busy={compacting || undefined}
-            aria-disabled={blocked || undefined}
+            aria-disabled={blocked || compacting || undefined}
             onClick={blocked || compacting ? undefined : onCompact}
           >
             {compacting ? <Spinner /> : <LayersMinusIcon />}

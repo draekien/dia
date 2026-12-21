@@ -111,6 +111,11 @@ describe('ContextUsageView', () => {
     expect(compactButton().querySelectorAll('[data-slot=spinner]')).toHaveLength(1)
   })
 
+  it('marks Compact disabled to assistive tech while compaction runs', () => {
+    show({ running: true, compacting: true })
+    expect(compactButton().getAttribute('aria-disabled')).toBe('true')
+  })
+
   it('ignores clicks on Compact while compacting even when no turn is reported running', () => {
     const onCompact = show({ running: false, compacting: true })
     fireEvent.click(compactButton())
