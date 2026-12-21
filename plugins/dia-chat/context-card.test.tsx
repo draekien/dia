@@ -106,6 +106,22 @@ describe('ContextUsageView', () => {
     ])
   })
 
+  it('shows one spinner on Compact while compaction runs', () => {
+    show({ running: true, compacting: true })
+    expect(compactButton().querySelectorAll('[data-slot=spinner]')).toHaveLength(1)
+  })
+
+  it('marks Compact disabled to assistive tech while compaction runs', () => {
+    show({ running: true, compacting: true })
+    expect(compactButton().getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('ignores clicks on Compact while compacting even when no turn is reported running', () => {
+    const onCompact = show({ running: false, compacting: true })
+    fireEvent.click(compactButton())
+    expect(onCompact).not.toHaveBeenCalled()
+  })
+
   it('shows why the last compaction did not run', () => {
     show({ failure: { reason: 'nothingToCompact', message: 'Not enough messages to compact.' } })
     expect(screen.getByRole('status').textContent).toBe('Not enough messages to compact.')

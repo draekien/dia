@@ -41,10 +41,10 @@ function CompactButton({
             variant="ghost"
             size="icon-sm"
             className={cn('shrink-0', blocked && 'opacity-50')}
-            loading={compacting}
             aria-label="Compact conversation"
-            aria-disabled={blocked || undefined}
-            onClick={blocked ? undefined : onCompact}
+            aria-busy={compacting || undefined}
+            aria-disabled={blocked || compacting || undefined}
+            onClick={blocked || compacting ? undefined : onCompact}
           >
             {compacting ? <Spinner /> : <LayersMinusIcon />}
           </Button>
