@@ -448,21 +448,23 @@
 
 @keyframes button-shimmer {
   0% {
-    background-position: 100% 0;
+    translate: var(--button-shimmer-from) 0;
   }
   75%,
   100% {
-    background-position: 0% 0;
+    translate: 0 0;
   }
 }
+
 @keyframes button-streak {
   from {
-    left: calc(100% + 1em);
+    translate: 0 0;
   }
   to {
-    left: calc(var(--spacing) * 5);
+    translate: calc(var(--spacing) * 5 - 100cqi - 1em) 0;
   }
 }
+
 @layer components {
   [data-slot='button']:not([data-variant='inline'])::before {
     position: absolute;
@@ -490,9 +492,11 @@
   [data-slot='button-streak'] {
     position: absolute;
     inset: 0;
+    container-type: inline-size;
     overflow: hidden;
     pointer-events: none;
     border-radius: inherit;
+    mix-blend-mode: soft-light;
   }
   [data-slot='button-streak']::before {
     position: absolute;
@@ -501,7 +505,6 @@
     width: 2em;
     content: '';
     background: var(--color-streak);
-    mix-blend-mode: soft-light;
     rotate: 12deg;
   }
   [data-slot='hold-button-fill'] {
@@ -525,21 +528,70 @@
     --button-shimmer-base: color-mix(in oklab, currentColor 55%, transparent);
     --button-shimmer-band: currentColor;
     --button-shimmer-angle: 102deg;
+    position: relative;
+  }
+  [data-loading]
+    > [data-slot='button-content']:has([data-slot='button-shimmer-label']:not(:empty)) {
     -webkit-text-fill-color: transparent;
-    background:
-      linear-gradient(
-        var(--button-shimmer-angle),
-        var(--button-shimmer-base) 0 30%,
-        var(--button-shimmer-band) 45% 55%,
-        var(--button-shimmer-base) 70% 100%
-      )
-      100% 0 / 400% 100% no-repeat;
-    -webkit-background-clip: text;
-    background-clip: text;
+  }
+  [data-slot='button-shimmer'] {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+  }
+  [data-slot='button-shimmer-window'] {
+    --button-shimmer-from: -75%;
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 400%;
+    isolation: isolate;
     animation: button-shimmer var(--transition-duration-shimmer) linear infinite;
+  }
+  [data-slot='button-shimmer-base'],
+  [data-slot='button-shimmer-band'] {
+    position: absolute;
+    inset: 0;
+  }
+  [data-slot='button-shimmer-base'] {
+    -webkit-text-fill-color: var(--button-shimmer-base);
+    mask-image: linear-gradient(
+      var(--button-shimmer-angle),
+      #000 30%,
+      transparent 45% 55%,
+      #000 70%
+    );
+  }
+  [data-slot='button-shimmer-band'] {
+    -webkit-text-fill-color: var(--button-shimmer-band);
+    mix-blend-mode: plus-lighter;
+    mask-image: linear-gradient(
+      var(--button-shimmer-angle),
+      transparent 30%,
+      #000 45% 55%,
+      transparent 70%
+    );
+  }
+  [data-slot='button-shimmer-label'] {
+    --button-shimmer-from: 300%;
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 25%;
+    animation: button-shimmer var(--transition-duration-shimmer) linear infinite;
+  }
+  [data-slot='button-shimmer-label'] * {
+    text-decoration-color: transparent !important;
+    background: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  [data-slot='button-shimmer-label'] :is(svg, img, picture, video, canvas) {
+    visibility: hidden !important;
   }
   @media (prefers-reduced-motion: reduce) {
     [data-loading] > [data-slot='button-content'] {
+      -webkit-text-fill-color: transparent;
       background:
         linear-gradient(
           calc(var(--button-shimmer-angle) - 12deg),
@@ -549,7 +601,9 @@
         0 0 / 100% 100% no-repeat;
       -webkit-background-clip: text;
       background-clip: text;
-      animation: none;
+    }
+    [data-slot='button-shimmer'] {
+      display: none;
     }
   }
   @supports (color: oklch(from currentColor l c h)) {
