@@ -4,8 +4,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Schema } from 'effect'
 import type { Plugin } from 'vite'
-import { PluginManifest } from '../src/shared/plugin/manifest'
-import { resolvePluginExport } from '../src/shared/plugin/plugin-export'
+import { PluginManifest } from '../src/shared/plugin/manifest.ts'
+import { resolvePluginExport } from '../src/shared/plugin/plugin-export.ts'
 
 const decodeManifest = Schema.decodeUnknownSync(Schema.fromJsonString(PluginManifest))
 

@@ -4,7 +4,7 @@ import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { defineConfig } from 'electron-vite'
-import { diaPluginExportLoaders, diaPluginExports } from './vite/plugin-exports'
+import { diaPluginExportLoaders, diaPluginExports } from './vite/plugin-exports.ts'
 
 export default defineConfig({
   main: {
