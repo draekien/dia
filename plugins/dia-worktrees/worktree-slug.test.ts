@@ -1,12 +1,16 @@
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Random } from 'effect'
+import { TestClock } from 'effect/testing'
 import { generateWorktreeSlug } from './worktree-slug'
 
 describe('generateWorktreeSlug', () => {
-  it.effect('produces a two-word lowercase adjective-noun slug', () =>
+  it.effect('starts with the UTC date of the Clock and ends with eight hex characters', () =>
     Effect.gen(function* () {
+      yield* TestClock.setTime(Date.UTC(2026, 11, 23, 23, 59, 59))
+
       const slug = yield* generateWorktreeSlug()
-      assert.match(slug, /^[a-z]+-[a-z]+$/)
+
+      assert.match(slug, /^261223-[0-9a-f]{8}$/)
     })
   )
 

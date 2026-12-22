@@ -14,8 +14,8 @@ dia removes worktrees on graceful shutdown (via the `acquireRelease` finalizer i
 `PaneSupervisor.openPane`) but the branch persists. So on resume the directory is gone but
 the branch — with the pane's committed work — is still there.
 
-> **Update (2026-07-19):** worktree branches/dirs are now named `dia/<adjective-noun>` (a
-> friendly, collision-checked slug from `GitOps.createWorktree` in `plugins/dia-worktrees/git-ops.ts` — see
+> **Update (2026-12-23):** worktree branches/dirs are now named `dia/<yymmdd>-<8 hex>` (a
+> collision-checked slug from `GitOps.createWorktree` in `plugins/dia-worktrees/git-ops.ts` — see
 > `plugins/dia-worktrees/worktree-slug.ts`), not `dia/<paneId>`. The branch string is no longer derivable from the
 > pane id, so reattach must read the **persisted** `WorktreeInfo.branch` rather than
 > reconstruct it. `PaneCreationRequest.worktree` is now a discriminated `Create`/`Reattach`

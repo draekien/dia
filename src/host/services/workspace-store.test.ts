@@ -8,7 +8,7 @@ import {
   type Tab,
   type Workspace
 } from '@shared/domain/project'
-import { Context, Effect, Exit, FileSystem, Layer, Option, Path, type Scope } from 'effect'
+import { Context, Effect, FileSystem, Layer, Option, Path, type Scope } from 'effect'
 import { SqlClient } from 'effect/sql'
 import { TestClock } from 'effect/testing'
 import { makeHostDatabaseLive } from './database'
@@ -288,7 +288,7 @@ describe('WorkspaceStore sessions', () => {
     )
   )
 
-  it.effect("refuses a new agent whose session is another agent's superseded session", () =>
+  it.effect("saves a new agent without a session that is another agent's superseded session", () =>
     inTempDir((dir) =>
       Effect.gen(function* () {
         const { store } = yield* openStore(dir)
@@ -301,9 +301,14 @@ describe('WorkspaceStore sessions', () => {
           ])
         ])
 
-        const error = yield* Effect.flip(store.save(withSecondAgent))
+        const omissions = yield* store.save(withSecondAgent)
 
-        assert.strictEqual(error._tag, 'WorkspaceWriteError')
+        assert.deepStrictEqual(omissions, [{ tab: 'agent-2', value: 'session', heldBy: 'agent-1' }])
+        const loaded = Option.getOrThrow(yield* store.load)
+        assert.deepStrictEqual(
+          loaded.projects[0].tabs.map((stored) => stored.sessionId),
+          ['s-2', undefined]
+        )
       })
     )
   )
@@ -356,30 +361,82 @@ describe('WorkspaceStore sessions', () => {
     )
   )
 
-  it.effect('refuses a save in which two tabs share a session id and applies nothing', () =>
+  it.effect('saves both tabs and gives a session two new tabs share to the first', () =>
     inTempDir((dir) =>
       Effect.gen(function* () {
-        const { store, sql } = yield* openStore(dir)
+        const { store } = yield* openStore(dir)
         const shared = SessionId.make('s-1')
 
-        const exit = yield* Effect.exit(
-          store.save(
-            workspaceOf([
-              entry(PROJECT_X, 'F:\\x', [
-                tab(PANE_A, { sessionId: shared }),
-                tab(PANE_B, { sessionId: shared })
-              ])
+        const omissions = yield* store.save(
+          workspaceOf([
+            entry(PROJECT_X, 'F:\\x', [
+              tab(PANE_A, { sessionId: shared }),
+              tab(PANE_B, { sessionId: shared })
             ])
-          )
+          ])
         )
 
-        assert.isTrue(Exit.isFailure(exit))
-        assert.strictEqual(yield* count(sql, 'agents'), 0)
+        assert.deepStrictEqual(omissions, [{ tab: 'agent-2', value: 'session', heldBy: 'agent-1' }])
+        const loaded = Option.getOrThrow(yield* store.load)
+        assert.deepStrictEqual(
+          loaded.projects[0].tabs.map((stored) => stored.sessionId),
+          ['s-1', undefined]
+        )
       })
     )
   )
 
-  it.effect('refuses a session id that an earlier session of another agent holds', () =>
+  const worktree = { path: 'F:\\wt', branch: 'dia/w', sourceRepo: 'F:\\x' }
+  const inWorktree = (paneId: string, overrides: Partial<Tab> = {}) =>
+    tab(paneId, { config: { ...config(paneId, worktree.path), worktree }, ...overrides })
+
+  it.effect('leaves a held worktree with its archived holder even when the newcomer is first', () =>
+    inTempDir((dir) =>
+      Effect.gen(function* () {
+        const { store } = yield* openStore(dir)
+        const holder = entry(PROJECT_Y, 'F:\\y', [inWorktree(PANE_A, { archived: true })])
+        yield* store.save(workspaceOf([holder]))
+
+        const omissions = yield* store.save(
+          workspaceOf([entry(PROJECT_X, 'F:\\x', [inWorktree(PANE_B), tab(PANE_C)]), holder])
+        )
+
+        assert.deepStrictEqual(omissions, [
+          { tab: 'agent-2', value: 'worktree', heldBy: 'agent-1' }
+        ])
+        const loaded = Option.getOrThrow(yield* store.load)
+        assert.deepStrictEqual(
+          loaded.projects.flatMap((project) =>
+            project.tabs.map((stored) => [stored.config.paneId, stored.config.worktree?.path])
+          ),
+          [
+            [PANE_B, undefined],
+            [PANE_C, undefined],
+            [PANE_A, worktree.path]
+          ]
+        )
+      })
+    )
+  )
+
+  it.effect('gives a worktree to the tab that takes it in the save that deletes its holder', () =>
+    inTempDir((dir) =>
+      Effect.gen(function* () {
+        const { store } = yield* openStore(dir)
+        yield* store.save(workspaceOf([entry(PROJECT_X, 'F:\\x', [inWorktree(PANE_A)])]))
+
+        const omissions = yield* store.save(
+          workspaceOf([entry(PROJECT_X, 'F:\\x', [inWorktree(PANE_B)])])
+        )
+
+        assert.deepStrictEqual(omissions, [])
+        const loaded = Option.getOrThrow(yield* store.load)
+        assert.strictEqual(loaded.projects[0].tabs[0].config.worktree?.path, worktree.path)
+      })
+    )
+  )
+
+  it.effect('leaves out a session id that an earlier session of another agent holds', () =>
     inTempDir((dir) =>
       Effect.gen(function* () {
         const { store } = yield* openStore(dir)
@@ -393,9 +450,9 @@ describe('WorkspaceStore sessions', () => {
         yield* store.save(both('s-1', undefined))
         yield* store.save(both('s-2', undefined))
 
-        const exit = yield* Effect.exit(store.save(both('s-2', 's-1')))
+        const omissions = yield* store.save(both('s-2', 's-1'))
 
-        assert.isTrue(Exit.isFailure(exit))
+        assert.deepStrictEqual(omissions, [{ tab: 'agent-2', value: 'session', heldBy: 'agent-1' }])
       })
     )
   )

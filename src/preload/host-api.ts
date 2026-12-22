@@ -581,6 +581,7 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
       return () => paneFrameListeners.delete(listener)
     },
     onWorkspaceChanged: (listener) => subscribeTo('WorkspaceChanged', listener),
+    onWorkspaceSaveStatusChanged: (listener) => subscribeTo('WorkspaceSaveStatusChanged', listener),
     onRunSummaryChanged: (listener) => subscribeTo('RunSummaryChanged', listener),
     onRunSummariesReplaced: (listener) => subscribeTo('RunSummariesReplaced', listener),
     onPaneCreateFailed: (listener) => subscribeTo('PaneCreateFailed', listener),

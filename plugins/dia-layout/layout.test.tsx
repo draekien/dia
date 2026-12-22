@@ -30,7 +30,12 @@ function TestSidebar() {
 }
 
 beforeEach(() => {
-  Object.assign(window, { dia: { workspaceProblems: { list: async () => [] } } })
+  Object.assign(window, {
+    dia: {
+      workspaceProblems: { list: async () => [] },
+      onWorkspaceSaveStatusChanged: () => () => {}
+    }
+  })
   localStorage.clear()
   setKernelDefault(SIDEBAR, TestSidebar)
   setKernelDefault(MAIN_HEADER, () => <p>header content</p>)
