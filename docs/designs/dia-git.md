@@ -65,7 +65,7 @@ export interface Git {
   /** Changed paths in `cwd`'s working tree, untracked included. */
   readonly status: (cwd: string) => Effect.Effect<ReadonlyArray<GitStatusEntry>, GitError>
   /** Patch text of `git diff <revisions> -- <paths>` in `cwd`; no revisions diffs the working tree against the index. */
-  readonly diff: (cwd: string, options?: { readonly revisions?: ReadonlyArray<string>; readonly paths?: ReadonlyArray<string> }) => Effect.Effect<string, GitError>
+  readonly diff: (cwd: string, options?: { readonly revisions?: ReadonlyArray<string>; readonly paths?: ReadonlyArray<string>; readonly renames?: boolean }) => Effect.Effect<string, GitError>
   /** Output of `git log <options>` in `cwd`, with paths printed unquoted. */
   readonly log: (cwd: string, options: ReadonlyArray<string>) => Effect.Effect<string, GitError>
   /** Tracked and untracked files under `cwd` that `.gitignore` does not exclude, `/`-separated and relative. Fails with `GitError` when `cwd` is not in a repository. */

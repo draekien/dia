@@ -416,7 +416,7 @@ D21. **`Checkpoints` owns which refs belong to a run** — `forget` and `forgetA
 - *Minor* — `ChangesUnavailable` and module contracts documented; "turn snapshot" naming; unbounded growth stated (D6); D3 cites where events come from.
 
 **Round 1 — rejected**
-- *Pass `--no-renames` through `diff`'s revisions* — rejected: a single-path pathspec cannot pair a rename, so the existing `diff` needs no flag (D4).
+- *Pass `--no-renames` through `diff`'s revisions* — rejected: a single-path pathspec cannot pair a rename, so the existing `diff` needs no flag (D4). Superseded: D4 now detects renames, and `diff` takes `renames`.
 
 **Round 2 (inline) — no blocker or major finding.** Minor, rejected: the file-list cache grows with every finished turn read in the session (rejected: one entry is a few paths per turn; a later step can bound it). Rounds stopped early after round 2.
 

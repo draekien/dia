@@ -136,6 +136,7 @@ export interface Git {
    * The patch text of `git diff <revisions> -- <paths>` in `cwd`. No revisions diffs the working
    * tree against the index; no paths diffs every file. With `renames`, a renamed file is one
    * rename patch whatever the repository configures, provided `paths` covers both of its paths.
+   * Without it, the repository's `diff.renames` setting decides.
    */
   readonly diff: (
     cwd: string,

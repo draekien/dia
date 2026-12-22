@@ -50,19 +50,19 @@ const SNAPSHOT_IDENTITY = {
 
 const SNAPSHOT_INDEX_CONFIG = ['-c', 'core.splitIndex=false', '-c', 'core.fsmonitor=false']
 
-const statusOf = (rawRecord: string): 'added' | 'modified' | 'deleted' => {
-  const letter = rawRecord.split(' ').at(-1)
+type PlainStatus = Exclude<GitFileChange['status'], 'renamed'>
+
+type FileKind =
+  | { readonly status: PlainStatus }
+  | { readonly status: 'renamed'; readonly previousPath: string }
+
+const statusLetter = (rawRecord: string): string => rawRecord.split(' ').at(-1)?.charAt(0) ?? ''
+
+const plainStatusOf = (letter: string): PlainStatus => {
   if (letter === 'A') return 'added'
   if (letter === 'D') return 'deleted'
   return 'modified'
 }
-
-const isRenameRecord = (rawRecord: string): boolean =>
-  rawRecord.split(' ').at(-1)?.startsWith('R') === true
-
-type FileKind =
-  | { readonly status: 'added' | 'modified' | 'deleted' }
-  | { readonly status: 'renamed'; readonly previousPath: string }
 
 const parseRawNumstat = (output: string): ReadonlyArray<GitFileChange> => {
   const items = splitNul(output)
@@ -73,11 +73,12 @@ const parseRawNumstat = (output: string): ReadonlyArray<GitFileChange> => {
   while (index < items.length) {
     const item = next()
     if (item.startsWith(':')) {
-      if (isRenameRecord(item)) {
+      const letter = statusLetter(item)
+      if (letter === 'R') {
         const previousPath = next()
         kinds.set(next(), { status: 'renamed', previousPath })
       } else {
-        kinds.set(next(), { status: statusOf(item) })
+        kinds.set(next(), { status: plainStatusOf(letter) })
       }
       continue
     }
