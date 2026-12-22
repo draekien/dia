@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { fileCount, lineTotals, patchLines } from './changes-panel'
+import { TurnComparison } from './calls'
+import { diffPayload, fileCount, lineTotals, patchLines, rowLabel } from './changes-panel'
 
 const PATCH = [
   'diff --git a/a.txt b/a.txt',
@@ -81,6 +82,72 @@ describe('lineTotals', () => {
     expect(lineTotals([change('a.ts', 3, 0), change('logo.png', 0, 0, true)])).toEqual({
       added: 3,
       deleted: 0
+    })
+  })
+})
+
+const renamed = (previousPath: string, path: string) => ({
+  path,
+  previousPath,
+  status: 'renamed' as const,
+  added: 0,
+  deleted: 0,
+  binary: false
+})
+
+describe('rowLabel', () => {
+  it('shows both names and renamed when the name changed in the same folder', () => {
+    expect(rowLabel(renamed('src/git.ts', 'src/git-cli.ts'))).toEqual({
+      previousName: 'git.ts',
+      name: 'git-cli.ts',
+      folder: 'src',
+      tag: 'renamed'
+    })
+  })
+
+  it('shows both names, the new folder and renamed when the name and folder changed', () => {
+    expect(rowLabel(renamed('src/git.ts', 'lib/git-cli.ts'))).toEqual({
+      previousName: 'git.ts',
+      name: 'git-cli.ts',
+      folder: 'lib',
+      tag: 'renamed'
+    })
+  })
+
+  it('shows the name once, the new folder and moved when only the folder changed', () => {
+    expect(rowLabel(renamed('src/git.ts', 'lib/git.ts'))).toEqual({
+      name: 'git.ts',
+      folder: 'lib',
+      tag: 'moved'
+    })
+  })
+
+  it('tags added and deleted files and leaves a modified one untagged', () => {
+    expect(
+      (['added', 'deleted', 'modified'] as const).map(
+        (status) => rowLabel({ ...change('a.txt', 1, 0), status }).tag
+      )
+    ).toEqual(['new', 'deleted', undefined])
+  })
+})
+
+describe('diffPayload', () => {
+  const comparison = TurnComparison.make({ turn: 1 })
+
+  it('names both paths of a renamed file', () => {
+    expect(diffPayload('run', comparison, 'b.txt', 'a.txt')).toStrictEqual({
+      runId: 'run',
+      comparison,
+      path: 'b.txt',
+      previousPath: 'a.txt'
+    })
+  })
+
+  it('leaves the previousPath key out for any other file', () => {
+    expect(diffPayload('run', comparison, 'a.txt', undefined)).toStrictEqual({
+      runId: 'run',
+      comparison,
+      path: 'a.txt'
     })
   })
 })

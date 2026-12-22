@@ -189,6 +189,60 @@ describe('makeCheckpoints', { timeout: 30_000 }, () => {
     )
   )
 
+  it.live('lists a file a turn renamed as one change and gives the patch between its paths', () =>
+    live(
+      Effect.gen(function* () {
+        const { directory, checkpoints } = yield* committedRepo
+        yield* checkpoints.beginTurn(RUN, directory, 'Rename')
+        yield* gitIn(directory, ['mv', 'a.txt', 'b.txt'])
+        yield* checkpoints.endTurn(RUN, directory)
+
+        const [turn] = yield* checkpoints.turns(RUN, directory)
+        const patch = yield* checkpoints.fileDiff(
+          RUN,
+          directory,
+          TurnComparison.make({ turn: 1 }),
+          'b.txt',
+          'a.txt'
+        )
+
+        assert.deepStrictEqual(turn?._tag === 'TurnFinished' ? turn.files : [], [
+          {
+            path: 'b.txt',
+            previousPath: 'a.txt',
+            status: 'renamed',
+            added: 0,
+            deleted: 0,
+            binary: false
+          }
+        ])
+        assert.include(patch, 'rename from a.txt\nrename to b.txt\n')
+      })
+    )
+  )
+
+  it.live('lists a renamed file as one change in a working-tree view', () =>
+    live(
+      Effect.gen(function* () {
+        const { directory, checkpoints } = yield* committedRepo
+        yield* gitIn(directory, ['mv', 'a.txt', 'b.txt'])
+
+        const view = filesOf(yield* checkpoints.viewFiles(RUN, directory, Uncommitted.make({})))
+
+        assert.deepStrictEqual(view.files, [
+          {
+            path: 'b.txt',
+            previousPath: 'a.txt',
+            status: 'renamed',
+            added: 0,
+            deleted: 0,
+            binary: false
+          }
+        ])
+      })
+    )
+  )
+
   it.live('refuses the patch of a turn that has not ended', () =>
     live(
       Effect.gen(function* () {

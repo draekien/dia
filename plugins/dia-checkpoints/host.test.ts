@@ -238,11 +238,16 @@ const startPlugin = Effect.fnUntraced(function* (options: StartOptions) {
       tag: 'FollowWorkingTreeView',
       payload: { runId, view: encodeView(view) }
     }).pipe(Effect.map(Stream.map((value) => decodeView(value))))
-  const fileDiff = (comparison: unknown, path: string) =>
+  const fileDiff = (comparison: unknown, path: string, previousPath?: string) =>
     callPlugin(registry, {
       plugin: CHECKPOINTS,
       tag: 'GetFileDiff',
-      payload: { runId: RUN, comparison, path },
+      payload: {
+        runId: RUN,
+        comparison,
+        path,
+        ...(previousPath === undefined ? {} : { previousPath })
+      },
       call: { id: `diff-${path}`, resent: false }
     })
   const deleteRun = (runId: string, sourceDirectory: string) =>
@@ -377,6 +382,28 @@ describe('dia-checkpoints host entry', { timeout: 30_000 }, () => {
       )
 
       assert.include(patch as string, '+two\n')
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live('returns the rename patch between the two paths a patch request names', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { directory, followView, fileDiff } = yield* startPlugin({ repository: true })
+      yield* fs.rename(path.join(directory, 'a.txt'), path.join(directory, 'b.txt'))
+      const view = yield* Effect.flatMap(followView(Uncommitted.make({})), Stream.runHead)
+      const reading = Option.getOrThrow(view)
+      assert.strictEqual(reading._tag, 'ViewFiles')
+
+      const patch = yield* fileDiff(
+        Schema.encodeSync(ViewComparison)(
+          ViewComparison.make({ reading: (reading as ViewFiles).reading })
+        ),
+        'b.txt',
+        'a.txt'
+      )
+
+      assert.include(patch as string, 'rename from a.txt\nrename to b.txt\n')
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   )
 

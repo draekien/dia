@@ -9,6 +9,8 @@ const TOKEN = ['ghp', 'Zq8Xw2Lm4Np6Rt0Vb3Hk7Jd9Sf1Gc5TyAbCd'].join('_')
 
 const AUTHOR = { name: 'dia', email: 'dia@example.com' }
 
+const TEN_LINES = Array.from({ length: 10 }, (_, index) => `line ${index + 1}\n`).join('')
+
 const stage = (directory: string) =>
   Effect.flatMap(ChildProcessSpawner.ChildProcessSpawner, (spawner) =>
     spawner.exitCode(ChildProcess.make('git', ['add', '-A']).pipe(ChildProcess.setCwd(directory)))
@@ -366,6 +368,93 @@ describe('makeGit', { timeout: 30_000 }, () => {
         assert.deepStrictEqual(yield* git.changedFiles(directory, 'HEAD', 'refs/dia/test/after'), [
           { path: 'a.txt', status: 'deleted', added: 0, deleted: 1, binary: false }
         ])
+      })
+    )
+  )
+
+  it.live('reports an edited rename, a pure move and a binary move as one change each', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory, write, fs, path } = yield* committedRepo
+        yield* write('old name.txt', TEN_LINES)
+        yield* write('kept.txt', 'kept\n')
+        yield* fs.writeFile(path.join(directory, 'image.bin'), new Uint8Array([0, 1, 2, 0]))
+        yield* git.commitAll(directory, { message: 'add', author: AUTHOR })
+        yield* fs.makeDirectory(path.join(directory, 'lib'))
+        yield* fs.remove(path.join(directory, 'old name.txt'))
+        yield* write('new name.txt', TEN_LINES.replace('line 3', 'changed'))
+        yield* fs.rename(path.join(directory, 'kept.txt'), path.join(directory, 'lib/kept.txt'))
+        yield* fs.rename(path.join(directory, 'image.bin'), path.join(directory, 'lib/image.bin'))
+        yield* git.snapshot(directory, ['refs/dia/test/after'], 'after')
+
+        const files = yield* git.changedFiles(directory, 'HEAD', 'refs/dia/test/after', {
+          renames: true
+        })
+
+        assert.sameDeepMembers(
+          [...files],
+          [
+            {
+              path: 'new name.txt',
+              previousPath: 'old name.txt',
+              status: 'renamed',
+              added: 1,
+              deleted: 1,
+              binary: false
+            },
+            {
+              path: 'lib/kept.txt',
+              previousPath: 'kept.txt',
+              status: 'renamed',
+              added: 0,
+              deleted: 0,
+              binary: false
+            },
+            {
+              path: 'lib/image.bin',
+              previousPath: 'image.bin',
+              status: 'renamed',
+              added: 0,
+              deleted: 0,
+              binary: true
+            }
+          ]
+        )
+      })
+    )
+  )
+
+  it.live('reports a rename as a deletion and an addition unless renames are asked for', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory, fs, path } = yield* committedRepo
+        yield* fs.rename(path.join(directory, 'a.txt'), path.join(directory, 'b.txt'))
+        yield* git.snapshot(directory, ['refs/dia/test/after'], 'after')
+
+        assert.deepStrictEqual(yield* git.changedFiles(directory, 'HEAD', 'refs/dia/test/after'), [
+          { path: 'a.txt', status: 'deleted', added: 0, deleted: 1, binary: false },
+          { path: 'b.txt', status: 'added', added: 1, deleted: 0, binary: false }
+        ])
+      })
+    )
+  )
+
+  it.live('pairs the two paths of a rename in a patch when the repository turns renames off', () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory, fs, path } = yield* committedRepo
+        yield* gitIn(directory, ['config', 'diff.renames', 'false'])
+        yield* fs.rename(path.join(directory, 'a.txt'), path.join(directory, 'b.txt'))
+        yield* git.snapshot(directory, ['refs/dia/test/after'], 'after')
+
+        const patch = yield* git.diff(directory, {
+          revisions: ['HEAD', 'refs/dia/test/after'],
+          paths: ['a.txt', 'b.txt'],
+          renames: true
+        })
+
+        assert.include(patch, 'rename from a.txt\nrename to b.txt\n')
+        assert.notInclude(patch, 'deleted file mode')
       })
     )
   )

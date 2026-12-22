@@ -122,15 +122,9 @@ function LineCounts({
 
 const LOADING_DELAY = Duration.millis(150)
 
-function Loading({
-  id,
-  children
-}: {
-  readonly id?: string
-  readonly children: React.ReactNode
-}): React.JSX.Element | null {
+function Loading({ children }: { readonly children: React.ReactNode }): React.JSX.Element | null {
   return useDelayElapsed(LOADING_DELAY) ? (
-    <p id={id} role="status" className="text-muted-foreground text-xs">
+    <p role="status" className="text-muted-foreground text-xs">
       {children}
     </p>
   ) : null
@@ -184,20 +178,32 @@ const markOf: Partial<Record<LineKind, 'added' | 'removed'>> = {
   deleted: 'removed'
 }
 
+/**
+ * The `GetFileDiff` payload for the patch of `path` in `comparison` of run `runId`. Pass
+ * `previousPath` for a renamed file; the payload has no `previousPath` key otherwise.
+ */
+export const diffPayload = (
+  runId: string,
+  comparison: Comparison,
+  path: string,
+  previousPath?: string
+) => ({ runId, comparison, path, ...(previousPath === undefined ? {} : { previousPath }) })
+
 function Patch({
-  id,
   runId,
   comparison,
-  path
+  path,
+  previousPath
 }: {
-  readonly id: string
   readonly runId: string
   readonly comparison: Comparison
   readonly path: string
+  readonly previousPath: string | undefined
 }): React.JSX.Element {
   const diffAtom = useMemo(
-    () => Atom.make(callHost(PLUGIN, GetFileDiff, { runId, comparison, path })),
-    [runId, comparison, path]
+    () =>
+      Atom.make(callHost(PLUGIN, GetFileDiff, diffPayload(runId, comparison, path, previousPath))),
+    [runId, comparison, path, previousPath]
   )
   const result = useAtomValue(diffAtom)
   const patch = AsyncResult.isSuccess(result) ? result.value : undefined
@@ -207,25 +213,20 @@ function Patch({
     return { lines, digits: String(widest).length }
   }, [patch])
   if (AsyncResult.isInitial(result)) {
-    return <Loading id={id}>Reading the diff…</Loading>
+    return <Loading>Reading the diff…</Loading>
   }
   if (AsyncResult.isFailure(result)) {
     return (
-      <p id={id} role="status" className="text-muted-foreground text-xs">
+      <p role="status" className="text-muted-foreground text-xs">
         Could not read the diff of this file.
       </p>
     )
   }
   if (lines.length === 0) {
-    return (
-      <p id={id} className="text-muted-foreground text-xs">
-        No text changes
-      </p>
-    )
+    return <p className="text-muted-foreground text-xs">No text changes</p>
   }
   return (
     <pre
-      id={id}
       className="dia-code m-0 overflow-x-auto rounded-md border py-1 font-mono text-xs"
       data-nowrap=""
       style={{ '--line-digits': digits } as CSSProperties}
@@ -249,10 +250,33 @@ const fileName = (path: string) => path.split('/').at(-1) ?? path
 
 const folderOf = (path: string) => path.split('/').slice(0, -1).join('/')
 
-const statusWord: Record<GitFileChange['status'], string | undefined> = {
+const statusWord: Record<Exclude<GitFileChange['status'], 'renamed'>, string | undefined> = {
   added: 'new',
   deleted: 'deleted',
   modified: undefined
+}
+
+/** What a changed file's collapsed row reads; see {@link rowLabel}. */
+export interface RowLabel {
+  readonly previousName?: string
+  readonly name: string
+  readonly folder: string
+  readonly tag?: string
+}
+
+/**
+ * The text of `file`'s collapsed row: its name, its folder and a `tag` of `new`, `deleted`,
+ * `renamed` or `moved`, none for a modified file. A renamed file whose name changed also has
+ * `previousName`; one that only changed folder is `moved` and has its name once.
+ */
+export const rowLabel = (file: GitFileChange): RowLabel => {
+  const name = fileName(file.path)
+  const folder = folderOf(file.path)
+  if (file.status !== 'renamed') return { name, folder, tag: statusWord[file.status] }
+  const previousName = fileName(file.previousPath)
+  return previousName === name
+    ? { name, folder, tag: 'moved' }
+    : { previousName, name, folder, tag: 'renamed' }
 }
 
 function FileRow({
@@ -269,14 +293,15 @@ function FileRow({
   readonly onToggle: () => void
 }): React.JSX.Element {
   const patchId = useId()
-  const status = statusWord[file.status]
+  const { previousName, name, folder, tag } = rowLabel(file)
+  const previousPath = file.status === 'renamed' ? file.previousPath : undefined
   return (
     <li className="flex flex-col gap-1">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={open ? patchId : undefined}
-        title={file.path}
+        title={previousPath === undefined ? file.path : `${previousPath} → ${file.path}`}
         onClick={onToggle}
         className="-mx-1.5 flex min-h-7 min-w-0 items-center gap-1.5 rounded-floor px-1.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
@@ -284,22 +309,41 @@ function FileRow({
           aria-hidden="true"
           className={cn('size-3.5 shrink-0 text-muted-foreground', open && 'rotate-90')}
         />
-        <span className="min-w-0 max-w-[70%] shrink-0 truncate font-medium font-mono text-xs">
-          {fileName(file.path)}
+        <span className="flex min-w-0 max-w-[70%] shrink-0 gap-1 font-medium font-mono text-xs">
+          {previousName !== undefined && (
+            <>
+              <span className="min-w-0 truncate">{previousName}</span>
+              <span className="shrink-0">→</span>
+            </>
+          )}
+          <span className="min-w-0 truncate">{name}</span>
         </span>
         <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground text-xs">
-          {folderOf(file.path)}
+          {folder}
         </span>
-        {status !== undefined && (
-          <span className="shrink-0 text-muted-foreground text-xs">{status}</span>
-        )}
+        {tag !== undefined && <span className="shrink-0 text-muted-foreground text-xs">{tag}</span>}
         {file.binary ? (
           <span className="shrink-0 text-muted-foreground text-xs">binary</span>
         ) : (
           <LineCounts added={file.added} deleted={file.deleted} />
         )}
       </button>
-      {open && <Patch id={patchId} runId={runId} comparison={comparison} path={file.path} />}
+      {open && (
+        <div id={patchId} className="flex flex-col gap-1">
+          {previousPath !== undefined && (
+            <p className="break-all font-mono text-xs">
+              <span className="block text-muted-foreground">{previousPath} →</span>
+              <span className="block">{file.path}</span>
+            </p>
+          )}
+          <Patch
+            runId={runId}
+            comparison={comparison}
+            path={file.path}
+            previousPath={previousPath}
+          />
+        </div>
+      )}
     </li>
   )
 }

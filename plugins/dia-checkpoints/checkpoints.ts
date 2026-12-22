@@ -100,14 +100,16 @@ export interface Checkpoints {
   ) => Effect.Effect<ViewFiles | MissingBase, GitError>
   /**
    * The patch of `path` in `comparison` of run `runId`: a finished turn's start against its end,
-   * or a reading's base against its snapshot. Fails with {@link ChangesUnavailable} when the turn
-   * is not recorded or has no end.
+   * or a reading's base against its snapshot. Pass `previousPath` for a renamed file to get the
+   * patch between the two paths. Fails with {@link ChangesUnavailable} when the turn is not
+   * recorded or has no end.
    */
   readonly fileDiff: (
     runId: string,
     cwd: string,
     comparison: Comparison,
-    path: string
+    path: string,
+    previousPath?: string
   ) => Effect.Effect<string, GitError | ChangesUnavailable>
   /** Deletes every record of run `runId` from the repository of `cwd`. */
   readonly forget: (runId: string, cwd: string) => Effect.Effect<void, GitError>
@@ -132,7 +134,7 @@ export const makeCheckpoints = (git: Git): Checkpoints => {
     const key = `${start}..${end}`
     const cached = fileLists.get(key)
     if (cached !== undefined) return cached
-    const files = yield* git.changedFiles(cwd, start, end)
+    const files = yield* git.changedFiles(cwd, start, end, { renames: true })
     fileLists.set(key, files)
     return files
   })
@@ -250,7 +252,7 @@ export const makeCheckpoints = (git: Git): Checkpoints => {
         return base
       }
       const snapshot = yield* git.snapshot(cwd, [workingTreeRef(runId)], 'Working tree')
-      const files = yield* git.changedFiles(cwd, base.commit, snapshot)
+      const files = yield* git.changedFiles(cwd, base.commit, snapshot, { renames: true })
       yield* Effect.logDebug('Read a working-tree view', {
         runId,
         view: view._tag,
@@ -261,12 +263,15 @@ export const makeCheckpoints = (git: Git): Checkpoints => {
         base.branch === undefined ? { files, reading } : { files, reading, baseBranch: base.branch }
       )
     }),
-    fileDiff: Effect.fnUntraced(function* (runId, cwd, comparison, path) {
+    fileDiff: Effect.fnUntraced(function* (runId, cwd, comparison, path, previousPath) {
       const revisions =
         comparison._tag === 'ViewComparison'
           ? comparison.reading.split('..')
           : yield* turnRevisions(runId, cwd, comparison.turn)
-      return yield* git.diff(cwd, { revisions, paths: [`:(top,literal)${path}`] })
+      const paths = (previousPath === undefined ? [path] : [previousPath, path]).map(
+        (file) => `:(top,literal)${file}`
+      )
+      return yield* git.diff(cwd, { revisions, paths, renames: true })
     })
   }
 }
