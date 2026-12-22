@@ -20,7 +20,7 @@ D2. **Snapshots are commits stored under refs in the run's repository, `refs/dia
 
 D3. **A turn starts at `PaneUserMessagesSent` and ends at a `PaneAttentionChanged` to `Completed`, `Errored`, `Crashed` or a parked state; an end always replaces the latest turn's end.** `Idle` is not an end, because `dia-runs` sets `Idle` mid-turn after a request is answered or a message steers (`live-run.ts`, `answered`, `sendMessage`). Replacing covers two cases: a parked turn that resumes and later completes ends at completion; and if a steered turn's own end arrives after the next turn's `PaneUserMessagesSent` (unverified ordering), the next turn's real end replaces it. A turn still open when the next one starts gets the new start snapshot as its end, which covers interrupts (`interrupt` sets only `Idle`), and a dia restart mid-turn. `PaneUserMessagesSent` is emitted only by a live run (`live-run.ts`), never by transcript catch-up, and every `PaneSignal` is stored in the run's log (`contract.ts`, `PaneSignal`). The snapshot is taken when the event is read, so a change made between the event and the snapshot can fall in the neighbouring turn. Alternative: `Runs.busy` (rejected: a run waiting on a request is not busy, which would split a turn).
 
-D4. **File lists and diffs are computed between a turn's two snapshot commits on request, with rename detection off for the file list.** A renamed file shows as a deleted and an added path. `fileDiff` uses the existing `Git.diff` with both commits and the one path; a pathspec of one path cannot pair a rename. Binary files are listed with no line counts. Each finished turn's file list is cached in memory by its two commit ids, so following a run runs `git diff --numstat` once per finished turn.
+D4. **File lists and diffs are computed between a turn's two snapshot commits on request, with rename detection on.** A file removed from one path and added at another with at least git's default 50% similarity is one `renamed` change with its `previousPath`. `fileDiff` passes `Git.diff` both commits, `renames: true` and a literal pathspec for each of the file's paths. A literal pathspec also matches a directory's contents, so when one path of a rename is a directory prefix of the other (`k` moved to `k/inner`), the patch also contains the other files under it. Above `diff.renameLimit`, git can report an edited rename as a deletion and an addition. Binary files are listed with no line counts. Each finished turn's file list is cached in memory by its two commit ids, so following a run runs `git diff --numstat` once per finished turn.
 
 D5. **A turn without an end is shown as open, with no files** ("Changes show when this turn ends"). An interrupted turn stays open until the next turn starts. Diffing an open turn would need a snapshot per view. Alternative: diff the start snapshot against the live working tree (rejected: `git diff <commit>` omits untracked files). A working-tree view (D10–D16) diffs a fresh snapshot instead, because the user asks for the working tree now; an open turn stays without files.
 
@@ -46,12 +46,12 @@ interface Git {
   readonly snapshot: (cwd: string, refs: NonEmptyReadonlyArray<string>, message: string) => Effect.Effect<void, GitError>
   /** The refs whose name starts with `prefix`, in name order. */
   readonly refs: (cwd: string, prefix: string) => Effect.Effect<ReadonlyArray<GitRef>, GitError>
-  /** The files that differ between commits `from` and `to`; a rename is a deletion and an addition. */
-  readonly changedFiles: (cwd: string, from: string, to: string) => Effect.Effect<ReadonlyArray<GitFileChange>, GitError>
+  /** The files that differ between commits `from` and `to`; `renames` reports a rename as one change. */
+  readonly changedFiles: (cwd: string, from: string, to: string, options?: { readonly renames?: boolean }) => Effect.Effect<ReadonlyArray<GitFileChange>, GitError>
 }
 ```
 
-`GitFileChange` (in `git-seam.ts`): `GitFileChange = Schema.Struct({ path, status: Literals(['added', 'modified', 'deleted']), added: Int, deleted: Int, binary: Boolean })` — line counts are 0 when `binary`. `changedFiles` runs one `git diff --raw --numstat -z --no-renames` and takes each path's status letter from its raw record and its counts from its numstat record; status `A` is `added`, `D` is `deleted`, every other letter is `modified`.
+`GitFileChange` (in `git-seam.ts`) is a union: `{ path, status: 'added' | 'modified' | 'deleted', added, deleted, binary }`, or the same fields with `status: 'renamed'` and `previousPath`. Line counts are 0 when `binary`. `changedFiles` runs one `git diff --raw --numstat -z`, with `--find-renames` when `renames` is set and `--no-renames` otherwise (`dia-creator` needs one change per path).
 
 `GIT_MEMBERS` gains the three names. `makeGit`'s `run` takes an optional environment merged over `GIT_TERMINAL_PROMPT=0`; `snapshot` passes `GIT_INDEX_FILE` inside a `FileSystem.makeTempDirectoryScoped` directory and `-c core.splitIndex=false`. `makeGit` then requires `FileSystem` and `Path` besides `ChildProcessSpawner`; every caller provides `NodeServices.layer` or both services. `docs/designs/dia-git.md` is updated to match.
 
@@ -86,7 +86,7 @@ export const GetFileDiff = Rpc.make('GetFileDiff', { payload: { runId, turn, pat
 - `checkpoints.ts` — `makeCheckpoints(git)` returns the turn record of any run, given its id and directory; owns the ref layout and the file-list cache. `beginTurn(runId, cwd, prompt)`, `endTurn(runId, cwd)` (does nothing when the run has no turn), `turns(runId, cwd)` and `fileDiff(runId, cwd, turn, path)`.
 - `boundaries.ts` — `boundaryOf(event: StoredEvent): Option<Boundary>`, `Boundary = TurnStart { prompt } | TurnEnd`: whether a stored run event starts or ends a turn.
 - `host.ts` — inside `ctx.whenProvided([RunsKey, RunEventsKey, GitKey])`: subscribes, maps each committed event to a boundary, looks up the run's `cwd` with `Runs.list`, calls `beginTurn`/`endTurn`, then publishes the run id to a `PubSub`; the calls read the current services from a `SubscriptionRef` (the `dia-inbox` precedent), so outside that scope `FollowRunChanges` emits `RunTurns` with no turns and `GetFileDiff` fails `ChangesUnavailable`.
-- `changes-panel.tsx`, `renderer.ts` — a `PanelsSlot` entry `Changes` (order 40) for every chat tab; its Each turn view lists turns newest first, spaced apart with no dividers; each turn header shows `Turn N`, the prompt and, for a finished turn with files, `2 files +14 −3` (`1 file` in the singular; binary files count as files with no lines). File rows show the file name, its folder muted, `new` or `deleted`, and the line counts with a zero side left out (`binary` for a binary file); a row expands to its patch, fetched with `GetFileDiff`, with added and deleted lines coloured and no height cap, because the panel body scrolls. Empty states: `No changes yet`, `Not a git repository`.
+- `changes-panel.tsx`, `renderer.ts` — a `PanelsSlot` entry `Changes` (order 40) for every chat tab; its Each turn view lists turns newest first, spaced apart with no dividers; each turn header shows `Turn N`, the prompt and, for a finished turn with files, `2 files +14 −3` (`1 file` in the singular; binary files count as files with no lines). File rows show the file name, its folder muted, `new`, `deleted`, `renamed` or `moved`, and the line counts with a zero side left out (`binary` for a binary file); a row expands to its patch, fetched with `GetFileDiff`, with added and deleted lines coloured and no height cap, because the panel body scrolls. Empty states: `No changes yet`, `Not a git repository`.
 
 ## Working-tree views (#140)
 
@@ -179,9 +179,9 @@ export const FollowWorkingTreeView = Rpc.make('FollowWorkingTreeView', {
   stream: true
 })
 
-/** The patch of `path` in `comparison` of run `runId`, as `git diff` prints it. */
+/** The patch of `path` in `comparison` of run `runId`; `previousPath` only for a renamed file. */
 export const GetFileDiff = Rpc.make('GetFileDiff', {
-  payload: { runId: Schema.String, comparison: Comparison, path: Schema.String },
+  payload: { runId: Schema.String, comparison: Comparison, path: Schema.String, previousPath: Schema.optionalKey(Schema.String) },
   success: Schema.String,
   error: ChangesUnavailable
 })
@@ -221,7 +221,7 @@ Base of each view:
 | `BranchVsBase` | `mergeBase(cwd, 'HEAD', b)`, where `b` = `remoteHead(cwd, 'origin')` when `resolveCommit(cwd, b)` is `Some`, else `main` when `branchExists`, else `master` when `branchExists` | `NoBaseBranch` |
 
 - The snapshot is `git.snapshot(cwd, ['refs/dia/checkpoints/<runId>/working-tree'], 'Working tree')`, and the reading is `<base>..<snapshot>` from the ids `viewFiles` resolved and `snapshot` returned. The ref keeps the latest snapshot reachable; an earlier snapshot is unreachable once the ref moves and stays readable until `git gc` prunes unreachable objects (`gc.pruneExpire`, two weeks by default; unverified), after which `fileDiff` fails with `GitError`, reported as `ChangesUnavailable`. `recordsOf` skips the ref, because its first segment is not an integer and its edge is not `start` or `end` (`checkpoints.ts:20-26`).
-- File lists use `Git.changedFiles(cwd, base, snapshot)` with the two ids `viewFiles` resolved, which reports a rename as a deletion and an addition, and are not cached. Patches split the reading at `..` and use `Git.diff` with `revisions: [base, snapshot]` and `paths: [':(top,literal)<path>']`, as turn patches do.
+- File lists use `Git.changedFiles(cwd, base, snapshot, { renames: true })` with the two ids `viewFiles` resolved, and are not cached. Patches split the reading at `..` and use `Git.diff` with `revisions: [base, snapshot]`, `renames: true` and a `:(top,literal)` path for each of the file's paths, as turn patches do.
 - `viewFiles` logs `Effect.logDebug('Read a working-tree view', { runId, view: view._tag, files: files.length })` after a read, and `Effect.logDebug('No base for a working-tree view', { runId, view: view._tag, result: base._tag })` when the base is missing.
 
 #### Host (`plugins/dia-checkpoints/host.ts`)
@@ -246,7 +246,7 @@ Changes
 - A working-tree view follows `Atom.make(followHost(PLUGIN, FollowWorkingTreeView, { runId, view }))`, made in `useMemo` keyed on `runId` and the view tag (the `diffAtom` pattern, which passes the module's `PLUGIN` name). `Refresh` (`RefreshCwIcon`, tooltip `Read the working tree again`) calls `useAtomRefresh` on that atom (the retry pattern in `plugins/dia-inbox/inbox-page.tsx`), which re-subscribes and takes a new reading; its icon spins while the atom is waiting.
 - Each row requests its patch with `ViewComparison.make({ reading })` from the list's current reading. The set of open paths is state in `FileList` and survives a new reading, so an open patch re-reads instead of closing.
 - `FileRow` and `Patch` take a `comparison: Comparison`; the Each turn view passes `TurnComparison.make({ turn })`.
-- File rows show the name in medium-weight mono, the folder muted, `new` for an added file or `deleted` for a deleted one, then `+n` in `--syntax-addition` and `−n` in `--syntax-deletion` (a zero side is left out; `binary` for a binary file). A patch renders as `.dia-code` rows with new-side line numbers in the gutter and `data-mark` on added and removed lines.
+- File rows show the name in medium-weight mono, the folder muted, `new` for an added file, `deleted` for a deleted one, `renamed` or `moved` (same name, another folder), then `+n` in `--syntax-addition` and `−n` in `--syntax-deletion` (a zero side is left out; `binary` for a binary file). A renamed file's row reads `old.ts → new.ts`, each name truncating on its own, and its open row shows both full paths above the patch. A patch renders as `.dia-code` rows with new-side line numbers in the gutter and `data-mark` on added and removed lines.
 - Summary line: `fileCount(files)`, then `changed since the session started`, `changed since the last commit` or `changed since branching from <baseBranch>`, then the line totals from `lineTotals(files)`.
 - States, each an `Empty` with a title and a sentence: `No changes since the session started`, `No uncommitted changes` and `No changes against <baseBranch>` for a `ViewFiles` with no files; `No changes yet` (`NoTurns`, or a run with no turns under Each turn); `No commits yet` with a `Show since session start` button; `No base branch` (`dia looked for origin/HEAD, main and master, and found none that shares history with this branch.`); `Not a git repository`; `Could not read the changes` with a `Try again` button that refreshes the atom (`ViewUnavailable`, or a failed Each turn read). `Reading the working tree…` and `Reading turns…` show after 150 ms while the first result is pending.
 
@@ -416,7 +416,7 @@ D21. **`Checkpoints` owns which refs belong to a run** — `forget` and `forgetA
 - *Minor* — `ChangesUnavailable` and module contracts documented; "turn snapshot" naming; unbounded growth stated (D6); D3 cites where events come from.
 
 **Round 1 — rejected**
-- *Pass `--no-renames` through `diff`'s revisions* — rejected: a single-path pathspec cannot pair a rename, so the existing `diff` needs no flag (D4).
+- *Pass `--no-renames` through `diff`'s revisions* — rejected: a single-path pathspec cannot pair a rename, so the existing `diff` needs no flag (D4). Superseded: D4 now detects renames, and `diff` takes `renames`.
 
 **Round 2 (inline) — no blocker or major finding.** Minor, rejected: the file-list cache grows with every finished turn read in the session (rejected: one entry is a few paths per turn; a later step can bound it). Rounds stopped early after round 2.
 

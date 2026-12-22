@@ -181,14 +181,15 @@ const fileDiff = (
   provided: Option.Option<Services>,
   runId: string,
   comparison: Comparison,
-  path: string
+  path: string,
+  previousPath: string | undefined
 ) =>
   Effect.gen(function* () {
     if (Option.isNone(provided)) return yield* new ChangesUnavailable({ runId })
     const { runs, checkpoints } = provided.value
     const cwd = yield* cwdOf(runs, runId)
     if (Option.isNone(cwd)) return yield* new ChangesUnavailable({ runId })
-    return yield* checkpoints.fileDiff(runId, cwd.value, comparison, path)
+    return yield* checkpoints.fileDiff(runId, cwd.value, comparison, path, previousPath)
   }).pipe(
     Effect.catchTag('GitError', (error) =>
       Effect.andThen(
@@ -238,9 +239,9 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
         workingTreeOf(current, runId, view)
       )
     )
-    yield* ctx.serve(GetFileDiff, ({ runId, comparison, path }) =>
+    yield* ctx.serve(GetFileDiff, ({ runId, comparison, path, previousPath }) =>
       Effect.flatMap(SubscriptionRef.get(services), (provided) =>
-        fileDiff(provided, runId, comparison, path)
+        fileDiff(provided, runId, comparison, path, previousPath)
       )
     )
     yield* Effect.logInfo('Run changes served', { plugin: ctx.name })

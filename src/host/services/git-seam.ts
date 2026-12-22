@@ -31,18 +31,30 @@ export interface GitRef {
   readonly subject: string
 }
 
-/**
- * A file that differs between two commits, as {@link Git.changedFiles} reports it: `status` says
- * whether the second commit added, modified or deleted it; `added` and `deleted` are line counts,
- * both 0 when `binary`.
- */
-export const GitFileChange = Schema.Struct({
+const fileChangeFields = {
   path: Schema.String,
-  status: Schema.Literals(['added', 'modified', 'deleted']),
   added: Schema.Int,
   deleted: Schema.Int,
   binary: Schema.Boolean
-})
+}
+
+/**
+ * A file that differs between two commits, as {@link Git.changedFiles} reports it: `status` says
+ * whether the second commit added, modified, deleted or renamed it; `added` and `deleted` are line
+ * counts, both 0 when `binary`. `path` is the file's path in the second commit, or in the first for
+ * a deleted file. Only a `renamed` change has `previousPath`, the file's path in the first commit.
+ */
+export const GitFileChange = Schema.Union([
+  Schema.Struct({
+    ...fileChangeFields,
+    status: Schema.Literals(['added', 'modified', 'deleted'])
+  }),
+  Schema.Struct({
+    ...fileChangeFields,
+    status: Schema.Literal('renamed'),
+    previousPath: Schema.String
+  })
+])
 /** A changed file; see {@link GitFileChange}. */
 export type GitFileChange = typeof GitFileChange.Type
 
@@ -122,13 +134,16 @@ export interface Git {
   readonly status: (cwd: string) => Effect.Effect<ReadonlyArray<GitStatusEntry>, GitError>
   /**
    * The patch text of `git diff <revisions> -- <paths>` in `cwd`. No revisions diffs the working
-   * tree against the index; no paths diffs every file.
+   * tree against the index; no paths diffs every file. With `renames`, a renamed file is one
+   * rename patch whatever the repository configures, provided `paths` covers both of its paths.
+   * Without it, the repository's `diff.renames` setting decides.
    */
   readonly diff: (
     cwd: string,
     options?: {
       readonly revisions?: ReadonlyArray<string>
       readonly paths?: ReadonlyArray<string>
+      readonly renames?: boolean
     }
   ) => Effect.Effect<string, GitError>
   /** The output of `git log <options>` in `cwd`, with paths printed unquoted. */
@@ -236,11 +251,16 @@ export interface Git {
     cwd: string,
     refs: Arr.NonEmptyReadonlyArray<string>
   ) => Effect.Effect<void, GitError>
-  /** The files that differ between commits `from` and `to`; a rename is a deletion and an addition. */
+  /**
+   * The files that differ between commits `from` and `to`. With `renames`, a file removed from one
+   * path and added at another with at least 50% similarity is one `renamed` change; without it, a
+   * rename is a deletion and an addition.
+   */
   readonly changedFiles: (
     cwd: string,
     from: string,
-    to: string
+    to: string,
+    options?: { readonly renames?: boolean }
   ) => Effect.Effect<ReadonlyArray<GitFileChange>, GitError>
   /**
    * Makes one commit in `cwd`, with `message` by `author`, that reverts every commit in `commits`

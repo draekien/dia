@@ -170,9 +170,17 @@ export const FollowWorkingTreeView = Rpc.make('FollowWorkingTreeView', {
   stream: true
 })
 
-/** The patch of `path` in `comparison` of run `runId`, as `git diff` prints it. */
+/**
+ * The patch of `path` in `comparison` of run `runId`, as `git diff` prints it. For a renamed file,
+ * `previousPath` names the path it had before; leave the key out for any other file.
+ */
 export const GetFileDiff = Rpc.make('GetFileDiff', {
-  payload: { runId: Schema.String, comparison: Comparison, path: Schema.String },
+  payload: {
+    runId: Schema.String,
+    comparison: Comparison,
+    path: Schema.String,
+    previousPath: Schema.optionalKey(Schema.String)
+  },
   success: Schema.String,
   error: ChangesUnavailable
 })

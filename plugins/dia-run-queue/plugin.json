@@ -1,6 +1,6 @@
 {
   "name": "dia-run-queue",
-  "api": "0.0.66",
+  "api": "0.0.67",
   "category": "feature",
   "host": "host.ts",
   "load": "eager",

@@ -50,8 +50,15 @@ const SNAPSHOT_IDENTITY = {
 
 const SNAPSHOT_INDEX_CONFIG = ['-c', 'core.splitIndex=false', '-c', 'core.fsmonitor=false']
 
-const statusOf = (rawRecord: string): GitFileChange['status'] => {
-  const letter = rawRecord.split(' ').at(-1)
+type PlainStatus = Exclude<GitFileChange['status'], 'renamed'>
+
+type FileKind =
+  | { readonly status: PlainStatus }
+  | { readonly status: 'renamed'; readonly previousPath: string }
+
+const statusLetter = (rawRecord: string): string => rawRecord.split(' ').at(-1)?.charAt(0) ?? ''
+
+const plainStatusOf = (letter: string): PlainStatus => {
   if (letter === 'A') return 'added'
   if (letter === 'D') return 'deleted'
   return 'modified'
@@ -59,21 +66,32 @@ const statusOf = (rawRecord: string): GitFileChange['status'] => {
 
 const parseRawNumstat = (output: string): ReadonlyArray<GitFileChange> => {
   const items = splitNul(output)
-  const statuses = new Map<string, GitFileChange['status']>()
+  let index = 0
+  const next = () => items[index++] ?? ''
+  const kinds = new Map<string, FileKind>()
   const files: Array<GitFileChange> = []
-  for (let index = 0; index < items.length; index++) {
-    const item = items[index] ?? ''
+  while (index < items.length) {
+    const item = next()
     if (item.startsWith(':')) {
-      index++
-      statuses.set(items[index] ?? '', statusOf(item))
+      const letter = statusLetter(item)
+      if (letter === 'R') {
+        const previousPath = next()
+        kinds.set(next(), { status: 'renamed', previousPath })
+      } else {
+        kinds.set(next(), { status: plainStatusOf(letter) })
+      }
       continue
     }
     const [added = '', deleted = '', ...rest] = item.split('\t')
     const binary = added === '-'
-    const path = rest.join('\t')
+    let path = rest.join('\t')
+    if (path === '') {
+      next()
+      path = next()
+    }
     files.push({
       path,
-      status: statuses.get(path) ?? 'modified',
+      ...(kinds.get(path) ?? { status: 'modified' }),
       added: binary ? 0 : Number(added),
       deleted: binary ? 0 : Number(deleted),
       binary
@@ -388,6 +406,7 @@ export const makeGit = Effect.gen(function* () {
         'diff',
         '--no-color',
         '--no-ext-diff',
+        ...(options?.renames === true ? ['--find-renames'] : []),
         ...(options?.revisions ?? []),
         '--',
         ...(options?.paths ?? [])
@@ -459,10 +478,16 @@ export const makeGit = Effect.gen(function* () {
       runOk(cwd, ['update-ref', '--stdin'], {
         stdin: Stream.fromIterable(refs.map((ref) => `delete ${ref}\n`)).pipe(Stream.encodeText)
       }).pipe(Effect.asVoid),
-    changedFiles: (cwd, from, to) =>
-      runOk(cwd, ['diff', '--raw', '--numstat', '-z', '--no-renames', from, to]).pipe(
-        Effect.map(parseRawNumstat)
-      ),
+    changedFiles: (cwd, from, to, options) =>
+      runOk(cwd, [
+        'diff',
+        '--raw',
+        '--numstat',
+        '-z',
+        options?.renames === true ? '--find-renames' : '--no-renames',
+        from,
+        to
+      ]).pipe(Effect.map(parseRawNumstat)),
     revert: Effect.fnUntraced(function* (cwd, commits, { message, author }) {
       const args = ['revert', '--no-commit', ...commits]
       const output = yield* run(cwd, args)
