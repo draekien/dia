@@ -1,4 +1,4 @@
-import type { SessionId } from '@shared/domain/pane'
+import type { SessionId, WorktreeInfo } from '@shared/domain/pane'
 import { Project, type ProjectEntry, Tab, type Workspace } from '@shared/domain/project'
 import {
   type ImportResolution,
@@ -22,11 +22,18 @@ export class WorkspaceWriteError extends Data.TaggedError('WorkspaceWriteError')
 
 /**
  * Who holds each stored session id and worktree path: the name of the stored agent, including
- * agents `load` left out. A tab given one of these values for another agent makes `save` fail.
+ * agents `load` left out. `save` does not write one of these values for any other agent.
  */
 export interface Holders {
   readonly sessions: ReadonlyMap<string, string>
   readonly worktrees: ReadonlyMap<string, string>
+}
+
+/** A value `save` left out of the tab named `tab`, because the agent named `heldBy` holds it. */
+export interface SaveOmission {
+  readonly tab: string
+  readonly value: 'session' | 'worktree'
+  readonly heldBy: string
 }
 
 /** Service tag for the Host's persisted workspace. Provide it with {@link makeWorkspaceStoreLive}. */
@@ -44,14 +51,18 @@ export class WorkspaceStore extends Context.Service<
      * keep their rows, and a row is deleted only when its project or tab is gone from `workspace`,
      * so rows in other tables that reference an agent survive. Rows `load` left out are never
      * deleted or changed, except by the cascade when their project is removed. A tab whose
-     * `sessionId` changed keeps its previous session as a superseded session. Fails with
-     * {@link WorkspaceWriteError} when two tabs share a session id or worktree path, or the write
-     * fails; nothing is applied then.
+     * `sessionId` changed keeps its previous session as a superseded session. A session id or
+     * worktree path another agent holds is not written for the later tab, which is otherwise
+     * saved; the agent already stored with it keeps it. Returns one {@link SaveOmission} per value
+     * left out. Fails with {@link WorkspaceWriteError} when the write fails; nothing is applied
+     * then.
      */
-    readonly save: (workspace: Workspace) => Effect.Effect<void, WorkspaceWriteError>
+    readonly save: (
+      workspace: Workspace
+    ) => Effect.Effect<ReadonlyArray<SaveOmission>, WorkspaceWriteError>
     /**
      * Every session id stored for any agent, current or superseded, including agents `load` left
-     * out. A tab given one of these ids belonging to another agent makes `save` fail. Reads only.
+     * out. `save` does not write one of these ids for any agent but its holder. Reads only.
      * Fails with {@link WorkspaceLoadError} when `host.db` cannot be read.
      */
     readonly sessionIds: Effect.Effect<ReadonlySet<SessionId>, WorkspaceLoadError>
@@ -163,21 +174,6 @@ const tabFromRow = (row: AgentRow) =>
   })
 
 const tabsOf = (workspace: Workspace) => workspace.projects.flatMap((entry) => entry.tabs)
-
-const sharedValue = (workspace: Workspace): Option.Option<string> => {
-  const seen = new Set<string>()
-  for (const tab of tabsOf(workspace)) {
-    const keys = [
-      ...(tab.sessionId === undefined ? [] : [`session ${tab.sessionId}`]),
-      ...(tab.config.worktree === undefined ? [] : [`worktree ${tab.config.worktree.path}`])
-    ]
-    for (const key of keys) {
-      if (seen.has(key)) return Option.some(key)
-      seen.add(key)
-    }
-  }
-  return Option.none()
-}
 
 interface KnownIds {
   readonly projects: ReadonlySet<string>
@@ -339,24 +335,48 @@ const makeStore = Effect.gen(function* () {
   const writeWorktrees = Effect.fn('WorkspaceStore.writeWorktrees')(function* (
     workspace: Workspace
   ) {
-    const stored = yield* sql<{ readonly agent_id: string }>`SELECT agent_id FROM agent_worktrees`
+    const stored = yield* sql<{
+      readonly agent_id: string
+      readonly path: string
+      readonly name: string
+    }>`SELECT w.agent_id, w.path, a.name FROM agent_worktrees w JOIN agents a ON a.agent_id = w.agent_id`
     const withWorktree = new Set(stored.map((row) => row.agent_id))
-    for (const tab of tabsOf(workspace)) {
-      if (tab.config.worktree === undefined && withWorktree.has(tab.config.paneId)) {
-        yield* sql`DELETE FROM agent_worktrees WHERE agent_id = ${tab.config.paneId}`
+    const tabs = new Map<string, Tab>(tabsOf(workspace).map((tab) => [tab.config.paneId, tab]))
+    const holders = new Map(
+      stored
+        .filter((row) => {
+          const holder = tabs.get(row.agent_id)
+          return holder === undefined || holder.config.worktree?.path === row.path
+        })
+        .map((row) => [row.path, { agentId: row.agent_id, name: row.name }])
+    )
+    const omissions: Array<SaveOmission> = []
+    const writable: Array<{ readonly agentId: string; readonly worktree: WorktreeInfo }> = []
+    for (const tab of tabs.values()) {
+      const agentId = tab.config.paneId
+      const worktree = tab.config.worktree
+      const holder = worktree === undefined ? undefined : holders.get(worktree.path)
+      if (holder !== undefined && holder.agentId !== agentId) {
+        omissions.push({ tab: tab.name, value: 'worktree', heldBy: holder.name })
+      } else if (worktree !== undefined) {
+        holders.set(worktree.path, { agentId, name: tab.name })
+        writable.push({ agentId, worktree })
+        continue
+      }
+      if (withWorktree.has(agentId)) {
+        yield* sql`DELETE FROM agent_worktrees WHERE agent_id = ${agentId}`
       }
     }
-    for (const tab of tabsOf(workspace)) {
-      const worktree = tab.config.worktree
-      if (worktree === undefined) continue
+    for (const { agentId, worktree } of writable) {
       yield* sql`INSERT INTO agent_worktrees ${sql.insert({
-        agent_id: tab.config.paneId,
+        agent_id: agentId,
         path: worktree.path,
         branch: worktree.branch,
         source_repo: worktree.sourceRepo
       })} ON CONFLICT (agent_id) DO UPDATE SET
         path = excluded.path, branch = excluded.branch, source_repo = excluded.source_repo`
     }
+    return omissions
   })
 
   const writeSessions = Effect.fn('WorkspaceStore.writeSessions')(function* (
@@ -371,29 +391,29 @@ const makeStore = Effect.gen(function* () {
     const changed = tabsOf(workspace).filter(
       (tab) => current.get(tab.config.paneId) !== tab.sessionId
     )
+    const omissions: Array<SaveOmission> = []
     for (const tab of changed) {
+      const agentId = tab.config.paneId
+      if (tab.sessionId !== undefined) {
+        const [holder] = yield* sql<{ readonly name: string }>`
+          SELECT a.name FROM agent_sessions s JOIN agents a ON a.agent_id = s.agent_id
+          WHERE s.session_id = ${tab.sessionId} AND s.agent_id != ${agentId}`
+        if (holder !== undefined) {
+          omissions.push({ tab: tab.name, value: 'session', heldBy: holder.name })
+          continue
+        }
+      }
       yield* sql`UPDATE agent_sessions SET superseded_at = ${now}
-        WHERE agent_id = ${tab.config.paneId} AND superseded_at IS NULL`
-    }
-    for (const tab of changed) {
+        WHERE agent_id = ${agentId} AND superseded_at IS NULL`
       if (tab.sessionId === undefined) continue
-      const kept = yield* sql<{
-        readonly session_id: string
-      }>`INSERT INTO agent_sessions ${sql.insert({
+      yield* sql`INSERT INTO agent_sessions ${sql.insert({
         session_id: tab.sessionId,
-        agent_id: tab.config.paneId,
+        agent_id: agentId,
         started_at: now,
         superseded_at: null
-      })} ON CONFLICT (session_id) DO UPDATE SET superseded_at = NULL
-        WHERE agent_id = excluded.agent_id
-        RETURNING session_id`
-      if (kept.length === 0) {
-        return yield* new WorkspaceWriteError({
-          cause: `Session ${tab.sessionId} belongs to another agent`
-        })
-      }
+      })} ON CONFLICT (session_id) DO UPDATE SET superseded_at = NULL`
     }
-    return changed.length
+    return { sessionChanges: changed.length - omissions.length, omissions }
   })
 
   const write = Effect.fn('WorkspaceStore.write')(function* (
@@ -403,30 +423,25 @@ const makeStore = Effect.gen(function* () {
   ) {
     const deleted = yield* deleteGone(workspace, known)
     yield* upsertProjectsAndAgents(workspace, now)
-    yield* writeWorktrees(workspace)
-    const sessionChanges = yield* writeSessions(workspace, now)
+    const worktreeOmissions = yield* writeWorktrees(workspace)
+    const { sessionChanges, omissions } = yield* writeSessions(workspace, now)
     yield* sql`INSERT INTO workspace_state ${sql.insert({
       id: 1,
       visible_agent: workspace.visibleTab
     })} ON CONFLICT (id) DO UPDATE SET visible_agent = excluded.visible_agent`
-    return { deleted, sessionChanges }
+    return { deleted, sessionChanges, omissions: [...worktreeOmissions, ...omissions] }
   })
 
   const save = Effect.fn('WorkspaceStore.save')(
     function* (workspace: Workspace) {
-      const shared = sharedValue(workspace)
-      if (Option.isSome(shared)) {
-        return yield* new WorkspaceWriteError({ cause: `Two tabs share ${shared.value}` })
-      }
       const now = yield* Clock.currentTimeMillis
       const known = yield* Ref.get(knownRef)
-      const counts = yield* sql.withTransaction(write(workspace, known, now))
+      const { omissions, ...counts } = yield* sql.withTransaction(write(workspace, known, now))
       yield* Ref.set(knownRef, idsOf(workspace))
       yield* Effect.logDebug('Saved the workspace', counts)
+      return omissions
     },
-    Effect.mapError((cause) =>
-      cause instanceof WorkspaceWriteError ? cause : new WorkspaceWriteError({ cause })
-    )
+    Effect.mapError((cause) => new WorkspaceWriteError({ cause }))
   )
 
   const unreadable = Effect.gen(function* () {

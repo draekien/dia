@@ -1,17 +1,14 @@
-import { AGENT_NAME_ADJECTIVES, AGENT_NAME_NOUNS } from '@dia/plugin'
-import { Effect, Random } from 'effect'
+import { Clock, DateTime, Effect, Random } from 'effect'
 
 /**
- * Produces a friendly, human-readable worktree slug of the form
- * `adjective-noun` (e.g. `brave-otter`), for naming a pane's git worktree
- * branch and directory in place of an opaque UUID. Draws both words at random
- * from fixed word lists, so it is deterministic under a seeded `Random`
- * (e.g. the test runtime). It is **not** guaranteed unique on its own -- the
- * caller must collision-check the resulting branch/directory against what
- * already exists and call again to regenerate on a clash.
+ * Produces a worktree slug of the form `<yymmdd>-<8 hex>` (e.g. `261223-3f9a1c2e`), the UTC
+ * date from `Clock` followed by characters from `Random`, for naming a pane's git worktree branch
+ * and directory. Two calls return the same slug only when they fall on the same UTC date and draw
+ * the same 32 bits, so callers still check the branch and directory against what exists.
  */
 export const generateWorktreeSlug = Effect.fn('generateWorktreeSlug')(function* () {
-  const adjective = yield* Random.choice(AGENT_NAME_ADJECTIVES)
-  const noun = yield* Random.choice(AGENT_NAME_NOUNS)
-  return `${adjective}-${noun}`
+  const now = yield* Clock.currentTimeMillis
+  const date = DateTime.formatIso(DateTime.makeUnsafe(now)).slice(2, 10).replaceAll('-', '')
+  const half = Effect.map(Random.nextIntBetween(0, 0xffff), (n) => n.toString(16).padStart(4, '0'))
+  return `${date}-${yield* half}${yield* half}`
 })

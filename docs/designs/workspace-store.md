@@ -29,7 +29,7 @@ export class WorkspaceStore extends Context.Service<WorkspaceStore, {
    * its previous session as a superseded session. Fails with `WorkspaceWriteError`; nothing is
    * applied then.
    */
-  readonly save: (workspace: Workspace) => Effect.Effect<void, WorkspaceWriteError>
+  readonly save: (workspace: Workspace) => Effect.Effect<ReadonlyArray<SaveOmission>, WorkspaceWriteError>
 }>()('WorkspaceStore') {}
 
 /**
@@ -130,7 +130,7 @@ Mapping to the domain (`src/shared/domain/project.ts`, `pane.ts`); the domain ty
 - **`workspace-store.ts`** — the service; owns the SQL.
   - `load` decodes each project row with `Project`, and each agent row together with its worktree and current session with `Tab` (`is_git_repo` and `archived` 0/1 to boolean; an absent worktree or session is omitted, never `null`), ordered by `position`. A row that fails is left out and logged with its decode issue; an agent of a left-out project is left out too. `visible_agent` becomes `visibleTab` when it names a loaded tab, archived or not, otherwise `null`. The `Workspace` is built from the decoded parts without decoding it again: its remaining checks (duplicate directory, duplicate pane id) are guaranteed by `UNIQUE` and `PRIMARY KEY`, and the visible tab by the rule above.
   - The store keeps, in a `Ref`, the project and agent ids it has loaded or saved. Those are the only ids `save` may delete.
-  - `save` first fails with `WorkspaceWriteError` when two tabs in `workspace` share a `sessionId` or a worktree `path`; `Workspace` checks neither.
+  - A session id or worktree path another agent holds is not written for the later tab; the rest of the workspace, that tab included, is saved, and `save` returns one `SaveOmission` per value left out. The agent already stored with the value keeps it.
   - `save` binds booleans as 0/1 and optional values as `null`, never `undefined`, which `node:sqlite` rejects. It runs in one `sql.withTransaction`:
     1. Read the stored worktree agent ids and the current session per agent.
     2. For each known project id (the `Ref`) absent from `workspace`, `DELETE FROM projects WHERE project_id = ?`; for each known agent id absent, `DELETE FROM agents WHERE agent_id = ?`. Cascades remove the rest. Rows `load` left out are not known, so they stay. After commit the `Ref` holds the ids in `workspace`.

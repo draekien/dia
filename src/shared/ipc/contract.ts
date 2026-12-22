@@ -564,6 +564,16 @@ export const WorkspaceChanged = Schema.TaggedStruct('WorkspaceChanged', {
 export type WorkspaceChanged = typeof WorkspaceChanged.Type
 
 /**
+ * Event pushed to the renderer when saving the workspace did not fully succeed, and again when it
+ * next does. `problem` is the text to show the user, or `null` once a save succeeds in full. Never
+ * replayed.
+ */
+export const WorkspaceSaveStatusChanged = Schema.TaggedStruct('WorkspaceSaveStatusChanged', {
+  problem: Schema.NullOr(Schema.String)
+})
+export type WorkspaceSaveStatusChanged = typeof WorkspaceSaveStatusChanged.Type
+
+/**
  * Event pushed to the renderer when one tab's status or activity line changes. `summary`
  * replaces the renderer's summary for `summary.paneId`. Never replayed.
  */
@@ -683,6 +693,7 @@ export const IpcEvent = Schema.Union([
   PaneAgentEvent,
   ...PaneSignal.members,
   WorkspaceChanged,
+  WorkspaceSaveStatusChanged,
   RunSummaryChanged,
   RunSummariesReplaced,
   PluginStatusChanged,
@@ -1023,6 +1034,7 @@ export interface DiaApi {
   /** Subscribes to every pane event with its pane's sequence number. */
   onPaneEvent(listener: (frame: PaneEventFrame) => void): () => void
   onWorkspaceChanged(listener: (event: WorkspaceChanged) => void): () => void
+  onWorkspaceSaveStatusChanged(listener: (event: WorkspaceSaveStatusChanged) => void): () => void
   onRunSummaryChanged(listener: (event: RunSummaryChanged) => void): () => void
   onRunSummariesReplaced(listener: (event: RunSummariesReplaced) => void): () => void
   onPaneCreateFailed(listener: (event: PaneCreateFailed) => void): () => void

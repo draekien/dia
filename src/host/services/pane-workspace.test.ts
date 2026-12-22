@@ -49,7 +49,12 @@ import {
 } from './runs-seam'
 import { TabRenamer, TabRenamerLive } from './tab-renamer'
 import { WorkspaceFeed, WorkspaceFeedLive } from './workspace-feed'
-import { type WorkspaceLoadError, WorkspaceStore, WorkspaceWriteError } from './workspace-store'
+import {
+  type SaveOmission,
+  type WorkspaceLoadError,
+  WorkspaceStore,
+  WorkspaceWriteError
+} from './workspace-store'
 import {
   type GitOps,
   WorktreeCreateError,
@@ -75,6 +80,7 @@ interface Harness {
 }
 
 interface HarnessOptions {
+  readonly saveOutcome?: () => Effect.Effect<ReadonlyArray<SaveOmission>, WorkspaceWriteError>
   readonly persisted?: Workspace
   readonly directories?: ReadonlyArray<string>
   readonly files?: ReadonlyArray<string>
@@ -166,7 +172,9 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
         options.unloadedDirectoryKeys?.includes(entry.project.directoryKey)
       )
         ? Effect.fail(new WorkspaceWriteError({ cause: 'UNIQUE constraint failed' }))
-        : Effect.sync(() => void saves.push(workspace)),
+        : (options.saveOutcome?.() ?? Effect.succeed([])).pipe(
+            Effect.tap(() => Effect.sync(() => saves.push(workspace)))
+          ),
     directoryKeys: Effect.succeed(new Set(options.unloadedDirectoryKeys)),
     sessionIds: Effect.succeed(
       new Set((options.storedSessionIds ?? []).map((id) => SessionId.make(id)))
@@ -417,6 +425,74 @@ describe('PaneWorkspace workspace feed', () => {
 
       assert.deepStrictEqual(loaded.visibleTab, PANE_A)
       assert.deepStrictEqual(changed.visibleTab, PANE_B)
+    })
+  )
+})
+
+describe('PaneWorkspace save status', () => {
+  const statuses = (harness: Harness) =>
+    harness.published.flatMap((event) =>
+      event._tag === 'WorkspaceSaveStatusChanged' ? [event.problem] : []
+    )
+
+  const registerTwice = (harness: Harness) =>
+    run(
+      harness,
+      Effect.gen(function* () {
+        const panes = yield* PaneWorkspace
+        yield* panes.registerProject(PROJECT_1, '/repo')
+        yield* panes.registerProject(PROJECT_2, '/other')
+      })
+    )
+
+  it.effect('publishes no status while every save succeeds', () =>
+    Effect.gen(function* () {
+      const harness = makeHarness({ directories: ['/repo', '/other'] })
+
+      yield* registerTwice(harness)
+
+      assert.deepStrictEqual(statuses(harness), [])
+    })
+  )
+
+  it.effect('publishes the failure of a save, then null once a save succeeds', () =>
+    Effect.gen(function* () {
+      let attempts = 0
+      const harness = makeHarness({
+        directories: ['/repo', '/other'],
+        saveOutcome: () =>
+          attempts++ === 0
+            ? Effect.fail(new WorkspaceWriteError({ cause: 'disk full' }))
+            : Effect.succeed([])
+      })
+
+      yield* registerTwice(harness)
+
+      assert.deepStrictEqual(statuses(harness), [
+        'dia could not save your workspace. Changes since the last save will be lost when dia closes.',
+        null
+      ])
+    })
+  )
+
+  it.effect('names the thread saved without a value another thread holds', () =>
+    Effect.gen(function* () {
+      const harness = makeHarness({
+        directories: ['/repo'],
+        saveOutcome: () =>
+          Effect.succeed([{ tab: 'brave-otter', value: 'worktree', heldBy: 'calm-heron' }])
+      })
+
+      yield* run(
+        harness,
+        Effect.gen(function* () {
+          yield* (yield* PaneWorkspace).registerProject(PROJECT_1, '/repo')
+        })
+      )
+
+      assert.deepStrictEqual(statuses(harness), [
+        'Thread "brave-otter" was saved without its worktree, which thread "calm-heron" holds.'
+      ])
     })
   )
 })
@@ -917,7 +993,7 @@ describe('PaneWorkspace.createTab', () => {
     })
   )
 
-  it.effect('names an unnamed worktree tab after its branch without the dia/ prefix', () =>
+  it.effect('gives an unnamed worktree tab a generated name, not its branch name', () =>
     Effect.gen(function* () {
       const harness = makeHarness({
         persisted: oneProject(),
@@ -927,7 +1003,7 @@ describe('PaneWorkspace.createTab', () => {
             cwd: '/worktrees/swift-raven',
             worktree: {
               path: '/worktrees/swift-raven',
-              branch: 'dia/swift-raven',
+              branch: 'dia/261223-3f9a1c2e',
               sourceRepo: '/repo'
             }
           })
@@ -948,7 +1024,9 @@ describe('PaneWorkspace.createTab', () => {
         _tag: 'Create',
         label: 'Tab: /repo'
       })
-      assert.strictEqual(workspace.projects[0].tabs[1].name, 'swift-raven')
+      const [adjective, noun] = workspace.projects[0].tabs[1].name.split('-')
+      assert.include(AGENT_NAME_ADJECTIVES, adjective)
+      assert.include(AGENT_NAME_NOUNS, noun)
     })
   )
 

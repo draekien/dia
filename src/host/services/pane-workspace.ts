@@ -1,9 +1,5 @@
 import { AgentArchived, AgentUnarchived } from '@shared/domain/agent-event'
-import {
-  agentNameFromBranch,
-  agentNameFromTitle,
-  generateAgentName
-} from '@shared/domain/agent-name'
+import { agentNameFromTitle, generateAgentName } from '@shared/domain/agent-name'
 import { Errored } from '@shared/domain/attention'
 import {
   DEFAULT_PERMISSION_MODE,
@@ -42,7 +38,12 @@ import {
 } from '@shared/domain/project-removal'
 import { Uuid } from '@shared/domain/uuid'
 import * as WorkspaceOps from '@shared/domain/workspace'
-import { type IpcEvent, PaneAttentionChanged, WorkspaceChanged } from '@shared/ipc/contract'
+import {
+  type IpcEvent,
+  PaneAttentionChanged,
+  WorkspaceChanged,
+  WorkspaceSaveStatusChanged
+} from '@shared/ipc/contract'
 import { ServiceWithdrawnError } from '@shared/plugin/plugin-registry'
 import {
   Context,
@@ -70,7 +71,7 @@ import { RunsClient } from './runs-client'
 import type { DiscoveredSession, RunChange, RunSpec, RunsNotLoadedError } from './runs-seam'
 import { TabRenamer } from './tab-renamer'
 import { WorkspaceFeed } from './workspace-feed'
-import { WorkspaceStore } from './workspace-store'
+import { type SaveOmission, WorkspaceStore } from './workspace-store'
 import { type WorktreeCreateError, type WorktreeReattachError, withGitOps } from './worktrees-seam'
 
 type OnEvent = (event: IpcEvent) => Effect.Effect<void>
@@ -231,6 +232,19 @@ export class PaneWorkspace extends Context.Service<
 
 const WORKTREES_PLUGIN_NOT_LOADED = 'Load the worktrees plugin to remove this worktree'
 
+const SAVE_FAILED =
+  'dia could not save your workspace. Changes since the last save will be lost when dia closes.'
+
+const omissionsText = (omissions: ReadonlyArray<SaveOmission>): string | null =>
+  omissions.length === 0
+    ? null
+    : omissions
+        .map(
+          ({ tab, value, heldBy }) =>
+            `Thread "${tab}" was saved without its ${value}, which thread "${heldBy}" holds.`
+        )
+        .join(' ')
+
 const tabCount = (workspace: Workspace, projectId: ProjectId): number =>
   workspace.projects.find((entry) => entry.project.projectId === projectId)?.tabs.length ?? 0
 
@@ -275,10 +289,27 @@ export const PaneWorkspaceLive = Layer.effect(
     const mutationLock = yield* Semaphore.make(1)
     const sessionStartLock = yield* Semaphore.make(1)
 
+    const saveProblemRef = yield* Ref.make<string | null>(null)
+
+    const reportSave = Effect.fnUntraced(function* (problem: string | null) {
+      const previous = yield* Ref.getAndSet(saveProblemRef, problem)
+      if (problem === null && previous === null) return
+      yield* hub.publish(WorkspaceSaveStatusChanged.make({ problem }))
+    })
+
     const save = (workspace: Workspace) =>
-      store
-        .save(workspace)
-        .pipe(Effect.catch((cause) => Effect.logError('Failed to persist workspace', { cause })))
+      store.save(workspace).pipe(
+        Effect.tap((omissions) =>
+          omissions.length === 0
+            ? Effect.void
+            : Effect.logError('Saved the workspace without values other tabs hold', { omissions })
+        ),
+        Effect.map(omissionsText),
+        Effect.catch((cause) =>
+          Effect.as(Effect.logError('Failed to persist workspace', { cause }), SAVE_FAILED)
+        ),
+        Effect.flatMap(reportSave)
+      )
 
     const mutate = <E>(
       operation: string,
@@ -695,14 +726,6 @@ export const PaneWorkspaceLive = Layer.effect(
         )
       )
 
-    const nameForTab = (request: CreateTabRequest, branch: string | undefined) =>
-      request.name !== null
-        ? Effect.succeed(request.name)
-        : Option.match(agentNameFromBranch(branch), {
-            onSome: Effect.succeed,
-            onNone: () => generateAgentName
-          })
-
     const createTab = Effect.fn('PaneWorkspace.createTab')(function* (
       request: CreateTabRequest,
       _onEvent: OnEvent
@@ -739,7 +762,7 @@ export const PaneWorkspaceLive = Layer.effect(
         })
         .pipe(Effect.catchTag('RunEndingError', (error) => Effect.die(error)))
 
-      const name = yield* nameForTab(request, config.worktree?.branch)
+      const name = request.name ?? (yield* generateAgentName)
       yield* mutate('addTab', (current, removing) => {
         if (removing.has(projectId)) return Result.fail(new ProjectNotFoundError({ projectId }))
         const sessionId = pendingSessions.get(paneId)

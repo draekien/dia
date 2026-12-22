@@ -18,7 +18,8 @@ import {
   Slot,
   useList,
   useView,
-  WorkspaceProblemsBanner
+  WorkspaceProblemsBanner,
+  WorkspaceSaveBanner
 } from '@dia/renderer-plugin'
 import {
   DialogsSlot,
@@ -143,6 +144,7 @@ export function Layout() {
           </header>
           <Separator />
           <AccountBanner />
+          <WorkspaceSaveBanner />
           <WorkspaceProblemsBanner />
           <div className="min-h-0 flex-1">
             {page === undefined ? (

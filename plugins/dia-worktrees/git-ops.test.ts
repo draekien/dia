@@ -188,7 +188,7 @@ describe('makeGitOps', () => {
       // -b makes this the create incantation (not a reattach); the slug is not the pane UUID.
       assert.strictEqual(addArgs[3], '-b')
       assert.strictEqual(addArgs[4], info.branch)
-      assert.match(info.branch, /^dia\/[a-z]+-[a-z]+$/)
+      assert.match(info.branch, /^dia\/\d{6}-[0-9a-f]{8}$/)
       assert.notStrictEqual(info.branch, `dia/${PANE_ID}`)
       assert.strictEqual(info.sourceRepo, '/repo')
       const slug = info.branch.slice('dia/'.length)
@@ -1091,11 +1091,11 @@ describe('createWorktree with a name hint', () => {
     })
   )
 
-  it.effect('falls back to an adjective-noun name when the hint has no letter or digit', () =>
+  it.effect('falls back to a generated name when the hint has no letter or digit', () =>
     Effect.gen(function* () {
       const info = yield* create('!!!', (command) => (isRevParse(command) ? 1 : 0))
 
-      assert.match(info.branch, /^dia\/[a-z]+-[a-z]+$/)
+      assert.match(info.branch, /^dia\/\d{6}-[0-9a-f]{8}$/)
     })
   )
 })
