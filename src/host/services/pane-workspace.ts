@@ -241,7 +241,7 @@ const omissionsText = (omissions: ReadonlyArray<SaveOmission>): string | null =>
     : omissions
         .map(
           ({ tab, value, heldBy }) =>
-            `Thread "${tab}" was saved without its ${value}, which thread "${heldBy}" holds.`
+            `Thread "${tab}" was saved without its ${value === 'session' ? 'new session' : value}, which thread "${heldBy}" holds.`
         )
         .join(' ')
 
@@ -291,24 +291,26 @@ export const PaneWorkspaceLive = Layer.effect(
 
     const saveProblemRef = yield* Ref.make<string | null>(null)
 
-    const reportSave = Effect.fnUntraced(function* (problem: string | null) {
+    const reportSave = Effect.fnUntraced(function* (
+      problem: string | null,
+      omissions: ReadonlyArray<SaveOmission>
+    ) {
       const previous = yield* Ref.getAndSet(saveProblemRef, problem)
-      if (problem === null && previous === null) return
+      if (omissions.length > 0 && problem !== previous) {
+        yield* Effect.logError('Saved the workspace without values other tabs hold', { omissions })
+      }
       yield* hub.publish(WorkspaceSaveStatusChanged.make({ problem }))
     })
 
     const save = (workspace: Workspace) =>
       store.save(workspace).pipe(
-        Effect.tap((omissions) =>
-          omissions.length === 0
-            ? Effect.void
-            : Effect.logError('Saved the workspace without values other tabs hold', { omissions })
-        ),
-        Effect.map(omissionsText),
-        Effect.catch((cause) =>
-          Effect.as(Effect.logError('Failed to persist workspace', { cause }), SAVE_FAILED)
-        ),
-        Effect.flatMap(reportSave)
+        Effect.matchEffect({
+          onSuccess: (omissions) => reportSave(omissionsText(omissions), omissions),
+          onFailure: (cause) =>
+            Effect.logError('Failed to persist workspace', { cause }).pipe(
+              Effect.andThen(reportSave(SAVE_FAILED, []))
+            )
+        })
       )
 
     const mutate = <E>(

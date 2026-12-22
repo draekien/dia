@@ -445,13 +445,13 @@ describe('PaneWorkspace save status', () => {
       })
     )
 
-  it.effect('publishes no status while every save succeeds', () =>
+  it.effect('publishes null after every save that succeeds in full', () =>
     Effect.gen(function* () {
       const harness = makeHarness({ directories: ['/repo', '/other'] })
 
       yield* registerTwice(harness)
 
-      assert.deepStrictEqual(statuses(harness), [])
+      assert.deepStrictEqual(statuses(harness), [null, null])
     })
   )
 

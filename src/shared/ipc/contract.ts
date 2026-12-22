@@ -564,9 +564,8 @@ export const WorkspaceChanged = Schema.TaggedStruct('WorkspaceChanged', {
 export type WorkspaceChanged = typeof WorkspaceChanged.Type
 
 /**
- * Event pushed to the renderer when saving the workspace did not fully succeed, and again when it
- * next does. `problem` is the text to show the user, or `null` once a save succeeds in full. Never
- * replayed.
+ * Event pushed to the renderer after every save of the workspace. `problem` is the text to show the
+ * user, or `null` when the save succeeded in full. Never replayed.
  */
 export const WorkspaceSaveStatusChanged = Schema.TaggedStruct('WorkspaceSaveStatusChanged', {
   problem: Schema.NullOr(Schema.String)

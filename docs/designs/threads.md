@@ -38,7 +38,7 @@ From the shape and alignment rounds; the design must not reopen them.
 | Project menu | New agent, Reveal in Explorer, Remove project |
 | Rail | The collapsed sidebar (shadcn icon mode, `Ctrl B`); one dot per agent; hairline divider between projects; Meta first |
 | Search and filter | Meta group hidden while either applies; groups open while searching; counts read `n of total` |
-| Agent name | Optional in the New agent form; blank gets a generated two-word slug, shared with the worktree branch when one is created; rename with `F2` or the row menu |
+| Agent name | Optional in the New agent form; blank gets a generated two-word slug; a worktree branch created with it is named separately (`dia/<yymmdd>-<8 hex>`); rename with `F2` or the row menu |
 | New agent | Opens the creation form in the content area with the project fixed; no first-message field; "Start agent" shows the new tab with its composer focused |
 | Remove project | Allowed with agents. A dialog lists every agent, worktree and transcript that will be removed; typing the project name enables "Remove"; a progress list shows each item as it is removed. Each agent's worktree and transcripts are deleted; the project directory is never touched. When an item fails, "Remove again" retries the failed items and "Remove anyway" drops the project and leaves them on disk |
 | Transcript width | `narrow`, `default`, `wide`; each a maximum width; one app-wide setting; changed from the content header, the command palette, and settings |
@@ -131,7 +131,7 @@ An interrupted turn ends with `Completed`: the adapter rewrites the expected abo
 
 ### Shared domain — names and settings
 
-`src/shared/domain/agent-name.ts`: `AGENT_NAME_ADJECTIVES`, `AGENT_NAME_NOUNS` (moved from `plugins/worktrees/worktree-slug.ts`) and `generateAgentName: Effect<AgentName>`. `src/host/plugin-api.ts` re-exports both lists, so `plugins/worktrees` imports them from `@dia/plugin`; the existing `plugin-modules.test.ts` case "resolves @dia/plugin inside a plugin to the module the Host was given" covers that runtime resolution, so no new case is added.
+`src/shared/domain/agent-name.ts`: `AGENT_NAME_ADJECTIVES`, `AGENT_NAME_NOUNS` (moved from `plugins/worktrees/worktree-slug.ts`) and `generateAgentName: Effect<AgentName>`. `src/host/plugin-api.ts` re-exports both lists.
 
 `src/shared/domain/transcript-width.ts`: `TranscriptWidth = Schema.Literals(['narrow', 'default', 'wide'])`, `TRANSCRIPT_WIDTHS` (its literals, in that order), `DEFAULT_TRANSCRIPT_WIDTH = 'default'`.
 

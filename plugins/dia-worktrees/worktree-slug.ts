@@ -1,4 +1,4 @@
-import { Clock, DateTime, Effect, Random } from 'effect'
+import { DateTime, Effect, Random } from 'effect'
 
 /**
  * Produces a worktree slug of the form `<yymmdd>-<8 hex>` (e.g. `261223-3f9a1c2e`), the UTC
@@ -7,8 +7,9 @@ import { Clock, DateTime, Effect, Random } from 'effect'
  * the same 32 bits, so callers still check the branch and directory against what exists.
  */
 export const generateWorktreeSlug = Effect.fn('generateWorktreeSlug')(function* () {
-  const now = yield* Clock.currentTimeMillis
-  const date = DateTime.formatIso(DateTime.makeUnsafe(now)).slice(2, 10).replaceAll('-', '')
-  const half = Effect.map(Random.nextIntBetween(0, 0xffff), (n) => n.toString(16).padStart(4, '0'))
-  return `${date}-${yield* half}${yield* half}`
+  const date = DateTime.formatIsoDateUtc(yield* DateTime.now)
+    .slice(2)
+    .replaceAll('-', '')
+  const random = yield* Random.nextIntBetween(0, 0xffffffff)
+  return `${date}-${random.toString(16).padStart(8, '0')}`
 })

@@ -356,9 +356,9 @@ const makeStore = Effect.gen(function* () {
       const agentId = tab.config.paneId
       const worktree = tab.config.worktree
       const holder = worktree === undefined ? undefined : holders.get(worktree.path)
-      if (holder !== undefined && holder.agentId !== agentId) {
-        omissions.push({ tab: tab.name, value: 'worktree', heldBy: holder.name })
-      } else if (worktree !== undefined) {
+      const blocked = holder !== undefined && holder.agentId !== agentId
+      if (blocked) omissions.push({ tab: tab.name, value: 'worktree', heldBy: holder.name })
+      if (worktree !== undefined && !blocked) {
         holders.set(worktree.path, { agentId, name: tab.name })
         writable.push({ agentId, worktree })
         continue
