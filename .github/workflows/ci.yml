@@ -23,7 +23,7 @@ jobs:
         id: changes
         shell: bash
         run: |
-          if git diff --quiet HEAD^1 HEAD -- src plugins 'tsconfig*.json' package.json pnpm-lock.yaml pnpm-workspace.yaml biome.json vitest.config.ts electron.vite.config.ts .github/workflows/ci.yml; then
+          if git diff --quiet HEAD^1 HEAD -- src plugins scripts vite 'tsconfig*.json' package.json pnpm-lock.yaml pnpm-workspace.yaml biome.json vitest.config.ts electron.vite.config.ts .github/workflows/ci.yml; then
             echo "code=false" >> "$GITHUB_OUTPUT"
           else
             echo "code=true" >> "$GITHUB_OUTPUT"
