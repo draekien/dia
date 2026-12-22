@@ -309,7 +309,7 @@ function FileRow({
           aria-hidden="true"
           className={cn('size-3.5 shrink-0 text-muted-foreground', open && 'rotate-90')}
         />
-        <span className="flex min-w-0 max-w-[70%] shrink-0 gap-1 font-medium font-mono text-xs">
+        <span className="flex min-w-0 max-w-[70%] gap-1 font-medium font-mono text-xs">
           {previousName !== undefined && (
             <>
               <span className="min-w-0 truncate">{previousName}</span>
@@ -329,7 +329,7 @@ function FileRow({
         )}
       </button>
       {open && (
-        <div id={patchId} className="flex flex-col gap-1">
+        <div id={patchId} className="flex flex-col gap-1 pb-2">
           {previousPath !== undefined && (
             <p className="break-all font-mono text-xs">
               <span className="block text-muted-foreground">{previousPath} →</span>
