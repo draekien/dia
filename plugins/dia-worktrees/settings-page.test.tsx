@@ -134,6 +134,7 @@ const openActions = async (branch: string) => {
 const actionsOf = async (branch: string) => {
   if (trigger(branch) === null) return []
   const items = (await openActions(branch)).map((item) => item.textContent)
+  await waitFor(() => expect(document.activeElement?.closest('[role="menu"]')).toBeTruthy())
   fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
   await waitFor(() => expect(screen.queryAllByRole('menuitem')).toEqual([]))
   return items
