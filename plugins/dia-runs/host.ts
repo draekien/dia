@@ -26,6 +26,7 @@ import {
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Crypto, Effect, FileSystem, Option, Stream, SubscriptionRef } from 'effect'
 import { SqlClient } from 'effect/sql'
 import {
@@ -56,6 +57,7 @@ import { runsMigrations } from './migrations'
 import { appendedPrompt, makeRunRegistry } from './run-registry'
 import { makeRunRows, type RunRows } from './run-rows'
 import { makeRunTools } from './run-tools'
+import { makeWorkspacePrompt } from './workspace-prompt'
 
 const VIDEO_PROMPT =
   'To show the user a video file on this computer, write ![title](<path/to/video.webm>) in your reply, with forward slashes in the path. .webm and .mp4 files play inline.'
@@ -195,6 +197,8 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
       models: (id) => followModels(providers.adapters, id)
     })
 
+    const workspacePrompt = yield* makeWorkspacePrompt.pipe(Effect.provide(NodeServices.layer))
+
     const registry = yield* makeRunRegistry({
       rows,
       backendOf,
@@ -209,6 +213,7 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
           Effect.orElseSucceed(() => true)
         ),
       additions: sessionAdditions,
+      workspacePrompt,
       sessionTools: runTools.sessionTools,
       usageLimitResume: usageLimitResumeOf(rows),
       newRunId: crypto.randomUUIDv4().pipe(Effect.orDie),

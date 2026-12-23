@@ -75,10 +75,6 @@ interface FakeSession {
   readonly emit: (message: OutboundMessage) => Effect.Effect<void>
 }
 
-const MAIN_CHECKOUT_LINE = 'You are working in the main checkout of this project at /repo.'
-const WORKTREE_LINE =
-  'You are working in a git worktree at /trees/calm-otter, made from the main checkout at /repo. Other threads may be working on this project in parallel, each with its own dev servers, so do not assume a running process or a port in use is yours.'
-
 const makeWorld = (
   rows: RunRows,
   additions: SessionAdditions = NO_SESSION_ADDITIONS,
@@ -155,6 +151,7 @@ const makeWorld = (
     gitOps: Effect.succeed(gitOps),
     pathExists: (path) => Effect.sync(() => existingPaths.has(path)),
     additions: Effect.succeed(additions),
+    workspacePrompt: (directory) => Effect.succeed(`Workspace ${directory}.`),
     sessionTools: (scope) =>
       Effect.sync(() => {
         toolScopes.push(scope)
@@ -518,7 +515,7 @@ describe('run registry', () => {
     assert.strictEqual(decoded.backend, 'dia-claude-code')
   })
 
-  it.live('tells a run in a worktree where it is and that parallel threads may be running', () =>
+  it.live("describes a run's worktree, not its project directory, in the system prompt", () =>
     withRows((rows) =>
       Effect.gen(function* () {
         const created = { path: '/trees/calm-otter', branch: 'dia/calm-otter', sourceRepo: '/repo' }
@@ -533,7 +530,7 @@ describe('run registry', () => {
 
         yield* runs.open({ ...tabSpec, worktree: { _tag: 'Create', label: 'Tab: repo' } })
 
-        assert.strictEqual(world.sessions[0]?.systemPromptAppend, WORKTREE_LINE)
+        assert.strictEqual(world.sessions[0]?.systemPromptAppend, 'Workspace /trees/calm-otter.')
       })
     )
   )
@@ -548,7 +545,7 @@ describe('run registry', () => {
 
         assert.strictEqual(
           world.sessions[0]?.systemPromptAppend,
-          `Use dia tools.\n\nYou are a software engineer.\n\n${MAIN_CHECKOUT_LINE}`
+          `Use dia tools.\n\nYou are a software engineer.\n\nWorkspace /repo.`
         )
       })
     )
@@ -569,7 +566,7 @@ describe('run registry', () => {
 
         assert.strictEqual(
           after.sessions[0]?.systemPromptAppend,
-          `You are a software engineer.\n\n${MAIN_CHECKOUT_LINE}`
+          `You are a software engineer.\n\nWorkspace /repo.`
         )
       })
     )

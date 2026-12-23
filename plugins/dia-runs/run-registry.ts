@@ -76,6 +76,7 @@ export interface RunRegistryDeps {
   readonly runEvents: Effect.Effect<Option.Option<RunEvents>>
   readonly gitOps: Effect.Effect<Option.Option<GitOps>>
   readonly pathExists: (path: string) => Effect.Effect<boolean>
+  readonly workspacePrompt: (directory: string) => Effect.Effect<string>
   readonly additions: Effect.Effect<SessionAdditions>
   readonly sessionTools: RunTools['sessionTools']
   readonly usageLimitResume: Effect.Effect<Parking.UsageLimitResume>
@@ -172,14 +173,9 @@ const withPermissions = (
   })
 }
 
-/** `shared` followed by `own`, separated by a blank line; an empty or absent part is left out. */
-export const appendedPrompt = (shared: string, own: string | undefined): string =>
-  [shared, own ?? ''].filter((part) => part !== '').join('\n\n')
-
-const workspacePrompt = ({ cwd, worktree }: PaneConfig, sourceCwd: string): string =>
-  worktree === undefined
-    ? `You are working in the main checkout of this project at ${sourceCwd}.`
-    : `You are working in a git worktree at ${cwd}, made from the main checkout at ${sourceCwd}. Other threads may be working on this project in parallel, each with its own dev servers, so do not assume a running process or a port in use is yours.`
+/** The parts in order, separated by a blank line; an empty or absent part is left out. */
+export const appendedPrompt = (...parts: ReadonlyArray<string | undefined>): string =>
+  parts.filter(Boolean).join('\n\n')
 
 /**
  * Builds the run service `dia-runs` provides (`runs`), the recovery it runs once it has provided
@@ -490,8 +486,9 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
               emit,
               ...additions,
               systemPromptAppend: appendedPrompt(
-                appendedPrompt(additions.systemPromptAppend, spec.systemPromptAppend),
-                workspacePrompt(config, spec.sourceCwd)
+                additions.systemPromptAppend,
+                spec.systemPromptAppend,
+                yield* deps.workspacePrompt(config.cwd)
               ),
               tools: withPermissions(tools, spec.permissions)
             })
