@@ -69,6 +69,11 @@ const run = (effect: Effect.Effect<unknown, unknown>, action: string) =>
     )
   )
 
+const openLink = (_event: MouseEvent, url: string) => {
+  Effect.runFork(Effect.logInfo('Opening a terminal link'))
+  window.open(url)
+}
+
 const followOutput = (terminalId: string, terminal: Terminal) =>
   followHost(PLUGIN, FollowTerminalOutput, { terminalId }).pipe(
     Stream.runForEach((chunk) =>
@@ -114,6 +119,7 @@ function TerminalView({
     const terminal = new Terminal({
       ...resolveTerminalFont(fontSettingsRef.current, fallbackFamily),
       allowTransparency: true,
+      linkHandler: { activate: openLink },
       theme: { background: '#00000000', foreground, cursor: foreground }
     })
     const fit = new FitAddon()

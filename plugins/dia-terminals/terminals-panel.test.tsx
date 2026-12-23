@@ -7,7 +7,13 @@ import { TerminalInfo } from './terminals'
 import { makeTerminalFontAtom, makeTerminalsAtoms, TerminalsPanel } from './terminals-panel'
 
 const xterm = vi.hoisted(() => ({
-  terminals: [] as Array<{ options: { fontFamily?: string; fontSize?: number } }>,
+  terminals: [] as Array<{
+    options: {
+      fontFamily?: string
+      fontSize?: number
+      linkHandler?: { activate: (event: MouseEvent, uri: string) => void }
+    }
+  }>,
   fits: 0
 }))
 
@@ -204,6 +210,23 @@ describe('TerminalsPanel', () => {
     expect(xterm.terminals[0]?.options.fontFamily?.startsWith('"Consolas", ')).toBe(true)
     expect(xterm.terminals).toHaveLength(1)
     expect(xterm.fits).toBeGreaterThan(fitsBefore)
+  })
+
+  it('opens a clicked link without asking first', async () => {
+    const confirm = vi.spyOn(window, 'confirm')
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    installHost([SHELL])
+    showPanel()
+    await waitFor(() => expect(xterm.terminals).toHaveLength(1))
+
+    xterm.terminals[0]?.options.linkHandler?.activate(
+      new MouseEvent('mouseup'),
+      'https://github.com/draekien/dia'
+    )
+
+    expect(open.mock.calls).toEqual([['https://github.com/draekien/dia']])
+    expect(confirm).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
   })
 
   it('draws no terminal until the font settings load', async () => {
