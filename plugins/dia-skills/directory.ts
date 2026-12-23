@@ -123,12 +123,15 @@ const watched = (
   )
 
 const onWatchFailure =
-  <R2>(target: string, recovery: Stream.Stream<void, never, R2>) =>
+  <R2>(
+    target: string,
+    recovery: (error: PlatformError.PlatformError) => Stream.Stream<void, never, R2>
+  ) =>
   <R>(stream: Stream.Stream<void, PlatformError.PlatformError, R>) =>
     stream.pipe(
       Stream.catchTag('PlatformError', (error) =>
         Stream.fromEffect(Effect.logWarning('Stopped watching', { path: target, error })).pipe(
-          Stream.concat(recovery)
+          Stream.concat(recovery(error))
         )
       )
     )
@@ -138,7 +141,8 @@ const onWatchFailure =
  * directory) pause for 200 ms. While `path` does not exist it watches the parent directory
  * non-recursively, emits nothing for siblings, and switches to `path` once it exists; if
  * the parent does not exist either it emits once and ends. When `path` is removed while watched,
- * it follows `path` again, whether or not it has been created again. Exported for sources that
+ * it follows `path` again, whether or not it has been created again. It also follows `path` again
+ * when a watcher cannot be installed because what it would watch is gone. Exported for sources that
  * follow files other than a skills directory, such as Claude Code's settings files.
  */
 export const pathChanges = (
@@ -158,9 +162,10 @@ export const pathChanges = (
         )
         return watched(path, info.value.type === 'Directory', () => true).pipe(
           Stream.concat(followAgain),
-          onWatchFailure(
-            path,
-            Stream.unwrap(Effect.map(removed, (gone) => (gone ? followAgain : Stream.empty)))
+          onWatchFailure(path, (error) =>
+            isNotFound(error)
+              ? followAgain
+              : Stream.unwrap(Effect.map(removed, (gone) => (gone ? followAgain : Stream.empty)))
           )
         )
       }
@@ -174,7 +179,7 @@ export const pathChanges = (
       return untilCreated.pipe(
         Stream.takeUntilEffect(() => Effect.map(stat, Option.isSome)),
         Stream.concat(followAgain),
-        onWatchFailure(parent, Stream.empty)
+        onWatchFailure(parent, (error) => (isNotFound(error) ? followAgain : Stream.empty))
       )
     })
   )

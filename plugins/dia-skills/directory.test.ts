@@ -1,6 +1,6 @@
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
-import { Duration, Effect, FileSystem, Option, Path, Queue, Stream } from 'effect'
+import { Duration, Effect, FileSystem, Option, Path, PlatformError, Queue, Stream } from 'effect'
 import { directorySkills, pathChanges, readSkills } from './directory'
 
 const WAIT = Duration.seconds(5)
@@ -43,6 +43,25 @@ const userSkills = (directory: string) => ({
   group: 'Your skills',
   plugin: Option.none<string>()
 })
+
+const missingOnFirstWatch = (fs: FileSystem.FileSystem, failing: string) => {
+  let failed = false
+  return FileSystem.FileSystem.of({
+    ...fs,
+    watch: (target, options) => {
+      if (target !== failing || failed) return fs.watch(target, options)
+      failed = true
+      return Stream.fail(
+        PlatformError.systemError({
+          _tag: 'NotFound',
+          module: 'FileSystem',
+          method: 'watch',
+          pathOrDescriptor: target
+        })
+      )
+    }
+  })
+}
 
 describe('readSkills', () => {
   it.effect('names a skill by its directory and reads its description', () =>
@@ -177,6 +196,37 @@ describe('directorySkills after removal', () => {
 
       yield* fs.remove(directory, { recursive: true })
       yield* nextMatching(emitted, (list) => list.length === 0)
+      yield* writeSkill(directory, 'later', '---\ndescription: Added later\n---\n')
+
+      assert.isTrue(Option.isSome(yield* nextListing(emitted, 'Added later')))
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+})
+
+describe('directorySkills when a watch finds nothing to watch', () => {
+  it.live('keeps following a directory that exists again after its watch failed', () =>
+    Effect.gen(function* () {
+      const { fs, root, writeSkill } = yield* scratch
+      const emitted = yield* follow(directorySkills(userSkills(root))).pipe(
+        Effect.provideService(FileSystem.FileSystem, missingOnFirstWatch(fs, root))
+      )
+      assert.deepStrictEqual(yield* next(emitted), [])
+
+      yield* writeSkill(root, 'later', '---\ndescription: Added later\n---\n')
+
+      assert.isTrue(Option.isSome(yield* nextListing(emitted, 'Added later')))
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live('keeps following a missing directory after the watch on its parent failed', () =>
+    Effect.gen(function* () {
+      const { fs, path, root, writeSkill } = yield* scratch
+      const directory = path.join(root, 'skills')
+      const emitted = yield* follow(directorySkills(userSkills(directory))).pipe(
+        Effect.provideService(FileSystem.FileSystem, missingOnFirstWatch(fs, root))
+      )
+      assert.deepStrictEqual(yield* next(emitted), [])
+
       yield* writeSkill(directory, 'later', '---\ndescription: Added later\n---\n')
 
       assert.isTrue(Option.isSome(yield* nextListing(emitted, 'Added later')))
