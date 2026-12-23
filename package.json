@@ -14,7 +14,7 @@
     "build:win": "pnpm build && electron-builder --win",
     "release": "pnpm build && electron-builder --win --publish always",
     "preview": "electron-vite preview",
-    "test": "vitest run",
+    "test": "vitest run --configLoader native",
     "typecheck": "tsc --noEmit -p tsconfig.shared.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.plugin-exports.json",
     "diagnostics": "pnpm diagnostics:node && pnpm diagnostics:web && pnpm diagnostics:test",
     "diagnostics:node": "effect-tsgo diagnostics --project tsconfig.node.json --format pretty",

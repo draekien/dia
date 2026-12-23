@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
-import { diaPluginExportLoaders } from './vite/plugin-exports'
+import { diaPluginExportLoaders } from './vite/plugin-exports.ts'
 
 export default defineConfig({
   plugins: [react(), diaPluginExportLoaders(resolve('plugins'))],
