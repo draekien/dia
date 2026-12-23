@@ -122,6 +122,7 @@ This is an index of non-obvious decisions, gotchas, and learnings recorded durin
 | 2026-12-19 | [A `loading` registry Button is `aria-disabled`, not `disabled`](reasoning/2026-12-19-registry-button-loading-is-aria-disabled.md) | The registry `Button` makes a `loading` button disabled but focusable, so Base UI renders `aria-disabled="true"` and no native `disabled`; tests of a busy button assert `aria-disabled`. |
 | 2026-12-23 | [A reused worktree name stopped every workspace save](reasoning/2026-12-23-reused-worktree-name-stopped-workspace-saves.md) | The worktrees folder is shared by all projects but the name check looks at one repository, so an archived thread's name recurred and `save` refused the whole workspace; names now carry the date and 32 random bits, and `save` leaves out only the later tab's shared value. |
 | 2026-12-23 | [xterm.js's default OSC 8 link handler opens nothing in dia](reasoning/2026-12-23-xterm-default-link-handler-opens-nothing.md) | It calls `window.open()` with no URL, which `setWindowOpenHandler` denies; pass `linkHandler` and give `window.open` the URL. |
+| 2026-12-24 | [`pathChanges` stopped following a path that changed while it was switching watches](reasoning/2026-12-24-path-watch-misses-changes-between-watches.md) | A change between two watchers produces no event; check the filesystem after the new watcher is installed. Test it by forcing the order, not by raising timeouts. |
 
 ## Adding a new entry
 

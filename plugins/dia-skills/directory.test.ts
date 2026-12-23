@@ -151,6 +151,66 @@ describe('directorySkills after removal', () => {
       )
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   )
+
+  it.live('keeps following a directory created again before its removal is handled', () =>
+    Effect.gen(function* () {
+      const { fs, path, root, writeSkill } = yield* scratch
+      const directory = path.join(root, 'skills')
+      yield* writeSkill(directory, 'old', '---\ndescription: Old\n---\n')
+      const emitted = yield* Queue.unbounded<ReadonlyArray<{ readonly description: string }>>()
+      yield* Effect.forkScoped(
+        Stream.runForEach(directorySkills(userSkills(directory)), (list) =>
+          Effect.gen(function* () {
+            if (list.length === 0) {
+              yield* writeSkill(directory, 'review', '---\ndescription: Reviews a diff\n---\n')
+            }
+            yield* Queue.offer(emitted, list)
+          })
+        )
+      )
+      yield* next(emitted)
+
+      yield* fs.remove(directory, { recursive: true })
+      yield* nextMatching(emitted, (list) => list.length === 0)
+      yield* writeSkill(directory, 'later', '---\ndescription: Added later\n---\n')
+
+      const skills = yield* nextMatching(emitted, (list) =>
+        list.some((skill) => skill.description === 'Added later')
+      )
+      assert.isTrue(Option.isSome(skills))
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+})
+
+describe('directorySkills of a missing directory', () => {
+  it.live('follows a directory created before the watch on its parent is installed', () =>
+    Effect.gen(function* () {
+      const { fs, path, root, writeSkill } = yield* scratch
+      const directory = path.join(root, 'skills')
+      const createdBeforeWatch = FileSystem.FileSystem.of({
+        ...fs,
+        watch: (target, options) =>
+          target === root
+            ? Stream.unwrap(
+                writeSkill(directory, 'review', '---\ndescription: Reviews a diff\n---\n').pipe(
+                  Effect.as(fs.watch(target, options))
+                )
+              )
+            : fs.watch(target, options)
+      })
+      const emitted = yield* follow(directorySkills(userSkills(directory))).pipe(
+        Effect.provideService(FileSystem.FileSystem, createdBeforeWatch)
+      )
+      yield* nextMatching(emitted, hasWrittenSkill)
+
+      yield* writeSkill(directory, 'later', '---\ndescription: Added later\n---\n')
+
+      const skills = yield* nextMatching(emitted, (list) =>
+        list.some((skill) => skill.description === 'Added later')
+      )
+      assert.isTrue(Option.isSome(skills))
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
 })
 
 describe('pathChanges', () => {
