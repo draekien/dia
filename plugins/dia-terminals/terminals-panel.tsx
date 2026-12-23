@@ -1,6 +1,7 @@
 import type { PluginServices } from '@dia/plugin'
 import { Button, callHost, cn, followHost, Status, StatusMedia, toast } from '@dia/renderer-plugin'
 import { useAtomValue } from '@effect/atom-react'
+import { matchesKeyboardEvent } from '@tanstack/react-hotkeys'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
@@ -77,19 +78,8 @@ const openLink = (terminal: Terminal, event: MouseEvent, url: string) => {
   window.open(url)
 }
 
-const isCopyShortcut = (event: KeyboardEvent) => {
-  const mac = /mac/i.test(navigator.platform)
-  const mod = mac ? event.metaKey : event.ctrlKey
-  const otherModifier = mac ? event.ctrlKey : event.metaKey
-  return (
-    event.type === 'keydown' &&
-    event.key.toLowerCase() === 'c' &&
-    mod &&
-    !otherModifier &&
-    !event.shiftKey &&
-    !event.altKey
-  )
-}
+const isCopyShortcut = (event: KeyboardEvent) =>
+  event.type === 'keydown' && matchesKeyboardEvent(event, 'Mod+C')
 
 const copySelection = (terminal: Terminal) => {
   if (!terminal.hasSelection()) return
@@ -105,14 +95,12 @@ const makeCopyKeyHandler = (terminal: Terminal, interrupt: () => void) => {
     if (!isCopyShortcut(event)) return true
     event.preventDefault()
     if (event.repeat) return false
-    if (event.timeStamp - lastPress <= Duration.toMillis(INTERRUPT_PRESS_WINDOW)) {
-      lastPress = Number.NEGATIVE_INFINITY
+    const secondPress = event.timeStamp - lastPress <= Duration.toMillis(INTERRUPT_PRESS_WINDOW)
+    lastPress = secondPress ? Number.NEGATIVE_INFINITY : event.timeStamp
+    if (secondPress) {
       Effect.runFork(Effect.logInfo('Interrupting the terminal program'))
       interrupt()
-      return false
-    }
-    lastPress = event.timeStamp
-    copySelection(terminal)
+    } else copySelection(terminal)
     return false
   }
 }
