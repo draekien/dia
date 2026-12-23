@@ -59,20 +59,23 @@ function LeftoverDetails({
   )
 }
 
+const stillLeft = (ctx: Ctx, path: string, reason: string) =>
+  Effect.logWarning('Could not delete a leftover worktree folder', { path, reason }).pipe(
+    Effect.as(Option.some(leftoverOf(ctx, path, reason)))
+  )
+
 const leftoverOf = (ctx: Ctx, path: string, reason: string): ArchiveLeftover => ({
   summary: summaryText(),
   retry: callHost(ctx, DeleteLeftover, { path }).pipe(
     Effect.andThen(Effect.succeedNone),
-    Effect.catch((error) => {
-      if (error._tag === 'LedgerStateChanged') {
-        return Effect.succeedNone
-      }
-      const next = failureReason(error)
-      return Effect.logWarning('Could not delete a leftover worktree folder', {
-        path,
-        reason: next
-      }).pipe(Effect.as(Option.some(leftoverOf(ctx, path, next))))
-    })
+    Effect.catch((error) =>
+      error._tag === 'LedgerStateChanged'
+        ? Effect.succeedNone
+        : stillLeft(ctx, path, failureReason(error))
+    ),
+    Effect.catchDefect((defect) =>
+      stillLeft(ctx, path, defect instanceof Error ? defect.message : String(defect))
+    )
   ),
   renderDetails: (props) => <LeftoverDetails ctx={ctx} path={path} reason={reason} {...props} />
 })
@@ -93,10 +96,10 @@ const findLeftover = (ctx: Ctx, path: string) =>
       )
     ),
     Effect.timeout(CHECK_TIMEOUT),
-    Effect.catch((error) =>
+    Effect.catchCause((cause) =>
       Effect.logWarning('Could not check an archived thread for a leftover folder', {
         path,
-        error
+        cause
       }).pipe(Effect.as(Option.none<ArchiveLeftover>()))
     )
   )

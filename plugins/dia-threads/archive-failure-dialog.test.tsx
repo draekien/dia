@@ -234,6 +234,20 @@ describe('ArchiveFailureDialog', () => {
     expect(whileOpen).toBe(0)
   })
 
+  it('keeps the shown thread when Show details adds another', async () => {
+    const bridge = installBridge()
+    mount()
+    act(() => retireInBackground(target(1), 'archive'))
+    act(() => retireInBackground(target(2), 'archive'))
+    await bridge.settle('Busy')
+    await showDetails()
+    await bridge.settle('Gone')
+
+    fireEvent.click(await screen.findByText('Show details'))
+
+    expect(title()).toBe('Could not finish archiving 2 threads')
+  })
+
   it('lists every failed thread of a bulk archive in one dialog', async () => {
     const bridge = installBridge()
     mount()

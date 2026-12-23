@@ -59,9 +59,12 @@ export const clearArchiveFailure = (paneId: PaneId): void => {
   publish()
 }
 
-/** Shows the failures of `paneIds` in the dialog. Panes without a failure are left out. */
+/**
+ * Shows the failures of `paneIds` in the dialog, beside those it already shows. Panes without a
+ * failure are left out.
+ */
 export const showArchiveFailures = (paneIds: ReadonlyArray<PaneId>): void => {
-  requested = paneIds
+  requested = [...shown.map((failure) => failure.paneId), ...paneIds]
   publish()
 }
 

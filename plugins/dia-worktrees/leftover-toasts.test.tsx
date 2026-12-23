@@ -157,6 +157,23 @@ describe('toastNewLeftovers', () => {
     releaseLeftover('/trees/a')
   })
 
+  it('shows the toast held back by a claim when the claim is released', async () => {
+    const host = installHost([])
+    follow()
+    await waitFor(() => expect(host.subscribed()).toBe(true))
+    claimLeftover('/trees/a')
+    await host.push([
+      entry('a', Leftover.make({ reason: LOCKED })),
+      entry('b', Leftover.make({ reason: LOCKED }))
+    ])
+    await screen.findByText('dia/b')
+    const whileClaimed = screen.queryByText('dia/a')
+
+    act(() => releaseLeftover('/trees/a'))
+
+    expect([whileClaimed, (await screen.findByText('dia/a')) !== null]).toEqual([null, true])
+  })
+
   it('toasts a claimed worktree again once it has left Leftover', async () => {
     const host = installHost([])
     follow()

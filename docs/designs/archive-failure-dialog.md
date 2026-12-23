@@ -91,7 +91,7 @@ Holds the failures by pane (`NotArchived { reason }` or `LeftBehind { leftover }
 
 - `RetirementTarget` gains `worktreePath: string | undefined`.
 - Archive: `watch` the registered checks, call `actions.archiveTab`, settle them. A reason records `NotArchived`; a leftover records `LeftBehind`; otherwise the pane's failure and toast are cleared. The pane stays running until the settle ends.
-- One toast per report. A retry that fails again keeps the pane's existing toast. A toast closes when none of its panes has a failure, or when its **Show details** opens the dialog, so that it does not cover the dialog's buttons; closing the dialog shows it again. Dismissing it forgets the failures of its panes.
+- One toast per report. A retry that fails again keeps the pane's existing toast. A toast closes when none of its panes has a failure, or when its **Show details** opens the dialog, so that it does not cover the dialog's buttons; closing the dialog shows it again. A toast's **Show details** pressed while the dialog is open adds its threads to the dialog. Dismissing it forgets the failures of its panes.
 - Bulk archive reports its failures together after the last target.
 - `retryArchiveFailures(paneIds)`: marks the panes running before it waits for the bulk lock, then for each: `NotArchived` archives again; `LeftBehind` runs `leftover.retry`. A pane already running is skipped.
 - Delete keeps its toast and **Try again** action.
@@ -114,7 +114,7 @@ One section per failure (with a name heading when several). The body scrolls. **
 
 - `lock-holders-list.tsx`: the lookup, list, End/Confirm and Look again, moved out of `lock-holders-popover.tsx`. The wrapper owns the armed holder so that it can turn Escape into disarm.
 - `archive-check.tsx`: `makeArchiveCheck(ctx)`. `watch` claims the folder in `leftover-toasts.tsx`. The settle takes the first value of `WatchWorktrees`, waiting at most 5 seconds; a `Leftover` row at `worktreePath` gives `Some`; anything else releases the claim and gives `None`. `retry` calls `DeleteLeftover`: success or `LedgerStateChanged` gives `None`; any other failure gives a new leftover with that reason.
-- `leftover-toasts.tsx`: a claimed path gets no toast. The claim ends when released, or when the row changes from `Leftover` to another state.
+- `leftover-toasts.tsx`: the toast of a claimed path is held back, and shows if the claim is released while the row is still `Leftover`. The claim ends when released, or when the row changes from `Leftover` to another state.
 - `renderer.ts`: registers the check with `ctx.whenProvided([ArchiveChecksKey], …)`.
 
 ## Decisions

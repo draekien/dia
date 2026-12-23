@@ -116,6 +116,16 @@ describe('makeArchiveCheck', () => {
     expect(Option.isNone(await Effect.runPromise(leftover.retry))).toBe(true)
   })
 
+  it('gives a new leftover when the delete call dies', async () => {
+    const call = installHost([entry(Leftover.make({ reason: LOCKED }))])
+    call.mockRejectedValue(new Error('bridge closed'))
+    const leftover = await found()
+
+    const next = await Effect.runPromise(leftover.retry)
+
+    expect(Option.isSome(next)).toBe(true)
+  })
+
   it('gives a new leftover when the delete fails again', async () => {
     installHost(
       [entry(Leftover.make({ reason: LOCKED }))],

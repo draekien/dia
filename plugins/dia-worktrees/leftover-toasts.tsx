@@ -21,16 +21,21 @@ export const newLeftovers = (
 const isLeftoverIn = (list: ReadonlyArray<LedgerEntry>, path: string): boolean =>
   list.some((entry) => entry.info.path === path && entry.state._tag === 'Leftover')
 
-const claimed = new Set<string>()
+const claimed = new Map<string, (() => void) | undefined>()
 
-/** Keeps the worktree at `path` from getting a leftover toast, because the caller reports it. */
+/** Holds back the leftover toast of the worktree at `path`, because the caller reports it. */
 export const claimLeftover = (path: string): void => {
-  claimed.add(path)
+  if (!claimed.has(path)) claimed.set(path, undefined)
 }
 
-/** Ends the claim of {@link claimLeftover} on `path`. */
+/**
+ * Ends the claim of {@link claimLeftover} on `path`, because the caller does not report it after
+ * all. A toast held back during the claim shows now.
+ */
 export const releaseLeftover = (path: string): void => {
+  const showHeldToast = claimed.get(path)
   claimed.delete(path)
+  showHeldToast?.()
 }
 
 const releaseRemoved = (
@@ -39,7 +44,7 @@ const releaseRemoved = (
 ): void => {
   for (const entry of previous ?? []) {
     if (entry.state._tag === 'Leftover' && !isLeftoverIn(next, entry.info.path)) {
-      releaseLeftover(entry.info.path)
+      claimed.delete(entry.info.path)
     }
   }
 }
@@ -75,9 +80,7 @@ export const toastNewLeftovers = (
       Effect.gen(function* () {
         if (Option.isNone(list)) return
         releaseRemoved(previous, list.value)
-        const fresh = newLeftovers(previous, list.value).filter(
-          (entry) => !claimed.has(entry.info.path)
-        )
+        const fresh = newLeftovers(previous, list.value)
         previous = list.value
         for (const [path, id] of shown) {
           if (isLeftoverIn(list.value, path)) continue
@@ -90,7 +93,9 @@ export const toastNewLeftovers = (
             path: entry.info.path,
             branch: entry.info.branch
           })
-          shown.set(entry.info.path, toastLeftover(entry))
+          const show = () => void shown.set(entry.info.path, toastLeftover(entry))
+          if (claimed.has(entry.info.path)) claimed.set(entry.info.path, show)
+          else show()
         }
       })
     ),
