@@ -122,12 +122,14 @@ const watched = (
     })
   )
 
-const endOnWatchFailure =
-  (target: string) =>
+const onWatchFailure =
+  <R2>(target: string, recovery: Stream.Stream<void, never, R2>) =>
   <R>(stream: Stream.Stream<void, PlatformError.PlatformError, R>) =>
     stream.pipe(
       Stream.catchTag('PlatformError', (error) =>
-        Stream.fromEffect(Effect.logWarning('Stopped watching', { path: target, error }))
+        Stream.fromEffect(Effect.logWarning('Stopped watching', { path: target, error })).pipe(
+          Stream.concat(recovery)
+        )
       )
     )
 
@@ -146,22 +148,19 @@ export const pathChanges = (
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const paths = yield* Path.Path
-      const info = yield* fs.stat(path).pipe(Effect.option)
+      const stat = fs.stat(path).pipe(Effect.option)
+      const followAgain = Stream.suspend(() => pathChanges(path))
+      const info = yield* stat
       if (Option.isSome(info)) {
-        const followAgain = Stream.suspend(() => pathChanges(path))
         const removed = fs.exists(path).pipe(
           Effect.orElseSucceed(() => true),
           Effect.map((exists) => !exists)
         )
         return watched(path, info.value.type === 'Directory', () => true).pipe(
           Stream.concat(followAgain),
-          Stream.catchTag('PlatformError', (error) =>
-            Stream.unwrap(
-              Effect.gen(function* () {
-                yield* Effect.logWarning('Stopped watching', { path, error })
-                return (yield* removed) ? followAgain : Stream.empty
-              })
-            )
+          onWatchFailure(
+            path,
+            Stream.unwrap(Effect.map(removed, (gone) => (gone ? followAgain : Stream.empty)))
           )
         )
       }
@@ -173,9 +172,9 @@ export const pathChanges = (
       yield* Effect.logDebug('Watching the parent of a missing path', { path, parent })
       const untilCreated = watched(parent, false, (event) => paths.basename(event.path) === name)
       return untilCreated.pipe(
-        Stream.takeUntilEffect(() => fs.exists(path).pipe(Effect.orElseSucceed(() => false))),
-        Stream.concat(Stream.suspend(() => pathChanges(path))),
-        endOnWatchFailure(parent)
+        Stream.takeUntilEffect(() => Effect.map(stat, Option.isSome)),
+        Stream.concat(followAgain),
+        onWatchFailure(parent, Stream.empty)
       )
     })
   )

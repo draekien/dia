@@ -33,6 +33,11 @@ const nextMatching = <A>(emitted: Queue.Queue<A>, matches: (value: A) => boolean
 const hasWrittenSkill = (list: ReadonlyArray<{ readonly description: string }>) =>
   list.some((skill) => skill.description !== '')
 
+const nextListing = <A extends { readonly description: string }>(
+  emitted: Queue.Queue<ReadonlyArray<A>>,
+  description: string
+) => nextMatching(emitted, (list) => list.some((skill) => skill.description === description))
+
 const userSkills = (directory: string) => ({
   directory,
   group: 'Your skills',
@@ -157,15 +162,15 @@ describe('directorySkills after removal', () => {
       const { fs, path, root, writeSkill } = yield* scratch
       const directory = path.join(root, 'skills')
       yield* writeSkill(directory, 'old', '---\ndescription: Old\n---\n')
-      const emitted = yield* Queue.unbounded<ReadonlyArray<{ readonly description: string }>>()
-      yield* Effect.forkScoped(
-        Stream.runForEach(directorySkills(userSkills(directory)), (list) =>
-          Effect.gen(function* () {
-            if (list.length === 0) {
-              yield* writeSkill(directory, 'review', '---\ndescription: Reviews a diff\n---\n')
-            }
-            yield* Queue.offer(emitted, list)
-          })
+      const emitted = yield* follow(
+        directorySkills(userSkills(directory)).pipe(
+          Stream.tap((list) =>
+            list.length === 0
+              ? Effect.orDie(
+                  writeSkill(directory, 'review', '---\ndescription: Reviews a diff\n---\n')
+                )
+              : Effect.void
+          )
         )
       )
       yield* next(emitted)
@@ -174,10 +179,7 @@ describe('directorySkills after removal', () => {
       yield* nextMatching(emitted, (list) => list.length === 0)
       yield* writeSkill(directory, 'later', '---\ndescription: Added later\n---\n')
 
-      const skills = yield* nextMatching(emitted, (list) =>
-        list.some((skill) => skill.description === 'Added later')
-      )
-      assert.isTrue(Option.isSome(skills))
+      assert.isTrue(Option.isSome(yield* nextListing(emitted, 'Added later')))
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   )
 })
@@ -205,10 +207,7 @@ describe('directorySkills of a missing directory', () => {
 
       yield* writeSkill(directory, 'later', '---\ndescription: Added later\n---\n')
 
-      const skills = yield* nextMatching(emitted, (list) =>
-        list.some((skill) => skill.description === 'Added later')
-      )
-      assert.isTrue(Option.isSome(skills))
+      assert.isTrue(Option.isSome(yield* nextListing(emitted, 'Added later')))
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   )
 })
