@@ -1,6 +1,6 @@
 {
   "name": "dia-creator",
-  "api": "0.0.67",
+  "api": "0.0.68",
   "category": "feature",
   "host": "host.ts",
   "renderer": "renderer.ts",

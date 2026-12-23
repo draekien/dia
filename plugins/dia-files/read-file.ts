@@ -1,4 +1,4 @@
-import { isImagePath } from '@dia/plugin'
+import { isImagePath, isVideoPath } from '@dia/plugin'
 import { Effect, type FileSystem, type PlatformError, Stream } from 'effect'
 import {
   FileHeader,
@@ -59,10 +59,15 @@ const textParts = (
     )
   })
 
+const kindOf = (path: string): (typeof FileHeader.Type)['kind'] => {
+  if (isVideoPath(path)) return 'video'
+  return isImagePath(path) ? 'image' : 'text'
+}
+
 /**
  * Reads the file at the absolute `path` from `fs` as the `ReadFile` stream: one `FileHeader` with
  * its size and kind, then, for a text file, its content as UTF-8 `FileText` parts. Fails with
- * `FileNotFound`, `NotAFile`, `FileTooLarge` (over {@link MAX_FILE_SIZE} bytes), `FileIsBinary` (a
+ * `FileNotFound`, `NotAFile`, `FileTooLarge` (a text or image file over {@link MAX_FILE_SIZE} bytes), `FileIsBinary` (a
  * NUL byte in the first {@link CHUNK_SIZE} bytes) or `FileUnreadable`, before emitting anything.
  */
 export const readFile = (
@@ -74,10 +79,10 @@ export const readFile = (
       const info = yield* fs.stat(path).pipe(Effect.catch(unavailableOf(path)))
       if (info.type !== 'File') return yield* new NotAFile()
       const size = Number(info.size)
-      if (size > MAX_FILE_SIZE) return yield* new FileTooLarge({ size })
-      const kind = isImagePath(path) ? 'image' : 'text'
+      const kind = kindOf(path)
+      if (kind !== 'video' && size > MAX_FILE_SIZE) return yield* new FileTooLarge({ size })
       yield* Effect.logDebug('Reading a file', { path, size, kind })
       const header = FileHeader.make({ size, kind })
-      return kind === 'image' ? Stream.make(header) : textParts(fs, path, header)
+      return kind === 'text' ? textParts(fs, path, header) : Stream.make(header)
     })
   )

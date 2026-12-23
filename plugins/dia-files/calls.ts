@@ -9,13 +9,19 @@ export const AbsolutePath = Schema.String.check(
   )
 )
 
-/** The most bytes `ReadFile` reads; a larger file fails with `FileTooLarge`. */
+/**
+ * The most bytes a text or image file may have; a larger one fails `ReadFile` with `FileTooLarge`.
+ * A video file has no limit.
+ */
 export const MAX_FILE_SIZE = 50_000_000
 
-/** First part of a `ReadFile` stream: the file's `size` in bytes and whether it is `text` or an `image`. */
+/**
+ * First part of a `ReadFile` stream: the file's `size` in bytes and whether it is `text`, an `image`
+ * or a `video`.
+ */
 export const FileHeader = Schema.TaggedStruct('FileHeader', {
   size: Schema.Number,
-  kind: Schema.Literals(['text', 'image'])
+  kind: Schema.Literals(['text', 'image', 'video'])
 })
 
 /** A part of a text file's content, as decoded text. */
@@ -60,7 +66,7 @@ export type FileUnavailable = typeof FileUnavailable.Type
 
 /**
  * Reads the file at `path`. The stream emits exactly one `FileHeader` first. For an image it then
- * ends: the renderer loads the image through `dia-image:`. For text it then emits `FileText` parts
+ * ends: the renderer loads the image through `dia-media:`. For text it then emits `FileText` parts
  * whose texts, concatenated, are the file decoded as UTF-8 (invalid bytes become U+FFFD).
  */
 export const ReadFile = Rpc.make('ReadFile', {

@@ -6,7 +6,7 @@ import {
 } from '@dia-plugin/dia-highlight/highlight'
 import { Data, Effect, Fiber, Option, Schema, Stream } from 'effect'
 import { useEffect, useState } from 'react'
-import { type FilePart, FileUnavailable, FileUnreadable, ReadFile } from '../calls'
+import { type FileHeader, type FilePart, FileUnavailable, FileUnreadable, ReadFile } from '../calls'
 import { type FileLines, PlainLines } from '../plain-lines'
 
 const PLUGIN = 'dia-files'
@@ -17,6 +17,7 @@ const MAX_RENDERED_SIZE = 1_000_000
 export type FileState = Data.TaggedEnum<{
   Loading: Record<never, never>
   Image: { readonly size: number }
+  Video: { readonly size: number }
   Text: {
     readonly size: number
     readonly lines: FileLines
@@ -92,14 +93,15 @@ class FileReading {
     this.#publish(FileState.Loading())
   }
 
-  #header(size: number, kind: 'text' | 'image'): Effect.Effect<void> {
+  #header(size: number, kind: (typeof FileHeader.Type)['kind']): Effect.Effect<void> {
     if (this.#started)
       return Effect.logWarning('Ignored a second file header', { path: this.#path })
     return Effect.sync(() => {
       this.#started = true
       this.#size = size
-      if (kind === 'image') {
-        this.#publish(FileState.Image({ size }))
+      if (kind !== 'text') {
+        const shown = kind === 'video' ? FileState.Video : FileState.Image
+        this.#publish(shown({ size }))
         return
       }
       this.#growing = this.#highlight?.openDocument(this.#path) ?? new PlainLines()
@@ -130,7 +132,7 @@ class FileReading {
 
 /**
  * Reads the file at the absolute `path` through the `dia-files` host, and re-renders as it arrives:
- * `Loading` until the host answers, then `Image`, `Text` (whose `lines` grow as the text arrives,
+ * `Loading` until the host answers, then `Image`, `Video`, `Text` (whose `lines` grow as the text arrives,
  * highlighted when dia-highlight is loaded) or `Unavailable`. Pass `undefined` to read nothing. A
  * new `path` starts a new read; unmounting stops it.
  */

@@ -109,10 +109,10 @@ const components: Components = {
  * Renders a string of Markdown as dia's standard prose block: the shared
  * `typeset` styling, syntax-highlighted code with line numbers, links
  * opening in a new tab, sanitised inline HTML, remote images that load only after the user clicks
- * them, and image files on the user's disk drawn inline. Pass the raw markdown `content`, which
- * may be a partially streamed response; `className` appends to the typeset wrapper for
- * context-specific spacing or colour; `baseDirectory` is the directory a relative image path is
- * resolved against, and without it only absolute image paths are drawn. With `onOpenFile`, a path in
+ * them, and image files on the user's disk drawn inline, video files as players. Pass the raw
+ * markdown `content`, which may be a partially streamed response; `className` appends to the typeset
+ * wrapper for context-specific spacing or colour; `baseDirectory` is the directory a relative image
+ * or video path is resolved against, and without it only absolute paths are drawn. With `onOpenFile`, a path in
  * inline code (`src/a.ts:12`) or a link to a local file (`[report](out/report.md)`) is drawn as a link
  * that calls `onOpenFile` with the path and line it names.
  */

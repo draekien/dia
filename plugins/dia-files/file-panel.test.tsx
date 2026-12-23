@@ -233,7 +233,19 @@ describe('FilePanel', () => {
     showFile('logo.png')
 
     const image = await screen.findByRole('img', { name: 'logo.png' })
-    expect(image.getAttribute('src')).toBe('dia-image://file/?path=F%3A%2Frepo%2Flogo.png')
+    expect(image.getAttribute('src')).toBe('dia-media://file/?path=F%3A%2Frepo%2Flogo.png')
+  })
+
+  it('plays a video file from its path and shows its size', async () => {
+    installHost({
+      'F:/repo/run.webm': { parts: [FileHeader.make({ size: 2_000, kind: 'video' })] }
+    })
+
+    showFile('run.webm')
+
+    const video = await screen.findByLabelText('run.webm')
+    expect(video.getAttribute('src')).toBe('dia-media://file/?path=F%3A%2Frepo%2Frun.webm')
+    expect(screen.getByText('2.0 KB')).toBeTruthy()
   })
 
   it('shows a Markdown file rendered by default', async () => {

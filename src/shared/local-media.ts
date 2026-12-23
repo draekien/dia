@@ -1,4 +1,4 @@
-const MIME_TYPES: Readonly<Record<string, string>> = {
+const IMAGE_TYPES: Readonly<Record<string, string>> = {
   png: 'image/png',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
@@ -7,10 +7,15 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
   svg: 'image/svg+xml'
 }
 
-/** The scheme of a {@link localImageUrl} URL; main registers and serves it. */
-export const LOCAL_IMAGE_SCHEME = 'dia-image'
+const VIDEO_TYPES: Readonly<Record<string, string>> = {
+  webm: 'video/webm',
+  mp4: 'video/mp4'
+}
+
+/** The scheme of a {@link localMediaUrl} URL; main registers and serves it. */
+export const LOCAL_MEDIA_SCHEME = 'dia-media'
 const HOST = 'file'
-const LOCAL_IMAGE_URL = new RegExp(`^${LOCAL_IMAGE_SCHEME}://${HOST}/\\?path=([^&#]*)$`, 'i')
+const LOCAL_MEDIA_URL = new RegExp(`^${LOCAL_MEDIA_SCHEME}://${HOST}/\\?path=([^&#]*)$`, 'i')
 
 /**
  * The extension of the file name at the end of `path`, lowercased and without the dot, split on `/`
@@ -22,17 +27,26 @@ export const extensionOf = (path: string): string => {
   return dot <= 0 ? '' : name.slice(dot + 1).toLowerCase()
 }
 
-/**
- * The MIME type dia serves the image file at `path` as, chosen by its extension case-insensitively;
- * `undefined` when the extension is not an image dia shows (png, jpg, jpeg, gif, webp, svg).
- */
-export const imageMimeType = (path: string): string | undefined => {
+const typeIn = (types: Readonly<Record<string, string>>, path: string): string | undefined => {
   const extension = extensionOf(path)
-  return Object.hasOwn(MIME_TYPES, extension) ? MIME_TYPES[extension] : undefined
+  return Object.hasOwn(types, extension) ? types[extension] : undefined
 }
 
-/** True when dia shows the file at `path` as an image: `imageMimeType(path) !== undefined`. */
-export const isImagePath = (path: string): boolean => imageMimeType(path) !== undefined
+/**
+ * True when dia shows the file at `path` as an image: its extension, in any case, is png, jpg,
+ * jpeg, gif, webp or svg.
+ */
+export const isImagePath = (path: string): boolean => typeIn(IMAGE_TYPES, path) !== undefined
+
+/** True when dia plays the file at `path` as a video: its extension, in any case, is webm or mp4. */
+export const isVideoPath = (path: string): boolean => typeIn(VIDEO_TYPES, path) !== undefined
+
+/**
+ * The MIME type dia serves the file at `path` as, chosen by its extension; `undefined` when
+ * {@link isImagePath} and {@link isVideoPath} are both false.
+ */
+export const mediaMimeType = (path: string): string | undefined =>
+  typeIn(IMAGE_TYPES, path) ?? typeIn(VIDEO_TYPES, path)
 
 /**
  * True for a Windows drive path (`C:\x`, `C:/x`) or a POSIX path (`/x`). A UNC path (`\\host\share`,
@@ -82,13 +96,20 @@ export const resolveLocalPath = (directory: string, reference: string): string |
   return path !== undefined && isAbsolutePath(path) ? path : undefined
 }
 
-/** The URL the renderer's `<img>` loads `path` from; {@link localImagePathOf} is its inverse. */
-export const localImageUrl = (path: string): string =>
-  `${LOCAL_IMAGE_SCHEME}://${HOST}/?path=${encodeURIComponent(path)}`
+/**
+ * The URL the renderer's `<img>` or `<video>` loads `path` from; {@link localMediaPathOf} is its
+ * inverse.
+ */
+export const localMediaUrl = (path: string): string =>
+  `${LOCAL_MEDIA_SCHEME}://${HOST}/?path=${encodeURIComponent(path)}`
 
-/** The absolute image path a {@link localImageUrl} URL names; `undefined` for any other URL. */
-export const localImagePathOf = (url: string): string | undefined => {
-  const match = LOCAL_IMAGE_URL.exec(url)
+/**
+ * The absolute image or video path a {@link localMediaUrl} URL names; `undefined` for any other URL.
+ */
+export const localMediaPathOf = (url: string): string | undefined => {
+  const match = LOCAL_MEDIA_URL.exec(url)
   const path = match === null ? undefined : decoded(match[1])
-  return path !== undefined && isAbsolutePath(path) && isImagePath(path) ? path : undefined
+  return path !== undefined && isAbsolutePath(path) && mediaMimeType(path) !== undefined
+    ? path
+    : undefined
 }

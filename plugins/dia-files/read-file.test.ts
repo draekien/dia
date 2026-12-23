@@ -73,6 +73,20 @@ describe('readFile', () => {
     )
   )
 
+  it.live('emits only the header for a video larger than the text and image cap', () =>
+    live(
+      Effect.gen(function* () {
+        const { fs, file } = yield* inTempDirectory
+        yield* fs.writeFileString(file('run.webm'), '')
+        yield* fs.truncate(file('run.webm'), MAX_FILE_SIZE + 1)
+
+        const parts = yield* Stream.runCollect(readFile(fs, file('run.webm')))
+
+        assert.deepStrictEqual(parts, [FileHeader.make({ size: 50_000_001, kind: 'video' })])
+      })
+    )
+  )
+
   it.live('fails with FileIsBinary, emitting nothing, when the first chunk holds a NUL byte', () =>
     live(
       Effect.gen(function* () {

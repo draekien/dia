@@ -100,10 +100,10 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0090](0090-status-bar-list-slot.md) | Draw a full-width status bar from `layout.statusBar`, a list slot `dia-layout` owns; dia's own entries come from `dia-status-bar` | accepted |
 | [0091](0091-remove-org-and-issues-plugins.md) | Remove the org and issues plugins, and build threads next | accepted |
 | [0092](0092-html-capture-in-main-and-content-block-tool-results.md) | Electron main renders agent HTML in a hidden window and returns a screenshot, and a dia tool result is a list of MCP content blocks | accepted |
-| [0093](0093-local-image-protocol.md) | Serve image files from absolute local paths to the renderer through a second privileged scheme, `dia-image:` | accepted |
+| [0093](0093-local-image-protocol.md) | Serve image files from absolute local paths to the renderer through a second privileged scheme, `dia-image:` | accepted, amended by ADR-0110 |
 | [0094](0094-react-markdown-with-highlight-remark-adapter.md) | Render Markdown with react-markdown, sanitised raw HTML and TanStack Highlight's remark adapter | accepted, amended by ADR-0095 |
 | [0095](0095-shiki-stream-highlighting-plugin.md) | Highlight code with Shiki's stream tokenizer in a `dia-highlight` plugin | accepted, amended by ADR-0096 |
-| [0096](0096-file-panel-host-read-and-tokenizer-worker.md) | Read files for the File panel through a host stream, and tokenize in a Web Worker | accepted |
+| [0096](0096-file-panel-host-read-and-tokenizer-worker.md) | Read files for the File panel through a host stream, and tokenize in a Web Worker | accepted, amended by ADR-0110 |
 | [0097](0097-tanstack-hotkeys-for-renderer-shortcuts.md) | Register every renderer keyboard shortcut with TanStack Hotkeys, and suspend them behind dialogs | accepted |
 | [0098](0098-one-appdata-folder-for-every-build.md) | Keep every build's profile under `%APPDATA%/dia`, with one dev profile per worktree | accepted |
 | [0099](0099-renderer-entries-for-folder-plugins.md) | The Host compiles a folder plugin's renderer entry with esbuild, and the renderer runs it with an injected `require` | accepted |
@@ -117,6 +117,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0107](0107-design-system-tokens-theme.md) | Use draekien/design-system's tokens as dia's renderer theme | accepted |
 | [0108](0108-design-system-components-over-shadcn.md) | Use draekien/design-system's components wherever its registry ships one | accepted |
 | [0109](0109-session-rail-rows-grouped-by-category.md) | Session rail rows name a category, and the rail draws one card per category | accepted |
+| [0110](0110-local-media-protocol.md) | Serve local images and videos through `dia-media:`, streaming byte ranges | accepted |
 
 ## Adding a new ADR
 

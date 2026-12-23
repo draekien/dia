@@ -9,11 +9,11 @@ afterEach(cleanup)
 const PATH = 'C:/shots/login.png'
 
 describe('LocalImage', () => {
-  it('loads the file through the dia-image scheme', () => {
+  it('loads the file through the dia-media scheme', () => {
     render(<LocalImage path={PATH} size="thumbnail" />)
 
     expect(screen.getByRole('img').getAttribute('src')).toBe(
-      'dia-image://file/?path=C%3A%2Fshots%2Flogin.png'
+      'dia-media://file/?path=C%3A%2Fshots%2Flogin.png'
     )
   })
 

@@ -1,23 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import {
-  imageMimeType,
   isAbsolutePath,
   isImagePath,
-  localImagePathOf,
-  localImageUrl,
+  isVideoPath,
+  localMediaPathOf,
+  localMediaUrl,
+  mediaMimeType,
   resolveLocalPath
-} from './local-image'
+} from './local-media'
 
-describe('imageMimeType', () => {
+describe('mediaMimeType', () => {
   it.each([
     ['C:/shots/a.png', 'image/png'],
     ['C:/shots/a.JPG', 'image/jpeg'],
     ['/tmp/a.jpeg', 'image/jpeg'],
     ['/tmp/a.gif', 'image/gif'],
     ['/tmp/a.webp', 'image/webp'],
-    ['/tmp/a.Svg', 'image/svg+xml']
+    ['/tmp/a.Svg', 'image/svg+xml'],
+    ['C:/test-results/video.webm', 'video/webm'],
+    ['C:/test-results/video.MP4', 'video/mp4']
   ])('%s is served as %s', (path, expected) => {
-    expect(imageMimeType(path)).toBe(expected)
+    expect(mediaMimeType(path)).toBe(expected)
   })
 
   it.each([
@@ -28,9 +31,21 @@ describe('imageMimeType', () => {
     'C:/dir.png/file',
     'C:/.png',
     '/tmp/toString'
-  ])('%s is not an image', (path) => {
-    expect(imageMimeType(path)).toBeUndefined()
+  ])('%s is neither an image nor a video', (path) => {
+    expect(mediaMimeType(path)).toBeUndefined()
     expect(isImagePath(path)).toBe(false)
+    expect(isVideoPath(path)).toBe(false)
+  })
+})
+
+describe('isVideoPath', () => {
+  it.each(['C:/a.webm', 'C:/a.mp4', '/tmp/a.WebM'])('%s is a video and not an image', (path) => {
+    expect(isVideoPath(path)).toBe(true)
+    expect(isImagePath(path)).toBe(false)
+  })
+
+  it.each(['C:/a.png', 'C:/a.mov', 'C:/a.mkv'])('%s is not a video', (path) => {
+    expect(isVideoPath(path)).toBe(false)
   })
 })
 
@@ -101,29 +116,32 @@ describe('resolveLocalPath', () => {
   )
 })
 
-describe('localImageUrl and localImagePathOf', () => {
-  it.each(['C:/My Files/a b.png', 'C:/odd#name%20x.png', '/home/a/ü.webp', 'C:\\back\\slash.jpg'])(
-    'round-trips %s',
-    (path) => {
-      expect(localImagePathOf(localImageUrl(path))).toBe(path)
-    }
-  )
+describe('localMediaUrl and localMediaPathOf', () => {
+  it.each([
+    'C:/My Files/a b.png',
+    'C:/odd#name%20x.png',
+    '/home/a/ü.webp',
+    'C:\\back\\slash.jpg',
+    'C:/runs/video.webm'
+  ])('round-trips %s', (path) => {
+    expect(localMediaPathOf(localMediaUrl(path))).toBe(path)
+  })
 
-  it('builds a dia-image URL', () => {
-    expect(localImageUrl('C:/a.png')).toBe('dia-image://file/?path=C%3A%2Fa.png')
+  it('builds a dia-media URL', () => {
+    expect(localMediaUrl('C:/a.png')).toBe('dia-media://file/?path=C%3A%2Fa.png')
   })
 
   it.each([
-    ['a non-image path', localImageUrl('C:/secrets.txt')],
-    ['a relative path', localImageUrl('out/a.png')],
-    ['a network share', localImageUrl('\\\\host\\share\\a.png')],
+    ['a path that is not media', localMediaUrl('C:/secrets.txt')],
+    ['a relative path', localMediaUrl('out/a.png')],
+    ['a network share', localMediaUrl('\\\\host\\share\\a.png')],
     ['another scheme', 'https://file/?path=C%3A%2Fa.png'],
-    ['another host', 'dia-image://other/?path=C%3A%2Fa.png'],
-    ['no path', 'dia-image://file/'],
-    ['a second query parameter', 'dia-image://file/?path=C%3A%2Fa.png&x=1'],
-    ['a path that is not valid percent-encoding', 'dia-image://file/?path=C%3A%2Fbad%E0.png'],
+    ['another host', 'dia-media://other/?path=C%3A%2Fa.png'],
+    ['no path', 'dia-media://file/'],
+    ['a second query parameter', 'dia-media://file/?path=C%3A%2Fa.png&x=1'],
+    ['a path that is not valid percent-encoding', 'dia-media://file/?path=C%3A%2Fbad%E0.png'],
     ['not a URL', 'C:/a.png']
   ])('names no path for %s', (_, url) => {
-    expect(localImagePathOf(url)).toBeUndefined()
+    expect(localMediaPathOf(url)).toBeUndefined()
   })
 })

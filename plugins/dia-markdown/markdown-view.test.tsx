@@ -173,6 +173,33 @@ describe('Markdown images', () => {
   })
 })
 
+describe('Markdown local videos', () => {
+  it('draws a player for a video image, named by its alt text', () => {
+    render(<Markdown content="![login flow](test-results/video.webm)" baseDirectory="C:/repo" />)
+
+    const video = screen.getByLabelText('login flow')
+
+    expect(video.tagName).toBe('VIDEO')
+    expect(video.getAttribute('src')).toBe(
+      'dia-media://file/?path=C%3A%2Frepo%2Ftest-results%2Fvideo.webm'
+    )
+  })
+
+  it('draws a player for an mp4 path with spaces written in angle brackets', () => {
+    render(<Markdown content="![run](<C:/My Files/run.mp4>)" />)
+
+    expect(screen.getByLabelText('run').getAttribute('src')).toBe(
+      'dia-media://file/?path=C%3A%2FMy%20Files%2Frun.mp4'
+    )
+  })
+
+  it('draws no player for a video on a network share', () => {
+    const { container } = render(<Markdown content="![run](//host/share/run.webm)" />)
+
+    expect(container.querySelector('video')).toBeNull()
+  })
+})
+
 describe('Markdown local images', () => {
   const localImageSrc = (content: string, baseDirectory?: string): string | null | undefined => {
     const { container } = render(<Markdown content={content} baseDirectory={baseDirectory} />)
@@ -182,31 +209,31 @@ describe('Markdown local images', () => {
 
   it('draws a relative image path from the base directory', () => {
     expect(localImageSrc('![chart](out/chart.png)', 'C:/repo')).toBe(
-      'dia-image://file/?path=C%3A%2Frepo%2Fout%2Fchart.png'
+      'dia-media://file/?path=C%3A%2Frepo%2Fout%2Fchart.png'
     )
   })
 
   it('draws an absolute image path without a base directory', () => {
     expect(localImageSrc('![chart](D:/shots/chart.png)')).toBe(
-      'dia-image://file/?path=D%3A%2Fshots%2Fchart.png'
+      'dia-media://file/?path=D%3A%2Fshots%2Fchart.png'
     )
   })
 
   it('draws an image path with spaces written in angle brackets', () => {
     expect(localImageSrc('![chart](<C:/My Files/chart.png>)')).toBe(
-      'dia-image://file/?path=C%3A%2FMy%20Files%2Fchart.png'
+      'dia-media://file/?path=C%3A%2FMy%20Files%2Fchart.png'
     )
   })
 
   it('draws a percent-encoded relative path as the file it decodes to', () => {
     expect(localImageSrc('![chart](out/my%20chart.png)', 'C:/repo')).toBe(
-      'dia-image://file/?path=C%3A%2Frepo%2Fout%2Fmy%20chart.png'
+      'dia-media://file/?path=C%3A%2Frepo%2Fout%2Fmy%20chart.png'
     )
   })
 
   it('draws the path of a file URL', () => {
     expect(localImageSrc('![chart](file:///C:/shots/chart.png)')).toBe(
-      'dia-image://file/?path=C%3A%2Fshots%2Fchart.png'
+      'dia-media://file/?path=C%3A%2Fshots%2Fchart.png'
     )
   })
 
@@ -399,7 +426,7 @@ describe('Markdown inline HTML', () => {
     )
 
     expect(container.querySelector('button img')?.getAttribute('src')).toBe(
-      'dia-image://file/?path=C%3A%2Frepo%2Fout%2Fchart.png'
+      'dia-media://file/?path=C%3A%2Frepo%2Fout%2Fchart.png'
     )
   })
 

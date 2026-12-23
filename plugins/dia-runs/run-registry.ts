@@ -172,7 +172,8 @@ const withPermissions = (
   })
 }
 
-const appendedPrompt = (shared: string, own: string | undefined): string =>
+/** `shared` followed by `own`, separated by a blank line; an empty or absent part is left out. */
+export const appendedPrompt = (shared: string, own: string | undefined): string =>
   [shared, own ?? ''].filter((part) => part !== '').join('\n\n')
 
 /**

@@ -185,7 +185,7 @@ describe('MessageView local images', () => {
     render(<MessageView message={reply} cwd="/repo" />)
 
     expect(screen.getByRole('img', { name: 'chart' }).getAttribute('src')).toBe(
-      `dia-image://file/?path=${encodeURIComponent('/repo/out/chart.png')}`
+      `dia-media://file/?path=${encodeURIComponent('/repo/out/chart.png')}`
     )
   })
 })

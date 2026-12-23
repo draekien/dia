@@ -3,7 +3,7 @@ import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import { HostInit, ShowAgent, WindowAttention } from '@shared/ipc/host-process'
-import { LOCAL_IMAGE_SCHEME } from '@shared/local-image'
+import { LOCAL_MEDIA_SCHEME } from '@shared/local-media'
 import { Config, Effect, type FileSystem, Layer, Option, References } from 'effect'
 import {
   app,
@@ -32,7 +32,7 @@ import {
   wireToggleDevTools,
   wireUpdaterCommands
 } from './ipc/window-ipc'
-import { serveLocalImage } from './local-image-protocol'
+import { serveLocalMedia } from './local-media-protocol'
 import { DEFAULT_LOG_RETENTION, makeLoggerLive, pruneOldLogEntries } from './logger'
 import { isLinkedWorktree, logProfileSettled, profileOf, settleProfile } from './profile'
 import { makeStartupRecorder } from './services/startup-recorder'
@@ -82,7 +82,7 @@ protocol.registerSchemesAsPrivileged([
     scheme: RENDERER_SCHEME,
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true }
   },
-  { scheme: LOCAL_IMAGE_SCHEME, privileges: { standard: true, secure: true } }
+  { scheme: LOCAL_MEDIA_SCHEME, privileges: { standard: true, secure: true, stream: true } }
 ])
 
 const rendererRoot = resolve(import.meta.dirname, '../renderer')
@@ -199,8 +199,8 @@ app.whenReady().then(async () => {
   if (!hasSingleInstanceLock) return
 
   protocol.handle(RENDERER_SCHEME, serveRenderer)
-  const serveImage = serveLocalImage(allowedOrigins)
-  protocol.handle(LOCAL_IMAGE_SCHEME, (request) => runFileRequest(serveImage(request)))
+  const serveMedia = serveLocalMedia(allowedOrigins)
+  protocol.handle(LOCAL_MEDIA_SCHEME, (request) => runFileRequest(serveMedia(request)))
 
   const mainWindow = createWindow()
 
