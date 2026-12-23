@@ -257,17 +257,22 @@ const startPlugin = Effect.fnUntraced(function* (options: StartOptions) {
   return { updates, publish, write, followView, fileDiff, deleteRun, git, directory }
 })
 
+const followTurns = Effect.fnUntraced(function* <E>(updates: Stream.Stream<unknown, E>) {
+  const seen = yield* Queue.unbounded<ReadonlyArray<TurnChanges>>()
+  yield* updates.pipe(
+    Stream.map((value) => decodeChanges(value)),
+    Stream.filter((changes) => changes._tag === 'RunTurns'),
+    Stream.runForEach((changes) => Queue.offer(seen, changes.turns)),
+    Effect.forkScoped({ startImmediately: true })
+  )
+  return seen
+})
+
 describe('dia-checkpoints host entry', { timeout: 30_000 }, () => {
   it.live('lists the files a run changed in a turn its events started and ended', () =>
     Effect.gen(function* () {
       const { updates, publish, write } = yield* startPlugin({ repository: true })
-      const seen = yield* Queue.unbounded<ReadonlyArray<TurnChanges>>()
-      yield* updates.pipe(
-        Stream.map((value) => decodeChanges(value)),
-        Stream.filter((changes) => changes._tag === 'RunTurns'),
-        Stream.runForEach((changes) => Queue.offer(seen, changes.turns)),
-        Effect.forkScoped({ startImmediately: true })
-      )
+      const seen = yield* followTurns(updates)
       const firstWith = (tag: TurnChanges['_tag']) =>
         Queue.take(seen).pipe(
           Effect.repeat({ until: (turns) => turns.some((turn) => turn._tag === tag) })
@@ -304,13 +309,7 @@ describe('dia-checkpoints host entry', { timeout: 30_000 }, () => {
   it.live('starts the turns and the session baseline over after a conversation reset', () =>
     Effect.gen(function* () {
       const { updates, publish, write, followView } = yield* startPlugin({ repository: true })
-      const seen = yield* Queue.unbounded<ReadonlyArray<TurnChanges>>()
-      yield* updates.pipe(
-        Stream.map((value) => decodeChanges(value)),
-        Stream.filter((changes) => changes._tag === 'RunTurns'),
-        Stream.runForEach((changes) => Queue.offer(seen, changes.turns)),
-        Effect.forkScoped({ startImmediately: true })
-      )
+      const seen = yield* followTurns(updates)
       const turnsUntil = (done: (turns: ReadonlyArray<TurnChanges>) => boolean) =>
         Queue.take(seen).pipe(Effect.repeat({ until: done }), Effect.timeout('5 seconds'))
       const send = (id: string, text: string) =>

@@ -61,7 +61,9 @@ const record = (
 const startOver = (services: Services, recorded: PubSub.PubSub<string>, runId: string) =>
   Effect.gen(function* () {
     const cwd = yield* cwdOf(services.runs, runId)
-    if (Option.isNone(cwd)) return
+    if (Option.isNone(cwd)) {
+      return yield* Effect.logDebug('No turn snapshots to start over for an unknown run', { runId })
+    }
     yield* services.checkpoints.forgetTurns(runId, cwd.value)
     yield* Effect.logInfo('Started the turn snapshots over after a conversation reset', { runId })
     yield* PubSub.publish(recorded, runId)
