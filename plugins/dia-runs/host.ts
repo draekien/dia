@@ -53,7 +53,7 @@ import { makeDefaultSelection } from './default-selection'
 import { makeFeeds } from './feeds'
 import { handOverSettings, storeUsageLimitResume, usageLimitResumeOf } from './handover'
 import { runsMigrations } from './migrations'
-import { makeRunRegistry } from './run-registry'
+import { appendedPrompt, makeRunRegistry } from './run-registry'
 import { makeRunRows, type RunRows } from './run-rows'
 import { makeRunTools } from './run-tools'
 
@@ -62,9 +62,7 @@ const VIDEO_PROMPT =
 
 const withVideoPrompt = (additions: SessionAdditions): SessionAdditions => ({
   ...additions,
-  systemPromptAppend: [additions.systemPromptAppend, VIDEO_PROMPT]
-    .filter((part) => part !== '')
-    .join('\n\n')
+  systemPromptAppend: appendedPrompt(additions.systemPromptAppend, VIDEO_PROMPT)
 })
 
 const follow = <A>(

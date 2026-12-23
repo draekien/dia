@@ -1,4 +1,5 @@
 import { useGalleryImage } from '@renderer/components/image-gallery'
+import { mediaLabel } from '@renderer/components/media-label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@renderer/components/ui/dialog'
 import { localMediaUrl } from '@shared/local-media'
 import { cva } from 'class-variance-authority'
@@ -28,8 +29,6 @@ const picture = cva('block', {
   }
 })
 
-const fileNameOf = (path: string): string => path.split(/[\\/]/).at(-1) ?? path
-
 /** Props of {@link LocalImage}. */
 export interface LocalImageProps {
   readonly path: string
@@ -48,7 +47,7 @@ export interface LocalImageProps {
 export function LocalImage({ path, alt, size }: LocalImageProps): React.JSX.Element {
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState(false)
-  const label = alt !== undefined && alt !== '' ? alt : fileNameOf(path)
+  const label = mediaLabel(path, alt)
   const src = localMediaUrl(path)
   const gallery = useGalleryImage({ src, label, title: path })
 

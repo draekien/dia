@@ -99,12 +99,9 @@ class FileReading {
     return Effect.sync(() => {
       this.#started = true
       this.#size = size
-      if (kind === 'image') {
-        this.#publish(FileState.Image({ size }))
-        return
-      }
-      if (kind === 'video') {
-        this.#publish(FileState.Video({ size }))
+      if (kind !== 'text') {
+        const shown = kind === 'video' ? FileState.Video : FileState.Image
+        this.#publish(shown({ size }))
         return
       }
       this.#growing = this.#highlight?.openDocument(this.#path) ?? new PlainLines()

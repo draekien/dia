@@ -26,8 +26,11 @@ beforeAll(async () => {
 
 afterAll(() => rm(directory, { recursive: true, force: true }))
 
-const requestFor = (url: string, initiatorOrigin?: string): LocalMediaRequest =>
-  Object.assign(new Request(url), initiatorOrigin === undefined ? {} : { initiatorOrigin })
+const requestFor = (url: string, initiatorOrigin?: string, range?: string): LocalMediaRequest =>
+  Object.assign(
+    new Request(url, { headers: range === undefined ? {} : { Range: range } }),
+    initiatorOrigin === undefined ? {} : { initiatorOrigin }
+  )
 
 const serveLogging = (request: LocalMediaRequest, logger: Logger.Logger<unknown, void>) =>
   Effect.runPromise(
@@ -93,12 +96,7 @@ describe('serveLocalMedia', () => {
 })
 
 const videoRequest = (range: string | undefined, file = 'run.webm'): LocalMediaRequest =>
-  Object.assign(
-    new Request(localMediaUrl(join(directory, file)), {
-      headers: range === undefined ? {} : { Range: range }
-    }),
-    { initiatorOrigin: RENDERER }
-  )
+  requestFor(localMediaUrl(join(directory, file)), RENDERER, range)
 
 describe('serveLocalMedia byte ranges', () => {
   it('serves a whole video, announcing that it accepts ranges', async () => {

@@ -1,3 +1,4 @@
+import { mediaLabel } from '@renderer/components/media-label'
 import { localMediaUrl } from '@shared/local-media'
 import { cva } from 'class-variance-authority'
 import { Effect } from 'effect'
@@ -7,8 +8,6 @@ const frame = cva(
   'block aspect-video w-full overflow-hidden rounded-md border border-border bg-black has-[video:focus-visible]:ring-[3px] has-[video:focus-visible]:ring-ring/50',
   { variants: { size: { inline: 'my-2 max-w-120', panel: '' } } }
 )
-
-const fileNameOf = (path: string): string => path.split(/[\\/]/).at(-1) ?? path
 
 /** Props of {@link LocalVideo}. */
 export interface LocalVideoProps {
@@ -26,7 +25,7 @@ export interface LocalVideoProps {
  */
 export function LocalVideo({ path, alt, size }: LocalVideoProps): React.JSX.Element {
   const [failed, setFailed] = useState(false)
-  const label = alt !== undefined && alt !== '' ? alt : fileNameOf(path)
+  const label = mediaLabel(path, alt)
 
   if (failed) {
     return (

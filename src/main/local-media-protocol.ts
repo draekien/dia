@@ -46,8 +46,9 @@ const fileResponse = Effect.fnUntraced(function* (
       headers: { 'Content-Range': `bytes */${file.size}` }
     })
   }
-  const start = range._tag === 'Part' ? range.start : 0
-  const length = range._tag === 'Part' ? range.end - range.start + 1 : file.size
+  const part = range._tag === 'Part' ? range : undefined
+  const start = part?.start ?? 0
+  const length = part === undefined ? file.size : part.end - part.start + 1
   const body = yield* Stream.toReadableStreamEffect(
     fs
       .stream(file.path, { offset: start, bytesToRead: length })
@@ -58,15 +59,15 @@ const fileResponse = Effect.fnUntraced(function* (
       )
   )
   return new Response(body, {
-    status: range._tag === 'Part' ? 206 : 200,
+    status: part === undefined ? 200 : 206,
     headers: {
       'Content-Type': file.mimeType,
       'Content-Length': String(length),
       'Accept-Ranges': 'bytes',
       'Cache-Control': 'no-store',
-      ...(range._tag === 'Part'
-        ? { 'Content-Range': `bytes ${range.start}-${range.end}/${file.size}` }
-        : {})
+      ...(part === undefined
+        ? {}
+        : { 'Content-Range': `bytes ${part.start}-${part.end}/${file.size}` })
     }
   })
 })
