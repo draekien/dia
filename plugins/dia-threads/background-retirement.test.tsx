@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { archiveAllInBackground, retireInBackground, useRetirement } from './background-retirement'
 
 const PANE = '00000000-0000-4000-8000-000000000201' as PaneId
-const TARGET = { paneId: PANE, name: 'brave-otter' }
+const TARGET = { paneId: PANE, name: 'brave-otter', worktreePath: undefined }
 const LOST_CONNECTION = "The connection to dia's background process was lost."
 
 interface Pending {
@@ -96,7 +96,7 @@ describe('retireInBackground', () => {
     expect(calls).toBe(1)
   })
 
-  it('shows the host reason in an error toast and ends the retirement', async () => {
+  it('reports a refused archive in a toast with the reason and Show details', async () => {
     const bridge = installBridge()
     renderProbe()
 
@@ -106,9 +106,10 @@ describe('retireInBackground', () => {
     await screen.findByText('Could not archive brave-otter')
     expect([
       screen.queryByText('The worktree directory is still on disk') !== null,
-      screen.queryByRole('button', { name: 'Try again' }) !== null,
+      screen.queryByRole('button', { name: 'Show details' }) !== null,
+      screen.queryByRole('alertdialog'),
       retirementShown()
-    ]).toEqual([true, true, 'none'])
+    ]).toEqual([true, true, null, 'none'])
   })
 
   it('names the lost connection when the call is rejected', async () => {
@@ -122,10 +123,10 @@ describe('retireInBackground', () => {
     expect(screen.queryByText(LOST_CONNECTION)).not.toBeNull()
   })
 
-  it('starts the same retirement again from Try again and leaves one toast for the thread', async () => {
+  it('starts a failed delete again from Try again and leaves one toast for the thread', async () => {
     const bridge = installBridge()
     renderProbe()
-    act(() => retireInBackground(TARGET, 'archive'))
+    act(() => retireInBackground(TARGET, 'delete'))
     await bridge.settle('Locked')
     await screen.findByRole('button', { name: 'Try again' })
 
@@ -137,15 +138,19 @@ describe('retireInBackground', () => {
     await waitFor(() => expect(screen.queryByText('Locked')).toBeNull())
     expect([bridge.call.mock.calls.length, whileRetrying, toastTitles()]).toEqual([
       2,
-      'archive',
-      ['Could not archive brave-otter']
+      'delete',
+      ['Could not delete brave-otter']
     ])
   })
 })
 
 const bulkPane = (n: number) =>
   `00000000-0000-4000-8000-0000000003${String(n).padStart(2, '0')}` as PaneId
-const bulkTarget = (n: number) => ({ paneId: bulkPane(n), name: `thread-${n}` })
+const bulkTarget = (n: number) => ({
+  paneId: bulkPane(n),
+  name: `thread-${n}`,
+  worktreePath: undefined
+})
 const bulkTargets = (count: number) => {
   const [first, ...rest] = Array.from({ length: count }, (_, index) => bulkTarget(index + 1))
   if (first === undefined) throw new Error('no targets')
@@ -274,50 +279,40 @@ describe('archiveAllInBackground', () => {
     expect(toastTitles()).toEqual(['Could not archive thread-2'])
   })
 
-  it('reports several failures in one toast that lists the first 5 with the first line of each reason', async () => {
+  it('reports several failures in one toast that names the first 5 threads', async () => {
     const bridge = installBridge()
     renderBulkProbe(6)
 
     await act(async () => archiveAllInBackground(bulkTargets(6)))
-    for (let settled = 0; settled < 6; settled++) await bridge.settle('Locked\ngit said more')
+    for (let settled = 0; settled < 6; settled++) await bridge.settle('Locked')
 
-    const toast = await screen.findByRole('dialog', { name: 'Could not archive 6 threads' })
+    const toast = await screen.findByRole('dialog', {
+      name: 'Could not finish archiving 6 threads'
+    })
     expect([
       toastTitles(),
       document.getElementById(toast.getAttribute('aria-describedby') ?? '')?.textContent
     ]).toEqual([
-      ['Could not archive 6 threads'],
-      'thread-1: Locked; thread-2: Locked; thread-3: Locked; thread-4: Locked; thread-5: Locked; and 1 more'
+      ['Could not finish archiving 6 threads'],
+      'thread-1, thread-2, thread-3, thread-4, thread-5, and 1 more'
     ])
   })
 
-  it('archives only the failed threads again from Try again', async () => {
-    const bridge = installBridge()
-    renderBulkProbe(3)
-    await act(async () => archiveAllInBackground(bulkTargets(3)))
-    await bridge.settle('Locked')
-    await bridge.settle(null)
-    await bridge.settle('Locked')
-    await screen.findByText('Could not archive 2 threads')
-
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })))
-    await bridge.settle(null)
-    await bridge.settle(null)
-
-    expect(calledPanes(bridge.call).slice(3)).toEqual([bulkPane(1), bulkPane(3)])
-  })
-
-  it('closes the several-failures toast when one of its threads is retired again', async () => {
+  it('keeps the several-failures toast until none of its threads has a failure', async () => {
     const bridge = installBridge()
     renderBulkProbe(2)
     await act(async () => archiveAllInBackground(bulkTargets(2)))
     await bridge.settle('Locked')
     await bridge.settle('Locked')
-    await screen.findByText('Could not archive 2 threads')
+    await screen.findByText('Could not finish archiving 2 threads')
 
     act(() => retireInBackground(bulkTarget(2), 'delete'))
     await bridge.settle(null)
+    const withOneLeft = toastTitles()
+    act(() => retireInBackground(bulkTarget(1), 'delete'))
+    await bridge.settle(null)
 
     await waitFor(() => expect(toastTitles()).toEqual([]))
+    expect(withOneLeft).toEqual(['Could not finish archiving 2 threads'])
   })
 })

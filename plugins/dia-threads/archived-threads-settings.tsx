@@ -168,7 +168,6 @@ export function ArchivedThreadsSettings() {
         <RetireThreadDialog
           key={deletingTab.config.paneId}
           tab={deletingTab}
-          retirement="delete"
           onClose={() => setDeleting(null)}
           returnFocus={deleting?.trigger}
         />

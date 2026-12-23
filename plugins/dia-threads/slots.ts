@@ -1,5 +1,6 @@
-import { type ListEntryFields, ListSlot, type Project } from '@dia/plugin'
-import type { ComponentType } from 'react'
+import { type ListEntryFields, ListSlot, type PaneId, type Project, ServiceKey } from '@dia/plugin'
+import { type Effect, type Option, Predicate, type Scope } from 'effect'
+import type { ComponentType, ReactNode } from 'react'
 
 /** One entry another plugin adds to a thread row's right-click menu. */
 export interface ThreadRowMenuEntry extends ListEntryFields {
@@ -35,3 +36,61 @@ export interface ProjectSettingsSection extends ListEntryFields {
  * `order`. Add one with `addEntry(ctx, ProjectSettingsSlot, section)`.
  */
 export const ProjectSettingsSlot = ListSlot.make<ProjectSettingsSection>('threads.projectSettings')
+
+/** What {@link ArchiveLeftover.renderDetails} is given. */
+export interface ArchiveLeftoverProps {
+  /** True while `retry` runs. */
+  readonly retrying: boolean
+  /** Call when the user has removed the cause, so dia retries. */
+  readonly onCleared: () => void
+  /**
+   * While a destructive control is armed, pass the function that disarms it, else `undefined`;
+   * Escape then calls it.
+   */
+  readonly onArmedChange: (disarm: (() => void) | undefined) => void
+}
+
+/**
+ * Something an archived thread left on disk that the user can act on. An immutable value: a failed
+ * retry returns a new one.
+ */
+export interface ArchiveLeftover {
+  /** One line for the toast. */
+  readonly summary: string
+  /**
+   * Removes what is left. `None` when nothing is left; otherwise the leftover to show in place of
+   * this one. Never fails.
+   */
+  readonly retry: Effect.Effect<Option.Option<ArchiveLeftover>>
+  /**
+   * Draws what is left and what blocks its removal. Render the result in place of this leftover, and
+   * give it a new `key` for a new leftover.
+   */
+  readonly renderDetails: (props: ArchiveLeftoverProps) => ReactNode
+}
+
+/** Reports what archiving a thread left on disk. */
+export interface ArchiveCheck {
+  /**
+   * Call before archiving a thread with a worktree; run the result once the archive call has ended,
+   * saying whether it succeeded. From the first call until a `None` result the provider does not
+   * report this folder itself. A `Some` result means dia-threads shows it. Never fails; `None` when
+   * the archive failed or the provider cannot tell.
+   */
+  readonly watch: (thread: {
+    readonly paneId: PaneId
+    readonly worktreePath: string
+  }) => Effect.Effect<(archived: boolean) => Effect.Effect<Option.Option<ArchiveLeftover>>>
+}
+
+/** The registry of {@link ArchiveCheck}s, provided by dia-threads under {@link ArchiveChecksKey}. */
+export interface ArchiveChecks {
+  /** Registers `check` until the surrounding scope closes. */
+  readonly add: (check: ArchiveCheck) => Effect.Effect<void, never, Scope.Scope>
+}
+
+const isArchiveChecks = (value: unknown): value is ArchiveChecks =>
+  Predicate.hasProperty(value, 'add') && Predicate.isFunction(value.add)
+
+/** The key dia-threads provides its {@link ArchiveChecks} under. */
+export const ArchiveChecksKey = ServiceKey.make('threads.archiveChecks', isArchiveChecks)

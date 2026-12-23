@@ -14,7 +14,8 @@ import {
   LockLookupFailed,
   Removed
 } from './calls'
-import { CONFIRM_TIMEOUT, LockHoldersPopover } from './lock-holders-popover'
+import { CONFIRM_TIMEOUT } from './lock-holders-list'
+import { LockHoldersPopover } from './lock-holders-popover'
 
 const ctx = { name: 'worktrees' }
 

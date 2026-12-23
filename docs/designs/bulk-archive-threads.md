@@ -31,8 +31,7 @@ Out of scope:
 7. Confirm closes the dialog. Each target row immediately shows `Archiving…`, is muted, and cannot be opened, selected or retired (the existing single-retirement state). Confirm also clears the selection through the dialog's `onConfirmed`, so a target that fails and stops retiring is not selected again. Threads are archived one after another; a failure does not stop later targets.
 8. When every archive has finished:
    - All succeeded: no toast (as single archive).
-   - One failed: the existing single-failure toast, unchanged.
-   - More than one failed: one error toast `Could not archive N threads`, a one-line description `<name>: <reason>` for the first 5 failed threads, joined by `; `, then `; and K more` when K > 0 (each reason cut to its first line; `ToastDescription` applies no `white-space` rule, so new lines would collapse), and a `Try again` action that archives only the failed threads.
+   - Any failed: one toast and its dialog, as `docs/designs/archive-failure-dialog.md` describes.
 
 ## Selection rules
 

@@ -9,32 +9,25 @@ import {
   Button
 } from '@dia/renderer-plugin'
 import type { Tab } from '@shared/domain/project'
-import { RETIREMENT_COPY, type Retirement, retireInBackground } from './background-retirement'
+import { retireInBackground, retirementTargetOf } from './background-retirement'
 
 interface RetireAgentDialogProps {
   readonly tab: Tab
-  readonly retirement: Retirement
   readonly onClose: () => void
   /** The element focus returns to when the dialog closes; `null` or a detached element falls back to the dialog's default. */
   readonly returnFocus?: HTMLElement | null
 }
 
 /**
- * Confirms archiving or deleting the thread of `tab`, saying what is removed (the running thread,
- * its worktree with any uncommitted changes) and what stays (the branch and the transcripts), then
- * starts the change in the background and closes. A failure is reported by a toast.
+ * Confirms deleting the thread of `tab`, saying what is removed (the running thread, its worktree
+ * with any uncommitted changes) and what stays (the branch and the transcripts), then starts the
+ * delete in the background and closes. A failure is reported by a toast.
  */
-export function RetireThreadDialog({
-  tab,
-  retirement,
-  onClose,
-  returnFocus
-}: RetireAgentDialogProps) {
-  const copy = RETIREMENT_COPY[retirement]
+export function RetireThreadDialog({ tab, onClose, returnFocus }: RetireAgentDialogProps) {
   const worktree = tab.config.worktree
 
   const confirm = () => {
-    retireInBackground({ paneId: tab.config.paneId, name: tab.name }, retirement)
+    retireInBackground(retirementTargetOf(tab), 'delete')
     onClose()
   }
 
@@ -50,7 +43,7 @@ export function RetireThreadDialog({
         finalFocus={() => (returnFocus?.isConnected === true ? returnFocus : null)}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle>{`${copy.verb} ${tab.name}?`}</AlertDialogTitle>
+          <AlertDialogTitle>{`Delete ${tab.name}?`}</AlertDialogTitle>
           <AlertDialogDescription
             render={
               <div className="flex flex-col gap-2">
@@ -65,9 +58,7 @@ export function RetireThreadDialog({
                   <p className="font-mono text-xs break-all text-foreground">{worktree.path}</p>
                 )}
                 <p>
-                  {retirement === 'archive'
-                    ? 'The thread moves to the Archived list, where its transcript stays readable.'
-                    : 'dia forgets the thread and removes it from the sidebar.'}{' '}
+                  dia forgets the thread and removes it from the sidebar.{' '}
                   {worktree === undefined ? (
                     'Its Claude Code transcripts stay on disk.'
                   ) : (
@@ -84,8 +75,8 @@ export function RetireThreadDialog({
 
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button variant={retirement === 'delete' ? 'destructive' : 'primary'} onClick={confirm}>
-            {copy.verb}
+          <Button variant="destructive" onClick={confirm}>
+            Delete
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -2,10 +2,11 @@ import type { PluginServices, PluginSetup } from '@dia/plugin'
 import { addEntry } from '@dia/renderer-plugin'
 import { ThreadsSettingsSectionsSlot } from '@dia-plugin/dia-chat/slots'
 import { SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
-import { ProjectSettingsSlot } from '@dia-plugin/dia-threads/slots'
+import { ArchiveChecksKey, ProjectSettingsSlot } from '@dia-plugin/dia-threads/slots'
 import { Effect } from 'effect'
 import { GitBranchIcon } from 'lucide-react'
 import { createElement } from 'react'
+import { makeArchiveCheck } from './archive-check'
 import { toastNewLeftovers } from './leftover-toasts'
 import {
   makeWorkspaceSettingsAtom,
@@ -37,6 +38,9 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       order: 10,
       component: ({ project }) => createElement(ProjectWorkspaceSection, { project, settingsAtom })
     })
+    yield* ctx.whenProvided([ArchiveChecksKey], (services) =>
+      services[ArchiveChecksKey.name].add(makeArchiveCheck(ctx))
+    )
     yield* toastNewLeftovers(ctx)
   })
 

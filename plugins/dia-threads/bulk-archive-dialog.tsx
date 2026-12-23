@@ -10,7 +10,7 @@ import {
 } from '@dia/renderer-plugin'
 import type { Tab } from '@shared/domain/project'
 import { Array as Arr } from 'effect'
-import { archiveAllInBackground } from './background-retirement'
+import { archiveAllInBackground, retirementTargetOf } from './background-retirement'
 
 const threadsText = (count: number): string => (count === 1 ? '1 thread' : `${count} threads`)
 
@@ -48,7 +48,7 @@ export function BulkArchiveDialog({
   const worktrees = tabs.flatMap((tab) => tab.config.worktree ?? [])
 
   const confirm = () => {
-    archiveAllInBackground(Arr.map(tabs, (tab) => ({ paneId: tab.config.paneId, name: tab.name })))
+    archiveAllInBackground(Arr.map(tabs, retirementTargetOf))
     onConfirmed()
     onClose()
   }

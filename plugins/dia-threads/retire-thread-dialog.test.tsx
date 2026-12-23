@@ -2,7 +2,7 @@
 // @effect-diagnostics newPromise:off -- the test holds an archive or delete call open with a manually resolved Promise.
 
 import { AgentName, type Tab } from '@shared/domain/project'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RetireThreadDialog } from './retire-thread-dialog'
 
@@ -47,13 +47,7 @@ afterEach(() => {
 describe('RetireThreadDialog', () => {
   it('names the worktree it deletes and the branch and transcripts that stay', () => {
     installBridge(Promise.resolve(null))
-    render(
-      <RetireThreadDialog
-        tab={tab({ worktree: WORKTREE })}
-        retirement="delete"
-        onClose={() => undefined}
-      />
-    )
+    render(<RetireThreadDialog tab={tab({ worktree: WORKTREE })} onClose={() => undefined} />)
 
     expect([
       dialogText().includes(WORKTREE.path),
@@ -63,13 +57,7 @@ describe('RetireThreadDialog', () => {
 
   it('does not claim to stop an archived agent', () => {
     installBridge(Promise.resolve(null))
-    render(
-      <RetireThreadDialog
-        tab={{ ...tab(), archived: true }}
-        retirement="delete"
-        onClose={() => undefined}
-      />
-    )
+    render(<RetireThreadDialog tab={{ ...tab(), archived: true }} onClose={() => undefined} />)
 
     expect(dialogText()).not.toContain('dia stops this agent')
   })
@@ -77,9 +65,7 @@ describe('RetireThreadDialog', () => {
   it('closes before the host has finished deleting the tab it was opened for', () => {
     const bridge = installBridge(new Promise<string | null>(() => undefined))
     const onClose = vi.fn()
-    render(
-      <RetireThreadDialog tab={tab({ paneId: OTHER_PANE })} retirement="delete" onClose={onClose} />
-    )
+    render(<RetireThreadDialog tab={tab({ paneId: OTHER_PANE })} onClose={onClose} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
@@ -88,20 +74,5 @@ describe('RetireThreadDialog', () => {
       bridge.deleteTab.mock.calls,
       bridge.archiveTab.mock.calls
     ]).toEqual([1, [[OTHER_PANE]], []])
-  })
-
-  it('archives through archiveTab when opened to archive', async () => {
-    const bridge = installBridge(Promise.resolve(null))
-    render(
-      <RetireThreadDialog
-        tab={tab({ worktree: WORKTREE })}
-        retirement="archive"
-        onClose={() => undefined}
-      />
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
-
-    await waitFor(() => expect(bridge.archiveTab.mock.calls).toEqual([[PANE]]))
   })
 })
