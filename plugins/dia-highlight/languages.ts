@@ -1,4 +1,4 @@
-import { extensionOf } from '@shared/local-image'
+import { extensionOf } from '@shared/local-media'
 
 const EXTENSION_LANGUAGES: Readonly<Record<string, string>> = { h: 'c' }
 

@@ -154,7 +154,7 @@ export {
 export { statusRank } from '@shared/domain/run-summary'
 export { tabOf, userProjects } from '@shared/domain/workspace'
 export { formatResetTime } from '@shared/format-reset-time'
-export { isImagePath, resolveLocalPath } from '@shared/local-image'
+export { isImagePath, isVideoPath, resolveLocalPath } from '@shared/local-media'
 export { formatByteSize } from '@shared/plugin/manifest'
 export { AboutDialog } from './components/about-dialog'
 /**
@@ -182,6 +182,7 @@ export {
 export { InstallNotice, installProblem } from './components/install-notice'
 export * from './components/list'
 export { LocalImage, type LocalImageProps } from './components/local-image'
+export { LocalVideo, type LocalVideoProps } from './components/local-video'
 export * from './components/meter'
 export {
   COMMAND_PALETTE_HOTKEY,

@@ -12,6 +12,7 @@ import {
   type RunEvents,
   RunEventsKey,
   RunsKey,
+  type SessionAdditions,
   type SessionMetaRepo,
   WorktreesKey
 } from '@dia/plugin'
@@ -55,6 +56,16 @@ import { runsMigrations } from './migrations'
 import { makeRunRegistry } from './run-registry'
 import { makeRunRows, type RunRows } from './run-rows'
 import { makeRunTools } from './run-tools'
+
+const VIDEO_PROMPT =
+  'To show the user a video file on this computer, write ![title](<path/to/video.webm>) in your reply, with forward slashes in the path. .webm and .mp4 files play inline.'
+
+const withVideoPrompt = (additions: SessionAdditions): SessionAdditions => ({
+  ...additions,
+  systemPromptAppend: [additions.systemPromptAppend, VIDEO_PROMPT]
+    .filter((part) => part !== '')
+    .join('\n\n')
+})
 
 const follow = <A>(
   ctx: HostPluginContext,
@@ -177,7 +188,7 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
             )
           )
       })
-    )
+    ).pipe(Effect.map(withVideoPrompt))
 
     const feeds = yield* makeFeeds({ models: modelsOf, rows })
     const defaultSelection = makeDefaultSelection({

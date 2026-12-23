@@ -1,4 +1,11 @@
-import { Button, isImagePath, LocalImage, resolveLocalPath } from '@dia/renderer-plugin'
+import {
+  Button,
+  isImagePath,
+  isVideoPath,
+  LocalImage,
+  LocalVideo,
+  resolveLocalPath
+} from '@dia/renderer-plugin'
 import { ImageIcon } from 'lucide-react'
 import { useState } from 'react'
 import { defaultUrlTransform, type ExtraProps, type UrlTransform } from 'react-markdown'
@@ -25,9 +32,9 @@ export const percentDecoded = (url: string): string => {
   }
 }
 
-const localImagePath = (directory: string, url: string): string | undefined => {
+const localMediaPath = (directory: string, url: string): string | undefined => {
   const path = resolveLocalPath(directory, percentDecoded(url))
-  return path !== undefined && isImagePath(path) ? path : undefined
+  return path !== undefined && (isImagePath(path) || isVideoPath(path)) ? path : undefined
 }
 
 /**
@@ -47,8 +54,8 @@ export function withImagePolicy(schema: SanitizeSchema): SanitizeSchema {
 
 /**
  * Returns react-markdown's `urlTransform` for Markdown rendered in `directory`. An image source is
- * kept when it is an absolute `http(s)` URL, becomes an absolute path when it names an image file
- * on the user's disk (resolved against `directory` when relative), and is removed otherwise. Every
+ * kept when it is an absolute `http(s)` URL, becomes an absolute path when it names an image or
+ * video file on the user's disk (resolved against `directory` when relative), and is removed otherwise. Every
  * other URL goes through react-markdown's `defaultUrlTransform`.
  */
 export const urlTransformFor =
@@ -56,7 +63,7 @@ export const urlTransformFor =
   (url, key, node) => {
     if (node.tagName !== 'img' || key !== 'src') return defaultUrlTransform(url)
     if (remoteHost(url) !== undefined) return url
-    return localImagePath(directory, url) ?? null
+    return localMediaPath(directory, url) ?? null
   }
 
 function RemoteImage({
@@ -85,13 +92,14 @@ function RemoteImage({
 
 /**
  * react-markdown's `img` component for a source {@link urlTransformFor} has already checked: a
- * remote image waits for a click before it loads, a local image file is drawn inline, and an image
- * whose source was removed shows its alt text.
+ * remote image waits for a click before it loads, a local image file is drawn inline, a local video
+ * file is drawn as a player, and an image whose source was removed shows its alt text.
  */
 export function MarkdownImage({ src, alt, title }: ImageProps): React.JSX.Element {
   if (typeof src !== 'string' || src === '') return <>{alt}</>
   const host = remoteHost(src)
   if (host !== undefined)
     return <RemoteImage key={src} src={src} host={host} alt={alt} title={title} />
+  if (isVideoPath(src)) return <LocalVideo key={src} path={src} alt={alt} size="inline" />
   return <LocalImage key={src} path={src} alt={alt} size="inline" />
 }

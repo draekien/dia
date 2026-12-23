@@ -551,7 +551,7 @@ describe('SubagentsPanel', () => {
     openCard(/Subagent a/)
 
     expect(within(panel()).getByRole('img', { name: 'plot' }).getAttribute('src')).toBe(
-      `dia-image://file/?path=${encodeURIComponent('/repo/out/plot.png')}`
+      `dia-media://file/?path=${encodeURIComponent('/repo/out/plot.png')}`
     )
   })
 })

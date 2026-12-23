@@ -1,6 +1,6 @@
 import { useGalleryImage } from '@renderer/components/image-gallery'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@renderer/components/ui/dialog'
-import { localImageUrl } from '@shared/local-image'
+import { localMediaUrl } from '@shared/local-media'
 import { cva } from 'class-variance-authority'
 import { Effect } from 'effect'
 import { useState } from 'react'
@@ -49,7 +49,7 @@ export function LocalImage({ path, alt, size }: LocalImageProps): React.JSX.Elem
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState(false)
   const label = alt !== undefined && alt !== '' ? alt : fileNameOf(path)
-  const src = localImageUrl(path)
+  const src = localMediaUrl(path)
   const gallery = useGalleryImage({ src, label, title: path })
 
   if (failed) {

@@ -4,6 +4,7 @@ import {
   Button,
   formatByteSize,
   LocalImage,
+  LocalVideo,
   resolveLocalPath,
   ToggleGroup,
   ToggleGroupItem,
@@ -87,6 +88,12 @@ function Body({
           <LocalImage path={absolute} size="panel" />
         </div>
       )
+    case 'Video':
+      return (
+        <div className="p-3">
+          <LocalVideo path={absolute} size="panel" />
+        </div>
+      )
     case 'Unavailable':
       return <Message>{unavailableMessage(state.reason, shown.path)}</Message>
     case 'Text':
@@ -127,7 +134,7 @@ function ViewToggle({
 }
 
 const sizeOf = (state: FileState): number | undefined =>
-  state._tag === 'Image' || state._tag === 'Text' ? state.size : undefined
+  state._tag === 'Image' || state._tag === 'Video' || state._tag === 'Text' ? state.size : undefined
 
 function ShownFilePanel({
   shown,
@@ -182,7 +189,7 @@ const paneDirectoryOf = (workspace: ReturnType<typeof useWorkspace>, paneId: Pan
 /**
  * The File panel of pane `paneId`: the file `openFile` last showed there, read-only, with its path,
  * size and a Reveal in File Explorer action. Text shows with line numbers, Markdown rendered with a
- * Source toggle, an image as the image; a file that cannot be read shows why.
+ * Source toggle, an image as the image, a video as a player; a file that cannot be read shows why.
  */
 export function FilePanel({
   paneId,
