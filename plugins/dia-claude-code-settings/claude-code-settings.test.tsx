@@ -6,8 +6,10 @@ import type { ModelOption } from '@shared/domain/model'
 import { EMPTY_MODEL_PREFERENCES, type ModelPreferences } from '@shared/domain/model-preferences'
 import type { AdapterStatusSnapshotJson, ModelCatalogSnapshotJson } from '@shared/ipc/contract'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ClaudeCodeSettings } from './claude-code-settings'
+import { ClaudeCodeModels } from './models-tab'
+import { ClaudeCodeOverview } from './overview-tab'
 
 const OPUS: ModelOption = {
   value: 'opus',
@@ -103,12 +105,11 @@ const installBridge = (options: BridgeOptions = {}) => {
   return bridge
 }
 
-const renderPage = () =>
-  render(
-    <TooltipProvider>
-      <ClaudeCodeSettings />
-    </TooltipProvider>
-  )
+const renderTab = (tab: ReactNode) => render(<TooltipProvider>{tab}</TooltipProvider>)
+
+const renderModels = () => renderTab(<ClaudeCodeModels />)
+
+const renderOverview = () => renderTab(<ClaudeCodeOverview />)
 
 afterEach(() => {
   cleanup()
@@ -123,7 +124,7 @@ const rowsUnder = (heading: string) =>
 describe('ClaudeCodeSettings defaults', () => {
   it('stores the chosen default model as a selection on dia-claude-code', async () => {
     const bridge = installBridge()
-    renderPage()
+    renderModels()
 
     fireEvent.click(await screen.findByRole('combobox', { name: 'Model' }))
     const haiku = await screen.findByRole('option', { name: 'Haiku' })
@@ -142,7 +143,7 @@ describe('ClaudeCodeSettings defaults', () => {
 describe('ClaudeCodeSettings model sections', () => {
   it('lists favourites under Favourites and the rest under Other models', async () => {
     installBridge({ preferences: onClaudeCode({ haiku: 'favourite' }) })
-    renderPage()
+    renderModels()
 
     await screen.findByRole('heading', { name: 'Favourites' })
 
@@ -156,7 +157,7 @@ describe('ClaudeCodeSettings model sections', () => {
     installBridge({
       preferences: onClaudeCode({ haiku: 'favourite', opus: 'favourite' })
     })
-    renderPage()
+    renderModels()
 
     await screen.findByRole('heading', { name: 'Favourites' })
 
@@ -165,7 +166,7 @@ describe('ClaudeCodeSettings model sections', () => {
 
   it('keeps hidden models in a collapsed Hidden section', async () => {
     installBridge({ preferences: onClaudeCode({ haiku: 'hidden' }) })
-    renderPage()
+    renderModels()
 
     const toggle = await screen.findByRole('button', { name: 'Hidden (1)' })
 
@@ -177,7 +178,7 @@ describe('ClaudeCodeSettings model sections', () => {
 
   it('shows hidden models when the Hidden section is opened', async () => {
     installBridge({ preferences: onClaudeCode({ haiku: 'hidden' }) })
-    renderPage()
+    renderModels()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Hidden (1)' }))
 
@@ -186,7 +187,7 @@ describe('ClaudeCodeSettings model sections', () => {
 
   it('closes the Hidden section once its last model is unhidden', async () => {
     const bridge = installBridge({ preferences: onClaudeCode({ haiku: 'hidden' }) })
-    renderPage()
+    renderModels()
     fireEvent.click(await screen.findByRole('button', { name: 'Hidden (1)' }))
     const publish = bridge.adapter.onPreferencesChanged.mock.calls[0][0]
 
@@ -202,7 +203,7 @@ describe('ClaudeCodeSettings model sections', () => {
 describe('ClaudeCodeSettings models', () => {
   it('marks a model favourite from its star toggle', async () => {
     const bridge = installBridge()
-    renderPage()
+    renderModels()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Favourite Haiku' }))
 
@@ -215,7 +216,7 @@ describe('ClaudeCodeSettings models', () => {
 
   it('clears a favourite when its pressed star is toggled', async () => {
     const bridge = installBridge({ preferences: onClaudeCode({ opus: 'favourite' }) })
-    renderPage()
+    renderModels()
 
     const star = await screen.findByRole('button', { name: 'Favourite Opus' })
     await waitFor(() => expect(star.getAttribute('aria-pressed')).toBe('true'))
@@ -226,7 +227,7 @@ describe('ClaudeCodeSettings models', () => {
 
   it('refuses to hide the last visible model from its toggle', async () => {
     const bridge = installBridge({ preferences: onClaudeCode({ opus: 'hidden' }) })
-    renderPage()
+    renderModels()
 
     const hide = await screen.findByRole('button', { name: 'Hide Haiku' })
     await waitFor(() => expect(hide.getAttribute('aria-disabled')).toBe('true'))
@@ -237,7 +238,7 @@ describe('ClaudeCodeSettings models', () => {
 
   it('favourites the focused model on F and hides it on H', async () => {
     const bridge = installBridge()
-    renderPage()
+    renderModels()
     const row = (await screen.findByRole('button', { name: 'Hide Haiku' })).closest('li')
     if (row === null) throw new Error('model row not found')
 
@@ -252,7 +253,7 @@ describe('ClaudeCodeSettings models', () => {
 
   it('moves focus to the next model on ArrowDown', async () => {
     installBridge()
-    renderPage()
+    renderModels()
     const first = (await screen.findByRole('button', { name: 'Hide Opus' })).closest('li')
     first?.focus()
 
@@ -265,7 +266,7 @@ describe('ClaudeCodeSettings models', () => {
     const bridge = installBridge({
       preferences: onClaudeCode({ 'claude-3-opus': 'favourite' })
     })
-    renderPage()
+    renderModels()
 
     expect(await screen.findByText('No longer offered')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
@@ -279,7 +280,7 @@ describe('ClaudeCodeSettings models', () => {
 
   it('shows why the Host refused a preference change', async () => {
     installBridge({ refusal: 'Models cannot be hidden until the model list has loaded' })
-    renderPage()
+    renderModels()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Hide Haiku' }))
 
@@ -292,7 +293,7 @@ describe('ClaudeCodeSettings models', () => {
 describe('ClaudeCodeSettings health', () => {
   it('stores the executable the user picks', async () => {
     const bridge = installBridge({ pickedFile: 'D:/tools/claude.exe' })
-    renderPage()
+    renderOverview()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Change' }))
 
@@ -312,7 +313,7 @@ describe('ClaudeCodeSettings health', () => {
         installPathOverride: null
       }
     })
-    renderPage()
+    renderOverview()
 
     expect(await screen.findByText('Not found')).toBeTruthy()
     expect(screen.getByText('Searched PATH')).toBeTruthy()
@@ -323,7 +324,7 @@ describe('ClaudeCodeSettings health', () => {
     const bridge = installBridge({
       status: { ...ready(minutesAgo(1)), installPathOverride: 'D:/tools/claude.exe' }
     })
-    renderPage()
+    renderOverview()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Use PATH' }))
 
@@ -332,14 +333,14 @@ describe('ClaudeCodeSettings health', () => {
 
   it('re-checks the install on open when the last check is over five minutes old', async () => {
     const bridge = installBridge({ status: ready(minutesAgo(6)) })
-    renderPage()
+    renderOverview()
 
     await waitFor(() => expect(bridge.adapter.checkHealth).toHaveBeenCalledTimes(1))
   })
 
   it('does not re-check on open when the last check is recent', async () => {
     const bridge = installBridge({ status: ready(minutesAgo(4)) })
-    renderPage()
+    renderOverview()
 
     await screen.findByText('Ready')
     expect(bridge.adapter.checkHealth).not.toHaveBeenCalled()
@@ -349,7 +350,7 @@ describe('ClaudeCodeSettings health', () => {
     const bridge = installBridge({
       status: { health: { _tag: 'HealthNotChecked' }, checking: true, installPathOverride: null }
     })
-    renderPage()
+    renderOverview()
 
     await screen.findByText('Checking…')
     expect(bridge.adapter.checkHealth).not.toHaveBeenCalled()
