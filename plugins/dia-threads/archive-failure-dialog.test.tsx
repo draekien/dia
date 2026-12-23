@@ -217,6 +217,23 @@ describe('ArchiveFailureDialog', () => {
     expect(afterFirst).toEqual([1, true])
   })
 
+  it('closes the toast while the dialog shows its failure, and brings it back on Close', async () => {
+    const bridge = installBridge()
+    mount()
+    act(() => retireInBackground(target(1), 'archive'))
+    await bridge.settle('Busy')
+    await showDetails()
+    await waitFor(() => expect(toasts()).toBe(0))
+
+    await tryAgain()
+    await bridge.settle('Still busy')
+    const whileOpen = toasts()
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Close' }))
+
+    await waitFor(() => expect(toasts()).toBe(1))
+    expect(whileOpen).toBe(0)
+  })
+
   it('lists every failed thread of a bulk archive in one dialog', async () => {
     const bridge = installBridge()
     mount()

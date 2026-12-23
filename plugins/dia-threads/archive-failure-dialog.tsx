@@ -9,12 +9,13 @@ import {
 } from '@dia/renderer-plugin'
 import type { PaneId } from '@shared/domain/pane'
 import { Fragment, useCallback, useState } from 'react'
+import { type ArchiveFailure, useShownArchiveFailures } from './archive-failures'
 import {
-  type ArchiveFailure,
-  hideArchiveFailures,
-  useShownArchiveFailures
-} from './archive-failures'
-import { RETIREMENT_COPY, retryArchiveFailures, useAnyRetirement } from './background-retirement'
+  dismissArchiveDetails,
+  RETIREMENT_COPY,
+  retryArchiveFailures,
+  useAnyRetirement
+} from './background-retirement'
 import type { ArchiveLeftover } from './slots'
 
 type Disarms = Map<PaneId, () => void>
@@ -98,7 +99,7 @@ export function ArchiveFailureDialog() {
           for (const disarm of armed) disarm()
           return
         }
-        hideArchiveFailures()
+        dismissArchiveDetails(paneIds)
       }}
     >
       <AlertDialogContent className="sm:max-w-md">

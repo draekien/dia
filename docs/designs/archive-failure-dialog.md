@@ -31,7 +31,7 @@ Out: Delete (keeps confirmation and toast), Remove project, unarchiving a thread
 | 3 | toast | **Show details** | dialog: thread name, folder path, reason, processes with PID |
 | 4 | dialog | **End** then **Confirm** (dia retries when the list empties), or close the program and press **Try again** | updated list |
 | 5 | dialog | **Try again** | dialog and toast close when nothing is left |
-| 6 | dialog | **Close** | the toast stays and reopens the dialog; dismissing the toast forgets the failure, and a leftover folder stays as `Files left` on Settings › Worktrees |
+| 6 | dialog | **Close** | the toast, closed while the dialog showed its failure, comes back and reopens the dialog; dismissing the toast forgets the failure, and a leftover folder stays as `Files left` on Settings › Worktrees |
 
 ## Toasts
 
@@ -91,7 +91,7 @@ Holds the failures by pane (`NotArchived { reason }` or `LeftBehind { leftover }
 
 - `RetirementTarget` gains `worktreePath: string | undefined`.
 - Archive: `watch` the registered checks, call `actions.archiveTab`, settle them. A reason records `NotArchived`; a leftover records `LeftBehind`; otherwise the pane's failure and toast are cleared. The pane stays running until the settle ends.
-- One toast per report. A retry that fails again keeps the pane's existing toast. A toast closes when none of its panes has a failure. Dismissing it forgets the failures of its panes.
+- One toast per report. A retry that fails again keeps the pane's existing toast. A toast closes when none of its panes has a failure, or when its **Show details** opens the dialog, so that it does not cover the dialog's buttons; closing the dialog shows it again. Dismissing it forgets the failures of its panes.
 - Bulk archive reports its failures together after the last target.
 - `retryArchiveFailures(paneIds)`: marks the panes running before it waits for the bulk lock, then for each: `NotArchived` archives again; `LeftBehind` runs `leftover.retry`. A pane already running is skipped.
 - Delete keeps its toast and **Try again** action.

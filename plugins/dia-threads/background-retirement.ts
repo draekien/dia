@@ -7,6 +7,8 @@ import {
   ArchiveProblem,
   archiveFailureOf,
   clearArchiveFailure,
+  hideArchiveFailures,
+  isArchiveFailureShown,
   recordArchiveFailure,
   showArchiveFailures,
   watchArchive
@@ -165,7 +167,9 @@ const toastText = (
 
 const reportArchiveFailures = (failures: ReadonlyArray<ArchiveFailure>) => {
   for (const failure of failures) recordArchiveFailure(failure)
-  const untoasted = failures.filter((failure) => !failureToasts.has(failure.paneId))
+  const untoasted = failures.filter(
+    (failure) => !failureToasts.has(failure.paneId) && !isArchiveFailureShown(failure.paneId)
+  )
   if (!Arr.isReadonlyArrayNonEmpty(untoasted)) return
   const paneIds = untoasted.map((failure) => failure.paneId)
   const { title, description } = toastText(untoasted)
@@ -173,8 +177,27 @@ const reportArchiveFailures = (failures: ReadonlyArray<ArchiveFailure>) => {
     paneIds,
     title,
     description,
-    { children: 'Show details', onClick: () => showArchiveFailures(paneIds) },
+    { children: 'Show details', onClick: () => showDetails(paneIds) },
     clearArchiveFailure
+  )
+}
+
+const showDetails = (paneIds: ReadonlyArray<PaneId>) => {
+  showArchiveFailures(paneIds)
+  for (const paneId of paneIds) releaseToast(paneId)
+}
+
+/**
+ * Closes the archive failure dialog showing `paneIds`. Each of them that still has a failure gets
+ * its error toast back.
+ */
+export const dismissArchiveDetails = (paneIds: ReadonlyArray<PaneId>): void => {
+  hideArchiveFailures()
+  reportArchiveFailures(
+    paneIds.flatMap((paneId) => {
+      const failure = archiveFailureOf(paneId)
+      return failure === undefined ? [] : [failure]
+    })
   )
 }
 

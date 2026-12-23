@@ -40,7 +40,7 @@ function LeftoverDetails({
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <p className="text-sm text-muted-foreground">
-        dia could not delete the files in the worktree
+        dia could not delete the files in the worktree. Close the programs using it, then try again.
       </p>
       <p className="font-mono text-xs break-all text-foreground">{path}</p>
       <p className="text-xs break-words text-destructive">{reason}</p>

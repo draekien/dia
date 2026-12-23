@@ -70,6 +70,10 @@ export const hideArchiveFailures = (): void => {
   publish()
 }
 
+/** Whether the dialog is showing the failure of `paneId`. */
+export const isArchiveFailureShown = (paneId: PaneId): boolean =>
+  shown.some((failure) => failure.paneId === paneId)
+
 /** The failures the dialog shows, in the order first reported; re-renders on change. */
 export function useShownArchiveFailures(): ReadonlyArray<ArchiveFailure> {
   return useSyncExternalStore(subscribe, () => shown)
