@@ -18,6 +18,7 @@ import {
 import { makeGit } from '@dia-plugin/dia-git/git'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
+import { ConversationCleared } from '@shared/domain/agent-event'
 import { PLUGIN_API_VERSION, type PluginManifest } from '@shared/plugin/manifest'
 import { makePluginRegistry } from '@shared/plugin/plugin-registry'
 import {
@@ -40,6 +41,7 @@ import {
 } from '../../src/host/plugins/plugin-messages'
 import {
   BranchVsBase,
+  NoTurns,
   NotARepository,
   RunChanges,
   SinceSessionStart,
@@ -296,6 +298,64 @@ describe('dia-checkpoints host entry', { timeout: 30_000 }, () => {
           files: [{ path: 'a.txt', status: 'modified', added: 1, deleted: 0, binary: false }]
         })
       ])
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live('starts the turns and the session baseline over after a conversation reset', () =>
+    Effect.gen(function* () {
+      const { updates, publish, write, followView } = yield* startPlugin({ repository: true })
+      const seen = yield* Queue.unbounded<ReadonlyArray<TurnChanges>>()
+      yield* updates.pipe(
+        Stream.map((value) => decodeChanges(value)),
+        Stream.filter((changes) => changes._tag === 'RunTurns'),
+        Stream.runForEach((changes) => Queue.offer(seen, changes.turns)),
+        Effect.forkScoped({ startImmediately: true })
+      )
+      const turnsUntil = (done: (turns: ReadonlyArray<TurnChanges>) => boolean) =>
+        Queue.take(seen).pipe(Effect.repeat({ until: done }), Effect.timeout('5 seconds'))
+      const send = (id: string, text: string) =>
+        publish(PaneEvents.PaneUserMessagesSent.make({ paneId: RUN, messages: [{ id, text }] }))
+      const complete = publish(
+        PaneEvents.PaneAttentionChanged.make({
+          paneId: RUN,
+          attention: Attention.Completed.make({})
+        })
+      )
+      const currentView = (view: WorkingTreeView) =>
+        Effect.flatMap(followView(view), Stream.runHead)
+      const filesIn = (view: Option.Option<WorkingTreeChanges>) =>
+        Option.isSome(view) && view.value._tag === 'ViewFiles'
+          ? view.value.files.map((file) => file.path)
+          : view
+      yield* turnsUntil((turns) => turns.length === 0)
+      yield* send('m1', 'Add before.txt')
+      yield* turnsUntil((turns) => turns.length === 1)
+      yield* write('before.txt', 'x\n')
+      yield* complete
+      yield* send('m2', '/clear')
+      yield* turnsUntil((turns) => turns.length === 2)
+
+      yield* publish(ConversationCleared.make({}))
+      yield* complete
+
+      yield* turnsUntil((turns) => turns.length === 0)
+      assert.deepStrictEqual(
+        yield* currentView(SinceSessionStart.make({})),
+        Option.some(NoTurns.make({}))
+      )
+      assert.deepStrictEqual(filesIn(yield* currentView(Uncommitted.make({}))), ['before.txt'])
+      yield* send('m3', 'Add after.txt')
+      yield* turnsUntil((turns) => turns.length === 1)
+      yield* write('after.txt', 'y\n')
+      yield* complete
+      assert.deepStrictEqual(yield* turnsUntil((turns) => turns[0]?._tag === 'TurnFinished'), [
+        TurnFinished.make({
+          turn: 1,
+          prompt: 'Add after.txt',
+          files: [{ path: 'after.txt', status: 'added', added: 1, deleted: 0, binary: false }]
+        })
+      ])
+      assert.deepStrictEqual(filesIn(yield* currentView(SinceSessionStart.make({}))), ['after.txt'])
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   )
 

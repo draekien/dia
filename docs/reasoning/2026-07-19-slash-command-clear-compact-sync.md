@@ -92,7 +92,8 @@ turns still take checkpoints in order, so later turns keep their own (#75).
   protocol→IPC mapping in `pane-supervisor.ts`; both are unit-tested without a
   live session.
 - If `showClearContextOnPlanAccept` is ever turned on, revisit the
-  `conversation_reset` handler — it will start blanking panes on plan accept.
+  `conversation_reset` handler — it will start blanking panes on plan accept, and
+  `dia-checkpoints` will delete the run's turn snapshots then (#431).
 - The `/` popover follows the WAI-ARIA combobox pattern (focus stays in the
   textarea, options driven by `aria-activedescendant`); Biome's a11y rules don't
   model it, so the option elements carry justified `biome-ignore` lines rather

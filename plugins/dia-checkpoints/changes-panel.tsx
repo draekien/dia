@@ -647,8 +647,8 @@ function ViewSelect({
 
 /**
  * The right panel's Changes body for run `runId`. A `Compare` menu in its header chooses what the
- * panel lists: `Since session start` (the default: the working tree against the run's first turn
- * start), `Uncommitted` (against `HEAD`), `Branch vs base` (against the branch's merge-base with
+ * panel lists: `Since session start` (the default: the working tree against the start of the run's
+ * first turn since its last conversation reset), `Uncommitted` (against `HEAD`), `Branch vs base` (against the branch's merge-base with
  * its base branch) or `Each turn` (the run's turns, newest first, following `changesAtoms(runId)`).
  * The choice is kept per run while dia runs. Every view lists files that open to their patch; the
  * working-tree views have a Refresh button that reads the working tree again.

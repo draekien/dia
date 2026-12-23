@@ -505,4 +505,25 @@ describe('makeCheckpoints forgetting', { timeout: 30_000 }, () => {
       })
     )
   )
+
+  it.live("forgets one run's turns and keeps its working tree and the other runs", () =>
+    live(
+      Effect.gen(function* () {
+        const { git, directory, checkpoints } = yield* committedRepo
+        yield* checkpoints.beginTurn(RUN, directory, 'First')
+        yield* checkpoints.endTurn(RUN, directory)
+        yield* checkpoints.beginTurn(RUN, directory, 'Second')
+        yield* checkpoints.beginTurn(KEPT, directory, 'Kept')
+        yield* checkpoints.viewFiles(RUN, directory, Uncommitted.make({}))
+
+        yield* checkpoints.forgetTurns(RUN, directory)
+
+        const names = (yield* git.refs(directory, 'refs/dia/checkpoints/')).map((ref) => ref.name)
+        assert.deepStrictEqual(names, [
+          `refs/dia/checkpoints/${RUN}/working-tree`,
+          `refs/dia/checkpoints/${KEPT}/1/start`
+        ])
+      })
+    )
+  )
 })
