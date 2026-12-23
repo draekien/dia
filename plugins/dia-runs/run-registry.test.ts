@@ -75,6 +75,10 @@ interface FakeSession {
   readonly emit: (message: OutboundMessage) => Effect.Effect<void>
 }
 
+const MAIN_CHECKOUT_LINE = 'You are working in the main checkout of this project at /repo.'
+const WORKTREE_LINE =
+  'You are working in a git worktree at /trees/calm-otter, made from the main checkout at /repo. Other threads may be working on this project in parallel, each with its own dev servers, so do not assume a running process or a port in use is yours.'
+
 const makeWorld = (
   rows: RunRows,
   additions: SessionAdditions = NO_SESSION_ADDITIONS,
@@ -514,6 +518,26 @@ describe('run registry', () => {
     assert.strictEqual(decoded.backend, 'dia-claude-code')
   })
 
+  it.live('tells a run in a worktree where it is and that parallel threads may be running', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const created = { path: '/trees/calm-otter', branch: 'dia/calm-otter', sourceRepo: '/repo' }
+        const world = makeWorld(
+          rows,
+          NO_SESSION_ADDITIONS,
+          Option.none(),
+          ['dia-claude-code'],
+          Option.some(recordingGitOps(created, []))
+        )
+        const { runs } = yield* world.registry
+
+        yield* runs.open({ ...tabSpec, worktree: { _tag: 'Create', label: 'Tab: repo' } })
+
+        assert.strictEqual(world.sessions[0]?.systemPromptAppend, WORKTREE_LINE)
+      })
+    )
+  )
+
   it.live("appends a started run's own text to dia's system prompt additions", () =>
     withRows((rows) =>
       Effect.gen(function* () {
@@ -524,7 +548,7 @@ describe('run registry', () => {
 
         assert.strictEqual(
           world.sessions[0]?.systemPromptAppend,
-          'Use dia tools.\n\nYou are a software engineer.'
+          `Use dia tools.\n\nYou are a software engineer.\n\n${MAIN_CHECKOUT_LINE}`
         )
       })
     )
@@ -543,7 +567,10 @@ describe('run registry', () => {
         const reopened = yield* after.registry
         yield* reopened.runs.open({ ...tabSpec, runId: STARTED })
 
-        assert.strictEqual(after.sessions[0]?.systemPromptAppend, 'You are a software engineer.')
+        assert.strictEqual(
+          after.sessions[0]?.systemPromptAppend,
+          `You are a software engineer.\n\n${MAIN_CHECKOUT_LINE}`
+        )
       })
     )
   )

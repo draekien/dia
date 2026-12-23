@@ -176,6 +176,11 @@ const withPermissions = (
 export const appendedPrompt = (shared: string, own: string | undefined): string =>
   [shared, own ?? ''].filter((part) => part !== '').join('\n\n')
 
+const workspacePrompt = ({ cwd, worktree }: PaneConfig, sourceCwd: string): string =>
+  worktree === undefined
+    ? `You are working in the main checkout of this project at ${sourceCwd}.`
+    : `You are working in a git worktree at ${cwd}, made from the main checkout at ${sourceCwd}. Other threads may be working on this project in parallel, each with its own dev servers, so do not assume a running process or a port in use is yours.`
+
 /**
  * Builds the run service `dia-runs` provides (`runs`), the recovery it runs once it has provided
  * it (`normaliseWaiting`: marks every stored run that is not live and waited on the user `idle`; call it
@@ -485,8 +490,8 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
               emit,
               ...additions,
               systemPromptAppend: appendedPrompt(
-                additions.systemPromptAppend,
-                spec.systemPromptAppend
+                appendedPrompt(additions.systemPromptAppend, spec.systemPromptAppend),
+                workspacePrompt(config, spec.sourceCwd)
               ),
               tools: withPermissions(tools, spec.permissions)
             })
