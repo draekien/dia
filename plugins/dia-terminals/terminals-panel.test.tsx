@@ -7,8 +7,16 @@ import { TerminalInfo } from './terminals'
 import { makeTerminalFontAtom, makeTerminalsAtoms, TerminalsPanel } from './terminals-panel'
 
 const xterm = vi.hoisted(() => ({
-  terminals: [] as Array<{ options: { fontFamily?: string; fontSize?: number } }>,
-  fits: 0
+  terminals: [] as Array<{
+    options: {
+      fontFamily?: string
+      fontSize?: number
+      linkHandler?: { activate: (event: MouseEvent, uri: string) => void }
+    }
+  }>,
+  fits: 0,
+  selection: false,
+  keyHandler: (_event: KeyboardEvent): boolean => true
 }))
 
 vi.mock('@xterm/xterm', () => ({
@@ -25,6 +33,15 @@ vi.mock('@xterm/xterm', () => ({
     write() {}
     reset() {}
     dispose() {}
+    hasSelection() {
+      return xterm.selection
+    }
+    getSelection() {
+      return xterm.selection ? 'selected words' : ''
+    }
+    attachCustomKeyEventHandler(handler: (event: KeyboardEvent) => boolean) {
+      xterm.keyHandler = handler
+    }
     onData() {
       return { dispose() {} }
     }
@@ -119,9 +136,12 @@ beforeEach(() => {
   cleanup()
   xterm.terminals.length = 0
   xterm.fits = 0
+  xterm.selection = false
+  xterm.keyHandler = () => true
 })
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   Reflect.deleteProperty(window, 'dia')
 })
 
@@ -204,6 +224,117 @@ describe('TerminalsPanel', () => {
     expect(xterm.terminals[0]?.options.fontFamily?.startsWith('"Consolas", ')).toBe(true)
     expect(xterm.terminals).toHaveLength(1)
     expect(xterm.fits).toBeGreaterThan(fitsBefore)
+  })
+
+  it('opens a clicked link without asking first', async () => {
+    const confirm = vi.spyOn(window, 'confirm')
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    installHost([SHELL])
+    showPanel()
+    await waitFor(() => expect(xterm.terminals).toHaveLength(1))
+
+    xterm.terminals[0]?.options.linkHandler?.activate(
+      new MouseEvent('mouseup'),
+      'https://github.com/draekien/dia'
+    )
+
+    expect(open.mock.calls).toEqual([['https://github.com/draekien/dia']])
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { gesture: 'a middle click', button: 1, selection: false },
+    { gesture: 'a right click', button: 2, selection: false },
+    { gesture: 'a drag that selects text', button: 0, selection: true }
+  ])('does not open a link on $gesture', async ({ button, selection }) => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    installHost([SHELL])
+    showPanel()
+    await waitFor(() => expect(xterm.terminals).toHaveLength(1))
+    xterm.selection = selection
+
+    xterm.terminals[0]?.options.linkHandler?.activate(
+      new MouseEvent('mouseup', { button }),
+      'https://github.com/draekien/dia'
+    )
+
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  const pressCtrlC = (at: number, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', {
+      key: 'c',
+      ctrlKey: true,
+      cancelable: true,
+      ...init
+    })
+    Object.defineProperty(event, 'timeStamp', { value: at })
+    return { handledByXterm: xterm.keyHandler(event), prevented: event.defaultPrevented }
+  }
+
+  const showTerminal = async () => {
+    const writeText = vi.fn(async (_text: string) => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const call = installHost([SHELL])
+    showPanel()
+    await waitFor(() => expect(xterm.terminals).toHaveLength(1))
+    const interrupts = () => sentCalls(call).filter(([tag]) => tag === 'WriteTerminal')
+    return { writeText, interrupts }
+  }
+
+  const INTERRUPT = ['WriteTerminal', { terminalId: SHELL.terminalId, data: '\x03' }]
+
+  it('copies the selection on Ctrl+C without interrupting the program', async () => {
+    const { writeText, interrupts } = await showTerminal()
+    xterm.selection = true
+
+    const outcome = pressCtrlC(1000)
+
+    expect(outcome).toEqual({ handledByXterm: false, prevented: true })
+    expect(writeText.mock.calls).toEqual([['selected words']])
+    expect(interrupts()).toEqual([])
+  })
+
+  it('interrupts the program on a second Ctrl+C within 500 ms', async () => {
+    const { writeText, interrupts } = await showTerminal()
+
+    pressCtrlC(1000)
+    pressCtrlC(1500)
+
+    await waitFor(() => expect(interrupts()).toEqual([INTERRUPT]))
+    expect(writeText).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { presses: 'two presses 501 ms apart', second: 1501, init: {} },
+    { presses: 'a held key that repeats', second: 1030, init: { repeat: true } }
+  ])('does not interrupt on $presses', async ({ second, init }) => {
+    const { interrupts } = await showTerminal()
+
+    pressCtrlC(1000)
+    pressCtrlC(second, init)
+
+    expect(interrupts()).toEqual([])
+  })
+
+  it('needs two new presses to interrupt again', async () => {
+    const { interrupts } = await showTerminal()
+
+    pressCtrlC(1000)
+    pressCtrlC(1100)
+    pressCtrlC(1200)
+
+    await waitFor(() => expect(interrupts()).toEqual([INTERRUPT]))
+  })
+
+  it.each([
+    { keys: 'Ctrl+Shift+C', init: { shiftKey: true } },
+    { keys: 'Ctrl+D', init: { key: 'd' } },
+    { keys: 'C alone', init: { ctrlKey: false } }
+  ])('leaves $keys to the terminal', async ({ init }) => {
+    await showTerminal()
+
+    expect(pressCtrlC(1000, init)).toEqual({ handledByXterm: true, prevented: false })
   })
 
   it('draws no terminal until the font settings load', async () => {

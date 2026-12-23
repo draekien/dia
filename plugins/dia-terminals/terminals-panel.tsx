@@ -1,10 +1,11 @@
 import type { PluginServices } from '@dia/plugin'
 import { Button, callHost, cn, followHost, Status, StatusMedia, toast } from '@dia/renderer-plugin'
 import { useAtomValue } from '@effect/atom-react'
+import { matchesKeyboardEvent } from '@tanstack/react-hotkeys'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
-import { Effect, Fiber, Option, Queue, Result, Stream } from 'effect'
+import { Duration, Effect, Fiber, Option, Queue, Result, Stream } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { PlusIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -23,6 +24,8 @@ import { useTerminalFontSettings } from './hooks/use-terminal-font-settings'
 import type { TerminalInfo } from './terminals'
 
 const PLUGIN = 'dia-terminals'
+const INTERRUPT = '\x03'
+const INTERRUPT_PRESS_WINDOW = Duration.millis(500)
 
 /** Makes the atoms that follow each run's terminals for the `dia-terminals` renderer entry `ctx`. */
 export const makeTerminalsAtoms = (ctx: Pick<PluginServices, 'name'>) =>
@@ -69,6 +72,39 @@ const run = (effect: Effect.Effect<unknown, unknown>, action: string) =>
     )
   )
 
+const openLink = (terminal: Terminal, event: MouseEvent, url: string) => {
+  if (event.button !== 0 || terminal.hasSelection()) return
+  Effect.runFork(Effect.logInfo('Opening a terminal link'))
+  window.open(url)
+}
+
+const isCopyShortcut = (event: KeyboardEvent) =>
+  event.type === 'keydown' && matchesKeyboardEvent(event, 'Mod+C')
+
+const copySelection = (terminal: Terminal) => {
+  if (!terminal.hasSelection()) return
+  run(
+    Effect.tryPromise(() => navigator.clipboard.writeText(terminal.getSelection())),
+    'copy'
+  )
+}
+
+const makeCopyKeyHandler = (terminal: Terminal, interrupt: () => void) => {
+  let lastPress = Number.NEGATIVE_INFINITY
+  return (event: KeyboardEvent) => {
+    if (!isCopyShortcut(event)) return true
+    event.preventDefault()
+    if (event.repeat) return false
+    const secondPress = event.timeStamp - lastPress <= Duration.toMillis(INTERRUPT_PRESS_WINDOW)
+    lastPress = secondPress ? Number.NEGATIVE_INFINITY : event.timeStamp
+    if (secondPress) {
+      Effect.runFork(Effect.logInfo('Interrupting the terminal program'))
+      interrupt()
+    } else copySelection(terminal)
+    return false
+  }
+}
+
 const followOutput = (terminalId: string, terminal: Terminal) =>
   followHost(PLUGIN, FollowTerminalOutput, { terminalId }).pipe(
     Stream.runForEach((chunk) =>
@@ -114,6 +150,7 @@ function TerminalView({
     const terminal = new Terminal({
       ...resolveTerminalFont(fontSettingsRef.current, fallbackFamily),
       allowTransparency: true,
+      linkHandler: { activate: (event, url) => openLink(terminal, event, url) },
       theme: { background: '#00000000', foreground, cursor: foreground }
     })
     const fit = new FitAddon()
@@ -126,6 +163,9 @@ function TerminalView({
       run(sendInput(terminalId, input), 'write')
     ]
     const typed = terminal.onData((data) => Queue.offerUnsafe(input, data))
+    terminal.attachCustomKeyEventHandler(
+      makeCopyKeyHandler(terminal, () => Queue.offerUnsafe(input, INTERRUPT))
+    )
     let sizeReported = false
     const reportSize = ({ cols, rows }: { readonly cols: number; readonly rows: number }) => {
       sizeReported = true
@@ -230,7 +270,8 @@ function StopOrRemove({ info }: { readonly info: TerminalInfo }): React.JSX.Elem
  * The bottom panel's Terminals panel for run `runId`: a row with one tab per terminal, a `Stop` or
  * `Remove` button for the selected terminal and a `New terminal` button that opens a shell in the
  * run's working directory, then the selected terminal (the newest by default) sized to the panel,
- * which takes keyboard input. It follows `terminalsAtoms(runId)`, and draws the terminal in the
+ * which takes keyboard input. Ctrl+C (Cmd+C on macOS) copies the selection, and a second press
+ * within 500 ms interrupts the running program. It follows `terminalsAtoms(runId)`, and draws the terminal in the
  * font `fontAtom` resolves to once the font settings have loaded, changing it as they change.
  */
 export function TerminalsPanel({
