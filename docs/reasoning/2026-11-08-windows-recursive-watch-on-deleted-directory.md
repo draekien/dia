@@ -15,7 +15,7 @@ Consequences for the earlier code:
 - `Stream.debounce(Duration.millis(200))` never saw a 200 ms pause, so `pathChanges` emitted nothing more and used CPU until the subscription closed.
 - The watch never ended, so the missing-path branch, which follows the parent until the directory is created again, never ran. A directory created again was not seen.
 
-The fix ends the watch at the first `Remove` event after which `fs.exists(target)` is `false`, then runs `pathChanges(path)` again, which takes the missing-path branch.
+The fix ends the watch at the first `Remove` event after which `fs.exists(target)` is `false`, then runs `pathChanges(path)` again, whether or not `path` has been created again by then (see `2026-12-24-path-watch-misses-changes-between-watches.md`).
 
 Not verified: whether Linux or macOS emit a `Remove` event for the deletion of the watched directory itself. If one emits none, the watch there neither floods nor recovers.
 

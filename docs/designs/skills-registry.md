@@ -147,9 +147,10 @@ export const directorySource: (
 /**
  * Emits once when its watcher is installed, then once after changes at `path` (recursive for a
  * directory) pause for `Duration.millis(200)`. While `path` does not exist it watches the parent
- * directory non-recursively, emits nothing for siblings, and switches to `path` when an event names
- * `basename(path)`; if the parent does not exist either it emits once and ends. When `path` is
- * removed while watched, it follows `path` again as a missing path. Exported for sources that
+ * directory non-recursively, emits nothing for siblings, and switches to `path` once it exists; if
+ * the parent does not exist either it emits once and ends. When `path` is removed while watched, it
+ * follows `path` again, whether or not it has been created again. It also follows `path` again when
+ * a watcher cannot be installed because what it would watch is gone. Exported for sources that
  * follow files other than a skills directory, such as `claude-code`'s settings files.
  */
 export const pathChanges: (

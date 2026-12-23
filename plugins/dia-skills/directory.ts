@@ -122,22 +122,28 @@ const watched = (
     })
   )
 
-const endOnWatchFailure =
-  (target: string) =>
+const onWatchFailure =
+  <R2>(
+    target: string,
+    recovery: (error: PlatformError.PlatformError) => Stream.Stream<void, never, R2>
+  ) =>
   <R>(stream: Stream.Stream<void, PlatformError.PlatformError, R>) =>
     stream.pipe(
       Stream.catchTag('PlatformError', (error) =>
-        Stream.fromEffect(Effect.logWarning('Stopped watching', { path: target, error }))
+        Stream.fromEffect(Effect.logWarning('Stopped watching', { path: target, error })).pipe(
+          Stream.concat(recovery(error))
+        )
       )
     )
 
 /**
  * Emits once when its watcher is installed, then once after changes at `path` (recursive for a
  * directory) pause for 200 ms. While `path` does not exist it watches the parent directory
- * non-recursively, emits nothing for siblings, and switches to `path` when an event names it; if
+ * non-recursively, emits nothing for siblings, and switches to `path` once it exists; if
  * the parent does not exist either it emits once and ends. When `path` is removed while watched,
- * it follows `path` again as a missing path. Exported for sources that follow files
- * other than a skills directory, such as Claude Code's settings files.
+ * it follows `path` again, whether or not it has been created again. It also follows `path` again
+ * when a watcher cannot be installed because what it would watch is gone. Exported for sources that
+ * follow files other than a skills directory, such as Claude Code's settings files.
  */
 export const pathChanges = (
   path: string
@@ -146,16 +152,20 @@ export const pathChanges = (
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const paths = yield* Path.Path
-      const info = yield* fs.stat(path).pipe(Effect.option)
+      const stat = fs.stat(path).pipe(Effect.option)
+      const followAgain = Stream.suspend(() => pathChanges(path))
+      const info = yield* stat
       if (Option.isSome(info)) {
         const removed = fs.exists(path).pipe(
           Effect.orElseSucceed(() => true),
           Effect.map((exists) => !exists)
         )
         return watched(path, info.value.type === 'Directory', () => true).pipe(
-          endOnWatchFailure(path),
-          Stream.concat(
-            Stream.unwrap(Effect.map(removed, (gone) => (gone ? pathChanges(path) : Stream.empty)))
+          Stream.concat(followAgain),
+          onWatchFailure(path, (error) =>
+            isNotFound(error)
+              ? followAgain
+              : Stream.unwrap(Effect.map(removed, (gone) => (gone ? followAgain : Stream.empty)))
           )
         )
       }
@@ -167,9 +177,9 @@ export const pathChanges = (
       yield* Effect.logDebug('Watching the parent of a missing path', { path, parent })
       const untilCreated = watched(parent, false, (event) => paths.basename(event.path) === name)
       return untilCreated.pipe(
-        Stream.take(2),
-        Stream.concat(Stream.suspend(() => pathChanges(path))),
-        endOnWatchFailure(parent)
+        Stream.takeUntilEffect(() => Effect.map(stat, Option.isSome)),
+        Stream.concat(followAgain),
+        onWatchFailure(parent, (error) => (isNotFound(error) ? followAgain : Stream.empty))
       )
     })
   )

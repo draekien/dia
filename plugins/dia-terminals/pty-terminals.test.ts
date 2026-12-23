@@ -8,6 +8,7 @@ import {
   Option,
   Path,
   Result,
+  Schedule,
   type Scope,
   Stream
 } from 'effect'
@@ -21,9 +22,20 @@ const RETYPE_INTERVAL = Duration.seconds(3)
 const live = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeServices | Scope.Scope>) =>
   effect.pipe(Effect.scoped, Effect.provide(NodeServices.layer))
 
+const removeOnceReleased = (fs: FileSystem.FileSystem, directory: string) =>
+  fs
+    .remove(directory, { recursive: true })
+    .pipe(
+      Effect.retry({ schedule: Schedule.spaced(Duration.millis(100)), times: 50 }),
+      Effect.orDie
+    )
+
 const runDirectory = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
-  return yield* fs.makeTempDirectoryScoped({ prefix: 'dia-terminals-' })
+  return yield* Effect.acquireRelease(
+    fs.makeTempDirectory({ prefix: 'dia-terminals-' }),
+    (directory) => removeOnceReleased(fs, directory)
+  )
 })
 
 const terminalsIn = (directory: string) =>
