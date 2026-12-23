@@ -401,6 +401,18 @@ D21. **`Checkpoints` owns which refs belong to a run** — `forget` and `forgetA
 - `plugins/dia-checkpoints/checkpoints.test.ts`: `forgetAllExcept` leaves a ref `refs/dia/checkpoints/x` with no run folder.
 - `plugins/dia-checkpoints/host.test.ts`: criteria 3–6 over real temporary repos.
 
+## Conversation reset (#431)
+
+`/clear` and its aliases start a new conversation in the same run, so the run id and its turn refs survive the reset. On the stored run event `ConversationCleared`, `dia-checkpoints` calls `Checkpoints.forgetTurns(runId, cwd)` and publishes to the run's followed views. `Since session start` and `Each turn` then read as they do for a new run, and the next turn is turn 1.
+
+D23. **A reset deletes the run's turns instead of hiding them** — the user chose that `Each turn` empties with the transcript, and that the baseline is the first prompt after the reset, as in a new run. Deleted refs stay deleted after a restart, with no extra state. A snapshot taken at the reset as a new baseline was rejected: the user chose not to list edits made between the reset and the next prompt.
+
+D24. **`forgetTurns` keeps the `working-tree` ref** — a working-tree view rewrites that ref outside the recording fiber (D20), and `git update-ref --stdin` deletes all named refs or none.
+
+D25. **The reset is not a `Boundary`** — `boundaries.ts` is exported and `dia-creator` reads it, and a reset neither starts nor ends a turn. `host.ts` reads `ConversationCleared` itself. The `/clear` message records a turn start before the reset (`PaneUserMessagesSent` is stored first), and the reset deletes it.
+
+A run that was reset before this behaviour shipped keeps its earlier turns until its next reset.
+
 ## Refinement Record
 
 **Round 1 (subagent) — applied**

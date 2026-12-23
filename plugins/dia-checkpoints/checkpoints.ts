@@ -111,6 +111,12 @@ export interface Checkpoints {
     path: string,
     previousPath?: string
   ) => Effect.Effect<string, GitError | ChangesUnavailable>
+  /**
+   * Deletes run `runId`'s turns from the repository of `cwd`, so its next turn is turn 1. Call it
+   * when the run's conversation is reset. Readings {@link Checkpoints.viewFiles} already reported
+   * stay readable.
+   */
+  readonly forgetTurns: (runId: string, cwd: string) => Effect.Effect<void, GitError>
   /** Deletes every record of run `runId` from the repository of `cwd`. */
   readonly forget: (runId: string, cwd: string) => Effect.Effect<void, GitError>
   /**
@@ -186,6 +192,13 @@ export const makeCheckpoints = (git: Git): Checkpoints => {
     Arr.isReadonlyArrayNonEmpty(names) ? git.deleteRefs(cwd, names) : Effect.void
 
   return {
+    forgetTurns: Effect.fnUntraced(function* (runId, cwd) {
+      const turnRefs = (yield* git.refs(cwd, runFolder(runId)))
+        .map((ref) => ref.name)
+        .filter((name) => name !== workingTreeRef(runId))
+      yield* deleteAll(cwd, turnRefs)
+      yield* Effect.logDebug('Deleted the turns of a run', { runId, refs: turnRefs.length })
+    }),
     forget: Effect.fnUntraced(function* (runId, cwd) {
       const refs = yield* git.refs(cwd, runFolder(runId))
       yield* deleteAll(

@@ -4,7 +4,7 @@ import { Rpc } from 'effect/rpc'
 
 /**
  * A turn with no end recorded: it is running, or it was interrupted and no later turn has started.
- * `turn` counts from 1; `prompt` is the first line of the turn's first message.
+ * `turn` counts from 1, from the run's last conversation reset; `prompt` is the first line of the turn's first message.
  */
 export const TurnOpen = Schema.TaggedStruct('TurnOpen', {
   turn: Schema.Int,
@@ -47,7 +47,10 @@ export const Uncommitted = Schema.TaggedStruct('Uncommitted', {})
 /** The working tree against `HEAD`; see {@link Uncommitted}. */
 export type Uncommitted = typeof Uncommitted.Type
 
-/** The working tree against the run's turn 1 start snapshot. */
+/**
+ * The working tree against the run's turn 1 start snapshot: the first turn since the run's last
+ * conversation reset.
+ */
 export const SinceSessionStart = Schema.TaggedStruct('SinceSessionStart', {})
 /** The working tree against the run's start; see {@link SinceSessionStart}. */
 export type SinceSessionStart = typeof SinceSessionStart.Type
@@ -154,8 +157,9 @@ export class ChangesUnavailable extends Schema.TaggedError<ChangesUnavailable>()
 ) {}
 
 /**
- * Run `runId`'s changes, now and after each turn snapshot of the run: {@link RunTurns}, or
- * {@link NotARepository} when the run's working directory is not in a git repository.
+ * Run `runId`'s changes, now, after each turn snapshot of the run and after a conversation reset:
+ * {@link RunTurns}, or {@link NotARepository} when the run's working directory is not in a git
+ * repository.
  */
 export const FollowRunChanges = Rpc.make('FollowRunChanges', {
   payload: { runId: Schema.String },
@@ -163,7 +167,10 @@ export const FollowRunChanges = Rpc.make('FollowRunChanges', {
   stream: true
 })
 
-/** View `view` of run `runId`, read on subscribe and again after each turn snapshot of the run. */
+/**
+ * View `view` of run `runId`, read on subscribe and again after each turn snapshot of the run and
+ * after a conversation reset.
+ */
 export const FollowWorkingTreeView = Rpc.make('FollowWorkingTreeView', {
   payload: { runId: Schema.String, view: WorkingTreeView },
   success: WorkingTreeChanges,

@@ -31,6 +31,9 @@ interface Services {
   readonly checkpoints: Checkpoints
 }
 
+const isNotARepository = (error: GitError) =>
+  error.stderr.toLowerCase().includes('not a git repository')
+
 const cwdOf = (runs: Runs, runId: string) =>
   Effect.map(runs.list, (list) =>
     Option.fromNullishOr(list.find((run) => run.runId === runId)?.cwd)
@@ -55,12 +58,30 @@ const record = (
     )
   )
 
+const startOver = (services: Services, recorded: PubSub.PubSub<string>, runId: string) =>
+  Effect.gen(function* () {
+    const cwd = yield* cwdOf(services.runs, runId)
+    if (Option.isNone(cwd)) {
+      return yield* Effect.logDebug('No turn snapshots to start over for an unknown run', { runId })
+    }
+    yield* services.checkpoints.forgetTurns(runId, cwd.value)
+    yield* Effect.logInfo('Started the turn snapshots over after a conversation reset', { runId })
+    yield* PubSub.publish(recorded, runId)
+  }).pipe(
+    Effect.catchTag('GitError', (error) => {
+      const log = isNotARepository(error) ? Effect.logDebug : Effect.logWarning
+      return log('Could not start the turn snapshots over', { runId, error: error.message })
+    })
+  )
+
 const recordEach =
   (services: Services, recorded: PubSub.PubSub<string>) => (committed: CommittedEvent) =>
-    Option.match(boundaryOf(committed.event), {
-      onNone: () => Effect.void,
-      onSome: (boundary) => record(services, recorded, committed.runId, boundary)
-    })
+    committed.event._tag === 'ConversationCleared'
+      ? startOver(services, recorded, committed.runId)
+      : Option.match(boundaryOf(committed.event), {
+          onNone: () => Effect.void,
+          onSome: (boundary) => record(services, recorded, committed.runId, boundary)
+        })
 
 const SWEEP_TIMEOUT = Duration.seconds(30)
 
@@ -106,9 +127,6 @@ const forget = (services: Services, { runId, sourceDirectory }: typeof RunDelete
   )
 
 const NO_TURNS = RunTurns.make({ turns: [] })
-
-const isNotARepository = (error: GitError) =>
-  error.stderr.toLowerCase().includes('not a git repository')
 
 const changesOf = (services: Services, runId: string) =>
   Effect.gen(function* () {
