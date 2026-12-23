@@ -76,6 +76,7 @@ export interface RunRegistryDeps {
   readonly runEvents: Effect.Effect<Option.Option<RunEvents>>
   readonly gitOps: Effect.Effect<Option.Option<GitOps>>
   readonly pathExists: (path: string) => Effect.Effect<boolean>
+  readonly workspacePrompt: (directory: string) => Effect.Effect<string>
   readonly additions: Effect.Effect<SessionAdditions>
   readonly sessionTools: RunTools['sessionTools']
   readonly usageLimitResume: Effect.Effect<Parking.UsageLimitResume>
@@ -172,9 +173,9 @@ const withPermissions = (
   })
 }
 
-/** `shared` followed by `own`, separated by a blank line; an empty or absent part is left out. */
-export const appendedPrompt = (shared: string, own: string | undefined): string =>
-  [shared, own ?? ''].filter((part) => part !== '').join('\n\n')
+/** The parts in order, separated by a blank line; an empty or absent part is left out. */
+export const appendedPrompt = (...parts: ReadonlyArray<string | undefined>): string =>
+  parts.filter(Boolean).join('\n\n')
 
 /**
  * Builds the run service `dia-runs` provides (`runs`), the recovery it runs once it has provided
@@ -486,7 +487,8 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
               ...additions,
               systemPromptAppend: appendedPrompt(
                 additions.systemPromptAppend,
-                spec.systemPromptAppend
+                spec.systemPromptAppend,
+                yield* deps.workspacePrompt(config.cwd)
               ),
               tools: withPermissions(tools, spec.permissions)
             })

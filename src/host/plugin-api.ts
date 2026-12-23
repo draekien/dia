@@ -110,6 +110,7 @@ export { hostDatabaseOf, hostSettingsOf } from './plugins/plugin-paths'
 export {
   type Git,
   type GitAuthor,
+  type GitCheckout,
   GitError,
   GitFileChange,
   GitKey,

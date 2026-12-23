@@ -151,6 +151,7 @@ const makeWorld = (
     gitOps: Effect.succeed(gitOps),
     pathExists: (path) => Effect.sync(() => existingPaths.has(path)),
     additions: Effect.succeed(additions),
+    workspacePrompt: (directory) => Effect.succeed(`Workspace ${directory}.`),
     sessionTools: (scope) =>
       Effect.sync(() => {
         toolScopes.push(scope)
@@ -514,6 +515,26 @@ describe('run registry', () => {
     assert.strictEqual(decoded.backend, 'dia-claude-code')
   })
 
+  it.live("describes a run's worktree, not its project directory, in the system prompt", () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const created = { path: '/trees/calm-otter', branch: 'dia/calm-otter', sourceRepo: '/repo' }
+        const world = makeWorld(
+          rows,
+          NO_SESSION_ADDITIONS,
+          Option.none(),
+          ['dia-claude-code'],
+          Option.some(recordingGitOps(created, []))
+        )
+        const { runs } = yield* world.registry
+
+        yield* runs.open({ ...tabSpec, worktree: { _tag: 'Create', label: 'Tab: repo' } })
+
+        assert.strictEqual(world.sessions[0]?.systemPromptAppend, 'Workspace /trees/calm-otter.')
+      })
+    )
+  )
+
   it.live("appends a started run's own text to dia's system prompt additions", () =>
     withRows((rows) =>
       Effect.gen(function* () {
@@ -524,7 +545,7 @@ describe('run registry', () => {
 
         assert.strictEqual(
           world.sessions[0]?.systemPromptAppend,
-          'Use dia tools.\n\nYou are a software engineer.'
+          `Use dia tools.\n\nYou are a software engineer.\n\nWorkspace /repo.`
         )
       })
     )
@@ -543,7 +564,10 @@ describe('run registry', () => {
         const reopened = yield* after.registry
         yield* reopened.runs.open({ ...tabSpec, runId: STARTED })
 
-        assert.strictEqual(after.sessions[0]?.systemPromptAppend, 'You are a software engineer.')
+        assert.strictEqual(
+          after.sessions[0]?.systemPromptAppend,
+          `You are a software engineer.\n\nWorkspace /repo.`
+        )
       })
     )
   )
