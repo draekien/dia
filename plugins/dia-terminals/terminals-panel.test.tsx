@@ -14,7 +14,8 @@ const xterm = vi.hoisted(() => ({
       linkHandler?: { activate: (event: MouseEvent, uri: string) => void }
     }
   }>,
-  fits: 0
+  fits: 0,
+  selection: false
 }))
 
 vi.mock('@xterm/xterm', () => ({
@@ -31,6 +32,9 @@ vi.mock('@xterm/xterm', () => ({
     write() {}
     reset() {}
     dispose() {}
+    hasSelection() {
+      return xterm.selection
+    }
     onData() {
       return { dispose() {} }
     }
@@ -125,9 +129,11 @@ beforeEach(() => {
   cleanup()
   xterm.terminals.length = 0
   xterm.fits = 0
+  xterm.selection = false
 })
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   Reflect.deleteProperty(window, 'dia')
 })
 
@@ -226,7 +232,25 @@ describe('TerminalsPanel', () => {
 
     expect(open.mock.calls).toEqual([['https://github.com/draekien/dia']])
     expect(confirm).not.toHaveBeenCalled()
-    vi.restoreAllMocks()
+  })
+
+  it.each([
+    { gesture: 'a middle click', button: 1, selection: false },
+    { gesture: 'a right click', button: 2, selection: false },
+    { gesture: 'a drag that selects text', button: 0, selection: true }
+  ])('does not open a link on $gesture', async ({ button, selection }) => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    installHost([SHELL])
+    showPanel()
+    await waitFor(() => expect(xterm.terminals).toHaveLength(1))
+    xterm.selection = selection
+
+    xterm.terminals[0]?.options.linkHandler?.activate(
+      new MouseEvent('mouseup', { button }),
+      'https://github.com/draekien/dia'
+    )
+
+    expect(open).not.toHaveBeenCalled()
   })
 
   it('draws no terminal until the font settings load', async () => {
