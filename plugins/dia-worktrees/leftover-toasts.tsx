@@ -18,6 +18,32 @@ export const newLeftovers = (
   )
 }
 
+const isLeftoverIn = (list: ReadonlyArray<LedgerEntry>, path: string): boolean =>
+  list.some((entry) => entry.info.path === path && entry.state._tag === 'Leftover')
+
+const claimed = new Set<string>()
+
+/** Keeps the worktree at `path` from getting a leftover toast, because the caller reports it. */
+export const claimLeftover = (path: string): void => {
+  claimed.add(path)
+}
+
+/** Ends the claim of {@link claimLeftover} on `path`. */
+export const releaseLeftover = (path: string): void => {
+  claimed.delete(path)
+}
+
+const releaseRemoved = (
+  previous: ReadonlyArray<LedgerEntry> | undefined,
+  next: ReadonlyArray<LedgerEntry>
+): void => {
+  for (const entry of previous ?? []) {
+    if (entry.state._tag === 'Leftover' && !isLeftoverIn(next, entry.info.path)) {
+      releaseLeftover(entry.info.path)
+    }
+  }
+}
+
 const toastLeftover = (entry: LedgerEntry): string =>
   toast.add({
     title: 'Worktree folder still on disk',
@@ -32,9 +58,6 @@ const toastLeftover = (entry: LedgerEntry): string =>
       onClick: () => openSettings({ plugin: WORKTREES_PLUGIN, id: 'worktrees' })
     }
   })
-
-const isLeftoverIn = (list: ReadonlyArray<LedgerEntry>, path: string): boolean =>
-  list.some((entry) => entry.info.path === path && entry.state._tag === 'Leftover')
 
 /**
  * Forks, in the surrounding scope, a follower of `WatchWorktrees` for `ctx`, and returns at once.
@@ -51,7 +74,10 @@ export const toastNewLeftovers = (
     Stream.runForEach((list) =>
       Effect.gen(function* () {
         if (Option.isNone(list)) return
-        const fresh = newLeftovers(previous, list.value)
+        releaseRemoved(previous, list.value)
+        const fresh = newLeftovers(previous, list.value).filter(
+          (entry) => !claimed.has(entry.info.path)
+        )
         previous = list.value
         for (const [path, id] of shown) {
           if (isLeftoverIn(list.value, path)) continue

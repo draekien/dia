@@ -283,6 +283,27 @@ describe('ThreadsSidebar row menu', () => {
     Reflect.deleteProperty(window, 'dia')
   })
 
+  it('archives a thread with a worktree from the row menu without asking', () => {
+    const docs = tab(3, 'docs')
+    const worktree = { path: '/trees/docs', branch: 'dia/docs', sourceRepo: '/beta' }
+    state.workspace = {
+      projects: [entry(2, 'beta', [{ ...docs, config: { ...docs.config, worktree } }])],
+      visibleTab: paneId(3)
+    }
+    const bridge = { archiveTab: vi.fn(async () => null) }
+    Object.assign(window, { dia: bridge })
+    render(<Harness initialOpen />)
+
+    fireEvent.contextMenu(screen.getByRole('button', { name: /^docs, / }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }))
+
+    expect([bridge.archiveTab.mock.calls, screen.queryByRole('alertdialog')]).toEqual([
+      [[paneId(3)]],
+      null
+    ])
+    Reflect.deleteProperty(window, 'dia')
+  })
+
   it('mutes a thread while it archives, so it neither opens nor offers Archive or Delete', async () => {
     let finish: (reason: string | null) => void = () => undefined
     const bridge = {

@@ -1,15 +1,25 @@
 import { actions, toast } from '@dia/renderer-plugin'
 import type { PaneId } from '@shared/domain/pane'
-import { Array as Arr, Effect, Semaphore } from 'effect'
+import { Array as Arr, Effect, Option, Semaphore } from 'effect'
 import { useSyncExternalStore } from 'react'
+import {
+  type ArchiveFailure,
+  ArchiveProblem,
+  archiveFailureOf,
+  clearArchiveFailure,
+  recordArchiveFailure,
+  showArchiveFailures,
+  watchArchive
+} from './archive-failures'
 
 /** Which change is made to a thread: archiving it, or deleting it. */
 export type Retirement = 'archive' | 'delete'
 
-/** The thread a retirement applies to: its pane and the name the failure toast shows. */
+/** The thread a retirement applies to: its pane, the name its toast shows, and its worktree. */
 export interface RetirementTarget {
   readonly paneId: PaneId
   readonly name: string
+  readonly worktreePath: string | undefined
 }
 
 /** The words for each retirement: the button verb, the in-progress text, and the failure toast title for a thread named `name`. */
@@ -64,101 +74,143 @@ const markRunning = (paneIds: ReadonlyArray<PaneId>, retirement: Retirement) => 
   setRunning(next)
 }
 
-const forgetToast = (id: string) => {
-  for (const [paneId, toastId] of failureToasts) {
-    if (toastId === id) failureToasts.delete(paneId)
-  }
-}
-
-const closeFailureToast = (paneId: PaneId) => {
+const releaseToast = (paneId: PaneId) => {
   const id = failureToasts.get(paneId)
   if (id === undefined) return
-  forgetToast(id)
-  toast.close(id)
+  failureToasts.delete(paneId)
+  if (![...failureToasts.values()].includes(id)) toast.close(id)
 }
 
-const runRetirement = (
-  target: RetirementTarget,
-  retirement: Retirement
-): Promise<string | null> => {
-  closeFailureToast(target.paneId)
+const panesOfToast = (id: string): ReadonlyArray<PaneId> =>
+  [...failureToasts].filter(([, toastId]) => toastId === id).map(([paneId]) => paneId)
+
+const resolveFailure = (paneId: PaneId) => {
+  clearArchiveFailure(paneId)
+  releaseToast(paneId)
+}
+
+const callChange = (paneId: PaneId, retirement: Retirement): Promise<string | null> => {
   const change = retirement === 'archive' ? actions.archiveTab : actions.deleteTab
-  return change(target.paneId)
-    .catch(() => LOST_CONNECTION)
-    .then((reason) => {
-      finish(target.paneId)
-      return reason
-    })
+  return change(paneId).catch(() => LOST_CONNECTION)
 }
 
-const logNotRetired = (target: RetirementTarget, retirement: Retirement, reason: string) =>
-  Effect.runFork(
-    Effect.logWarning('A thread was not retired', { paneId: target.paneId, retirement, reason })
-  )
+const logNotRetired = (paneId: PaneId, retirement: Retirement, reason: string) =>
+  Effect.logWarning('A thread was not retired', { paneId, retirement, reason })
 
-const showFailureToast = (
-  targets: ReadonlyArray<RetirementTarget>,
+const addToast = (
+  paneIds: ReadonlyArray<PaneId>,
   title: string,
   description: string,
-  retry: () => void
+  action: { readonly children: string; readonly onClick: () => void },
+  onDismiss: (paneId: PaneId) => void
 ) => {
   const id: string = toast.add({
     title,
     description,
     type: 'error',
     timeout: 0,
-    actionProps: { children: 'Try again', onClick: retry },
-    onClose: (): void => forgetToast(id)
+    actionProps: action,
+    onClose: (): void => {
+      for (const paneId of panesOfToast(id)) {
+        failureToasts.delete(paneId)
+        onDismiss(paneId)
+      }
+    }
   })
-  for (const target of targets) failureToasts.set(target.paneId, id)
+  for (const paneId of paneIds) failureToasts.set(paneId, id)
 }
 
-const reportFailure = (target: RetirementTarget, retirement: Retirement, reason: string) => {
-  logNotRetired(target, retirement, reason)
-  showFailureToast([target], RETIREMENT_COPY[retirement].failedTitle(target.name), reason, () =>
-    retireInBackground(target, retirement)
+const reportDeleteFailure = (target: RetirementTarget, reason: string) => {
+  Effect.runFork(logNotRetired(target.paneId, 'delete', reason))
+  addToast(
+    [target.paneId],
+    RETIREMENT_COPY.delete.failedTitle(target.name),
+    reason,
+    { children: 'Try again', onClick: () => retireInBackground(target, 'delete') },
+    () => undefined
   )
-}
-
-interface Failure {
-  readonly target: RetirementTarget
-  readonly reason: string
 }
 
 const LISTED_FAILURES = 5
 
 const firstLine = (reason: string): string => reason.split('\n', 1)[0] ?? reason
 
-const failuresText = (failures: ReadonlyArray<Failure>): string => {
-  const listed = failures
-    .slice(0, LISTED_FAILURES)
-    .map((failure) => `${failure.target.name}: ${firstLine(failure.reason)}`)
+const namesText = (failures: ReadonlyArray<ArchiveFailure>): string => {
+  const listed = failures.slice(0, LISTED_FAILURES).map((failure) => failure.name)
   const more = failures.length - listed.length
-  return more > 0 ? [...listed, `and ${more} more`].join('; ') : listed.join('; ')
+  return more > 0 ? `${listed.join(', ')}, and ${more} more` : listed.join(', ')
 }
 
-const reportFailures = (failures: ReadonlyArray<Failure>) => {
-  if (!Arr.isReadonlyArrayNonEmpty(failures)) return
+const toastText = (
+  failures: Arr.NonEmptyReadonlyArray<ArchiveFailure>
+): { readonly title: string; readonly description: string } => {
   const [first] = failures
-  if (failures.length === 1) {
-    reportFailure(first.target, 'archive', first.reason)
-    return
+  if (failures.length > 1) {
+    return {
+      title: `Could not finish archiving ${failures.length} threads`,
+      description: namesText(failures)
+    }
   }
-  for (const failure of failures) logNotRetired(failure.target, 'archive', failure.reason)
-  const targets = Arr.map(failures, (failure) => failure.target)
-  showFailureToast(
-    targets,
-    `Could not archive ${failures.length} threads`,
-    failuresText(failures),
-    () => archiveAllInBackground(targets)
+  if (first.problem._tag === 'NotArchived') {
+    return {
+      title: RETIREMENT_COPY.archive.failedTitle(first.name),
+      description: firstLine(first.problem.reason)
+    }
+  }
+  return {
+    title: `${first.name}: worktree still on disk`,
+    description: first.problem.leftover.summary
+  }
+}
+
+const reportArchiveFailures = (failures: ReadonlyArray<ArchiveFailure>) => {
+  for (const failure of failures) recordArchiveFailure(failure)
+  const untoasted = failures.filter((failure) => !failureToasts.has(failure.paneId))
+  if (!Arr.isReadonlyArrayNonEmpty(untoasted)) return
+  const paneIds = untoasted.map((failure) => failure.paneId)
+  const { title, description } = toastText(untoasted)
+  addToast(
+    paneIds,
+    title,
+    description,
+    { children: 'Show details', onClick: () => showArchiveFailures(paneIds) },
+    clearArchiveFailure
   )
 }
 
+const failureFor = (target: RetirementTarget, problem: ArchiveProblem): ArchiveFailure => ({
+  paneId: target.paneId,
+  name: target.name,
+  worktreePath: target.worktreePath,
+  problem
+})
+
+const archiveOnce = Effect.fnUntraced(function* (target: RetirementTarget) {
+  const settle = yield* watchArchive(target.paneId, target.worktreePath)
+  const reason = yield* Effect.promise(() => callChange(target.paneId, 'archive'))
+  const leftover = yield* settle(reason === null)
+  if (reason !== null) {
+    yield* logNotRetired(target.paneId, 'archive', reason)
+    return Option.some(failureFor(target, ArchiveProblem.NotArchived({ reason })))
+  }
+  yield* Effect.logInfo('Archived a thread', {
+    paneId: target.paneId,
+    leftOnDisk: Option.isSome(leftover)
+  })
+  return Option.map(leftover, (found) =>
+    failureFor(target, ArchiveProblem.LeftBehind({ leftover: found }))
+  )
+})
+
+const archiveAndFinish = (target: RetirementTarget) =>
+  archiveOnce(target).pipe(Effect.ensuring(Effect.sync(() => finish(target.paneId))))
+
 /**
  * Starts archiving or deleting `target` without waiting for it. While the host works,
- * {@link useRetirement} returns `retirement` for the target's pane. When the host refuses or the
- * connection is lost, shows one error toast naming the thread with a `Try again` action. A call for
- * a pane that is already being retired is ignored. Call it only after the user has confirmed.
+ * {@link useRetirement} returns `retirement` for the target's pane. A failed delete shows an error
+ * toast with a `Try again` action. An archive that is refused, loses the connection or leaves
+ * something on disk shows an error toast with a `Show details` action. A call for a pane that is
+ * already being retired is ignored. Call it for a delete only after the user has confirmed.
  */
 export const retireInBackground = (target: RetirementTarget, retirement: Retirement): void => {
   const { paneId } = target
@@ -166,14 +218,24 @@ export const retireInBackground = (target: RetirementTarget, retirement: Retirem
     Effect.runFork(Effect.logDebug('Ignored a retirement already running', { paneId, retirement }))
     return
   }
+  resolveFailure(paneId)
   markRunning([paneId], retirement)
   Effect.runFork(Effect.logInfo('Retiring a thread in the background', { paneId, retirement }))
-  runRetirement(target, retirement).then((reason) => {
+  if (retirement === 'archive') {
+    Effect.runFork(
+      archiveAndFinish(target).pipe(
+        Effect.map((failure) => reportArchiveFailures(Option.toArray(failure)))
+      )
+    )
+    return
+  }
+  callChange(paneId, 'delete').then((reason) => {
+    finish(paneId)
     if (reason === null) {
-      Effect.runFork(Effect.logInfo('Retired a thread', { paneId, retirement }))
+      Effect.runFork(Effect.logInfo('Deleted a thread', { paneId }))
       return
     }
-    reportFailure(target, retirement, reason)
+    reportDeleteFailure(target, reason)
   })
 }
 
@@ -181,12 +243,10 @@ const bulkArchiveLock = Semaphore.makeUnsafe(1)
 
 /**
  * Archives every thread in `targets`, one after another and after any earlier call's threads,
- * without waiting. While it runs,
- * {@link useRetirement} returns `'archive'` for every target pane; a target already being retired
- * is skipped. A failure does not stop later targets. When all have finished, one failure shows the
- * same toast as {@link retireInBackground}; several show one toast naming the first 5 failed
- * threads with their reasons and a `Try again` action that archives only the failed ones. Call it
- * only after the user has confirmed.
+ * without waiting. While it runs, {@link useRetirement} returns `'archive'` for every target pane;
+ * a target already being retired is skipped. A failure does not stop later targets. When all have
+ * finished, the failures share one toast with a `Show details` action. Call it only after the user
+ * has confirmed.
  */
 export const archiveAllInBackground = (
   targets: Arr.NonEmptyReadonlyArray<RetirementTarget>
@@ -200,6 +260,7 @@ export const archiveAllInBackground = (
     )
   }
   if (fresh.length === 0) return
+  for (const target of fresh) resolveFailure(target.paneId)
   markRunning(
     fresh.map((target) => target.paneId),
     'archive'
@@ -211,18 +272,62 @@ export const archiveAllInBackground = (
 const archiveInOrder = Effect.fn('archiveInOrder')(function* (
   targets: ReadonlyArray<RetirementTarget>
 ) {
-  const outcomes = yield* Effect.forEach(targets, (target) =>
-    Effect.promise(() => runRetirement(target, 'archive')).pipe(
-      Effect.map((reason) => (reason === null ? null : { target, reason }))
-    )
-  )
-  const failures = outcomes.filter((outcome) => outcome !== null)
+  const outcomes = yield* Effect.forEach(targets, archiveAndFinish)
+  const failures = Arr.getSomes(outcomes)
   yield* Effect.logInfo('Archived threads', {
     archived: targets.length - failures.length,
     failed: failures.length
   })
-  reportFailures(failures)
+  reportArchiveFailures(failures)
 })
+
+const settleRetry = (previous: ArchiveFailure, next: Option.Option<ArchiveFailure>) => {
+  if (Option.isNone(next)) {
+    resolveFailure(previous.paneId)
+    return
+  }
+  const id = failureToasts.get(previous.paneId)
+  const retitled =
+    id !== undefined &&
+    panesOfToast(id).length === 1 &&
+    previous.problem._tag !== next.value.problem._tag
+  if (retitled) releaseToast(previous.paneId)
+  reportArchiveFailures([next.value])
+}
+
+const tryAgain = (failure: ArchiveFailure) => {
+  if (failure.problem._tag === 'NotArchived') return archiveOnce(failure)
+  return Effect.map(
+    failure.problem.leftover.retry,
+    Option.map((left) => failureFor(failure, ArchiveProblem.LeftBehind({ leftover: left })))
+  )
+}
+
+const retryOne = Effect.fnUntraced(function* (failure: ArchiveFailure) {
+  const next = yield* tryAgain(failure).pipe(
+    Effect.ensuring(Effect.sync(() => finish(failure.paneId)))
+  )
+  settleRetry(failure, next)
+})
+
+/**
+ * Tries again for each of `paneIds` that has a failure and is not already being retired: a thread
+ * that was not archived is archived, and a leftover is removed. {@link useRetirement} returns
+ * `'archive'` for those panes from the call until each one ends.
+ */
+export const retryArchiveFailures = (paneIds: ReadonlyArray<PaneId>): void => {
+  const due = paneIds.flatMap((paneId) => {
+    const failure = running.has(paneId) ? undefined : archiveFailureOf(paneId)
+    return failure === undefined ? [] : [failure]
+  })
+  if (due.length === 0) return
+  markRunning(
+    due.map((failure) => failure.paneId),
+    'archive'
+  )
+  Effect.runFork(Effect.logInfo('Trying failed archives again', { count: due.length }))
+  Effect.runFork(bulkArchiveLock.withPermits(1)(Effect.forEach(due, retryOne, { discard: true })))
+}
 
 /** The retirement in progress for `paneId`, or `null`. Read it in an event handler; in render, use {@link useRetirement}. */
 export const retirementOf = (paneId: PaneId): Retirement | null => running.get(paneId) ?? null
@@ -230,4 +335,9 @@ export const retirementOf = (paneId: PaneId): Retirement | null => running.get(p
 /** The retirement in progress for `paneId`, or `null`. Re-renders the caller when it starts or ends. */
 export function useRetirement(paneId: PaneId): Retirement | null {
   return useSyncExternalStore(subscribe, () => retirementOf(paneId))
+}
+
+/** Whether any of `paneIds` is being retired. Re-renders the caller when that changes. */
+export function useAnyRetirement(paneIds: ReadonlyArray<PaneId>): boolean {
+  return useSyncExternalStore(subscribe, () => paneIds.some((paneId) => running.has(paneId)))
 }

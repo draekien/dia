@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { Duration, Effect, Fiber, Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Active, Kept, LedgerEntry, type LedgerState, Leftover, Removed } from './calls'
-import { newLeftovers, toastNewLeftovers } from './leftover-toasts'
+import { claimLeftover, newLeftovers, releaseLeftover, toastNewLeftovers } from './leftover-toasts'
 
 const LOCKED = 'EBUSY: resource busy or locked, rmdir'
 
@@ -139,6 +139,35 @@ describe('toastNewLeftovers', () => {
     await host.push([entry('a', Leftover.make({ reason: LOCKED })), entry('b', Active.make({}))])
 
     expect(screen.queryByText('Worktree folder still on disk')).toBeNull()
+  })
+
+  it('does not toast a worktree another report has claimed', async () => {
+    const host = installHost([])
+    follow()
+    await waitFor(() => expect(host.subscribed()).toBe(true))
+    claimLeftover('/trees/a')
+
+    await host.push([
+      entry('a', Leftover.make({ reason: LOCKED })),
+      entry('b', Leftover.make({ reason: LOCKED }))
+    ])
+
+    await screen.findByText('dia/b')
+    expect(screen.queryByText('dia/a')).toBeNull()
+    releaseLeftover('/trees/a')
+  })
+
+  it('toasts a claimed worktree again once it has left Leftover', async () => {
+    const host = installHost([])
+    follow()
+    await waitFor(() => expect(host.subscribed()).toBe(true))
+    claimLeftover('/trees/a')
+    await host.push([entry('a', Leftover.make({ reason: LOCKED }))])
+    await host.push([entry('a', Removed.make({}))])
+
+    await host.push([entry('a', Leftover.make({ reason: LOCKED }))])
+
+    expect(await screen.findByText('dia/a')).toBeTruthy()
   })
 
   it('opens the Worktrees settings page from the toast', async () => {

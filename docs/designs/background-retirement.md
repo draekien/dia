@@ -1,5 +1,7 @@
 # Background archive and delete of threads
 
+`docs/designs/archive-failure-dialog.md` replaces the Archive behaviour below: Archive has no confirmation, and its failure toast opens a dialog. The rest applies to Delete.
+
 Scope: module. Renderer only, in the `dia-threads` plugin. Brief: archiving and deleting a thread must not block other work. Governing decisions: ADR-0023 (what Archive and Delete remove), `docs/designs/archive-delete-agents.md` (the host flow, unchanged), `DESIGN.md` Toast section (a failure with no dialog shows an error toast).
 
 ## Success criteria

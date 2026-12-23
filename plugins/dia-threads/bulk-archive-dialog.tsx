@@ -48,7 +48,13 @@ export function BulkArchiveDialog({
   const worktrees = tabs.flatMap((tab) => tab.config.worktree ?? [])
 
   const confirm = () => {
-    archiveAllInBackground(Arr.map(tabs, (tab) => ({ paneId: tab.config.paneId, name: tab.name })))
+    archiveAllInBackground(
+      Arr.map(tabs, (tab) => ({
+        paneId: tab.config.paneId,
+        name: tab.name,
+        worktreePath: tab.config.worktree?.path
+      }))
+    )
     onConfirmed()
     onClose()
   }

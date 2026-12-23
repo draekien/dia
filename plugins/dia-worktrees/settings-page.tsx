@@ -41,7 +41,8 @@ import {
   WatchWorktrees,
   type WorktreesFolder
 } from './calls'
-import { isWindows, LockHoldersPopover } from './lock-holders-popover'
+import { isWindows } from './lock-holders-list'
+import { LockHoldersPopover } from './lock-holders-popover'
 
 /** Makes the atom that follows the ledger's rows for the `worktrees` renderer entry `ctx`. */
 export const makeWorktreesAtom = (ctx: Pick<PluginServices, 'name'>) =>

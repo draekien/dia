@@ -11,9 +11,15 @@ import { CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
 import { SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
 import { Effect } from 'effect'
 import { ArchiveIcon, FolderIcon, SettingsIcon, SquarePenIcon } from 'lucide-react'
+import { archiveChecks } from './archive-failures'
 import { ArchivedThreadsSettings } from './archived-threads-settings'
 import { ProjectsSettings } from './projects-settings'
-import { MetaThreadSourcesSlot, ProjectSettingsSlot, ThreadRowMenuSlot } from './slots'
+import {
+  ArchiveChecksKey,
+  MetaThreadSourcesSlot,
+  ProjectSettingsSlot,
+  ThreadRowMenuSlot
+} from './slots'
 import { ThreadsSidebar } from './threads-sidebar'
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
@@ -21,6 +27,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
     yield* declareList(ctx, ThreadRowMenuSlot)
     yield* declareList(ctx, MetaThreadSourcesSlot)
     yield* declareList(ctx, ProjectSettingsSlot)
+    yield* ctx.provide(ArchiveChecksKey, archiveChecks)
     yield* fillSlot(ctx, SIDEBAR, ThreadsSidebar)
     yield* addEntry(ctx, CommandsSlot, {
       id: 'new-thread',

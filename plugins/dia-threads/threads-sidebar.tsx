@@ -59,6 +59,7 @@ import { Array as Arr, Effect, Option, Result, Schema } from 'effect'
 import { Atom } from 'effect/reactivity'
 import { FolderPlusIcon, PlusIcon, SearchIcon, SquarePenIcon } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { ArchiveFailureDialog } from './archive-failure-dialog'
 import { type Retirement, retireInBackground, retirementOf } from './background-retirement'
 import { BulkArchiveDialog } from './bulk-archive-dialog'
 import { DraftsGroup } from './drafts-group'
@@ -428,10 +429,7 @@ export function ThreadsSidebar() {
   const [removing, setRemoving] = useState<ProjectId | null>(null)
   const [importing, setImporting] = useState<ProjectId | null>(null)
   useImportOffer(setImporting)
-  const [retiring, setRetiring] = useState<{
-    readonly paneId: PaneId
-    readonly retirement: Retirement
-  } | null>(null)
+  const [deleting, setDeleting] = useState<PaneId | null>(null)
   const [storedSelection, setSelection] = useState<Selection | null>(null)
   const [bulk, setBulk] = useState<BulkArchive | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -580,11 +578,16 @@ export function ThreadsSidebar() {
 
   const retire = (paneId: PaneId, retirement: Retirement) => {
     const tab = tabOfPane(paneId)
-    if (retirement === 'archive' && tab !== undefined && tab.config.worktree === undefined) {
-      retireInBackground({ paneId, name: tab.name }, 'archive')
+    if (retirement === 'delete') {
+      setDeleting(paneId)
       return
     }
-    setRetiring({ paneId, retirement })
+    if (tab !== undefined) {
+      retireInBackground(
+        { paneId, name: tab.name, worktreePath: tab.config.worktree?.path },
+        'archive'
+      )
+    }
   }
 
   const addProject = () => {
@@ -677,7 +680,7 @@ export function ThreadsSidebar() {
     removing === null
       ? undefined
       : workspace.projects.find((entry) => entry.project.projectId === removing)
-  const retiringTab = retiring === null ? undefined : tabOfPane(retiring.paneId)
+  const deletingTab = deleting === null ? undefined : tabOfPane(deleting)
   const bulkTabs =
     bulk === null
       ? []
@@ -889,14 +892,14 @@ export function ThreadsSidebar() {
           onClose={() => setBulk(null)}
         />
       )}
-      {retiring !== null && retiringTab !== undefined && (
+      {deletingTab !== undefined && (
         <RetireThreadDialog
-          key={retiring.paneId}
-          tab={retiringTab}
-          retirement={retiring.retirement}
-          onClose={() => setRetiring(null)}
+          key={deletingTab.config.paneId}
+          tab={deletingTab}
+          onClose={() => setDeleting(null)}
         />
       )}
+      <ArchiveFailureDialog />
     </>
   )
 }

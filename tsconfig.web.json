@@ -115,6 +115,7 @@
     "plugins/dia-chat/rail-categories.ts",
     "plugins/dia-pull-requests/pull-request-url.ts",
     "plugins/dia-pull-requests/summary.ts",
+    "plugins/dia-threads/archive-failures.ts",
     "plugins/dia-threads/background-retirement.ts",
     "plugins/dia-chat/slots.ts",
     "plugins/dia-html-preview/document.ts",

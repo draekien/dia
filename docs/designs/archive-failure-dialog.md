@@ -52,12 +52,15 @@ export interface ArchiveLeftover {
   readonly summary: string
   /** Removes what is left. `None` when nothing is left; otherwise the leftover to show in place of this one. Never fails. */
   readonly retry: Effect.Effect<Option.Option<ArchiveLeftover>>
-  /** Draws what is left and what blocks its removal. Call `onCleared` when the user has removed the cause, so dia retries. While a destructive control is armed, pass the function that disarms it to `onArmedChange`, else `undefined`; Escape then calls it. */
-  readonly Details: ComponentType<{
-    readonly retrying: boolean
-    readonly onCleared: () => void
-    readonly onArmedChange: (disarm: (() => void) | undefined) => void
-  }>
+  /** Draws what is left and what blocks its removal. */
+  readonly renderDetails: (props: ArchiveLeftoverProps) => ReactNode
+}
+
+/** `retrying` while `retry` runs; `onCleared` when the user removed the cause; `onArmedChange` hands Escape a disarm function. */
+export interface ArchiveLeftoverProps {
+  readonly retrying: boolean
+  readonly onCleared: () => void
+  readonly onArmedChange: (disarm: (() => void) | undefined) => void
 }
 
 /** Reports what archiving a thread left on disk. */
