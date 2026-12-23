@@ -1,6 +1,7 @@
 import type { ListEntry } from '@dia/plugin'
 import {
   Button,
+  cn,
   openSettings,
   PluginBoundary,
   PluginFailed,
@@ -25,20 +26,24 @@ import { useEffect, useState } from 'react'
 
 type Panel = ListEntry<AdapterPanel>
 
+const PAGE_COLUMN = 'mx-auto w-full max-w-2xl px-4'
+
 function PanelTabs({ panel }: { readonly panel: Panel }) {
   const [chosen, setChosen] = useState(panel.tabs[0].id)
   const shown = panel.tabs.find((tab) => tab.id === chosen) ?? panel.tabs[0]
 
   return (
     <Tabs value={shown.id} onValueChange={setChosen} className="gap-0">
-      <div className="border-b px-4 pb-1">
-        <TabsList variant="line" aria-label={`${panel.label} settings`}>
-          {panel.tabs.map((tab) => (
-            <TabsTrigger key={tab.id} value={tab.id}>
-              {tab.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+      <div className="border-b pb-1">
+        <div className={PAGE_COLUMN}>
+          <TabsList variant="line" aria-label={`${panel.label} settings`}>
+            {panel.tabs.map((tab) => (
+              <TabsTrigger key={tab.id} value={tab.id}>
+                {tab.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
       </div>
       <TabsContent value={shown.id}>
         <PluginBoundary
@@ -117,7 +122,7 @@ export function AdapterSettings({
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-center gap-3 px-4 py-3">
+      <div className={cn(PAGE_COLUMN, 'flex items-center gap-3 py-3')}>
         <Select
           value={selected ?? null}
           onValueChange={(name) => {
@@ -154,9 +159,11 @@ export function AdapterSettings({
         </span>
       </div>
       {panel === undefined ? (
-        <p className="border-t px-4 py-6 text-sm text-muted-foreground">
-          This adapter has no settings.
-        </p>
+        <div className="border-t py-6">
+          <p className={cn(PAGE_COLUMN, 'text-sm text-muted-foreground')}>
+            This adapter has no settings.
+          </p>
+        </div>
       ) : (
         <PanelTabs key={panel.id} panel={panel} />
       )}
