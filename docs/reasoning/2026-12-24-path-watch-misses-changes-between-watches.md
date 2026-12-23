@@ -18,7 +18,7 @@ Three places did not:
 
 Raising the test timeout would not have helped: in both cases nothing was ever going to emit.
 
-Not verified: a path removed and created again before `targetRemoved` calls `fs.exists` leaves the watch on the old directory in place.
+Still open: a path removed and created again before `targetRemoved` calls `fs.exists` leaves the watch on the old directory in place. In the dev build on Windows, a directory recreated 0 or 1 ms after its removal stopped being followed in 3 of 10 trials (8 of 10 before these fixes); at 2 ms and more, all 30 trials kept following it.
 
 ## Implication
 
