@@ -1,5 +1,6 @@
 import { actions, toast } from '@dia/renderer-plugin'
 import type { PaneId } from '@shared/domain/pane'
+import type { Tab } from '@shared/domain/project'
 import { Array as Arr, Effect, Option, Semaphore } from 'effect'
 import { useSyncExternalStore } from 'react'
 import {
@@ -24,26 +25,34 @@ export interface RetirementTarget {
   readonly worktreePath: string | undefined
 }
 
-/** The words for each retirement: the button verb, the in-progress text, and the failure toast title for a thread named `name`. */
+/** The words for each retirement: the in-progress text, and the failure toast title for a thread named `name`. */
 export const RETIREMENT_COPY: Record<
   Retirement,
   {
-    readonly verb: string
     readonly running: string
     readonly failedTitle: (name: string) => string
   }
 > = {
   archive: {
-    verb: 'Archive',
     running: 'Archiving…',
     failedTitle: (name) => `Could not archive ${name}`
   },
   delete: {
-    verb: 'Delete',
     running: 'Deleting…',
     failedTitle: (name) => `Could not delete ${name}`
   }
 }
+
+/** The title of the toast and dialog that report `count` threads, two or more, at once. */
+export const severalFailedTitle = (count: number): string =>
+  `Could not finish archiving ${count} threads`
+
+/** The retirement target of `tab`. */
+export const retirementTargetOf = (tab: Tab): RetirementTarget => ({
+  paneId: tab.config.paneId,
+  name: tab.name,
+  worktreePath: tab.config.worktree?.path
+})
 
 /** The sentence shown when a call to dia's background process loses its connection. */
 export const LOST_CONNECTION = "The connection to dia's background process was lost."
@@ -80,7 +89,7 @@ const releaseToast = (paneId: PaneId) => {
   const id = failureToasts.get(paneId)
   if (id === undefined) return
   failureToasts.delete(paneId)
-  if (![...failureToasts.values()].includes(id)) toast.close(id)
+  if (panesOfToast(id).length === 0) toast.close(id)
 }
 
 const panesOfToast = (id: string): ReadonlyArray<PaneId> =>
@@ -104,7 +113,7 @@ const addToast = (
   title: string,
   description: string,
   action: { readonly children: string; readonly onClick: () => void },
-  onDismiss: (paneId: PaneId) => void
+  onDismiss?: (paneId: PaneId) => void
 ) => {
   const id: string = toast.add({
     title,
@@ -115,7 +124,7 @@ const addToast = (
     onClose: (): void => {
       for (const paneId of panesOfToast(id)) {
         failureToasts.delete(paneId)
-        onDismiss(paneId)
+        onDismiss?.(paneId)
       }
     }
   })
@@ -124,13 +133,10 @@ const addToast = (
 
 const reportDeleteFailure = (target: RetirementTarget, reason: string) => {
   Effect.runFork(logNotRetired(target.paneId, 'delete', reason))
-  addToast(
-    [target.paneId],
-    RETIREMENT_COPY.delete.failedTitle(target.name),
-    reason,
-    { children: 'Try again', onClick: () => retireInBackground(target, 'delete') },
-    () => undefined
-  )
+  addToast([target.paneId], RETIREMENT_COPY.delete.failedTitle(target.name), reason, {
+    children: 'Try again',
+    onClick: () => retireInBackground(target, 'delete')
+  })
 }
 
 const LISTED_FAILURES = 5
@@ -149,7 +155,7 @@ const toastText = (
   const [first] = failures
   if (failures.length > 1) {
     return {
-      title: `Could not finish archiving ${failures.length} threads`,
+      title: severalFailedTitle(failures.length),
       description: namesText(failures)
     }
   }
@@ -182,6 +188,9 @@ const reportArchiveFailures = (failures: ReadonlyArray<ArchiveFailure>) => {
   )
 }
 
+const failuresOf = (paneIds: ReadonlyArray<PaneId>): ReadonlyArray<ArchiveFailure> =>
+  paneIds.flatMap((paneId) => archiveFailureOf(paneId) ?? [])
+
 const showDetails = (paneIds: ReadonlyArray<PaneId>) => {
   showArchiveFailures(paneIds)
   for (const paneId of paneIds) releaseToast(paneId)
@@ -193,12 +202,7 @@ const showDetails = (paneIds: ReadonlyArray<PaneId>) => {
  */
 export const dismissArchiveDetails = (paneIds: ReadonlyArray<PaneId>): void => {
   hideArchiveFailures()
-  reportArchiveFailures(
-    paneIds.flatMap((paneId) => {
-      const failure = archiveFailureOf(paneId)
-      return failure === undefined ? [] : [failure]
-    })
-  )
+  reportArchiveFailures(failuresOf(paneIds))
 }
 
 const failureFor = (target: RetirementTarget, problem: ArchiveProblem): ArchiveFailure => ({
@@ -339,10 +343,7 @@ const retryOne = Effect.fnUntraced(function* (failure: ArchiveFailure) {
  * `'archive'` for those panes from the call until each one ends.
  */
 export const retryArchiveFailures = (paneIds: ReadonlyArray<PaneId>): void => {
-  const due = paneIds.flatMap((paneId) => {
-    const failure = running.has(paneId) ? undefined : archiveFailureOf(paneId)
-    return failure === undefined ? [] : [failure]
-  })
+  const due = failuresOf(paneIds.filter((paneId) => !running.has(paneId)))
   if (due.length === 0) return
   markRunning(
     due.map((failure) => failure.paneId),

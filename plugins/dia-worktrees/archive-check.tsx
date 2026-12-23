@@ -9,7 +9,7 @@ import { Duration, Effect, Option, Stream } from 'effect'
 import { useCallback, useEffect, useState } from 'react'
 import { DeleteLeftover, WatchWorktrees } from './calls'
 import { claimLeftover, releaseLeftover } from './leftover-toasts'
-import { isWindows, LockHolderList } from './lock-holders-list'
+import { failureReason, isWindows, LockHolderList } from './lock-holders-list'
 
 type Ctx = Pick<PluginServices, 'name'>
 
@@ -62,12 +62,12 @@ function LeftoverDetails({
 const leftoverOf = (ctx: Ctx, path: string, reason: string): ArchiveLeftover => ({
   summary: summaryText(),
   retry: callHost(ctx, DeleteLeftover, { path }).pipe(
-    Effect.as(Option.none<ArchiveLeftover>()),
+    Effect.andThen(Effect.succeedNone),
     Effect.catch((error) => {
       if (error._tag === 'LedgerStateChanged') {
-        return Effect.succeed(Option.none<ArchiveLeftover>())
+        return Effect.succeedNone
       }
-      const next = 'reason' in error ? error.reason : error.message
+      const next = failureReason(error)
       return Effect.logWarning('Could not delete a leftover worktree folder', {
         path,
         reason: next
@@ -112,10 +112,7 @@ export const makeArchiveCheck = (ctx: Ctx): ArchiveCheck => ({
     Effect.sync(() => {
       claimLeftover(worktreePath)
       return (archived: boolean) =>
-        (archived
-          ? findLeftover(ctx, worktreePath)
-          : Effect.succeed(Option.none<ArchiveLeftover>())
-        ).pipe(
+        (archived ? findLeftover(ctx, worktreePath) : Effect.succeedNone).pipe(
           Effect.tap((found) =>
             Effect.sync(() => {
               if (Option.isNone(found)) releaseLeftover(worktreePath)

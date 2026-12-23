@@ -60,7 +60,12 @@ import { Atom } from 'effect/reactivity'
 import { FolderPlusIcon, PlusIcon, SearchIcon, SquarePenIcon } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { ArchiveFailureDialog } from './archive-failure-dialog'
-import { type Retirement, retireInBackground, retirementOf } from './background-retirement'
+import {
+  type Retirement,
+  retireInBackground,
+  retirementOf,
+  retirementTargetOf
+} from './background-retirement'
 import { BulkArchiveDialog } from './bulk-archive-dialog'
 import { DraftsGroup } from './drafts-group'
 import { FilterPopover } from './filter-popover'
@@ -583,10 +588,7 @@ export function ThreadsSidebar() {
       return
     }
     if (tab !== undefined) {
-      retireInBackground(
-        { paneId, name: tab.name, worktreePath: tab.config.worktree?.path },
-        'archive'
-      )
+      retireInBackground(retirementTargetOf(tab), 'archive')
     }
   }
 

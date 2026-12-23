@@ -1,5 +1,5 @@
 import type { PaneId } from '@shared/domain/pane'
-import { Array as Arr, Data, Effect, Option } from 'effect'
+import { Data, Effect, Option } from 'effect'
 import { useSyncExternalStore } from 'react'
 import type { ArchiveCheck, ArchiveChecks, ArchiveLeftover } from './slots'
 
@@ -54,6 +54,7 @@ export const recordArchiveFailure = (failure: ArchiveFailure): void => {
 
 /** Removes the failure of `paneId`, if any. */
 export const clearArchiveFailure = (paneId: PaneId): void => {
+  if (archiveFailureOf(paneId) === undefined) return
   failures = failures.filter((failure) => failure.paneId !== paneId)
   publish()
 }
@@ -107,7 +108,5 @@ export const watchArchive = Effect.fnUntraced(function* (
       ? []
       : yield* Effect.forEach([...checks], (check) => check.watch({ paneId, worktreePath }))
   return (archived: boolean) =>
-    Effect.forEach(settles, (settle) => settle(archived)).pipe(
-      Effect.map((found) => Option.firstSomeOf(Arr.fromIterable(found)))
-    )
+    Effect.forEach(settles, (settle) => settle(archived)).pipe(Effect.map(Option.firstSomeOf))
 })

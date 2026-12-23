@@ -14,6 +14,7 @@ import {
   dismissArchiveDetails,
   RETIREMENT_COPY,
   retryArchiveFailures,
+  severalFailedTitle,
   useAnyRetirement
 } from './background-retirement'
 import type { ArchiveLeftover } from './slots'
@@ -34,7 +35,7 @@ const keyOf = (leftover: ArchiveLeftover): number => {
 const titleOf = (failures: ReadonlyArray<ArchiveFailure>): string => {
   const [first] = failures
   if (first === undefined || failures.length > 1) {
-    return `Could not finish archiving ${failures.length} threads`
+    return severalFailedTitle(failures.length)
   }
   return first.problem._tag === 'NotArchived'
     ? RETIREMENT_COPY.archive.failedTitle(first.name)

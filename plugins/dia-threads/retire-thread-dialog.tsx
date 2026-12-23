@@ -9,7 +9,7 @@ import {
   Button
 } from '@dia/renderer-plugin'
 import type { Tab } from '@shared/domain/project'
-import { RETIREMENT_COPY, retireInBackground } from './background-retirement'
+import { retireInBackground, retirementTargetOf } from './background-retirement'
 
 interface RetireAgentDialogProps {
   readonly tab: Tab
@@ -27,10 +27,7 @@ export function RetireThreadDialog({ tab, onClose, returnFocus }: RetireAgentDia
   const worktree = tab.config.worktree
 
   const confirm = () => {
-    retireInBackground(
-      { paneId: tab.config.paneId, name: tab.name, worktreePath: worktree?.path },
-      'delete'
-    )
+    retireInBackground(retirementTargetOf(tab), 'delete')
     onClose()
   }
 
@@ -46,7 +43,7 @@ export function RetireThreadDialog({ tab, onClose, returnFocus }: RetireAgentDia
         finalFocus={() => (returnFocus?.isConnected === true ? returnFocus : null)}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle>{`${RETIREMENT_COPY.delete.verb} ${tab.name}?`}</AlertDialogTitle>
+          <AlertDialogTitle>{`Delete ${tab.name}?`}</AlertDialogTitle>
           <AlertDialogDescription
             render={
               <div className="flex flex-col gap-2">
@@ -79,7 +76,7 @@ export function RetireThreadDialog({ tab, onClose, returnFocus }: RetireAgentDia
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <Button variant="destructive" onClick={confirm}>
-            {RETIREMENT_COPY.delete.verb}
+            Delete
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

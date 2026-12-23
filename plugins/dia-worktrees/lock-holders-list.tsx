@@ -28,8 +28,10 @@ type Lookup =
   | { readonly _tag: 'Failed'; readonly reason: string }
   | { readonly _tag: 'Gone' }
 
-const failureReason = (failure: { readonly message: string } | { readonly reason: string }) =>
-  'reason' in failure ? failure.reason : failure.message
+/** The text to show for a failed worktree call: its `reason` when it has one, else its message. */
+export const failureReason = (
+  failure: { readonly message: string } | { readonly reason: string }
+) => ('reason' in failure ? failure.reason : failure.message)
 
 const lookupOf = (
   result: AsyncResult.AsyncResult<LockHolders, LedgerStateChanged | { readonly message: string }>
