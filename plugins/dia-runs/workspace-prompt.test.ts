@@ -1,8 +1,9 @@
+import { makeGit } from '@dia-plugin/dia-git/git'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
-import { Effect, FileSystem } from 'effect'
+import { Effect, FileSystem, Option } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
-import { makeWorkspacePrompt } from './workspace-prompt'
+import { readWorkspacePrompt } from './workspace-prompt'
 
 const git = Effect.fnUntraced(function* (cwd: string, ...args: ReadonlyArray<string>) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -31,7 +32,7 @@ const repositoryWithWorktree = Effect.gen(function* () {
 })
 
 const promptFor = (directory: string) =>
-  Effect.flatMap(makeWorkspacePrompt, (workspacePrompt) => workspacePrompt(directory))
+  Effect.flatMap(makeGit, (diaGit) => readWorkspacePrompt(Option.some(diaGit), directory))
 
 const mainLine = (directory: string) =>
   `You are working in the main checkout of this project at ${directory}.`
@@ -83,6 +84,12 @@ describe('workspace prompt', () => {
     Effect.gen(function* () {
       assert.strictEqual(yield* promptFor(yield* temporaryDirectory), '')
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
+  it.live('says nothing while git operations are not loaded', () =>
+    Effect.gen(function* () {
+      assert.strictEqual(yield* readWorkspacePrompt(Option.none(), '/repo'), '')
+    })
   )
 
   it.live('says nothing for a directory that does not exist', () =>

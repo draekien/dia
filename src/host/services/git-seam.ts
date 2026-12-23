@@ -98,12 +98,24 @@ export interface GitAuthor {
 }
 
 /**
+ * Where a directory sits in its repository. `linked` is true in a linked worktree. `mainCheckout`
+ * is the repository's main checkout, or `None` when the repository has none that can be named (a
+ * bare repository, a separate git directory).
+ */
+export interface GitCheckout {
+  readonly linked: boolean
+  readonly mainCheckout: Option.Option<string>
+}
+
+/**
  * Every git capability dia uses, as `dia-git` provides it under {@link GitKey}. Each operation
  * fails with {@link GitError} unless its doc says otherwise, and interrupting one stops its git
  * process. Directories are OS paths; file paths in and out are relative to the repository and
  * `/`-separated.
  */
 export interface Git {
+  /** The {@link GitCheckout} of `cwd`, or `None` when it is not in a repository. Never fails. */
+  readonly checkout: (cwd: string) => Effect.Effect<Option.Option<GitCheckout>>
   /** Initialises a repository in `cwd`. */
   readonly init: (cwd: string) => Effect.Effect<void, GitError>
   /** Stages every change in `cwd` and commits it as `author` with `message`, skipping hooks and signing. */
@@ -330,6 +342,7 @@ const GIT_MEMBERS = [
   'removeWorktree',
   'pruneWorktrees',
   'listWorktrees',
+  'checkout',
   'repairWorktrees',
   'stopFsmonitor',
   'mergeBase',

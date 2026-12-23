@@ -448,6 +448,23 @@ export const makeGit = Effect.gen(function* () {
         path
       ]).pipe(Effect.asVoid),
     pruneWorktrees: (repo) => runOk(repo, ['worktree', 'prune']).pipe(Effect.asVoid),
+    checkout: Effect.fnUntraced(function* (cwd) {
+      const output = yield* run(cwd, [
+        'rev-parse',
+        '--path-format=absolute',
+        '--git-dir',
+        '--git-common-dir'
+      ])
+      const [gitDirectory, commonDirectory] = output.stdout.trim().split('\n')
+      if (output.exitCode !== 0 || commonDirectory === undefined) return Option.none()
+      return Option.some({
+        linked: gitDirectory !== commonDirectory,
+        mainCheckout:
+          path.basename(commonDirectory) === '.git'
+            ? Option.some(path.dirname(commonDirectory))
+            : Option.none()
+      })
+    }),
     listWorktrees: (repo) =>
       runOk(repo, ['worktree', 'list', '--porcelain']).pipe(
         Effect.map((output) =>

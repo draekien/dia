@@ -1,4 +1,6 @@
 import {
+  type Git,
+  GitKey,
   type GitOps,
   type HostPluginContext,
   hostSettingsOf,
@@ -26,7 +28,6 @@ import {
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Crypto, Effect, FileSystem, Option, Stream, SubscriptionRef } from 'effect'
 import { SqlClient } from 'effect/sql'
 import {
@@ -57,7 +58,7 @@ import { runsMigrations } from './migrations'
 import { appendedPrompt, makeRunRegistry } from './run-registry'
 import { makeRunRows, type RunRows } from './run-rows'
 import { makeRunTools } from './run-tools'
-import { makeWorkspacePrompt } from './workspace-prompt'
+import { readWorkspacePrompt } from './workspace-prompt'
 
 const VIDEO_PROMPT =
   'To show the user a video file on this computer, write ![title](<path/to/video.webm>) in your reply, with forward slashes in the path. .webm and .mp4 files play inline.'
@@ -89,6 +90,7 @@ const followProviders = Effect.fn('Runs.followProviders')(function* (ctx: HostPl
   const adapters = yield* SubscriptionRef.make(Option.none<AgentAdapters>())
   const runEvents = yield* SubscriptionRef.make(Option.none<RunEvents>())
   const gitOps = yield* SubscriptionRef.make(Option.none<GitOps>())
+  const git = yield* SubscriptionRef.make(Option.none<Git>())
   const meta = yield* SubscriptionRef.make(Option.none<SessionMetaRepo>())
   yield* ctx.whenProvided([AgentAdaptersKey], ({ agentAdapters }) =>
     follow(ctx, adapters, 'agentAdapters', agentAdapters)
@@ -99,8 +101,9 @@ const followProviders = Effect.fn('Runs.followProviders')(function* (ctx: HostPl
   yield* ctx.whenProvided([WorktreesKey], ({ worktrees }) =>
     follow(ctx, gitOps, 'worktrees', worktrees)
   )
+  yield* ctx.whenProvided([GitKey], ({ git: provided }) => follow(ctx, git, 'git', provided))
   yield* ctx.whenProvided([MetaRepoKey], ({ metaRepo }) => follow(ctx, meta, 'metaRepo', metaRepo))
-  return { adapters, runEvents, gitOps, meta }
+  return { adapters, runEvents, gitOps, git, meta }
 })
 
 const followModels = (
@@ -197,8 +200,6 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
       models: (id) => followModels(providers.adapters, id)
     })
 
-    const workspacePrompt = yield* makeWorkspacePrompt.pipe(Effect.provide(NodeServices.layer))
-
     const registry = yield* makeRunRegistry({
       rows,
       backendOf,
@@ -213,7 +214,10 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
           Effect.orElseSucceed(() => true)
         ),
       additions: sessionAdditions,
-      workspacePrompt,
+      workspacePrompt: (directory) =>
+        Effect.flatMap(SubscriptionRef.get(providers.git), (git) =>
+          readWorkspacePrompt(git, directory)
+        ),
       sessionTools: runTools.sessionTools,
       usageLimitResume: usageLimitResumeOf(rows),
       newRunId: crypto.randomUUIDv4().pipe(Effect.orDie),
