@@ -156,7 +156,9 @@ function ShownFilePanel({
           {shown.path}
         </p>
         <div className="flex min-h-8 items-center gap-2 text-muted-foreground text-xs">
-          {size !== undefined && <span className="tabular-nums">{formatByteSize(size)}</span>}
+          {size !== undefined && (
+            <span className="whitespace-nowrap tabular-nums">{formatByteSize(size)}</span>
+          )}
           {togglable && (
             <ViewToggle
               view={view}
