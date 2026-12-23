@@ -64,6 +64,21 @@ describe('workspace prompt', () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   )
 
+  it.live('names no main checkout for a worktree of a bare repository', () =>
+    Effect.gen(function* () {
+      const { project } = yield* repositoryWithWorktree
+      const root = yield* temporaryDirectory
+      const worktree = `${root}/worktree`
+      yield* git(root, 'clone', '-q', '--bare', project, `${root}/bare.git`)
+      yield* git(`${root}/bare.git`, 'worktree', 'add', '-q', worktree)
+
+      assert.strictEqual(
+        yield* promptFor(worktree),
+        `You are working in a git worktree at ${worktree}. Other threads may be working on this project in parallel, each with its own dev servers, so do not assume a running process or a port in use is yours.`
+      )
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  )
+
   it.live('says nothing for a folder that is not in a git repository', () =>
     Effect.gen(function* () {
       assert.strictEqual(yield* promptFor(yield* temporaryDirectory), '')

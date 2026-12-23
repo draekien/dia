@@ -31,12 +31,16 @@ export const makeWorkspacePrompt = Effect.gen(function* () {
       )
     const [gitDirectory, commonDirectory] = output.trim().split('\n')
     if (gitDirectory === undefined || commonDirectory === undefined) {
-      yield* Effect.logDebug('A run directory is not in a git repository', { directory })
+      yield* Effect.logDebug('No workspace line for a run directory', { directory })
       return ''
     }
     if (gitDirectory === commonDirectory) {
       return `You are working in the main checkout of this project at ${directory}.`
     }
-    return `You are working in a git worktree at ${directory}, made from the main checkout at ${path.dirname(commonDirectory)}. Other threads may be working on this project in parallel, each with its own dev servers, so do not assume a running process or a port in use is yours.`
+    const mainCheckout =
+      path.basename(commonDirectory) === '.git'
+        ? `, made from the main checkout at ${path.dirname(commonDirectory)}`
+        : ''
+    return `You are working in a git worktree at ${directory}${mainCheckout}. Other threads may be working on this project in parallel, each with its own dev servers, so do not assume a running process or a port in use is yours.`
   })
 })
