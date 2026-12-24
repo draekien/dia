@@ -67,7 +67,7 @@ ClaudePluginChange = Union(
                          TaggedStruct('OnlyMeInProject', { directory })) })
 
 ChangeResult = Union(
-  Changed               { message: string }
+  Changed               { message: string, scope?: Scope }
   CommandApprovalNeeded { command: string, sha256: string })
 ```
 
@@ -106,7 +106,7 @@ In `plugins/dia-claude-code-settings`: one file per tab (`overview-tab.tsx`, `mo
 
 - The executable comes from `ClaudeInstall.resolve` (ADR-0037); a `.js` path is run with `node`, as `health.ts` does.
 - A command runs in the directory its call or `Target` carries, and in the adapter's data directory when it carries none. The project picker lists the workspace's registered projects; with none, `project` and `local` are disabled.
-- The child process environment has `CLAUDECODE` and `CLAUDE_CODE_ENTRYPOINT` removed, because the CLI ignores `--accept-command` inside a Claude Code session (which variables it checks is unverified).
+- The child process environment has `CLAUDECODE`, `CLAUDE_CODE_CHILD_SESSION` and `CLAUDE_CODE_ENTRYPOINT` removed, because the CLI ignores `--accept-command` inside a Claude Code session; with either of the first two set it does so (observed on 2.1.356).
 - Changes and option saves run one at a time (one semaphore), because they write the same files.
 - `CallPlugin` is resent after a lost connection and the first run is not cancelled. The `ChangeClaudePlugins` handler records each `call.id` with its running or finished result, success or failure; a call with a recorded `id` waits for and returns that result without running the CLI again. The record lasts as long as the plugin is loaded. `already_in_goal_state` is also returned as `Changed`.
 - Reloading or unloading `dia-claude-code` during a change blocks plugin loads for 30 s, then interrupts the change and kills the CLI, so the change may be partly applied. The page then reads the inventory again and says so (ADR-0055).
@@ -152,7 +152,6 @@ In `plugins/dia-claude-code-settings`: one file per tab (`overview-tab.tsx`, `mo
 
 - SDK sessions load settings-enabled plugins (check `system/init`).
 - `reloadPlugins()` connects a newly installed plugin's MCP server.
-- The shape of `shownCommand` in an install result.
 
 ## Refinement Record
 

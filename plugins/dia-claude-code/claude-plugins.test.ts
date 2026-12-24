@@ -168,6 +168,15 @@ describe('change', () => {
     })
   )
 
+  it.effect('reports which scope Claude Code wrote', () =>
+    Effect.gen(function* () {
+      const { result } = yield* changeWith(installChange, {
+        stdout: JSON.stringify({ outcome: 'ok', message: 'done', scope: 'local' })
+      })
+      expect(result).toEqual({ _tag: 'Changed', message: 'done', scope: 'local' })
+    })
+  )
+
   it.effect('counts an already applied change as made', () =>
     Effect.gen(function* () {
       const { result } = yield* changeWith(
@@ -254,7 +263,7 @@ describe('change', () => {
       vi.stubEnv('KEPT', 'yes')
       const { runs } = yield* changeWith(installChange)
       const env = runs[0]?.options.env
-      expect(env?.['KEPT']).toBe('yes')
+      expect(env?.KEPT).toBe('yes')
       expect(Object.keys(env ?? {})).not.toEqual(
         expect.arrayContaining([expect.stringMatching(/^CLAUDECODE$|CHILD_SESSION|ENTRYPOINT/)])
       )

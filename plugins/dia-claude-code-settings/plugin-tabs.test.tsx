@@ -1,0 +1,249 @@
+// @vitest-environment jsdom
+
+import type { ClaudePluginChange, ClaudePluginInventory } from '@dia-plugin/dia-claude-code/calls'
+import { RegistryProvider } from '@effect/atom-react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ClaudeCodeMarketplaces } from './marketplaces-tab'
+import { ClaudeCodePlugins } from './plugins-tab'
+
+const installed = (name: string, extra: Record<string, unknown> = {}) => ({
+  id: `${name}@acme`,
+  name,
+  marketplace: 'acme',
+  enabled: true,
+  scopes: [{ scope: 'user' as const, version: '1.0.0' }] as const,
+  errors: [],
+  ...extra
+})
+
+const INVENTORY: ClaudePluginInventory = {
+  installed: [installed('fmt')],
+  available: [
+    { id: 'zeta@acme', name: 'zeta', marketplace: 'acme', description: 'Sorts imports' },
+    { id: 'alpha@acme', name: 'alpha', marketplace: 'acme' },
+    { id: 'fmt@acme', name: 'fmt', marketplace: 'acme' }
+  ],
+  marketplaces: [{ name: 'acme', origin: 'acme/tools', installedPlugins: ['fmt@acme'] }]
+}
+
+type Answer =
+  | { readonly _tag: 'Success'; readonly value: unknown }
+  | { readonly _tag: 'Failure'; readonly error: unknown }
+
+const changed = (extra: Record<string, unknown> = {}): Answer => ({
+  _tag: 'Success',
+  value: { _tag: 'Changed', message: 'Done it', ...extra }
+})
+
+interface Bridge {
+  readonly inventory?: ClaudePluginInventory
+  readonly answers?: ReadonlyArray<Answer>
+}
+
+const installBridge = ({ inventory = INVENTORY, answers = [changed()] }: Bridge = {}) => {
+  const changes: Array<ClaudePluginChange> = []
+  const reads = vi.fn()
+  const call = vi.fn(async (_plugin: string, tag: string, payload: unknown) => {
+    if (tag === 'ReadClaudePlugins') {
+      reads(payload)
+      return { _tag: 'Success', value: inventory }
+    }
+    changes.push((payload as { change: ClaudePluginChange }).change)
+    return answers[changes.length - 1] ?? changed()
+  })
+  Object.assign(window, {
+    dia: {
+      plugins: { call, onStatusChanged: () => () => {} },
+      getWorkspace: async () => ({ projects: [], visibleTab: null }),
+      onWorkspaceChanged: () => () => {}
+    }
+  })
+  return { changes, reads }
+}
+
+const show = (tab: ReactNode) => render(<RegistryProvider>{tab}</RegistryProvider>)
+
+const click = async (name: string | RegExp, role = 'button') =>
+  fireEvent.click(await screen.findByRole(role, { name }))
+
+afterEach(cleanup)
+
+describe('Plugins tab', () => {
+  it('disables an installed plugin at the deciding scope and reads the list again', async () => {
+    const { changes, reads } = installBridge()
+    show(<ClaudeCodePlugins />)
+
+    await click('Enable fmt', 'switch')
+
+    expect(await screen.findByText('Done it')).toBeDefined()
+    expect(changes).toEqual([
+      {
+        _tag: 'SetEnabled',
+        plugin: 'fmt@acme',
+        enabled: false,
+        where: { _tag: 'DecidingScope' }
+      }
+    ])
+    await waitFor(() => expect(reads).toHaveBeenCalledTimes(2))
+  })
+
+  it('uninstalls only after the user confirms', async () => {
+    const { changes } = installBridge()
+    show(<ClaudeCodePlugins />)
+
+    await click('Actions for fmt')
+    await click('Uninstall (user)', 'menuitem')
+
+    expect(await screen.findByText(/its saved data is deleted/)).toBeDefined()
+    expect(changes).toEqual([])
+    await click('Uninstall')
+    await waitFor(() =>
+      expect(changes).toEqual([
+        { _tag: 'Uninstall', plugin: 'fmt@acme', target: { _tag: 'UserTarget' } }
+      ])
+    )
+  })
+
+  it('shows the command a marketplace runs and installs once it is approved', async () => {
+    const sha256 = 'b'.repeat(64)
+    const { changes } = installBridge({
+      answers: [
+        {
+          _tag: 'Success',
+          value: { _tag: 'CommandApprovalNeeded', command: 'my-tool path', sha256 }
+        },
+        changed()
+      ]
+    })
+    show(<ClaudeCodePlugins />)
+
+    await click('Browse', 'tab')
+    await click('Install alpha')
+    await click('Install for me in every project (user)', 'menuitem')
+
+    expect(await screen.findByText('my-tool path')).toBeDefined()
+    await click('Run command')
+    await waitFor(() => expect(changes).toHaveLength(2))
+    expect(changes[1]).toEqual({
+      _tag: 'Install',
+      plugin: 'alpha@acme',
+      target: { _tag: 'UserTarget' },
+      acceptedCommand: sha256
+    })
+  })
+
+  it('searches the offered plugins by description and marks installed ones', async () => {
+    installBridge()
+    show(<ClaudeCodePlugins />)
+    await click('Browse', 'tab')
+
+    expect(await screen.findByText('Installed (user)')).toBeDefined()
+    expect(
+      screen
+        .getAllByRole('listitem')
+        .map((row) => row.querySelector('span span, span')?.textContent)
+    ).toEqual(['alpha', 'fmt', 'zeta'])
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search plugins' }), {
+      target: { value: 'IMPORTS' }
+    })
+
+    await waitFor(() => expect(screen.queryByText('alpha')).toBeNull())
+    expect(screen.getByText('zeta')).toBeDefined()
+  })
+
+  it('shows the message of a failed change', async () => {
+    const error = { _tag: 'ClaudePluginsFailed', message: 'Plugin not found' }
+    installBridge({
+      answers: [{ _tag: 'Failure', error: { _tag: 'PluginCallFailed', error } }]
+    })
+    show(<ClaudeCodePlugins />)
+
+    await click('Enable fmt', 'switch')
+
+    expect(await screen.findByText('Plugin not found')).toBeDefined()
+  })
+
+  it.each([
+    ['project', 'Commit .claude/settings.json to use this change in worktrees.'],
+    [
+      'local',
+      'Add .claude/settings.local.json to .worktreeinclude to use this change in worktrees.'
+    ]
+  ])('says what worktrees need after a %s change', async (scope, note) => {
+    installBridge({ answers: [changed({ scope })] })
+    show(<ClaudeCodePlugins />)
+
+    await click('Enable fmt', 'switch')
+
+    expect(await screen.findByText(note)).toBeDefined()
+  })
+
+  it('offers no controls for a managed plugin', async () => {
+    installBridge({
+      inventory: {
+        ...INVENTORY,
+        installed: [installed('fmt', { scopes: [{ scope: 'managed', version: '1' }] })]
+      }
+    })
+    show(<ClaudeCodePlugins />)
+
+    const toggle = await screen.findByRole('switch', { name: 'Enable fmt' })
+
+    expect(toggle.getAttribute('aria-disabled') ?? toggle.getAttribute('data-disabled')).not.toBe(
+      null
+    )
+  })
+})
+
+describe('Marketplaces tab', () => {
+  it('adds a marketplace at user scope when no project is chosen', async () => {
+    const { changes } = installBridge()
+    show(<ClaudeCodeMarketplaces />)
+
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Marketplace source' }), {
+      target: { value: ' acme/more ' }
+    })
+    await click('Add marketplace')
+
+    await waitFor(() =>
+      expect(changes).toEqual([
+        { _tag: 'AddMarketplace', source: 'acme/more', target: { _tag: 'UserTarget' } }
+      ])
+    )
+  })
+
+  it('will not send a source that reads as a flag', async () => {
+    installBridge()
+    show(<ClaudeCodeMarketplaces />)
+
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Marketplace source' }), {
+      target: { value: '--help' }
+    })
+
+    expect(screen.getByText('A source cannot start with “-”.')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Add marketplace' })).toHaveProperty('disabled', true)
+  })
+
+  it('removes a marketplace after naming the plugins that go with it', async () => {
+    const { changes } = installBridge()
+    show(<ClaudeCodeMarketplaces />)
+
+    await click('Remove acme')
+
+    expect(await screen.findByText(/uninstalls fmt@acme/)).toBeDefined()
+    expect(changes).toEqual([])
+    await click('Remove marketplace')
+    await waitFor(() => expect(changes).toEqual([{ _tag: 'RemoveMarketplace', name: 'acme' }]))
+  })
+
+  it('refreshes a marketplace', async () => {
+    const { changes } = installBridge()
+    show(<ClaudeCodeMarketplaces />)
+
+    await click('Refresh acme')
+
+    await waitFor(() => expect(changes).toEqual([{ _tag: 'RefreshMarketplace', name: 'acme' }]))
+  })
+})

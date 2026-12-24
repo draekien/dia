@@ -10,7 +10,7 @@ import {
   CommandApprovalNeeded,
   type InstalledPlugin,
   type InstalledScope,
-  type Scope,
+  Scope,
   type Target
 } from './calls'
 import { type ClaudeInstall, NOT_INSTALLED_REASON } from './claude-install'
@@ -71,9 +71,12 @@ const ResultLine = Schema.fromJsonString(
     outcome: Schema.Literals(['ok', 'failed']),
     message: Schema.String,
     failureCode: Schema.optional(Schema.String),
+    scope: Schema.optional(Schema.String),
     shownCommand: Schema.optional(Schema.Struct({ command: Schema.String, sha256: Schema.String }))
   })
 )
+
+const writtenScope = Schema.decodeUnknownOption(Scope)
 
 const marketplaceOf = (id: string): string => id.slice(id.lastIndexOf('@') + 1)
 
@@ -223,8 +226,9 @@ const resultOf = Effect.fnUntraced(function* (
     Effect.mapError(() => failureOf(output))
   )
   const { outcome, message, failureCode, shownCommand } = result
+  const scope = Option.getOrUndefined(writtenScope(result.scope))
   if (outcome === 'ok' || failureCode === 'already_in_goal_state') {
-    return Changed.make({ message })
+    return Changed.make({ message, ...(scope === undefined ? {} : { scope }) })
   }
   if (shownCommand !== undefined) return CommandApprovalNeeded.make(shownCommand)
   return yield* new ClaudePluginsFailed({ message })

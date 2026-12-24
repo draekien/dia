@@ -90,8 +90,14 @@ export const ClaudePluginChange = Schema.Union([
 ])
 export type ClaudePluginChange = typeof ClaudePluginChange.Type
 
-/** The change was made, or was already in effect; `message` is Claude Code's description of it. */
-export const Changed = Schema.TaggedStruct('Changed', { message: Schema.String })
+/**
+ * The change was made, or was already in effect; `message` is Claude Code's description of it and
+ * `scope`, when Claude Code names one, is the scope it wrote.
+ */
+export const Changed = Schema.TaggedStruct('Changed', {
+  message: Schema.String,
+  scope: Schema.optional(Scope)
+})
 
 /**
  * Nothing was changed: the marketplace installs this plugin by running `command` on this machine.
