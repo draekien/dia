@@ -707,7 +707,7 @@ function PaneChat({
       aside={emptySession ? null : <ChatSessionRail paneId={paneId} />}
       lead={
         projectName === undefined ? null : (
-          <div className="mb-4">
+          <div className="mb-6">
             <ThreadHeading>What are we building today in {projectName}?</ThreadHeading>
           </div>
         )
