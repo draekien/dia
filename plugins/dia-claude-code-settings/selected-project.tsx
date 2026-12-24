@@ -37,6 +37,7 @@ export function ProjectPicker() {
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
+      <span className="text-xs text-muted-foreground">Project</span>
       <Select
         value={directory ?? NO_PROJECT}
         onValueChange={(value) => select(value === NO_PROJECT ? null : value)}

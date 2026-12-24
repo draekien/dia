@@ -218,6 +218,21 @@ describe('Plugins tab', () => {
 })
 
 describe('Marketplaces tab', () => {
+  it('shows the list the Plugins tab read while it reads again', async () => {
+    const { reads } = installBridge()
+    const view = show(<ClaudeCodePlugins />)
+    await screen.findByRole('switch', { name: 'Enable fmt' })
+
+    view.rerender(
+      <RegistryProvider>
+        <ClaudeCodeMarketplaces />
+      </RegistryProvider>
+    )
+
+    expect(screen.getByRole('button', { name: 'Remove acme' })).toBeDefined()
+    await waitFor(() => expect(reads).toHaveBeenCalledTimes(2))
+  })
+
   it('adds a marketplace at user scope when no project is chosen', async () => {
     const { changes } = installBridge()
     show(<ClaudeCodeMarketplaces />)

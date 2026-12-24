@@ -11,7 +11,7 @@ import {
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import { Effect } from 'effect'
 import { Atom } from 'effect/reactivity'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 
 const HOST = 'dia-claude-code'
 
@@ -51,6 +51,20 @@ const offeredAtom = Atom.make<Offered>({
   error: undefined
 }).pipe(Atom.keepAlive)
 
+interface Listed {
+  readonly request: string | undefined
+  readonly directory: string | undefined
+  readonly inventory: ClaudePluginInventory | undefined
+  readonly error: string | undefined
+}
+
+const listedAtom = Atom.make<Listed>({
+  request: undefined,
+  directory: undefined,
+  inventory: undefined,
+  error: undefined
+}).pipe(Atom.keepAlive)
+
 const changesCatalog = (change: ClaudePluginChange): boolean =>
   change._tag === 'AddMarketplace' ||
   change._tag === 'RefreshMarketplace' ||
@@ -86,11 +100,8 @@ export function useInventory(directory: string | undefined): Inventory {
   const revision = useAtomValue(revisionAtom)
   const setRevision = useAtomSet(revisionAtom)
   const request = `${revision}:${directory ?? ''}`
-  const [answer, setAnswer] = useState<{
-    readonly request: string | undefined
-    readonly inventory: ClaudePluginInventory | undefined
-    readonly error: string | undefined
-  }>({ request: undefined, inventory: undefined, error: undefined })
+  const listed = useAtomValue(listedAtom)
+  const setListed = useAtomSet(listedAtom)
 
   useEffect(() => {
     let current = true
@@ -102,14 +113,19 @@ export function useInventory(directory: string | undefined): Inventory {
         Effect.matchEffect({
           onSuccess: (inventory) =>
             Effect.sync(() => {
-              if (current) setAnswer({ request, inventory, error: undefined })
+              if (current) setListed({ request, directory, inventory, error: undefined })
             }),
           onFailure: (error) =>
             Effect.logWarning('Could not read Claude Code plugins', { reason: error._tag }).pipe(
               Effect.andThen(
                 Effect.sync(() => {
                   if (!current) return
-                  setAnswer((previous) => ({ ...previous, request, error: error.message }))
+                  setListed((previous) => ({
+                    request,
+                    directory,
+                    inventory: previous.directory === directory ? previous.inventory : undefined,
+                    error: error.message
+                  }))
                 })
               )
             )
@@ -119,12 +135,13 @@ export function useInventory(directory: string | undefined): Inventory {
     return () => {
       current = false
     }
-  }, [directory, request])
+  }, [directory, request, setListed])
 
+  const sameProject = listed.directory === directory
   return {
-    inventory: answer.inventory,
-    error: answer.error,
-    loading: answer.request !== request,
+    inventory: sameProject ? listed.inventory : undefined,
+    error: sameProject ? listed.error : undefined,
+    loading: listed.request !== request,
     refresh: () => setRevision((value) => value + 1)
   }
 }
