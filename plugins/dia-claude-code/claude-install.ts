@@ -4,6 +4,7 @@ import { statSync } from 'node:fs'
 import { posix, win32 } from 'node:path'
 import type { HostPluginContext } from '@dia/plugin'
 import { Effect, FileSystem, Option, Path, Schema } from 'effect'
+import { ChildProcess } from 'effect/process'
 
 /** Whether `path` names an existing file. Pass it to {@link makeClaudeInstall} outside tests. */
 export const isExistingFile = (path: string): boolean => {
@@ -184,3 +185,15 @@ export const installQueryOptions = (
   pathToClaudeCodeExecutable: path,
   env: { ...process.env, CLAUDE_CODE_STARTUP_FAILURE_RESULTS: '1' }
 })
+
+/**
+ * The command that runs the install at `path` with `args`; a `.js` install runs through `node`.
+ */
+export const claudeCommand = (
+  path: string,
+  args: ReadonlyArray<string>,
+  options?: ChildProcess.CommandOptions
+): ChildProcess.Command =>
+  path.toLowerCase().endsWith('.js')
+    ? ChildProcess.make('node', [path, ...args], options)
+    : ChildProcess.make(path, args, options)
