@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
   Input,
   Skeleton,
+  Spinner,
   Switch,
   Tabs,
   TabsContent,
@@ -24,7 +25,12 @@ import { EllipsisIcon } from 'lucide-react'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { ChangeStatus } from './change-status'
 import { type Confirmation, ConfirmDialog } from './confirm-dialog'
-import { type PluginChange, useInventory, usePluginChange } from './hooks/use-claude-plugins'
+import {
+  type PluginChange,
+  useAvailable,
+  useInventory,
+  usePluginChange
+} from './hooks/use-claude-plugins'
 import { ProjectPicker, useSelectedDirectory } from './selected-project'
 
 const BROWSE_LIMIT = 100
@@ -227,10 +233,12 @@ function AvailableRow({
 }
 
 function Browse({
+  offered,
   inventory,
   directory,
   change
 }: {
+  readonly offered: ReadonlyArray<AvailablePlugin>
   readonly inventory: ClaudePluginInventory
   readonly directory: string | undefined
   readonly change: PluginChange
@@ -239,13 +247,13 @@ function Browse({
   const search = useDeferredValue(query.trim().toLowerCase())
   const sorted = useMemo(
     () =>
-      inventory.available
+      offered
         .map((plugin) => ({
           plugin,
           text: `${plugin.name}\n${plugin.marketplace}\n${plugin.description ?? ''}`.toLowerCase()
         }))
         .sort((left, right) => left.plugin.name.localeCompare(right.plugin.name)),
-    [inventory.available]
+    [offered]
   )
   const matches = useMemo(
     () => sorted.filter(({ text }) => text.includes(search)),
@@ -281,6 +289,40 @@ function Browse({
           />
         ))}
       </ul>
+    </div>
+  )
+}
+
+function BrowseView({
+  inventory,
+  directory,
+  change
+}: {
+  readonly inventory: ClaudePluginInventory
+  readonly directory: string | undefined
+  readonly change: PluginChange
+}) {
+  const { plugins, error, loading, refresh } = useAvailable(directory)
+
+  return (
+    <div className="flex flex-col gap-2">
+      {error === undefined ? null : (
+        <div role="alert" className="flex flex-col items-start gap-2 text-xs">
+          <p className="break-words whitespace-pre-wrap text-destructive">{error}</p>
+          <Button size="sm" variant="outline" loading={loading} onClick={refresh}>
+            Try again
+          </Button>
+        </div>
+      )}
+      {loading && error === undefined ? (
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Spinner />
+          Listing what the marketplaces offer. This can take a while.
+        </p>
+      ) : null}
+      {plugins === undefined ? null : (
+        <Browse offered={plugins} inventory={inventory} directory={directory} change={change} />
+      )}
     </div>
   )
 }
@@ -340,7 +382,7 @@ export function ClaudeCodePlugins() {
             )}
           </TabsContent>
           <TabsContent value="browse">
-            <Browse inventory={inventory} directory={directory} change={change} />
+            <BrowseView inventory={inventory} directory={directory} change={change} />
           </TabsContent>
         </Tabs>
       )}

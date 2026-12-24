@@ -307,15 +307,17 @@ describe('read', () => {
     ...extra
   })
 
-  const listing = {
-    installed: [
-      entry('fmt@acme', 'user'),
-      entry('fmt@acme', 'local', { projectPath: '/repo/' }),
-      entry('other@acme', 'project', { projectPath: '/elsewhere' }),
-      entry('lint@acme', 'managed', { enabled: false, errors: ['broken manifest'] }),
-      entry('built@builtin', 'user'),
-      entry('temp@acme', 'session')
-    ],
+  const installs = [
+    entry('fmt@acme', 'user'),
+    entry('fmt@acme', 'local', { projectPath: '/repo/' }),
+    entry('other@acme', 'project', { projectPath: '/elsewhere' }),
+    entry('lint@acme', 'managed', { enabled: false, errors: ['broken manifest'] }),
+    entry('built@builtin', 'user'),
+    entry('temp@acme', 'session')
+  ]
+
+  const offered = {
+    installed: [],
     available: [
       { pluginId: 'new@acme', name: 'new', marketplaceName: 'acme', description: 'A new one' }
     ]
@@ -329,7 +331,7 @@ describe('read', () => {
   const reading = (directory: string | undefined) =>
     Effect.gen(function* () {
       const { plugins, runs } = setup((args) => ({
-        stdout: JSON.stringify(args[1] === 'list' ? listing : marketplaces, null, 2)
+        stdout: JSON.stringify(args[1] === 'list' ? installs : marketplaces, null, 2)
       }))
       const inventory = yield* (yield* plugins).read(directory)
       return { inventory, runs }
@@ -370,12 +372,9 @@ describe('read', () => {
     })
   )
 
-  it.effect('lists available plugins and each marketplace with its installs anywhere', () =>
+  it.effect('lists each marketplace with its installs anywhere', () =>
     Effect.gen(function* () {
       const { inventory } = yield* reading('/repo')
-      expect(inventory.available).toEqual([
-        { id: 'new@acme', name: 'new', marketplace: 'acme', description: 'A new one' }
-      ])
       expect(inventory.marketplaces).toEqual([
         {
           name: 'acme',
@@ -384,6 +383,17 @@ describe('read', () => {
         },
         { name: 'empty', origin: 'https://example.test/m.json', installedPlugins: [] }
       ])
+    })
+  )
+
+  it.effect('lists the offered plugins with a separate command', () =>
+    Effect.gen(function* () {
+      const { plugins, runs } = setup(() => ({ stdout: JSON.stringify(offered, null, 2) }))
+      const available = yield* (yield* plugins).available('/repo')
+      expect(available).toEqual([
+        { id: 'new@acme', name: 'new', marketplace: 'acme', description: 'A new one' }
+      ])
+      expect(runs.map((run) => run.args)).toEqual([['plugin', 'list', '--available', '--json']])
     })
   )
 

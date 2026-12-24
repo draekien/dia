@@ -5,7 +5,7 @@ import { SkillSourceRegistryKey } from '@dia-plugin/dia-skills/registry'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Duration, Effect } from 'effect'
 import { makeClaudeCodeBackend } from './backend'
-import { ChangeClaudePlugins, ReadClaudePlugins } from './calls'
+import { ChangeClaudePlugins, ReadAvailableClaudePlugins, ReadClaudePlugins } from './calls'
 import { isExistingFile, makeClaudeInstall } from './claude-install'
 import { makeClaudePlugins } from './claude-plugins'
 import { makeClaudeHealth } from './health'
@@ -33,6 +33,7 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     const backend = makeClaudeCodeBackend({ catalog, install, health, planUsage })
     const plugins = yield* makeClaudePlugins(install, ctx.dataDir)
     yield* ctx.serve(ReadClaudePlugins, ({ directory }) => plugins.read(directory))
+    yield* ctx.serve(ReadAvailableClaudePlugins, ({ directory }) => plugins.available(directory))
     yield* ctx.serve(ChangeClaudePlugins, ({ change }, call) => plugins.change(change, call.id))
     const textGeneration = makeClaudeCodeTextGeneration({
       install,

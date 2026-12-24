@@ -148,10 +148,9 @@ export const Marketplace = Schema.Struct({
 })
 export type Marketplace = typeof Marketplace.Type
 
-/** The user's plugins and marketplaces as seen from one directory. */
+/** The user's installed plugins and marketplaces as seen from one directory. */
 export const ClaudePluginInventory = Schema.Struct({
   installed: Schema.Array(InstalledPlugin),
-  available: Schema.Array(AvailablePlugin),
   marketplaces: Schema.Array(Marketplace)
 })
 export type ClaudePluginInventory = typeof ClaudePluginInventory.Type
@@ -163,12 +162,22 @@ export class ClaudePluginsFailed extends Schema.TaggedError<ClaudePluginsFailed>
 ) {}
 
 /**
- * Reads the plugins and marketplaces seen from `directory`; without one, only `user` and
+ * Reads the installed plugins and marketplaces seen from `directory`; without one, only `user` and
  * `managed` installs are listed.
  */
 export const ReadClaudePlugins = Rpc.make('ReadClaudePlugins', {
   payload: { directory: Schema.optional(directory) },
   success: ClaudePluginInventory,
+  error: ClaudePluginsFailed
+})
+
+/**
+ * Lists every plugin the marketplaces seen from `directory` offer. It can take many seconds with
+ * thousands of entries.
+ */
+export const ReadAvailableClaudePlugins = Rpc.make('ReadAvailableClaudePlugins', {
+  payload: { directory: Schema.optional(directory) },
+  success: Schema.Array(AvailablePlugin),
   error: ClaudePluginsFailed
 })
 

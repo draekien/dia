@@ -2,6 +2,7 @@
 import { Deferred, Duration, Effect, type Exit, Option, Schema, Semaphore, Stream } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 import {
+  type AvailablePlugin,
   Changed,
   type ChangeResult,
   type ClaudePluginChange,
@@ -39,9 +40,10 @@ const ListedInstall = Schema.Struct({
 })
 type ListedInstall = typeof ListedInstall.Type
 
-const Listing = Schema.fromJsonString(
+const InstalledListing = Schema.fromJsonString(Schema.Array(ListedInstall))
+
+const AvailableListing = Schema.fromJsonString(
   Schema.Struct({
-    installed: Schema.Array(ListedInstall),
     available: Schema.Array(
       Schema.Struct({
         pluginId: Schema.String,
@@ -123,19 +125,14 @@ const installedRows = (
 }
 
 const inventoryOf = (
-  listing: typeof Listing.Type,
+  listed: typeof InstalledListing.Type,
   marketplaces: typeof MarketplaceListing.Type,
   directory: string | undefined
 ): ClaudePluginInventory => {
-  const entries = listing.installed.filter((entry) => marketplaceOf(entry.id) !== 'builtin')
+  const entries = listed.filter((entry) => marketplaceOf(entry.id) !== 'builtin')
   const ids = [...new Set(entries.map((entry) => entry.id))]
   return {
     installed: installedRows(entries, directory),
-    available: listing.available.map(({ pluginId, marketplaceName, ...plugin }) => ({
-      ...plugin,
-      id: pluginId,
-      marketplace: marketplaceName
-    })),
     marketplaces: marketplaces.map(({ name, source, repo, url, path }) => ({
       name,
       origin: repo ?? url ?? path ?? source,
@@ -237,12 +234,16 @@ const resultOf = Effect.fnUntraced(function* (
 /** The user's Claude Code plugins and marketplaces. Build it with {@link makeClaudePlugins}. */
 export interface ClaudePlugins {
   /**
-   * Lists the plugins and marketplaces seen from `directory`; without one, project and local
+   * Lists the installed plugins and marketplaces seen from `directory`; without one, project and local
    * installs are left out.
    */
   readonly read: (
     directory: string | undefined
   ) => Effect.Effect<ClaudePluginInventory, ClaudePluginsFailed>
+  /** Lists every plugin the marketplaces seen from `directory` offer. */
+  readonly available: (
+    directory: string | undefined
+  ) => Effect.Effect<ReadonlyArray<AvailablePlugin>, ClaudePluginsFailed>
   /**
    * Makes `change`. Changes run one at a time. A second call with the same `callId` waits for and
    * returns the first one's result without changing anything again.
@@ -349,11 +350,22 @@ export const makeClaudePlugins = Effect.fnUntraced(function* (
   const read = (directory: string | undefined) =>
     Effect.all(
       [
-        listing(['list', '--available'], directory, Listing),
+        listing(['list'], directory, InstalledListing),
         listing(['marketplace', 'list'], directory, MarketplaceListing)
       ],
       { concurrency: 2 }
     ).pipe(Effect.map(([plugins, marketplaces]) => inventoryOf(plugins, marketplaces, directory)))
+
+  const available = (directory: string | undefined) =>
+    listing(['list', '--available'], directory, AvailableListing).pipe(
+      Effect.map((listed) =>
+        listed.available.map(({ pluginId, marketplaceName, ...plugin }) => ({
+          ...plugin,
+          id: pluginId,
+          marketplace: marketplaceName
+        }))
+      )
+    )
 
   const apply = (change: ClaudePluginChange) => {
     const { args, directory } = invocationOf(change)
@@ -376,5 +388,5 @@ export const makeClaudePlugins = Effect.fnUntraced(function* (
       )
     })
 
-  return { read, change }
+  return { read, available, change }
 })

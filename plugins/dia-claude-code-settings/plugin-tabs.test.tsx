@@ -20,13 +20,14 @@ const installed = (name: string, extra: Record<string, unknown> = {}) => ({
 
 const INVENTORY: ClaudePluginInventory = {
   installed: [installed('fmt')],
-  available: [
-    { id: 'zeta@acme', name: 'zeta', marketplace: 'acme', description: 'Sorts imports' },
-    { id: 'alpha@acme', name: 'alpha', marketplace: 'acme' },
-    { id: 'fmt@acme', name: 'fmt', marketplace: 'acme' }
-  ],
   marketplaces: [{ name: 'acme', origin: 'acme/tools', installedPlugins: ['fmt@acme'] }]
 }
+
+const AVAILABLE = [
+  { id: 'zeta@acme', name: 'zeta', marketplace: 'acme', description: 'Sorts imports' },
+  { id: 'alpha@acme', name: 'alpha', marketplace: 'acme' },
+  { id: 'fmt@acme', name: 'fmt', marketplace: 'acme' }
+]
 
 type Answer =
   | { readonly _tag: 'Success'; readonly value: unknown }
@@ -45,10 +46,15 @@ interface Bridge {
 const installBridge = ({ inventory = INVENTORY, answers = [changed()] }: Bridge = {}) => {
   const changes: Array<ClaudePluginChange> = []
   const reads = vi.fn()
+  const listings = vi.fn()
   const call = vi.fn(async (_plugin: string, tag: string, payload: unknown) => {
     if (tag === 'ReadClaudePlugins') {
       reads(payload)
       return { _tag: 'Success', value: inventory }
+    }
+    if (tag === 'ReadAvailableClaudePlugins') {
+      listings(payload)
+      return { _tag: 'Success', value: AVAILABLE }
     }
     changes.push((payload as { change: ClaudePluginChange }).change)
     return answers[changes.length - 1] ?? changed()
@@ -60,7 +66,7 @@ const installBridge = ({ inventory = INVENTORY, answers = [changed()] }: Bridge 
       onWorkspaceChanged: () => () => {}
     }
   })
-  return { changes, reads }
+  return { changes, reads, listings }
 }
 
 const show = (tab: ReactNode) => render(<RegistryProvider>{tab}</RegistryProvider>)
@@ -151,6 +157,20 @@ describe('Plugins tab', () => {
 
     await waitFor(() => expect(screen.queryByText('alpha')).toBeNull())
     expect(screen.getByText('zeta')).toBeDefined()
+  })
+
+  it('lists what marketplaces offer only for Browse, and again only after they change', async () => {
+    const { changes, reads, listings } = installBridge()
+    show(<ClaudeCodePlugins />)
+    await screen.findByRole('switch', { name: 'Enable fmt' })
+    expect(listings).not.toHaveBeenCalled()
+
+    await click('Browse', 'tab')
+    await click('Install alpha')
+    await click('Install for me in every project (user)', 'menuitem')
+
+    await waitFor(() => expect(reads).toHaveBeenCalledTimes(2))
+    expect([changes.length, listings.mock.calls.length]).toEqual([1, 1])
   })
 
   it('shows the message of a failed change', async () => {
