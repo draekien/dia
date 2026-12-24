@@ -17,3 +17,5 @@ Measured on Windows 11, 16 logical CPUs, git 2.47.1.windows.2, with per-process 
 ## Implication
 
 A `describe` whose tests run real `git` passes `{ timeout: 30_000 }`. `folder-move.test.ts` does not set `core.fsmonitor`, so it checks that `stopFsmonitors` allows the rename only on a machine whose git config enables the daemon.
+
+Real-`git` suites still on the 5000 ms default, none of them seen to fail: `plugins/dia-runs/workspace-prompt.test.ts`, `plugins/dia-worktrees/worktree-include.test.ts` and `src/host/services/project-entries.test.ts`.

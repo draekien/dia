@@ -124,7 +124,7 @@ This is an index of non-obvious decisions, gotchas, and learnings recorded durin
 | 2026-12-23 | [xterm.js's default OSC 8 link handler opens nothing in dia](reasoning/2026-12-23-xterm-default-link-handler-opens-nothing.md) | It calls `window.open()` with no URL, which `setWindowOpenHandler` denies; pass `linkHandler` and give `window.open` the URL. |
 | 2026-12-24 | [`pathChanges` stopped following a path that changed while it was switching watches](reasoning/2026-12-24-path-watch-misses-changes-between-watches.md) | A change between two watchers produces no event; check the filesystem after the new watcher is installed. Test it by forcing the order, not by raising timeouts. |
 | 2026-12-24 | [`claude plugin` behaviour that its help does not state](reasoning/2026-12-24-claude-plugin-cli-behaviour.md) | Remove `CLAUDECODE` and `CLAUDE_CODE_CHILD_SESSION` from the child environment, or `--accept-command` is ignored. |
-| 2026-12-24 | [A test that runs real git needs a suite timeout longer than 5 s](reasoning/2026-12-24-real-git-tests-time-out-in-slow-suite-runs.md) | A slow full run makes real-git tests exceed vitest's 5000 ms default; pass `{ timeout: 30_000 }` on the `describe`; a global `core.fsmonitor=true` starts a daemon per temporary repository |
+| 2026-12-24 | [A test that runs real git needs a suite timeout longer than 5 s](reasoning/2026-12-24-real-git-tests-time-out-in-slow-suite-runs.md) | A slow full run makes real-git tests exceed vitest's 5000 ms default; pass `{ timeout: 30_000 }` on the `describe`. |
 
 ## Adding a new entry
 
