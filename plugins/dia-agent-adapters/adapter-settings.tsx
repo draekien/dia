@@ -166,6 +166,7 @@ export function AdapterSettings({
             )
           ) : (
             <PluginBoundary
+              key={panel.id}
               plugin={panel.key.plugin}
               at={AdapterPanelsSlot.name}
               resetKey={panel.statusLine}
@@ -183,6 +184,7 @@ export function AdapterSettings({
         </div>
       ) : (
         <PanelTabs
+          key={panel.id}
           panel={panel}
           requested={tab}
           onChoose={(next) =>

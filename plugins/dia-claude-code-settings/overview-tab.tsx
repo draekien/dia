@@ -158,20 +158,10 @@ function HealthSection({ status }: { readonly status: AdapterStatusJson | undefi
 
 /**
  * The Claude Code install status as one short label ("Ready", "Not installed", …), for the status
- * line beside the adapter picker. Renders nothing until the first status arrives.
+ * line beside the adapter picker. It re-checks the install on mount when the last check is more
+ * than five minutes old, whichever tab is shown. Renders nothing until the first status arrives.
  */
 export function ClaudeCodeHealthLabel() {
-  const status = useAdapterStatus(ADAPTER)
-  if (status === undefined) return null
-  return <span>{healthLabel(status.health, status.checking)}</span>
-}
-
-/**
- * The Overview tab of the Claude Code adapter: whether the install works and which executable it
- * runs. It re-checks the install on mount when the last check is more than five minutes old.
- * It sizes to its content.
- */
-export function ClaudeCodeOverview() {
   const status = useAdapterStatus(ADAPTER)
   const checkedOnOpen = useRef(false)
 
@@ -180,6 +170,17 @@ export function ClaudeCodeOverview() {
     checkedOnOpen.current = true
     if (!status.checking && isStale(status.health)) void window.dia.adapter.checkHealth(ADAPTER)
   }, [status])
+
+  if (status === undefined) return null
+  return <span>{healthLabel(status.health, status.checking)}</span>
+}
+
+/**
+ * The Overview tab of the Claude Code adapter: whether the install works and which executable it
+ * runs. It sizes to its content.
+ */
+export function ClaudeCodeOverview() {
+  const status = useAdapterStatus(ADAPTER)
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="health-heading">

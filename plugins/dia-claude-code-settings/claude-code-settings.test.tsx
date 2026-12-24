@@ -9,7 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ClaudeCodeModels } from './models-tab'
-import { ClaudeCodeOverview } from './overview-tab'
+import { ClaudeCodeHealthLabel, ClaudeCodeOverview } from './overview-tab'
 
 const OPUS: ModelOption = {
   value: 'opus',
@@ -110,6 +110,8 @@ const renderTab = (tab: ReactNode) => render(<TooltipProvider>{tab}</TooltipProv
 const renderModels = () => renderTab(<ClaudeCodeModels />)
 
 const renderOverview = () => renderTab(<ClaudeCodeOverview />)
+
+const renderStatusLine = () => renderTab(<ClaudeCodeHealthLabel />)
 
 afterEach(() => {
   cleanup()
@@ -331,16 +333,16 @@ describe('ClaudeCodeOverview health', () => {
     expect(bridge.adapter.setInstallPath).toHaveBeenCalledWith('dia-claude-code', null)
   })
 
-  it('re-checks the install on open when the last check is over five minutes old', async () => {
+  it('re-checks the install from the status line when the last check is over five minutes old', async () => {
     const bridge = installBridge({ status: ready(minutesAgo(6)) })
-    renderOverview()
+    renderStatusLine()
 
     await waitFor(() => expect(bridge.adapter.checkHealth).toHaveBeenCalledTimes(1))
   })
 
   it('does not re-check on open when the last check is recent', async () => {
     const bridge = installBridge({ status: ready(minutesAgo(4)) })
-    renderOverview()
+    renderStatusLine()
 
     await screen.findByText('Ready')
     expect(bridge.adapter.checkHealth).not.toHaveBeenCalled()
@@ -350,7 +352,7 @@ describe('ClaudeCodeOverview health', () => {
     const bridge = installBridge({
       status: { health: { _tag: 'HealthNotChecked' }, checking: true, installPathOverride: null }
     })
-    renderOverview()
+    renderStatusLine()
 
     await screen.findByText('Checking…')
     expect(bridge.adapter.checkHealth).not.toHaveBeenCalled()
