@@ -81,12 +81,17 @@ describe('TabHeader', () => {
     expect(within(crumbs).getByText('fix-anchor').getAttribute('aria-current')).toBe('page')
   })
 
-  it('shows the worktree branch, the transcript width control and the rail toggle for a tab', () => {
+  it('shows the worktree branch for an archived tab, which has no composer', () => {
+    const archived = { ...entry, tabs: entry.tabs.map((tab) => ({ ...tab, archived: true })) }
+    show({ _tag: 'TabView', paneId: PANE }, { projects: [archived], visibleTab: PANE })
+
+    expect(screen.getByTitle('F:/Dev/dia-worktrees/fix').textContent).toBe('fix-anchor')
+  })
+
+  it('shows the width control and the rail toggle for an open tab, leaving the branch to the composer', () => {
     show({ _tag: 'TabView', paneId: PANE }, { projects: [entry], visibleTab: PANE })
 
-    expect(screen.getByText('fix-anchor', { selector: 'span.font-mono' }).textContent).toBe(
-      'fix-anchor'
-    )
+    expect(screen.queryByTitle('F:/Dev/dia-worktrees/fix')).toBeNull()
     expect(screen.getByRole('button', { name: 'Transcript width' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Session details' })).toBeTruthy()
   })

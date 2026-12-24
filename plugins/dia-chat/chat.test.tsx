@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
-import type { PaneChatState } from '@dia/renderer-plugin'
+import { type PaneChatState, TooltipProvider } from '@dia/renderer-plugin'
 import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
 import { Effect } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
@@ -104,6 +105,79 @@ describe('Chat for an archived tab', () => {
     render(<Chat />)
 
     expect(document.body.textContent).toContain('This thread is archived. Its transcript is empty.')
+  })
+})
+
+describe('Chat for an open thread', () => {
+  const WORKTREE = { path: '/worktrees/old-heron', branch: 'fix-anchor', sourceRepo: '/repo' }
+
+  const openWorkspace = (worktree?: typeof WORKTREE): Workspace => {
+    const archived = archivedWorkspace()
+    return {
+      ...archived,
+      projects: archived.projects.map((entry) => ({
+        ...entry,
+        tabs: entry.tabs.map((tab) => ({
+          ...tab,
+          archived: false,
+          config: { ...tab.config, ...(worktree === undefined ? {} : { worktree }) }
+        }))
+      }))
+    }
+  }
+
+  const show = () => {
+    const silent: () => unknown = new Proxy(() => {}, {
+      get: () => silent,
+      apply: () => silent
+    })
+    vi.stubGlobal('dia', silent)
+    return render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TooltipProvider>
+          <Chat />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+  }
+
+  const heading = () => screen.queryByRole('heading', { level: 1 })
+  const composer = () => screen.getByLabelText('Message dia')
+
+  it('heads an empty thread with the project name as plain text', () => {
+    state.workspace = openWorkspace()
+    state.messages = []
+
+    show()
+
+    expect(heading()?.textContent).toBe('What are we building today in repo?')
+    expect(heading()?.querySelector('button')).toBeNull()
+    expect(screen.queryByText('repo', { exact: true })).toBeNull()
+    expect(composer().getAttribute('placeholder')).toBe('Describe the work')
+  })
+
+  it('shows no heading or project line once the thread has a message', () => {
+    state.workspace = openWorkspace(WORKTREE)
+
+    show()
+
+    expect(heading()).toBeNull()
+    expect(screen.queryByText('repo', { exact: true })).toBeNull()
+    expect(composer().getAttribute('placeholder')).toBe('Send a message, or type / for commands')
+  })
+
+  it.each([
+    ['an empty thread', []],
+    ['a thread with messages', undefined]
+  ])('shows the worktree branch once, after the composer, on %s', (_, messages) => {
+    state.workspace = openWorkspace(WORKTREE)
+    if (messages !== undefined) state.messages = messages
+
+    show()
+
+    const branch = screen.getByText('fix-anchor')
+    expect(branch.getAttribute('title')).toBe('/worktrees/old-heron')
+    expect(composer().compareDocumentPosition(branch)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 })
 

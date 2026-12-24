@@ -76,7 +76,7 @@ import { AsyncResult } from 'effect/reactivity'
 import { ChevronDownIcon, FolderIcon, FolderPlusIcon, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { AttachmentChip } from './attachment-chips'
-import { composerAction } from './composer-action'
+import { composerAction, NEW_WORK_PLACEHOLDER } from './composer-action'
 import { useComposerCompletion } from './composer-completion'
 import { PermissionModeSelect, ThinkingLevelSelect } from './composer-setting-selects'
 import { useBranches } from './hooks/use-branches'
@@ -84,6 +84,7 @@ import { useSlashCommands } from './hooks/use-slash-commands'
 import { useWorkspaceSettings } from './hooks/use-workspace-settings'
 import { ModelPicker } from './model-picker'
 import { ComposerActionButton } from './pane'
+import { ThreadHeading } from './thread-heading'
 import { filesOf, useComposerAttachments } from './use-composer-attachments'
 import { WorkspaceMenu, worktreeBase } from './workspace-menu'
 
@@ -190,7 +191,7 @@ function TargetPicker({
   if (projects.length === 0 && entries.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3">
-        <h1 className="font-semibold text-2xl text-foreground">What are we building today?</h1>
+        <ThreadHeading>What are we building today?</ThreadHeading>
         <Button variant="outline" onClick={addProject}>
           <FolderPlusIcon data-icon="inline-start" />
           Add a project…
@@ -208,7 +209,7 @@ function TargetPicker({
   const preposition = resolved?._tag === 'Plugin' ? 'with' : 'in'
   return (
     <div className="flex flex-col items-center gap-2">
-      <h1 className="text-balance text-center font-semibold text-2xl text-foreground">
+      <ThreadHeading>
         What are we building today {preposition}{' '}
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -262,7 +263,7 @@ function TargetPicker({
           </DropdownMenuContent>
         </DropdownMenu>
         ?
-      </h1>
+      </ThreadHeading>
       {refusal === null ? null : <p className="text-destructive text-sm">{refusal}</p>}
     </div>
   )
@@ -483,7 +484,7 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
                   value={text}
                   disabled={resolved === null || sending}
                   placeholder={
-                    resolved === null ? 'Add a project to start a thread' : 'Describe the work'
+                    resolved === null ? 'Add a project to start a thread' : NEW_WORK_PLACEHOLDER
                   }
                   {...completion.textareaProps}
                   onPaste={(event) => {
