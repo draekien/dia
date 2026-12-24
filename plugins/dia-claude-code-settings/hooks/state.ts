@@ -2,7 +2,7 @@ import type { ClaudePluginChange, Scope, SessionsReloaded } from '@dia-plugin/di
 import { Atom } from 'effect/reactivity'
 
 /** How a finished change ended. */
-export type ChangeOutcome =
+type ChangeOutcome =
   | { readonly _tag: 'Done'; readonly message: string; readonly written: Scope | undefined }
   | { readonly _tag: 'Failed'; readonly message: string }
   | {

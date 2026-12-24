@@ -4,6 +4,7 @@ import {
   ChangeClaudePlugins,
   type ClaudePluginChange,
   type ClaudePluginInventory,
+  directoryOf,
   type Install,
   ReadAvailableClaudePlugins,
   ReadClaudePluginOptions,
@@ -14,7 +15,7 @@ import { RegistryContext, useAtomRefresh, useAtomSet, useAtomValue } from '@effe
 import { Effect } from 'effect'
 import { Atom } from 'effect/reactivity'
 import { useContext, useEffect } from 'react'
-import { HOST, type Read, readOf } from './host-reads'
+import { HOST, payloadFor, type Read, readOf, runHostCall } from './host-reads'
 import {
   type ChangeState,
   changeStateAtom,
@@ -23,16 +24,12 @@ import {
   reloadAtom
 } from './state'
 
-export type { ChangeState, Read, ReloadState }
-
 const INTERRUPTED =
   'The Claude Code adapter was reloaded during this change, so it may be partly applied.'
 
 const revisionAtom = Atom.make(0).pipe(Atom.keepAlive)
 
 const catalogRevisionAtom = Atom.make(0).pipe(Atom.keepAlive)
-
-const payloadFor = (directory: string) => (directory === '' ? {} : { directory })
 
 const inventoryAtom = Atom.family((directory: string) =>
   Atom.make((get) => {
@@ -105,11 +102,8 @@ export function usePluginChange(): PluginChange {
   const setCatalogRevision = useAtomSet(catalogRevisionAtom)
 
   const askForRequiredOptions = ({ plugin, target }: typeof Install.Type) => {
-    const directory = target._tag === 'UserTarget' ? undefined : target.directory
-    return callHost(HOST, ReadClaudePluginOptions, {
-      plugin,
-      ...(directory === undefined ? {} : { directory })
-    }).pipe(
+    const directory = directoryOf(target)
+    return callHost(HOST, ReadClaudePluginOptions, { plugin, ...payloadFor(directory) }).pipe(
       Effect.flatMap((fields) =>
         Effect.sync(() => {
           if (fields.some((field) => field.required && !field.configured)) {
@@ -213,23 +207,10 @@ export function useReload(): {
   const reload = () => {
     if (state?._tag === 'Running') return
     setState({ _tag: 'Running' })
-    const settle = (next: ReloadState) => Effect.sync(() => setState(next))
-    Effect.runFork(
-      callHost(HOST, ReloadClaudeSessions, undefined).pipe(
-        Effect.matchEffect({
-          onSuccess: (result) => settle({ _tag: 'Done', result }),
-          onFailure: (error) =>
-            Effect.logWarning('Could not reload running threads', { reason: error._tag }).pipe(
-              Effect.andThen(settle({ _tag: 'Failed', message: error.message }))
-            )
-        }),
-        Effect.catchDefect((defect) =>
-          Effect.logError('Reloading running threads could not be completed', { defect }).pipe(
-            Effect.andThen(settle({ _tag: 'Failed', message: String(defect) }))
-          )
-        )
-      )
-    )
+    runHostCall('Reloading running threads', callHost(HOST, ReloadClaudeSessions, undefined), {
+      onSuccess: (result) => setState({ _tag: 'Done', result }),
+      onFailure: (message) => setState({ _tag: 'Failed', message })
+    })
   }
 
   return { state, reload }

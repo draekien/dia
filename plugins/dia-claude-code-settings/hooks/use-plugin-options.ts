@@ -4,24 +4,26 @@ import {
   ReadClaudePluginOptions,
   SaveClaudePluginOptions
 } from '@dia-plugin/dia-claude-code/calls'
-import { useAtomSet, useAtomValue } from '@effect/atom-react'
+import { useAtomRefresh, useAtomSet, useAtomValue } from '@effect/atom-react'
 import { Effect, Redacted } from 'effect'
 import { Atom } from 'effect/reactivity'
 import { useMemo, useState } from 'react'
-import { HOST, type Read, readOf } from './host-reads'
+import { HOST, payloadFor, type Read, readOf, runHostCall } from './host-reads'
 import { changeStateAtom, type OptionsRequest, optionsRequestAtom, reloadAtom } from './state'
 
-export type { OptionsRequest }
+/** Opens the options form of one plugin, without re-rendering the caller when a form opens. */
+export function useOpenOptions(): (request: OptionsRequest) => void {
+  return useAtomSet(optionsRequestAtom)
+}
 
-/** The request for one plugin's options that is open now, and how to open and close it. */
+/** The request for one plugin's options that is open now, and how to close it. */
 export function useOptionsRequest(): {
   readonly request: OptionsRequest | undefined
-  readonly open: (request: OptionsRequest) => void
   readonly close: () => void
 } {
   const request = useAtomValue(optionsRequestAtom)
   const set = useAtomSet(optionsRequestAtom)
-  return { request, open: set, close: () => set(undefined) }
+  return { request, close: () => set(undefined) }
 }
 
 /** Reads the options of the plugin `request` names, each time the caller mounts. */
@@ -29,26 +31,18 @@ export function useOptions({
   plugin,
   directory
 }: OptionsRequest): Read<ReadonlyArray<OptionField>> {
-  const [attempt, setAttempt] = useState(0)
   const atom = useMemo(
     () =>
       Atom.make(
-        callHost(HOST, ReadClaudePluginOptions, {
-          plugin,
-          ...(directory === undefined ? {} : { directory })
-        }).pipe(
+        callHost(HOST, ReadClaudePluginOptions, { plugin, ...payloadFor(directory) }).pipe(
           Effect.tapError((error) =>
-            Effect.logWarning('Could not read plugin options', {
-              plugin,
-              attempt,
-              reason: error._tag
-            })
+            Effect.logWarning('Could not read plugin options', { plugin, reason: error._tag })
           )
         )
       ),
-    [plugin, directory, attempt]
+    [plugin, directory]
   )
-  return readOf(useAtomValue(atom), () => setAttempt((value) => value + 1))
+  return readOf(useAtomValue(atom), useAtomRefresh(atom))
 }
 
 /**
@@ -69,44 +63,26 @@ export function useSaveOptions({ plugin, directory }: OptionsRequest): {
 
   const save = (values: Readonly<Record<string, string>>) => {
     setState({ saving: true })
-    const fail = (message: string) => Effect.sync(() => setState({ saving: false, error: message }))
-    Effect.runFork(
-      callHost(HOST, SaveClaudePluginOptions, {
-        plugin,
-        ...(directory === undefined ? {} : { directory }),
-        values: Object.fromEntries(
-          Object.entries(values).map(([key, value]) => [key, Redacted.make(value)])
-        )
-      }).pipe(
-        Effect.matchEffect({
-          onSuccess: () =>
-            Effect.sync(() => {
-              setState({ saving: false })
-              setChange((current) =>
-                current._tag === 'Running'
-                  ? current
-                  : {
-                      _tag: 'Done',
-                      message: `Saved the options for ${plugin}.`,
-                      written: undefined
-                    }
-              )
-              setReload({ _tag: 'Offered' })
-              close((current) => (current?.plugin === plugin ? undefined : current))
-            }),
-          onFailure: (error) =>
-            Effect.logWarning('Could not save plugin options', {
-              plugin,
-              reason: error._tag
-            }).pipe(Effect.andThen(fail(error.message)))
-        }),
-        Effect.catchDefect((defect) =>
-          Effect.logError('Saving plugin options could not be completed', { plugin }).pipe(
-            Effect.andThen(fail(String(defect)))
-          )
-        )
+    const call = callHost(HOST, SaveClaudePluginOptions, {
+      plugin,
+      ...payloadFor(directory),
+      values: Object.fromEntries(
+        Object.entries(values).map(([key, value]) => [key, Redacted.make(value)])
       )
-    )
+    })
+    runHostCall('Saving plugin options', call, {
+      onSuccess: () => {
+        setState({ saving: false })
+        setChange((current) =>
+          current._tag === 'Running'
+            ? current
+            : { _tag: 'Done', message: `Saved the options for ${plugin}.`, written: undefined }
+        )
+        setReload({ _tag: 'Offered' })
+        close((current) => (current?.plugin === plugin ? undefined : current))
+      },
+      onFailure: (message) => setState({ saving: false, error: message })
+    })
   }
 
   return { saving: state.saving, error: state.error, save }

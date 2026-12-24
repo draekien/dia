@@ -21,6 +21,7 @@ import {
   type ClaudePluginInventory,
   ClaudePluginsFailed,
   CommandApprovalNeeded,
+  directoryOf,
   type InstalledPlugin,
   type InstalledScope,
   type OptionField,
@@ -145,7 +146,7 @@ const optionFields = ({
   })
 
 const redacting = (message: string, sent: ReadonlyArray<string>): string =>
-  [...sent]
+  sent
     .filter((value) => value.length >= SHORTEST_REDACTED)
     .sort((left, right) => right.length - left.length)
     .reduce((redacted, value) => redacted.replaceAll(value, '<redacted>'), message)
@@ -208,9 +209,6 @@ const inventoryOf = (
     }))
   }
 }
-
-const directoryOf = (target: Target): string | undefined =>
-  target._tag === 'UserTarget' ? undefined : target.directory
 
 const scoped = (target: Target): ReadonlyArray<string> => ['--scope', scopeOf(target)]
 
@@ -346,7 +344,7 @@ export const makeClaudePlugins = Effect.fnUntraced(function* (
     input: string | undefined
   ) => {
     const options = {
-      ...(input === undefined ? {} : { stdin: Stream.make(new TextEncoder().encode(input)) }),
+      ...(input === undefined ? {} : { stdin: Stream.encodeText(Stream.make(input)) }),
       cwd,
       env: Object.fromEntries(
         Object.entries(process.env).filter(([name]) => !SESSION_MARKERS.has(name))

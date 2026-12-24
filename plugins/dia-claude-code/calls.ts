@@ -38,6 +38,10 @@ export const scopeOf = (target: Target): Scope => {
   }
 }
 
+/** The project directory `target` writes in; `undefined` for the user scope. */
+export const directoryOf = (target: Target): string | undefined =>
+  target._tag === 'UserTarget' ? undefined : target.directory
+
 /** The target for `scope`; `undefined` for a project or local scope without a `directory`. */
 export const targetFor = (scope: Scope, directory: string | undefined): Target | undefined => {
   if (scope === 'user') return UserTarget.make({})

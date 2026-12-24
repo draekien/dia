@@ -17,12 +17,8 @@ import {
 } from '@dia/renderer-plugin'
 import type { OptionField } from '@dia-plugin/dia-claude-code/calls'
 import { type FormEvent, useId, useState } from 'react'
-import {
-  type OptionsRequest,
-  useOptions,
-  useOptionsRequest,
-  useSaveOptions
-} from './hooks/use-plugin-options'
+import type { OptionsRequest } from './hooks/state'
+import { useOptions, useOptionsRequest, useSaveOptions } from './hooks/use-plugin-options'
 import { ReadFailure, ReadPending } from './read-status'
 
 const savedValue = (field: OptionField): string =>
@@ -127,7 +123,7 @@ function OptionsForm({
         <Button type="button" variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" loading={saving} disabled={changed.length === 0 || saving}>
+        <Button type="submit" loading={saving} disabled={changed.length === 0}>
           Save options
         </Button>
       </DialogFooter>

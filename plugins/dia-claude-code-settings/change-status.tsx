@@ -72,7 +72,11 @@ function ReloadThreads() {
   )
 }
 
-/** How the latest change ended: progress, result, worktree note, or a command to approve. */
+/**
+ * How the latest change ended (progress, result, worktree note, or a command to approve), the
+ * offer to reload running threads, and the open options form. Render it once on each tab that makes
+ * changes.
+ */
 export function ChangeStatus({ change }: { readonly change: PluginChange }) {
   const { state, run, dismiss } = change
   const note = state._tag === 'Done' ? worktreeNote(state.written) : undefined
