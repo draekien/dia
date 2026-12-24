@@ -22,7 +22,7 @@ export function ContextWarning({
       type="button"
       variant="ghost"
       size="sm"
-      className="ml-auto font-medium"
+      className="font-medium"
       style={{ color: contextColor(usage, compactFailed) }}
       onClick={() => revealRailRow(row)}
     >

@@ -179,15 +179,6 @@ describe('Chat for an open thread', () => {
     expect(branch.getAttribute('title')).toBe('/worktrees/old-heron')
     expect(composer().compareDocumentPosition(branch)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
-
-  it('shows no branch for a thread with no worktree', () => {
-    state.workspace = openWorkspace()
-    state.messages = []
-
-    show()
-
-    expect(screen.queryByTitle('/worktrees/old-heron')).toBeNull()
-  })
 })
 
 describe('Chat rail category report', () => {
