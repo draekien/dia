@@ -11,8 +11,6 @@ import {
   ListRowAction,
   ListRowFact,
   ListRowLink,
-  ListRowName,
-  ListRowSubject,
   Spinner,
   Switch,
   Tabs,
@@ -47,6 +45,7 @@ import {
 import { useOpenOptions } from './hooks/use-plugin-options'
 import { useSelectedDirectory } from './hooks/use-selected-project'
 import { ReadFailure, ReadPending } from './read-status'
+import { RowDetail, RowName } from './row-parts'
 import { ProjectPicker } from './selected-project'
 
 const BROWSE_LIMIT = 100
@@ -91,9 +90,7 @@ function InstalledRow({
   return (
     <ListRow value={plugin.id} className="flex-wrap">
       <ListRowLink render={<div />}>
-        <ListRowSubject className="min-w-list-name-min">
-          <ListRowName className="break-words whitespace-normal">{plugin.name}</ListRowName>
-        </ListRowSubject>
+        <RowName>{plugin.name}</RowName>
         <ListRowFact className={FACT}>{plugin.marketplace}</ListRowFact>
         <ListRowFact className={FACT}>
           {plugin.scopes.map(({ scope, version }) => `${scope} ${version}`).join(', ')}
@@ -176,13 +173,13 @@ function InstalledRow({
         </DropdownMenuContent>
       </DropdownMenu>
       {plugin.errors.length === 0 ? null : (
-        <div className="-mt-1.5 min-w-0 basis-full px-1 pb-2">
+        <RowDetail>
           {plugin.errors.map((error) => (
             <p key={error} className="text-xs break-words text-destructive">
               {error}
             </p>
           ))}
-        </div>
+        </RowDetail>
       )}
     </ListRow>
   )
@@ -202,9 +199,7 @@ function AvailableRow({
   return (
     <ListRow value={plugin.id} className="flex-wrap">
       <ListRowLink render={<div />}>
-        <ListRowSubject className="min-w-list-name-min">
-          <ListRowName className="break-words whitespace-normal">{plugin.name}</ListRowName>
-        </ListRowSubject>
+        <RowName>{plugin.name}</RowName>
         <ListRowFact className={FACT}>{plugin.marketplace}</ListRowFact>
         {installed === undefined ? null : (
           <ListRowFact className={FACT}>
@@ -244,11 +239,11 @@ function AvailableRow({
         </DropdownMenu>
       ) : null}
       {plugin.description === undefined ? null : (
-        <div className="-mt-1.5 min-w-0 basis-full px-1 pb-2">
+        <RowDetail>
           <p className="line-clamp-2 text-xs break-words text-muted-foreground">
             {plugin.description}
           </p>
-        </div>
+        </RowDetail>
       )}
     </ListRow>
   )

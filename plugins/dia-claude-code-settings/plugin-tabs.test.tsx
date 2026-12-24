@@ -540,7 +540,7 @@ describe('results that arrive late', () => {
 const rowOf = async (text: string | RegExp) =>
   (await screen.findByText(text)).closest<HTMLElement>('[data-slot="list-row"]')
 
-const focusFirstRow = async (name: string) => {
+const focusRow = async (name: string) => {
   const row = await rowOf(name)
   const link = row?.querySelector<HTMLElement>('[data-slot="list-row-link"]')
   if (!link) throw new Error(`No list row for ${name}`)
@@ -584,7 +584,7 @@ describe('rows', () => {
   it('moves between installed rows with the arrow keys', async () => {
     installBridge({ inventory: BROKEN })
     show(<ClaudeCodePlugins />)
-    const first = await focusFirstRow('fmt')
+    const first = await focusRow('fmt')
 
     press('ArrowDown')
 
@@ -595,7 +595,7 @@ describe('rows', () => {
   it('reaches the switch and then the menu with Tab', async () => {
     installBridge()
     show(<ClaudeCodePlugins />)
-    await focusFirstRow('fmt')
+    await focusRow('fmt')
 
     press('Tab')
     focused('switch', 'Enable fmt')
@@ -611,7 +611,7 @@ describe('rows', () => {
       }
     })
     show(<ClaudeCodePlugins />)
-    await focusFirstRow('fmt')
+    await focusRow('fmt')
 
     press('Tab')
 
@@ -622,7 +622,7 @@ describe('rows', () => {
     installBridge()
     show(<ClaudeCodePlugins />)
     await click('Browse', 'tab')
-    await focusFirstRow('alpha')
+    await focusRow('alpha')
 
     expect(screen.getByRole('button', { name: 'Install alpha' }).tabIndex).toBe(-1)
     press('Tab')
@@ -632,7 +632,7 @@ describe('rows', () => {
   it('reaches Refresh and then Remove with Tab', async () => {
     installBridge()
     show(<ClaudeCodeMarketplaces />)
-    await focusFirstRow('acme')
+    await focusRow('acme')
 
     press('Tab')
     focused('button', 'Refresh acme')
@@ -643,7 +643,7 @@ describe('rows', () => {
   it('does not mark a row as expanded when Space is pressed', async () => {
     installBridge()
     show(<ClaudeCodePlugins />)
-    const link = await focusFirstRow('fmt')
+    const link = await focusRow('fmt')
 
     press(' ')
 

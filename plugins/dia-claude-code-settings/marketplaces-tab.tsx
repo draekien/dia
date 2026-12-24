@@ -6,8 +6,6 @@ import {
   ListRowAction,
   ListRowFact,
   ListRowLink,
-  ListRowName,
-  ListRowSubject,
   Select,
   SelectContent,
   SelectGroup,
@@ -32,6 +30,7 @@ import { type Confirmation, ConfirmDialog } from './confirm-dialog'
 import { type PluginChange, useInventory, usePluginChange } from './hooks/use-claude-plugins'
 import { useSelectedDirectory } from './hooks/use-selected-project'
 import { ReadFailure, ReadPending } from './read-status'
+import { RowDetail, RowName } from './row-parts'
 import { ProjectPicker } from './selected-project'
 
 const SCOPE_LABELS: Record<Scope, string> = {
@@ -126,9 +125,7 @@ function MarketplaceRow({
   return (
     <ListRow value={name} className="flex-wrap">
       <ListRowLink render={<div />}>
-        <ListRowSubject className="min-w-list-name-min">
-          <ListRowName className="break-words whitespace-normal">{name}</ListRowName>
-        </ListRowSubject>
+        <RowName>{name}</RowName>
         <ListRowFact className="text-xs text-muted-foreground tabular-nums">
           {installedPlugins.length} installed
         </ListRowFact>
@@ -157,9 +154,9 @@ function MarketplaceRow({
       >
         <Trash2Icon />
       </ListRowAction>
-      <div className="-mt-1.5 min-w-0 basis-full px-1 pb-2">
+      <RowDetail>
         <p className="text-xs break-all text-muted-foreground">{origin}</p>
-      </div>
+      </RowDetail>
     </ListRow>
   )
 }
