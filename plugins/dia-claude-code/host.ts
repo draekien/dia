@@ -5,10 +5,18 @@ import { SkillSourceRegistryKey } from '@dia-plugin/dia-skills/registry'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Duration, Effect } from 'effect'
 import { makeClaudeCodeBackend } from './backend'
-import { ChangeClaudePlugins, ReadAvailableClaudePlugins, ReadClaudePlugins } from './calls'
+import {
+  ChangeClaudePlugins,
+  ReadAvailableClaudePlugins,
+  ReadClaudePluginOptions,
+  ReadClaudePlugins,
+  ReloadClaudeSessions,
+  SaveClaudePluginOptions
+} from './calls'
 import { isExistingFile, makeClaudeInstall } from './claude-install'
 import { makeClaudePlugins } from './claude-plugins'
 import { makeClaudeHealth } from './health'
+import { makeLiveSessions } from './live-sessions'
 import { makeModelCatalog, probeModels } from './model-catalog'
 import { makeClaudePlanUsage, readPlanUsage } from './plan-usage'
 import { logShadowedCanUseToolWarnings } from './sdk-warnings'
@@ -30,11 +38,19 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     const catalog = yield* makeModelCatalog(ctx, probeModels(install))
     const health = yield* makeClaudeHealth(install, ctx.dataDir, catalog.refreshModels)
     const planUsage = yield* makeClaudePlanUsage(readPlanUsage(install, ctx.dataDir))
-    const backend = makeClaudeCodeBackend({ catalog, install, health, planUsage })
+    const sessions = yield* makeLiveSessions
+    const backend = makeClaudeCodeBackend({ catalog, install, health, planUsage, sessions })
     const plugins = yield* makeClaudePlugins(install, ctx.dataDir)
     yield* ctx.serve(ReadClaudePlugins, ({ directory }) => plugins.read(directory))
     yield* ctx.serve(ReadAvailableClaudePlugins, ({ directory }) => plugins.available(directory))
     yield* ctx.serve(ChangeClaudePlugins, ({ change }, call) => plugins.change(change, call.id))
+    yield* ctx.serve(ReadClaudePluginOptions, ({ plugin, directory }) =>
+      plugins.readOptions(plugin, directory)
+    )
+    yield* ctx.serve(SaveClaudePluginOptions, ({ plugin, directory, values }) =>
+      plugins.saveOptions(plugin, directory, values)
+    )
+    yield* ctx.serve(ReloadClaudeSessions, () => sessions.reload)
     const textGeneration = makeClaudeCodeTextGeneration({
       install,
       dataDir: ctx.dataDir,

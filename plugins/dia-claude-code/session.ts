@@ -75,6 +75,7 @@ import {
   overrideUnrunnableReason
 } from './claude-install'
 import { readContextUsage, toContextUsage } from './context-usage'
+import type { LiveSessions } from './live-sessions'
 import {
   dispatchEnded,
   edit,
@@ -407,12 +408,14 @@ type RewindOutcome = 'pending' | 'filesRewound' | 'emitted'
 /**
  * What a session needs to start its queries: the install `path` to run, where to report a
  * query that refused to start with a known `startup_failure_reason`, and `observe`, which
- * receives every SDK message the session's queries produce, in order.
+ * receives every SDK message the session's queries produce, in order. `register` is given each
+ * query the session opens.
  */
 export interface SessionLaunch {
   readonly path: string
   readonly reportStartupFailure: (reason: SDKStartupFailureReason) => Effect.Effect<void>
   readonly observe: (message: SDKMessage) => Effect.Effect<void>
+  readonly register: LiveSessions['register']
 }
 
 const reportStartupFailure = (message: SDKMessage, launch: SessionLaunch): Effect.Effect<void> =>
@@ -524,6 +527,9 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
     yield* modeController.attachQuery(session)
     yield* Ref.set(queryRef, Option.some(session))
     yield* Deferred.succeed(queryOpened, undefined)
+    yield* launch.register(session, (commands) =>
+      emit(SlashCommandsAvailable.make({ commands: commands.map(toSlashCommandInfo) }))
+    )
 
     yield* Effect.forkChild(
       emit(SlashCommandsWarming.make({ active: true })).pipe(
@@ -731,7 +737,8 @@ export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(functio
   options: AgentSessionOptions,
   install: ClaudeInstall,
   reportStartupFailure: SessionLaunch['reportStartupFailure'],
-  observe: SessionLaunch['observe']
+  observe: SessionLaunch['observe'],
+  register: SessionLaunch['register']
 ): Effect.fn.Return<AgentSession, never, Scope.Scope> {
   const path = yield* install.resolve
   if (Option.isNone(path)) {
@@ -745,7 +752,7 @@ export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(functio
     })
     return unstartedSession(reason, options.emit)
   }
-  const launch: SessionLaunch = { path: path.value, reportStartupFailure, observe }
+  const launch: SessionLaunch = { path: path.value, reportStartupFailure, observe, register }
   yield* Effect.logInfo('Resolved session additions', {
     paneId: options.config.paneId,
     appendLength: options.systemPromptAppend.length,

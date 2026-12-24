@@ -37,6 +37,7 @@ import {
   useInventory,
   usePluginChange
 } from './hooks/use-claude-plugins'
+import { useOpenOptions } from './hooks/use-plugin-options'
 import { useSelectedDirectory } from './hooks/use-selected-project'
 import { ReadFailure, ReadPending } from './read-status'
 import { ProjectPicker } from './selected-project'
@@ -67,6 +68,7 @@ function InstalledRow({
   readonly confirm: (confirmation: Confirmation) => void
 }) {
   const busy = change.state._tag === 'Running'
+  const openOptions = useOpenOptions()
   const managed = plugin.scopes.some(({ scope }) => scope === 'managed')
   const writable = plugin.scopes.flatMap(({ scope }) => {
     if (scope === 'managed') return []
@@ -120,6 +122,9 @@ function InstalledRow({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
           <DropdownMenuGroup>
+            <DropdownMenuItem onClick={() => openOptions({ plugin: plugin.id, directory })}>
+              Options
+            </DropdownMenuItem>
             {directory === undefined || managed ? null : (
               <DropdownMenuItem
                 onClick={() =>
@@ -276,7 +281,7 @@ function Browse({
       <p className="text-xs text-muted-foreground tabular-nums">
         {matches.length > BROWSE_LIMIT
           ? `Showing ${BROWSE_LIMIT} of ${matches.length} plugins. Search to narrow the list.`
-          : `${matches.length} plugins`}
+          : `${matches.length} ${matches.length === 1 ? 'plugin' : 'plugins'}`}
       </p>
       <ul className="flex flex-col divide-y">
         {matches.slice(0, BROWSE_LIMIT).map(({ plugin }) => (

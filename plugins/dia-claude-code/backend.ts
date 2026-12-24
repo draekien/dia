@@ -4,6 +4,7 @@ import { CLAUDE_CODE_ATTACHMENT_TYPES } from './attachments'
 import type { ClaudeInstall } from './claude-install'
 import { discoverSessions } from './discovery'
 import type { ClaudeHealth } from './health'
+import type { LiveSessions } from './live-sessions'
 import { readDisabledPermissionModes } from './permission-settings'
 import type { ClaudePlanUsage } from './plan-usage'
 import { openClaudeCodeSession } from './session'
@@ -22,13 +23,15 @@ export const makeClaudeCodeBackend = (deps: {
   readonly install: ClaudeInstall
   readonly health: ClaudeHealth
   readonly planUsage: ClaudePlanUsage
+  readonly sessions: LiveSessions
 }): AgentBackend => ({
   openSession: (options) =>
     openClaudeCodeSession(
       options,
       deps.install,
       deps.health.reportStartupFailure,
-      deps.planUsage.observe
+      deps.planUsage.observe,
+      deps.sessions.register
     ),
   readHistory,
   transcriptInfo,

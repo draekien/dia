@@ -1,5 +1,5 @@
 import { Button, Skeleton } from '@dia/renderer-plugin'
-import type { Read } from './hooks/use-claude-plugins'
+import type { Read } from './hooks/host-reads'
 
 /** Why a read failed, with a button that reads again. Renders nothing while it has not failed. */
 export function ReadFailure({ read }: { readonly read: Read<unknown> }) {

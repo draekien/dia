@@ -1,6 +1,6 @@
 import * as NodePath from '@effect/platform-node/NodePath'
 import { describe, expect, it } from '@effect/vitest'
-import { Deferred, Effect, Fiber, Option, Sink, Stream } from 'effect'
+import { Deferred, Effect, Fiber, Option, Redacted, Sink, Stream } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 import { TestClock } from 'effect/testing'
 import { afterEach, vi } from 'vitest'
@@ -411,6 +411,150 @@ describe('read', () => {
       const { plugins } = setup(() => ({ stdout: 'not json' }))
       const error = yield* Effect.flip((yield* plugins).read(undefined))
       expect(error.message).toBe('Claude Code printed output dia could not read')
+    })
+  )
+})
+
+const configured = (extra: Record<string, unknown> = {}) => ({
+  stdout: JSON.stringify(
+    {
+      pluginId: 'tuned@acme',
+      schema: {
+        api_url: { type: 'string', title: 'API URL', description: 'Where to send', required: true },
+        api_key: { type: 'string', title: 'API key', description: 'Secret', sensitive: true },
+        retries: { type: 'number', title: 'Retries', default: 3 },
+        verbose: { type: 'boolean' }
+      },
+      inputs: { api_url: 'https://example.test', api_key: '', retries: '', verbose: 'false' },
+      choices: { verbose: ['true', 'false'] },
+      configured: ['api_url', 'api_key'],
+      unconfigured: ['retries', 'verbose'],
+      ...extra
+    },
+    null,
+    2
+  )
+})
+
+const stdinText = (command: ChildProcess.StandardCommand) => {
+  const { stdin } = command.options
+  return Stream.isStream(stdin)
+    ? Stream.mkString(Stream.decodeText(stdin))
+    : Effect.die('the command was given no stdin')
+}
+
+describe('readOptions', () => {
+  it.effect('describes each option and never carries a sensitive value', () =>
+    Effect.gen(function* () {
+      const { plugins, runs } = setup(() => configured())
+      const fields = yield* (yield* plugins).readOptions('tuned@acme', '/repo')
+
+      expect(runs[0]?.args).toEqual(['plugin', 'configure', 'tuned@acme', '--json'])
+      expect(runs[0]?.options.cwd).toBe('/repo')
+      expect(fields).toEqual([
+        {
+          key: 'api_url',
+          title: 'API URL',
+          description: 'Where to send',
+          kind: 'string',
+          required: true,
+          configured: true,
+          secret: { _tag: 'Plain', value: 'https://example.test' }
+        },
+        {
+          key: 'api_key',
+          title: 'API key',
+          description: 'Secret',
+          kind: 'string',
+          required: false,
+          configured: true,
+          secret: { _tag: 'Sensitive' }
+        },
+        {
+          key: 'retries',
+          title: 'Retries',
+          description: '',
+          kind: 'number',
+          required: false,
+          default: '3',
+          configured: false,
+          secret: { _tag: 'Plain', value: '' }
+        },
+        {
+          key: 'verbose',
+          title: 'verbose',
+          description: '',
+          kind: 'boolean',
+          required: false,
+          choices: ['true', 'false'],
+          configured: false,
+          secret: { _tag: 'Plain', value: 'false' }
+        }
+      ])
+    })
+  )
+
+  it.effect('fails with what Claude Code printed for a plugin that is not installed', () =>
+    Effect.gen(function* () {
+      const { plugins } = setup(() => ({ stderr: 'No installed plugin\n', exitCode: 1 }))
+      const error = yield* Effect.flip((yield* plugins).readOptions('nope@acme', undefined))
+
+      expect(error.message).toBe('No installed plugin')
+    })
+  )
+})
+
+describe('saveOptions', () => {
+  const values = { api_key: Redacted.make('sk-secret'), retries: Redacted.make('5') }
+
+  it.effect('sends the values on stdin and keeps them off the command line', () =>
+    Effect.gen(function* () {
+      const { plugins, runs } = setup(() => ({ stdout: '{"saved":["api_key","retries"]}' }))
+      yield* (yield* plugins).saveOptions('tuned@acme', undefined, values)
+      const [command] = runs
+
+      expect(command?.args).toEqual([
+        'plugin',
+        'configure',
+        'tuned@acme',
+        '--values-stdin',
+        '--json'
+      ])
+      expect(JSON.stringify(command?.args)).not.toContain('sk-secret')
+      expect(JSON.parse(yield* stdinText(command as ChildProcess.StandardCommand))).toEqual({
+        api_key: 'sk-secret',
+        retries: '5'
+      })
+    })
+  )
+
+  it.effect('fails with the refusal, with any sent value removed from it', () =>
+    Effect.gen(function* () {
+      const { plugins } = setup(() => ({
+        stdout: JSON.stringify(
+          { refused: { option: 'api_key', message: 'sk-secret is not a key' } },
+          null,
+          2
+        ),
+        stderr: 'Failed to save configuration: sk-secret is not a key\n',
+        exitCode: 1
+      }))
+      const error = yield* Effect.flip(
+        (yield* plugins).saveOptions('tuned@acme', undefined, values)
+      )
+
+      expect(error.message).toBe('<redacted> is not a key')
+    })
+  )
+
+  it.effect('removes sent values from an error that is not a refusal', () =>
+    Effect.gen(function* () {
+      const { plugins } = setup(() => ({ stderr: 'could not write sk-secret', exitCode: 1 }))
+      const error = yield* Effect.flip(
+        (yield* plugins).saveOptions('tuned@acme', undefined, values)
+      )
+
+      expect(error.message).toBe('could not write <redacted>')
     })
   )
 })

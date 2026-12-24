@@ -50,9 +50,10 @@ const Target   = Union(
   TaggedStruct('LocalTarget', { directory }))
 
 ReadClaudePlugins      { directory: optional } -> ClaudePluginInventory
+ReadAvailableClaudePlugins { directory: optional } -> ReadonlyArray<AvailablePlugin>
 ChangeClaudePlugins    { change: ClaudePluginChange } -> ChangeResult
 ReadClaudePluginOptions { plugin: PluginId, directory: optional } -> ReadonlyArray<OptionField>
-SaveClaudePluginOptions { plugin: PluginId, directory: optional, values: Record<string, Schema.Redacted(Schema.String)> } -> void
+SaveClaudePluginOptions { plugin: PluginId, directory: optional, values: Record<string, Schema.RedactedFromValue(Schema.String)> } -> void
 ReloadClaudeSessions   {} -> { reloaded: number, failed: number, pluginErrors: number }
 
 ClaudePluginChange = Union(
@@ -113,7 +114,7 @@ In `plugins/dia-claude-code-settings`: one file per tab (`overview-tab.tsx`, `mo
 - Each command logs its arguments, cwd, exit code and duration with Effect loggers. Stdin is never logged.
 - Timeouts: 60 s for reads, 5 min for changes.
 - Reads (`list`, `marketplace list`, `configure`) parse the whole of stdout, which is pretty-printed. Change commands print a result line, and only the last stdout line is parsed.
-- Option values are sent to `claude plugin configure --values-stdin` on stdin and are never logged. Only fields the user edited are sent. `saveOptions` replaces any sent value found in the CLI's message with `<redacted>`.
+- Option values are sent to `claude plugin configure --values-stdin` on stdin and are never logged. Only fields the user edited are sent. `saveOptions` replaces each sent value of four or more characters found in the CLI's message with `<redacted>`; shorter values are left, because replacing a value such as `5` rewrites unrelated numbers. A refused save prints `{ refused: { option?, message } }` and exits 1; that `message` is the failure.
 - Uninstall and marketplace removal ask for confirmation in the renderer. The uninstall confirmation says the plugin's saved data is deleted; the marketplace confirmation lists its installed plugins and says it is removed from every scope.
 - `CommandApprovalNeeded` shows the command; accepting repeats the change with `acceptedCommand`.
 - After a `project` change the page says to commit `.claude/settings.json` to use it in worktrees; after a `local` change, to add `.claude/settings.local.json` to `.worktreeinclude`.
@@ -125,7 +126,7 @@ In `plugins/dia-claude-code-settings`: one file per tab (`overview-tab.tsx`, `mo
 - **Installed**: one row per plugin with its scopes and an enable toggle that sends `DecidingScope`. With a project picked, the row menu also offers *Enable/Disable only for me in this project* (`OnlyMeInProject`) and *Install at another scope*. `Uninstall` and `Update` ask which scope when there is more than one. Every row has an *Options* action, which says so when the plugin has none.
 - **Browse**: searches name, description and marketplace, sorts by name, and renders the first 100 matches with the total count (this machine has 7,251 available entries). An entry also in `installed` is marked Installed with its scopes. `available` omits some installed plugins, so *Install at another scope* on the Installed row is the route that always works.
 - After `Install` returns `Changed`, the page reads the plugin's options and opens the form if a field is `required` and not `configured`.
-- Every option field is a single-line control, including numbers and booleans, and values are sent as strings.
+- Every option field is a single-line control: a list when the CLI gives `choices` (it does for booleans), otherwise a text input, masked for a sensitive option. Values are sent as strings.
 - Both tabs show *Reload running threads* and its result after any `Changed`.
 - An adapter with no panel shows `pluginStatusLabel` in the header and says it has no settings.
 
@@ -150,8 +151,7 @@ In `plugins/dia-claude-code-settings`: one file per tab (`overview-tab.tsx`, `mo
 
 ## Unverified
 
-- SDK sessions load settings-enabled plugins (check `system/init`).
-- `reloadPlugins()` connects a newly installed plugin's MCP server.
+- `reloadPlugins()` connects a newly installed plugin's MCP server: on 2.1.356 the running session had started the server before the reload ran (see `docs/reasoning/2026-12-24-claude-plugin-cli-behaviour.md`).
 
 ## Refinement Record
 

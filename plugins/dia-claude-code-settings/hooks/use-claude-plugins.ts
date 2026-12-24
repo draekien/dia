@@ -4,43 +4,33 @@ import {
   ChangeClaudePlugins,
   type ClaudePluginChange,
   type ClaudePluginInventory,
+  directoryOf,
+  type Install,
   ReadAvailableClaudePlugins,
+  ReadClaudePluginOptions,
   ReadClaudePlugins,
-  type Scope
+  ReloadClaudeSessions
 } from '@dia-plugin/dia-claude-code/calls'
 import { RegistryContext, useAtomRefresh, useAtomSet, useAtomValue } from '@effect/atom-react'
-import { Cause, Effect, Option } from 'effect'
-import { AsyncResult, Atom } from 'effect/reactivity'
+import { Effect } from 'effect'
+import { Atom } from 'effect/reactivity'
 import { useContext, useEffect } from 'react'
-
-const HOST = 'dia-claude-code'
+import { HOST, payloadFor, type Read, readOf, runHostCall } from './host-reads'
+import {
+  type ChangeState,
+  changeStateAtom,
+  offerReload,
+  optionsRequestAtom,
+  type ReloadState,
+  reloadAtom
+} from './state'
 
 const INTERRUPTED =
   'The Claude Code adapter was reloaded during this change, so it may be partly applied.'
 
-/** Where the latest change stands. */
-export type ChangeState =
-  | { readonly _tag: 'Idle' }
-  | { readonly _tag: 'Running'; readonly change: ClaudePluginChange }
-  | Extract<ChangeOutcome, { readonly _tag: 'Done' | 'Failed' | 'NeedsApproval' }>
-
-type ChangeOutcome =
-  | { readonly _tag: 'Done'; readonly message: string; readonly written: Scope | undefined }
-  | { readonly _tag: 'Failed'; readonly message: string }
-  | {
-      readonly _tag: 'NeedsApproval'
-      /** The change to repeat once the user approves `command`. */
-      readonly approved: ClaudePluginChange
-      readonly command: string
-    }
-
-const changeStateAtom = Atom.make<ChangeState>({ _tag: 'Idle' }).pipe(Atom.keepAlive)
-
 const revisionAtom = Atom.make(0).pipe(Atom.keepAlive)
 
 const catalogRevisionAtom = Atom.make(0).pipe(Atom.keepAlive)
-
-const payloadFor = (directory: string) => (directory === '' ? {} : { directory })
 
 const inventoryAtom = Atom.family((directory: string) =>
   Atom.make((get) => {
@@ -68,26 +58,6 @@ const changesCatalog = (change: ClaudePluginChange): boolean =>
   change._tag === 'AddMarketplace' ||
   change._tag === 'RefreshMarketplace' ||
   change._tag === 'RemoveMarketplace'
-
-/** Something read from the host, with the latest failure to read it. */
-export interface Read<A> {
-  /** The last value read; `undefined` until the first one arrives. */
-  readonly value: A | undefined
-  readonly error: string | undefined
-  readonly loading: boolean
-  /** Reads again, keeping the current value on screen meanwhile. */
-  readonly refresh: () => void
-}
-
-const readOf = <A, E extends { readonly message: string }>(
-  result: AsyncResult.AsyncResult<A, E>,
-  refresh: () => void
-): Read<A> => ({
-  value: Option.getOrUndefined(AsyncResult.value(result)),
-  error: AsyncResult.isFailure(result) ? (Cause.squash(result.cause) as E).message : undefined,
-  loading: result.waiting,
-  refresh
-})
 
 /**
  * Reads the installed plugins and marketplaces seen from `directory`: again on each use, and after
@@ -127,8 +97,42 @@ export interface PluginChange {
 export function usePluginChange(): PluginChange {
   const state = useAtomValue(changeStateAtom)
   const setState = useAtomSet(changeStateAtom)
+  const setReload = useAtomSet(reloadAtom)
+  const openOptions = useAtomSet(optionsRequestAtom)
   const setRevision = useAtomSet(revisionAtom)
   const setCatalogRevision = useAtomSet(catalogRevisionAtom)
+
+  const askForRequiredOptions = ({ plugin, target }: typeof Install.Type) => {
+    const directory = directoryOf(target)
+    return callHost(HOST, ReadClaudePluginOptions, { plugin, ...payloadFor(directory) }).pipe(
+      Effect.flatMap((fields) =>
+        Effect.sync(() => {
+          if (fields.some((field) => field.required && !field.configured)) {
+            openOptions((current) => current ?? { plugin, directory })
+          }
+        })
+      ),
+      Effect.catch((error) =>
+        Effect.logWarning('Could not check the options of an installed plugin', {
+          plugin,
+          reason: error._tag
+        }).pipe(
+          Effect.andThen(
+            Effect.sync(() =>
+              setState((current) =>
+                current._tag === 'Done'
+                  ? {
+                      ...current,
+                      message: `${current.message} Could not check whether ${plugin} needs options.`
+                    }
+                  : current
+              )
+            )
+          )
+        )
+      )
+    )
+  }
 
   const run = (change: ClaudePluginChange) => {
     if (state._tag === 'Running') return
@@ -145,7 +149,13 @@ export function usePluginChange(): PluginChange {
         Effect.matchEffect({
           onSuccess: (result) => {
             if (result._tag === 'Changed') {
-              return settle({ _tag: 'Done', message: result.message, written: result.scope }, true)
+              setReload(offerReload)
+              const done = settle(
+                { _tag: 'Done', message: result.message, written: result.scope },
+                true
+              )
+              if (change._tag !== 'Install') return done
+              return done.pipe(Effect.andThen(askForRequiredOptions(change)))
             }
             if (change._tag !== 'Install' && change._tag !== 'Update') {
               return settle(
@@ -198,4 +208,29 @@ export function usePluginChange(): PluginChange {
     setState((current) => (current._tag === 'Running' ? current : { _tag: 'Idle' }))
 
   return { state, run, dismiss }
+}
+
+/** Reloading the plugins of running threads; `state` is `undefined` until something changes. */
+export function useReload(): {
+  readonly state: ReloadState | undefined
+  readonly reload: () => void
+} {
+  const state = useAtomValue(reloadAtom)
+  const setState = useAtomSet(reloadAtom)
+
+  const reload = () => {
+    if (state?._tag === 'Running') return
+    setState({ _tag: 'Running' })
+    runHostCall('Reloading running threads', callHost(HOST, ReloadClaudeSessions, undefined), {
+      onSuccess: (result) =>
+        setState((current) =>
+          current?._tag === 'Running' && current.outdated
+            ? { _tag: 'Offered' }
+            : { _tag: 'Done', result }
+        ),
+      onFailure: (message) => setState({ _tag: 'Failed', message })
+    })
+  }
+
+  return { state, reload }
 }
