@@ -17,6 +17,7 @@ import {
 } from './ui/breadcrumb'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { WindowStatus } from './window-status'
+import { WorktreeChip } from './worktree-chip'
 
 function TranscriptWidthButton() {
   return (
@@ -57,21 +58,10 @@ function Crumbs({ project, page }: { readonly project?: Project; readonly page: 
   )
 }
 
-function WorktreeChip({ worktree }: { readonly worktree: { path: string; branch: string } }) {
-  return (
-    <span
-      title={worktree.path}
-      className="truncate rounded-sm border border-border px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
-    >
-      {worktree.branch}
-    </span>
-  )
-}
-
 /**
  * The kernel's content for the card header row, shown in the `main.header` slot unless a plugin
- * fills it. A breadcrumb for the current view (`project › thread` with the worktree branch and the
- * transcript width control for a tab, only the tab name when a plugin owns the tab's project,
+ * fills it. A breadcrumb for the current view (`project › thread` with the transcript width control
+ * for a tab, plus the worktree branch for an archived one, only the tab name when a plugin owns the tab's project,
  * `project › label` with the same control for an attached session, `New thread` for the new-thread
  * page, nothing for a page; the layout plugin draws a page's label) followed, for a tab, by the session rail
  * toggle, the bottom panel toggle and the right panel toggle, then {@link WindowStatus} at the
@@ -93,7 +83,7 @@ export function TabHeader() {
           page={tab.tab.name}
         />
       )}
-      {tab?.tab.config.worktree !== undefined && (
+      {tab?.tab.archived === true && tab.tab.config.worktree !== undefined && (
         <WorktreeChip worktree={tab.tab.config.worktree} />
       )}
       {view?._tag === 'NewThreadView' && <Crumbs page="New thread" />}

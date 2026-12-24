@@ -62,7 +62,8 @@ import {
   useRailLayout,
   useRightPanelShows,
   useRunSummaries,
-  useTranscriptWidth
+  useTranscriptWidth,
+  WorktreeChip
 } from '@dia/renderer-plugin'
 import {
   BottomPanelsSlot,
@@ -96,7 +97,8 @@ import {
   type ComposerAction,
   composerAction,
   composerActionHint,
-  composerPlaceholder
+  composerPlaceholder,
+  NEW_WORK_PLACEHOLDER
 } from './composer-action'
 import { useComposerCompletion } from './composer-completion'
 import { PermissionModeSelect, ThinkingLevelSelect } from './composer-setting-selects'
@@ -116,6 +118,7 @@ import { QueuedMessages } from './queued-messages'
 import { RewindAction, type RewindActionProps } from './rewind-action'
 import { type LiveSteps, StepsSection } from './steps-section'
 import { anySubagentRunning } from './subagents'
+import { ThreadHeading } from './thread-heading'
 import { approximateTokens, exactTokens } from './token-count'
 import { ToolCallLabel } from './tool-call-label'
 import { PartView, type SubagentCardsProps } from './transcript-parts'
@@ -136,7 +139,7 @@ interface PaneProps {
   permissionMode?: PermissionMode
   focusComposer?: boolean
   projectName?: string
-  branch?: string
+  worktree?: { readonly path: string; readonly branch: string }
   /** The session's owner sets its model, thinking level and permission mode; hides their pickers and rewind. */
   fixedSettings?: boolean
 }
@@ -515,7 +518,7 @@ function PaneChat({
   columnMax,
   focusComposer,
   projectName,
-  branch,
+  worktree,
   fixedSettings
 }: {
   paneId: string
@@ -533,7 +536,7 @@ function PaneChat({
   onPermissionModeChange: (mode: PermissionMode) => void
   focusComposer: boolean
   projectName: string | undefined
-  branch: string | undefined
+  worktree: PaneProps['worktree']
   fixedSettings: boolean
 }): React.JSX.Element {
   const chat = usePaneChat(paneId)
@@ -704,10 +707,9 @@ function PaneChat({
       aside={emptySession ? null : <ChatSessionRail paneId={paneId} />}
       lead={
         projectName === undefined ? null : (
-          <p className="mb-3 flex justify-center gap-2 text-muted-foreground text-xs">
-            <span>{projectName}</span>
-            {branch !== undefined && <span className="font-mono">{branch}</span>}
-          </p>
+          <div className="mb-4">
+            <ThreadHeading>What are we building today in {projectName}?</ThreadHeading>
+          </div>
         )
       }
       overlay={
@@ -826,11 +828,11 @@ function PaneChat({
                             })
                           }
                         }}
-                        placeholder={composerPlaceholder(
-                          isLoading,
-                          actionDefaultMode,
-                          answeringQuestion
-                        )}
+                        placeholder={
+                          emptySession
+                            ? NEW_WORK_PLACEHOLDER
+                            : composerPlaceholder(isLoading, actionDefaultMode, answeringQuestion)
+                        }
                         aria-label="Message dia"
                       />
                       {attachments.drafts.length > 0 && (
@@ -932,6 +934,11 @@ function PaneChat({
                           compactFailed={compactFailed}
                         />
                       )}
+                      {worktree !== undefined && (
+                        <div className="ml-auto flex min-w-0 pl-2">
+                          <WorktreeChip worktree={worktree} />
+                        </div>
+                      )}
                     </div>
                   </div>
                 )
@@ -1016,7 +1023,7 @@ function Pane({
   permissionMode,
   focusComposer = false,
   projectName,
-  branch,
+  worktree,
   fixedSettings = false
 }: PaneProps) {
   const [width] = useTranscriptWidth()
@@ -1097,7 +1104,7 @@ function Pane({
             columnMax={COLUMN_MAX_PX[width]}
             focusComposer={focusComposer}
             projectName={projectName}
-            branch={branch}
+            worktree={worktree}
             fixedSettings={fixedSettings}
           />
         </PaneIdContext>

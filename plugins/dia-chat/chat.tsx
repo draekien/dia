@@ -37,7 +37,7 @@ export function Chat() {
       permissionMode={config.permissionMode}
       focusComposer={focusComposer}
       projectName={project.displayName}
-      branch={config.worktree?.branch}
+      worktree={config.worktree}
     />
   )
 }

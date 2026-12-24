@@ -82,6 +82,9 @@ export const composerActionHint = ({
     : ['Steer this turn now with Enter', `Hold ${modifierKey} to queue after this turn`]
 }
 
+/** The composer's placeholder text for a thread that has no messages yet. */
+export const NEW_WORK_PLACEHOLDER = 'Describe the work'
+
 /**
  * The composer's placeholder text while a turn is `running` or not, given the `defaultMode`.
  * `answering` is true while the text answers the pending clarifying question.
