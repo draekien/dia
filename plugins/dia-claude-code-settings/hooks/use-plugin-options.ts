@@ -7,9 +7,15 @@ import {
 import { useAtomRefresh, useAtomSet, useAtomValue } from '@effect/atom-react'
 import { Effect, Redacted } from 'effect'
 import { Atom } from 'effect/reactivity'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { HOST, payloadFor, type Read, readOf, runHostCall } from './host-reads'
-import { changeStateAtom, type OptionsRequest, optionsRequestAtom, reloadAtom } from './state'
+import {
+  changeStateAtom,
+  type OptionsRequest,
+  offerReload,
+  optionsRequestAtom,
+  reloadAtom
+} from './state'
 
 /** Opens the options form of one plugin, without re-rendering the caller when a form opens. */
 export function useOpenOptions(): (request: OptionsRequest) => void {
@@ -47,7 +53,8 @@ export function useOptions({
 
 /**
  * Saves edited option values for the plugin `request` names. A success closes the request and
- * offers to reload running threads; a failure leaves it open with `error` set.
+ * offers to reload running threads; a failure leaves it open with `error` set. If the caller has
+ * unmounted by then, no request is closed and a failure is reported as the latest change.
  */
 export function useSaveOptions({ plugin, directory }: OptionsRequest): {
   readonly saving: boolean
@@ -60,6 +67,14 @@ export function useSaveOptions({ plugin, directory }: OptionsRequest): {
   const setChange = useAtomSet(changeStateAtom)
   const setReload = useAtomSet(reloadAtom)
   const close = useAtomSet(optionsRequestAtom)
+  const mounted = useRef(false)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   const save = (values: Readonly<Record<string, string>>) => {
     setState({ saving: true })
@@ -78,10 +93,20 @@ export function useSaveOptions({ plugin, directory }: OptionsRequest): {
             ? current
             : { _tag: 'Done', message: `Saved the options for ${plugin}.`, written: undefined }
         )
-        setReload({ _tag: 'Offered' })
-        close((current) => (current?.plugin === plugin ? undefined : current))
+        setReload(offerReload)
+        if (mounted.current) close(undefined)
       },
-      onFailure: (message) => setState({ saving: false, error: message })
+      onFailure: (message) => {
+        if (mounted.current) {
+          setState({ saving: false, error: message })
+          return
+        }
+        setChange((current) =>
+          current._tag === 'Running'
+            ? current
+            : { _tag: 'Failed', message: `Could not save the options for ${plugin}. ${message}` }
+        )
+      }
     })
   }
 

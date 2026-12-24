@@ -60,7 +60,7 @@ function OptionControl({
       ) : (
         <Select value={value} onValueChange={(chosen) => onChange(String(chosen))}>
           <SelectTrigger id={id} className="w-full">
-            <SelectValue>{value === '' ? 'Not set' : value}</SelectValue>
+            <SelectValue>{value === '' ? (placeholderOf(field) ?? 'Not set') : value}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>

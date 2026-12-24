@@ -19,6 +19,7 @@ import { HOST, payloadFor, type Read, readOf, runHostCall } from './host-reads'
 import {
   type ChangeState,
   changeStateAtom,
+  offerReload,
   optionsRequestAtom,
   type ReloadState,
   reloadAtom
@@ -107,7 +108,7 @@ export function usePluginChange(): PluginChange {
       Effect.flatMap((fields) =>
         Effect.sync(() => {
           if (fields.some((field) => field.required && !field.configured)) {
-            openOptions({ plugin, directory })
+            openOptions((current) => current ?? { plugin, directory })
           }
         })
       ),
@@ -115,7 +116,20 @@ export function usePluginChange(): PluginChange {
         Effect.logWarning('Could not check the options of an installed plugin', {
           plugin,
           reason: error._tag
-        })
+        }).pipe(
+          Effect.andThen(
+            Effect.sync(() =>
+              setState((current) =>
+                current._tag === 'Done'
+                  ? {
+                      ...current,
+                      message: `${current.message} Could not check whether ${plugin} needs options.`
+                    }
+                  : current
+              )
+            )
+          )
+        )
       )
     )
   }
@@ -135,7 +149,7 @@ export function usePluginChange(): PluginChange {
         Effect.matchEffect({
           onSuccess: (result) => {
             if (result._tag === 'Changed') {
-              setReload({ _tag: 'Offered' })
+              setReload(offerReload)
               const done = settle(
                 { _tag: 'Done', message: result.message, written: result.scope },
                 true
@@ -208,7 +222,12 @@ export function useReload(): {
     if (state?._tag === 'Running') return
     setState({ _tag: 'Running' })
     runHostCall('Reloading running threads', callHost(HOST, ReloadClaudeSessions, undefined), {
-      onSuccess: (result) => setState({ _tag: 'Done', result }),
+      onSuccess: (result) =>
+        setState((current) =>
+          current?._tag === 'Running' && current.outdated
+            ? { _tag: 'Offered' }
+            : { _tag: 'Done', result }
+        ),
       onFailure: (message) => setState({ _tag: 'Failed', message })
     })
   }

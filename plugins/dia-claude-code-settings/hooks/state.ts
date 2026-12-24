@@ -21,7 +21,7 @@ export type ChangeState =
 /** Where reloading the running threads stands, once something has changed. */
 export type ReloadState =
   | { readonly _tag: 'Offered' }
-  | { readonly _tag: 'Running' }
+  | { readonly _tag: 'Running'; readonly outdated?: boolean }
   | { readonly _tag: 'Done'; readonly result: SessionsReloaded }
   | { readonly _tag: 'Failed'; readonly message: string }
 
@@ -31,10 +31,17 @@ export interface OptionsRequest {
   readonly directory: string | undefined
 }
 
+/** The reload state after something changed; a running reload is marked as not covering it. */
+export const offerReload = (current: ReloadState | undefined): ReloadState =>
+  current?._tag === 'Running' ? { _tag: 'Running', outdated: true } : { _tag: 'Offered' }
+
+/** The latest change. Kept while no tab is mounted. */
 export const changeStateAtom = Atom.make<ChangeState>({ _tag: 'Idle' }).pipe(Atom.keepAlive)
 
+/** The reload offer; `undefined` until something changes. */
 export const reloadAtom = Atom.make<ReloadState | undefined>(undefined).pipe(Atom.keepAlive)
 
+/** The options form to show; `undefined` while none is open. */
 export const optionsRequestAtom = Atom.make<OptionsRequest | undefined>(undefined).pipe(
   Atom.keepAlive
 )
