@@ -121,7 +121,7 @@ const rowsUnder = (heading: string) =>
     .getAllByRole('listitem')
     .map((row) => row.getAttribute('aria-label'))
 
-describe('ClaudeCodeSettings defaults', () => {
+describe('ClaudeCodeModels defaults', () => {
   it('stores the chosen default model as a selection on dia-claude-code', async () => {
     const bridge = installBridge()
     renderModels()
@@ -140,7 +140,7 @@ describe('ClaudeCodeSettings defaults', () => {
   })
 })
 
-describe('ClaudeCodeSettings model sections', () => {
+describe('ClaudeCodeModels sections', () => {
   it('lists favourites under Favourites and the rest under Other models', async () => {
     installBridge({ preferences: onClaudeCode({ haiku: 'favourite' }) })
     renderModels()
@@ -200,7 +200,7 @@ describe('ClaudeCodeSettings model sections', () => {
   })
 })
 
-describe('ClaudeCodeSettings models', () => {
+describe('ClaudeCodeModels toggles', () => {
   it('marks a model favourite from its star toggle', async () => {
     const bridge = installBridge()
     renderModels()
@@ -290,7 +290,7 @@ describe('ClaudeCodeSettings models', () => {
   })
 })
 
-describe('ClaudeCodeSettings health', () => {
+describe('ClaudeCodeOverview health', () => {
   it('stores the executable the user picks', async () => {
     const bridge = installBridge({ pickedFile: 'D:/tools/claude.exe' })
     renderOverview()

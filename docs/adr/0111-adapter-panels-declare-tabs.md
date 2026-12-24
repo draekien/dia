@@ -25,7 +25,7 @@ The Adapters settings page showed one component per adapter, under a list of ada
 
 ## Decision Outcome
 
-Chosen option: "`AdapterPanel` declares its tabs". `AdapterPanel.component` is replaced by `tabs`, which holds at least one `{ id, label, component }`. The page shows a picker of the adapter plugins, the selected adapter's status line, and its tabs, starting with the first. Each tab renders inside its own `PluginBoundary`.
+Chosen option: "`AdapterPanel` declares its tabs". `AdapterPanel.component` is replaced by `tabs`, which holds at least one `{ id, label, component }`. The page shows a picker of the adapter plugins, the selected adapter's status line, and its tabs. A settings section `<adapter>/<tab>` names a tab; without one the first shows. The page draws each tab inside its own `PluginBoundary` and its centred column.
 
 ### Consequences
 

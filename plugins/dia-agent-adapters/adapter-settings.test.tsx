@@ -149,6 +149,21 @@ describe('AdapterSettings', () => {
     expect((await screen.findByText('Install health')).textContent).toBe('Install health')
   })
 
+  it('opens the tab named after the adapter in the requested section', async () => {
+    await renderPage(Promise.resolve([CLAUDE_CODE]), 'claude-code/models')
+
+    expect((await screen.findByText('Model list')).textContent).toBe('Model list')
+    expect(screen.queryByText('Install health')).toBeNull()
+  })
+
+  it('reports the chosen tab, so the dialog can show it again', async () => {
+    await renderPage(Promise.resolve([CLAUDE_CODE]), 'claude-code')
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Models' }))
+
+    expect(reported.section).toEqual({ id: 'claude-code/models', label: 'Claude Code' })
+  })
+
   it('reports the adapter it shows with its panel label', async () => {
     await renderPage(Promise.resolve([CLAUDE_CODE]), 'claude-code')
     await screen.findByText('Install health')

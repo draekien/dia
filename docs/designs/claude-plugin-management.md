@@ -36,7 +36,7 @@ export interface AdapterPanel {
 }
 ```
 
-`AdapterPanel.component` is removed. The page draws one header (adapter `Select` plus the selected adapter's `statusLine`), then the tab list, then the selected tab inside its own `PluginBoundary`. The adapter row list is removed, so other adapters' status lines are no longer visible at once (the user approved this layout). Tabs use only components exported by `@dia/renderer-plugin`. The first tab is selected when the page opens or the adapter changes. The breadcrumb stays `Settings > Adapters > <adapter>`.
+`AdapterPanel.component` is removed. The page draws one header (adapter `Select` plus the selected adapter's `statusLine`), then the tab list, then the selected tab inside its own `PluginBoundary`. The adapter row list is removed, so other adapters' status lines are no longer visible at once (the user approved this layout). Tabs use only components exported by `@dia/renderer-plugin`. A settings section is `<adapter>` or `<adapter>/<tab>`: the page reports the chosen tab, so reopening Settings shows it, and a caller can open a tab (the composer's "Manage models" opens `dia-claude-code/models`). Choosing another adapter shows its first tab. The page draws each tab inside its centred column. The breadcrumb stays `Settings > Adapters > <adapter>`.
 
 ### Plugin calls (PRs 2 and 3, `plugins/dia-claude-code/calls.ts`, listed in `exports` of its `plugin.json` and, from PR 2, in the `include` of `tsconfig.plugin-exports.json` and `tsconfig.web.json` (ADR-0059))
 

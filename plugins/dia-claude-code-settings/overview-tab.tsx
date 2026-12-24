@@ -158,7 +158,7 @@ function HealthSection({ status }: { readonly status: AdapterStatusJson | undefi
 
 /**
  * The Claude Code install status as one short label ("Ready", "Not installed", …), for the status
- * line of the Claude Code row in the adapter list. Renders nothing until the first status arrives.
+ * line beside the adapter picker. Renders nothing until the first status arrives.
  */
 export function ClaudeCodeHealthLabel() {
   const status = useAdapterStatus(ADAPTER)
@@ -169,7 +169,7 @@ export function ClaudeCodeHealthLabel() {
 /**
  * The Overview tab of the Claude Code adapter: whether the install works and which executable it
  * runs. It re-checks the install on mount when the last check is more than five minutes old.
- * Render it inside a scrolling container; it sizes to its content.
+ * It sizes to its content.
  */
 export function ClaudeCodeOverview() {
   const status = useAdapterStatus(ADAPTER)
@@ -182,11 +182,9 @@ export function ClaudeCodeOverview() {
   }, [status])
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-6">
-      <section className="flex flex-col gap-3" aria-labelledby="health-heading">
-        <SettingsSectionHeading id="health-heading">Health</SettingsSectionHeading>
-        <HealthSection status={status} />
-      </section>
-    </div>
+    <section className="flex flex-col gap-3" aria-labelledby="health-heading">
+      <SettingsSectionHeading id="health-heading">Health</SettingsSectionHeading>
+      <HealthSection status={status} />
+    </section>
   )
 }

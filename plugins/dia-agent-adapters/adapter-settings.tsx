@@ -22,18 +22,27 @@ import {
 } from '@dia/renderer-plugin'
 import { type AdapterPanel, AdapterPanelsSlot } from '@dia-plugin/dia-agent-adapters/slots'
 import type { SettingsPageProps } from '@dia-plugin/dia-settings/slots'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 
 type Panel = ListEntry<AdapterPanel>
 
 const PAGE_COLUMN = 'mx-auto w-full max-w-2xl px-4'
 
-function PanelTabs({ panel }: { readonly panel: Panel }) {
-  const [chosen, setChosen] = useState(panel.tabs[0].id)
-  const shown = panel.tabs.find((tab) => tab.id === chosen) ?? panel.tabs[0]
+const adapterOf = (section: string): string => section.split('/')[0]
+
+function PanelTabs({
+  panel,
+  requested,
+  onChoose
+}: {
+  readonly panel: Panel
+  readonly requested: string | undefined
+  readonly onChoose: (tab: string) => void
+}) {
+  const shown = panel.tabs.find((tab) => tab.id === requested) ?? panel.tabs[0]
 
   return (
-    <Tabs value={shown.id} onValueChange={setChosen} className="gap-0">
+    <Tabs value={shown.id} onValueChange={onChoose} className="gap-0">
       <div className="border-b pb-1">
         <div className={PAGE_COLUMN}>
           <TabsList variant="line" aria-label={`${panel.label} settings`}>
@@ -46,17 +55,19 @@ function PanelTabs({ panel }: { readonly panel: Panel }) {
         </div>
       </div>
       <TabsContent value={shown.id}>
-        <PluginBoundary
-          key={shown.id}
-          plugin={panel.key.plugin}
-          at={AdapterPanelsSlot.name}
-          resetKey={shown.component}
-          fallback={(error, retry) => (
-            <PluginFailed plugin={panel.key.plugin} error={error} onRetry={retry} />
-          )}
-        >
-          <shown.component />
-        </PluginBoundary>
+        <div className={cn(PAGE_COLUMN, 'py-6')}>
+          <PluginBoundary
+            key={shown.id}
+            plugin={panel.key.plugin}
+            at={AdapterPanelsSlot.name}
+            resetKey={shown.component}
+            fallback={(error, retry) => (
+              <PluginFailed plugin={panel.key.plugin} error={error} onRetry={retry} />
+            )}
+          >
+            <shown.component />
+          </PluginBoundary>
+        </div>
       </TabsContent>
     </Tabs>
   )
@@ -64,9 +75,10 @@ function PanelTabs({ panel }: { readonly panel: Panel }) {
 
 /**
  * The Adapters settings page: a picker of the adapter plugins, the selected adapter's status line,
- * and the tabs of its panel from `AdapterPanelsSlot`. The selected adapter is `requestedSection` when
- * it is loaded, else `lastSection` when it is still loaded, else the first adapter. Add it to
- * `SettingsPagesSlot`.
+ * and the tabs of its panel from `AdapterPanelsSlot`. A section is `<adapter>` or
+ * `<adapter>/<tab>`. The page shows `requestedSection` when its adapter is loaded, else
+ * `lastSection` when its adapter is, else the first adapter; without a tab, or with one the panel
+ * does not have, the first tab shows. Add it to `SettingsPagesSlot`.
  */
 export function AdapterSettings({
   requestedSection,
@@ -77,15 +89,20 @@ export function AdapterSettings({
   const panels = useList(AdapterPanelsSlot)
   const adapters = plugins?.filter((plugin) => plugin.category === 'adapter')
   const names = adapters?.map((plugin) => plugin.name) ?? []
-  const selected =
-    [requestedSection, lastSection].find((name) => name !== undefined && names.includes(name)) ??
-    names[0]
+  const section = [requestedSection, lastSection].find(
+    (candidate) => candidate !== undefined && names.includes(adapterOf(candidate))
+  )
+  const selected = section === undefined ? names[0] : adapterOf(section)
+  const tab = section?.split('/')[1]
   const panelOf = (name: string | undefined) => panels.find((panel) => panel.id === name)
   const labelOf = (name: string) => panelOf(name)?.label ?? name
 
   useEffect(() => {
-    if (plugins === undefined || selected === lastSection) return
-    onSectionShown(selected === undefined ? undefined : { id: selected, label: labelOf(selected) })
+    const shown = section ?? selected
+    if (plugins === undefined || shown === lastSection) return
+    onSectionShown(
+      shown === undefined ? undefined : { id: shown, label: labelOf(adapterOf(shown)) }
+    )
   })
 
   if (adapters === undefined) {
@@ -165,7 +182,13 @@ export function AdapterSettings({
           </p>
         </div>
       ) : (
-        <PanelTabs key={panel.id} panel={panel} />
+        <PanelTabs
+          panel={panel}
+          requested={tab}
+          onChoose={(next) =>
+            onSectionShown({ id: `${panel.id}/${next}`, label: labelOf(panel.id) })
+          }
+        />
       )}
     </div>
   )

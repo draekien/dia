@@ -1,7 +1,10 @@
 import { ListSlot } from '@dia/plugin'
 import type { ComponentType } from 'react'
 
-/** One tab of an adapter's settings. `id` is unique within its panel; `label` is the tab's text. */
+/**
+ * One tab of an adapter's settings. `id` is unique within its panel and has no `/`; `label` is the
+ * tab's text. The page draws `component` inside its centred column, so it adds no outer padding.
+ */
 export interface AdapterTab {
   readonly id: string
   readonly label: string

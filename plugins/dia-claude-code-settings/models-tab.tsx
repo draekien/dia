@@ -479,8 +479,7 @@ function ModelsSection({
 
 /**
  * The Models tab of the Claude Code adapter: the defaults new agents start with, and the model
- * list with favourite and hidden toggles. Render it inside a scrolling container; it sizes to its
- * content.
+ * list with favourite and hidden toggles. It sizes to its content.
  */
 export function ClaudeCodeModels() {
   const catalog = useModelCatalog(ADAPTER)
@@ -488,7 +487,7 @@ export function ClaudeCodeModels() {
   const models = catalog.state?._tag === 'Ready' ? catalog.state.models : []
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-6">
+    <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3" aria-labelledby="defaults-heading">
         <SettingsSectionHeading id="defaults-heading">
           Defaults for new agents
