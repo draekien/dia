@@ -66,10 +66,13 @@ export function ChangeStatus({ change }: { readonly change: PluginChange }) {
         {state._tag === 'NeedsApproval' ? (
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Run this command to install?</AlertDialogTitle>
+              <AlertDialogTitle>
+                Run this command to {state.approved._tag === 'Update' ? 'update' : 'install'}?
+              </AlertDialogTitle>
               <AlertDialogDescription>
-                The marketplace installs {subjectOf(state.approved)} by running a command on this
-                computer with your permissions. Run it only if you trust the marketplace.
+                The marketplace {state.approved._tag === 'Update' ? 'updates' : 'installs'}{' '}
+                {subjectOf(state.approved)} by running a command on this computer with your
+                permissions. Run it only if you trust the marketplace.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <pre className="max-h-40 overflow-auto rounded-md bg-muted p-2 font-mono text-xs break-all whitespace-pre-wrap">

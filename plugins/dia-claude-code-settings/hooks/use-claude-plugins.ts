@@ -148,7 +148,13 @@ export function usePluginChange(): PluginChange {
               return settle({ _tag: 'Done', message: result.message, written: result.scope }, true)
             }
             if (change._tag !== 'Install' && change._tag !== 'Update') {
-              return settle({ _tag: 'Failed', message: result.command }, false)
+              return settle(
+                {
+                  _tag: 'Failed',
+                  message: `Claude Code needs approval to run this command, which dia cannot give for this change:\n${result.command}`
+                },
+                false
+              )
             }
             return settle(
               {
@@ -177,10 +183,19 @@ export function usePluginChange(): PluginChange {
                 )
               )
             )
-        })
+        }),
+        Effect.catchDefect((defect) =>
+          Effect.logError('A Claude Code plugin change could not be completed', {
+            change: change._tag,
+            defect
+          }).pipe(Effect.andThen(settle({ _tag: 'Failed', message: String(defect) }, true)))
+        )
       )
     )
   }
 
-  return { state, run, dismiss: () => setState({ _tag: 'Idle' }) }
+  const dismiss = () =>
+    setState((current) => (current._tag === 'Running' ? current : { _tag: 'Idle' }))
+
+  return { state, run, dismiss }
 }

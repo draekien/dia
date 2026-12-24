@@ -4,31 +4,12 @@ import {
   SelectGroup,
   SelectItem,
   SelectTrigger,
-  SelectValue,
-  userProjects,
-  useWorkspace
+  SelectValue
 } from '@dia/renderer-plugin'
-import { useAtomSet, useAtomValue } from '@effect/atom-react'
-import { Atom } from 'effect/reactivity'
-
-const selectedDirectoryAtom = Atom.make<string | null>(null).pipe(Atom.keepAlive)
+import { useAtomSet } from '@effect/atom-react'
+import { selectedDirectoryAtom, useProjects } from './hooks/use-selected-project'
 
 const NO_PROJECT = 'none'
-
-function useProjects() {
-  const chosen = useAtomValue(selectedDirectoryAtom)
-  const workspace = useWorkspace()
-  const projects = workspace === undefined ? [] : userProjects(workspace)
-  return { projects, selected: projects.find((entry) => entry.project.directory === chosen) }
-}
-
-/**
- * The project directory the Plugins and Marketplaces tabs act on, chosen with
- * {@link ProjectPicker}; `undefined` when none is chosen or it is no longer registered.
- */
-export function useSelectedDirectory(): string | undefined {
-  return useProjects().selected?.project.directory
-}
 
 /** Chooses the project whose `project` and `local` scopes are shown and written. */
 export function ProjectPicker() {

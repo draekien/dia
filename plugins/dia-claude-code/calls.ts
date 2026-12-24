@@ -40,9 +40,9 @@ export const scopeOf = (target: Target): Scope => {
 
 /** The target for `scope`; `undefined` for a project or local scope without a `directory`. */
 export const targetFor = (scope: Scope, directory: string | undefined): Target | undefined => {
-  if (scope === 'user') return { _tag: 'UserTarget' }
+  if (scope === 'user') return UserTarget.make({})
   if (directory === undefined) return undefined
-  return { _tag: scope === 'project' ? 'ProjectTarget' : 'LocalTarget', directory }
+  return scope === 'project' ? ProjectTarget.make({ directory }) : LocalTarget.make({ directory })
 }
 
 /** Enable or disable at whichever scope currently decides the value, seen from `directory`. */

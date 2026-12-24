@@ -9,13 +9,22 @@ import {
   SelectValue,
   SettingsSectionHeading
 } from '@dia/renderer-plugin'
-import { type Marketplace, type Scope, targetFor } from '@dia-plugin/dia-claude-code/calls'
+import {
+  AddMarketplace,
+  type Marketplace,
+  RefreshMarketplace,
+  RemoveMarketplace,
+  type Scope,
+  targetFor,
+  UserTarget
+} from '@dia-plugin/dia-claude-code/calls'
 import { type FormEvent, useState } from 'react'
 import { ChangeStatus } from './change-status'
 import { type Confirmation, ConfirmDialog } from './confirm-dialog'
 import { type PluginChange, useInventory, usePluginChange } from './hooks/use-claude-plugins'
+import { useSelectedDirectory } from './hooks/use-selected-project'
 import { ReadFailure, ReadPending } from './read-status'
-import { ProjectPicker, useSelectedDirectory } from './selected-project'
+import { ProjectPicker } from './selected-project'
 
 const SCOPE_LABELS: Record<Scope, string> = {
   user: 'For me (user)',
@@ -39,11 +48,12 @@ function AddMarketplaceForm({
   const add = (event: FormEvent) => {
     event.preventDefault()
     if (trimmed === '' || invalid) return
-    change.run({
-      _tag: 'AddMarketplace',
-      source: trimmed,
-      target: targetFor(scope, directory) ?? { _tag: 'UserTarget' }
-    })
+    change.run(
+      AddMarketplace.make({
+        source: trimmed,
+        target: targetFor(scope, directory) ?? UserTarget.make({})
+      })
+    )
   }
 
   return (
@@ -119,7 +129,7 @@ function MarketplaceRow({
         variant="ghost"
         disabled={busy}
         aria-label={`Refresh ${name}`}
-        onClick={() => change.run({ _tag: 'RefreshMarketplace', name, ...where })}
+        onClick={() => change.run(RefreshMarketplace.make({ name, ...where }))}
       >
         Refresh
       </Button>
@@ -136,7 +146,7 @@ function MarketplaceRow({
                 ? 'This removes the marketplace from every scope.'
                 : `This removes the marketplace from every scope and uninstalls ${installedPlugins.join(', ')}, deleting their saved data.`,
             action: 'Remove marketplace',
-            confirm: () => change.run({ _tag: 'RemoveMarketplace', name, ...where })
+            confirm: () => change.run(RemoveMarketplace.make({ name, ...where }))
           })
         }
       >

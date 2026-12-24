@@ -16,10 +16,16 @@ import {
 import {
   type AvailablePlugin,
   type ClaudePluginInventory,
+  DecidingScope,
+  Install,
   type InstalledPlugin,
+  OnlyMeInProject,
   type Scope,
+  SetEnabled,
   type Target,
-  targetFor
+  targetFor,
+  Uninstall,
+  Update
 } from '@dia-plugin/dia-claude-code/calls'
 import { EllipsisIcon } from 'lucide-react'
 import { useDeferredValue, useMemo, useState } from 'react'
@@ -31,8 +37,9 @@ import {
   useInventory,
   usePluginChange
 } from './hooks/use-claude-plugins'
+import { useSelectedDirectory } from './hooks/use-selected-project'
 import { ReadFailure, ReadPending } from './read-status'
-import { ProjectPicker, useSelectedDirectory } from './selected-project'
+import { ProjectPicker } from './selected-project'
 
 const BROWSE_LIMIT = 100
 
@@ -89,15 +96,13 @@ function InstalledRow({
         checked={plugin.enabled}
         disabled={busy || managed}
         onCheckedChange={(enabled) =>
-          change.run({
-            _tag: 'SetEnabled',
-            plugin: plugin.id,
-            enabled,
-            where: {
-              _tag: 'DecidingScope',
-              ...(directory === undefined ? {} : { directory })
-            }
-          })
+          change.run(
+            SetEnabled.make({
+              plugin: plugin.id,
+              enabled,
+              where: DecidingScope.make(directory === undefined ? {} : { directory })
+            })
+          )
         }
       />
       <DropdownMenu>
@@ -118,12 +123,13 @@ function InstalledRow({
             {directory === undefined || managed ? null : (
               <DropdownMenuItem
                 onClick={() =>
-                  change.run({
-                    _tag: 'SetEnabled',
-                    plugin: plugin.id,
-                    enabled: !plugin.enabled,
-                    where: { _tag: 'OnlyMeInProject', directory }
-                  })
+                  change.run(
+                    SetEnabled.make({
+                      plugin: plugin.id,
+                      enabled: !plugin.enabled,
+                      where: OnlyMeInProject.make({ directory })
+                    })
+                  )
                 }
               >
                 {plugin.enabled ? 'Disable' : 'Enable'} only for me in this project
@@ -132,7 +138,7 @@ function InstalledRow({
             {elsewhere.map(([scope, target]) => (
               <DropdownMenuItem
                 key={scope}
-                onClick={() => change.run({ _tag: 'Install', plugin: plugin.id, target })}
+                onClick={() => change.run(Install.make({ plugin: plugin.id, target }))}
               >
                 {INSTALL_LABELS[scope]}
               </DropdownMenuItem>
@@ -140,7 +146,7 @@ function InstalledRow({
             {writable.map(({ scope, target }) => (
               <DropdownMenuItem
                 key={`update-${scope}`}
-                onClick={() => change.run({ _tag: 'Update', plugin: plugin.id, target })}
+                onClick={() => change.run(Update.make({ plugin: plugin.id, target }))}
               >
                 Update ({scope})
               </DropdownMenuItem>
@@ -154,7 +160,7 @@ function InstalledRow({
                     title: `Uninstall ${plugin.name}?`,
                     description: `This removes ${plugin.id} from the ${scope} scope. If no other scope has it, its saved data is deleted.`,
                     action: 'Uninstall',
-                    confirm: () => change.run({ _tag: 'Uninstall', plugin: plugin.id, target })
+                    confirm: () => change.run(Uninstall.make({ plugin: plugin.id, target }))
                   })
                 }
               >
@@ -209,7 +215,7 @@ function AvailableRow({
               {installTargets(directory).map(([scope, target]) => (
                 <DropdownMenuItem
                   key={scope}
-                  onClick={() => change.run({ _tag: 'Install', plugin: plugin.id, target })}
+                  onClick={() => change.run(Install.make({ plugin: plugin.id, target }))}
                 >
                   {INSTALL_LABELS[scope]}
                 </DropdownMenuItem>
@@ -301,12 +307,14 @@ function BrowseView({
   return (
     <div className="flex flex-col gap-2">
       <ReadFailure read={offered} />
-      {offered.loading ? (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Spinner />
-          Listing what the marketplaces offer. This can take a while.
-        </p>
-      ) : null}
+      <div role="status" className="text-xs empty:hidden">
+        {offered.loading ? (
+          <p className="flex items-center gap-2 text-muted-foreground">
+            <Spinner />
+            Listing what the marketplaces offer. This can take a while.
+          </p>
+        ) : null}
+      </div>
       {offered.value === undefined ? null : (
         <Browse
           offered={offered.value}

@@ -121,7 +121,7 @@ In `plugins/dia-claude-code-settings`: one file per tab (`overview-tab.tsx`, `mo
 
 ## Screens
 
-- The selected project is held in one atom in `plugins/dia-claude-code-settings/selected-project.tsx`; the Plugins and Marketplaces tabs both show the picker, and it survives switching tabs.
+- The selected project is held in one atom in `plugins/dia-claude-code-settings/hooks/use-selected-project.ts`; the Plugins and Marketplaces tabs both show the picker, and it survives switching tabs.
 - **Installed**: one row per plugin with its scopes and an enable toggle that sends `DecidingScope`. With a project picked, the row menu also offers *Enable/Disable only for me in this project* (`OnlyMeInProject`) and *Install at another scope*. `Uninstall` and `Update` ask which scope when there is more than one. Every row has an *Options* action, which says so when the plugin has none.
 - **Browse**: searches name, description and marketplace, sorts by name, and renders the first 100 matches with the total count (this machine has 7,251 available entries). An entry also in `installed` is marked Installed with its scopes. `available` omits some installed plugins, so *Install at another scope* on the Installed row is the route that always works.
 - After `Install` returns `Changed`, the page reads the plugin's options and opens the form if a field is `required` and not `configured`.

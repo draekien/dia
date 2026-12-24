@@ -3,6 +3,7 @@
 import type { ClaudePluginChange, ClaudePluginInventory } from '@dia-plugin/dia-claude-code/calls'
 import { RegistryProvider } from '@effect/atom-react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Effect } from 'effect'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ClaudeCodeMarketplaces } from './marketplaces-tab'
@@ -40,7 +41,7 @@ const changed = (extra: Record<string, unknown> = {}): Answer => ({
 
 interface Bridge {
   readonly inventory?: ClaudePluginInventory
-  readonly answers?: ReadonlyArray<Answer>
+  readonly answers?: ReadonlyArray<Answer | Promise<Answer>>
 }
 
 const installBridge = ({ inventory = INVENTORY, answers = [changed()] }: Bridge = {}) => {
@@ -138,6 +139,39 @@ describe('Plugins tab', () => {
       target: { _tag: 'UserTarget' },
       acceptedCommand: sha256
     })
+  })
+
+  it('keeps reporting progress while the approved command runs', async () => {
+    installBridge({
+      answers: [
+        {
+          _tag: 'Success',
+          value: { _tag: 'CommandApprovalNeeded', command: 'my-tool path', sha256: 'b'.repeat(64) }
+        },
+        Effect.runPromise(Effect.never)
+      ]
+    })
+    show(<ClaudeCodePlugins />)
+
+    await click('Browse', 'tab')
+    await click('Install alpha')
+    await click('Install for me in every project (user)', 'menuitem')
+    await screen.findByText('my-tool path')
+    await click('Run command')
+
+    expect(await screen.findByText('Working on alpha@acme…')).toBeDefined()
+  })
+
+  it('frees the controls when the call to the host is rejected', async () => {
+    const rejected = Promise.reject<Answer>(new Error('Connection lost'))
+    rejected.catch(() => {})
+    installBridge({ answers: [rejected] })
+    show(<ClaudeCodePlugins />)
+
+    await click('Enable fmt', 'switch')
+
+    expect(await screen.findByText(/Connection lost/)).toBeDefined()
+    expect(screen.queryByText('Working on fmt@acme…')).toBeNull()
   })
 
   it('searches the offered plugins by description and marks installed ones', async () => {
