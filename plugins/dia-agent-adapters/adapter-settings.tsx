@@ -1,66 +1,84 @@
 import type { ListEntry } from '@dia/plugin'
 import {
   Button,
+  cn,
   openSettings,
   PluginBoundary,
   PluginFailed,
   pluginStatusLabel,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   useList,
   usePluginList
 } from '@dia/renderer-plugin'
 import { type AdapterPanel, AdapterPanelsSlot } from '@dia-plugin/dia-agent-adapters/slots'
 import type { SettingsPageProps } from '@dia-plugin/dia-settings/slots'
-import type { PluginInfo } from '@shared/plugin/manifest'
 import { useEffect } from 'react'
 
 type Panel = ListEntry<AdapterPanel>
 
-function AdapterRow({
-  plugin,
+const PAGE_COLUMN = 'mx-auto w-full max-w-2xl px-4'
+
+const adapterOf = (section: string): string => section.split('/')[0]
+
+function PanelTabs({
   panel,
-  selected,
-  onSelect
+  requested,
+  onChoose
 }: {
-  readonly plugin: PluginInfo
-  readonly panel: Panel | undefined
-  readonly selected: boolean
-  readonly onSelect: () => void
+  readonly panel: Panel
+  readonly requested: string | undefined
+  readonly onChoose: (tab: string) => void
 }) {
+  const shown = panel.tabs.find((tab) => tab.id === requested) ?? panel.tabs[0]
+
   return (
-    <SidebarMenuItem>
-      <SidebarMenuButton size="lg" isActive={selected} onClick={onSelect}>
-        <div className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-medium text-foreground">
-            {panel?.label ?? plugin.name}
-          </span>
-          <span className="truncate text-xs text-muted-foreground">
-            {panel === undefined ? (
-              pluginStatusLabel(plugin.status)
-            ) : (
-              <PluginBoundary
-                plugin={panel.key.plugin}
-                at={AdapterPanelsSlot.name}
-                resetKey={panel.statusLine}
-              >
-                <panel.statusLine />
-              </PluginBoundary>
-            )}
-          </span>
+    <Tabs value={shown.id} onValueChange={onChoose} className="gap-0">
+      <div className="border-b pb-1">
+        <div className={PAGE_COLUMN}>
+          <TabsList variant="line" aria-label={`${panel.label} settings`}>
+            {panel.tabs.map((tab) => (
+              <TabsTrigger key={tab.id} value={tab.id}>
+                {tab.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
         </div>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
+      </div>
+      <TabsContent value={shown.id}>
+        <div className={cn(PAGE_COLUMN, 'py-6')}>
+          <PluginBoundary
+            key={shown.id}
+            plugin={panel.key.plugin}
+            at={AdapterPanelsSlot.name}
+            resetKey={shown.component}
+            fallback={(error, retry) => (
+              <PluginFailed plugin={panel.key.plugin} error={error} onRetry={retry} />
+            )}
+          >
+            <shown.component />
+          </PluginBoundary>
+        </div>
+      </TabsContent>
+    </Tabs>
   )
 }
 
 /**
- * The Adapters settings page: one row per adapter plugin with its status line, and the panel of
- * the selected adapter from `AdapterPanelsSlot`. The selected adapter is `requestedSection` when
- * it is loaded, else `lastSection` when it is still loaded, else the first adapter. Add it to
- * `SettingsPagesSlot`.
+ * The Adapters settings page: a picker of the adapter plugins, the selected adapter's status line,
+ * and the tabs of its panel from `AdapterPanelsSlot`. A section is `<adapter>` or
+ * `<adapter>/<tab>`. The page shows `requestedSection` when its adapter is loaded, else
+ * `lastSection` when its adapter is, else the first adapter; without a tab, or with one the panel
+ * does not have, the first tab shows. Add it to `SettingsPagesSlot`.
  */
 export function AdapterSettings({
   requestedSection,
@@ -71,15 +89,20 @@ export function AdapterSettings({
   const panels = useList(AdapterPanelsSlot)
   const adapters = plugins?.filter((plugin) => plugin.category === 'adapter')
   const names = adapters?.map((plugin) => plugin.name) ?? []
-  const selected =
-    [requestedSection, lastSection].find((name) => name !== undefined && names.includes(name)) ??
-    names[0]
+  const section = [requestedSection, lastSection].find(
+    (candidate) => candidate !== undefined && names.includes(adapterOf(candidate))
+  )
+  const selected = section === undefined ? names[0] : adapterOf(section)
+  const tab = section?.split('/')[1]
   const panelOf = (name: string | undefined) => panels.find((panel) => panel.id === name)
   const labelOf = (name: string) => panelOf(name)?.label ?? name
 
   useEffect(() => {
-    if (plugins === undefined || selected === lastSection) return
-    onSectionShown(selected === undefined ? undefined : { id: selected, label: labelOf(selected) })
+    const shown = section ?? selected
+    if (plugins === undefined || shown === lastSection) return
+    onSectionShown(
+      shown === undefined ? undefined : { id: shown, label: labelOf(adapterOf(shown)) }
+    )
   })
 
   if (adapters === undefined) {
@@ -112,34 +135,62 @@ export function AdapterSettings({
   }
 
   const panel = panelOf(selected)
+  const status = adapters.find((plugin) => plugin.name === selected)?.status
 
   return (
     <div className="flex flex-col">
-      <SidebarMenu className="border-b p-2" aria-label="Adapters">
-        {adapters.map((plugin) => (
-          <AdapterRow
-            key={plugin.name}
-            plugin={plugin}
-            panel={panelOf(plugin.name)}
-            selected={plugin.name === selected}
-            onSelect={() => onSectionShown({ id: plugin.name, label: labelOf(plugin.name) })}
-          />
-        ))}
-      </SidebarMenu>
-      {panel === undefined ? (
-        <p className="px-4 py-6 text-sm text-muted-foreground">This adapter has no settings.</p>
-      ) : (
-        <PluginBoundary
-          key={panel.id}
-          plugin={panel.key.plugin}
-          at={AdapterPanelsSlot.name}
-          resetKey={panel.component}
-          fallback={(error, retry) => (
-            <PluginFailed plugin={panel.key.plugin} error={error} onRetry={retry} />
-          )}
+      <div className={cn(PAGE_COLUMN, 'flex items-center gap-3 py-3')}>
+        <Select
+          value={selected ?? null}
+          onValueChange={(name) => {
+            if (name !== null) onSectionShown({ id: name, label: labelOf(name) })
+          }}
         >
-          <panel.component />
-        </PluginBoundary>
+          <SelectTrigger aria-label="Adapter">
+            <SelectValue>{selected === undefined ? null : labelOf(selected)}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {adapters.map((plugin) => (
+                <SelectItem key={plugin.name} value={plugin.name}>
+                  {labelOf(plugin.name)}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <span className="min-w-0 truncate text-xs text-muted-foreground">
+          {panel === undefined ? (
+            status === undefined ? null : (
+              pluginStatusLabel(status)
+            )
+          ) : (
+            <PluginBoundary
+              key={panel.id}
+              plugin={panel.key.plugin}
+              at={AdapterPanelsSlot.name}
+              resetKey={panel.statusLine}
+            >
+              <panel.statusLine />
+            </PluginBoundary>
+          )}
+        </span>
+      </div>
+      {panel === undefined ? (
+        <div className="border-t py-6">
+          <p className={cn(PAGE_COLUMN, 'text-sm text-muted-foreground')}>
+            This adapter has no settings.
+          </p>
+        </div>
+      ) : (
+        <PanelTabs
+          key={panel.id}
+          panel={panel}
+          requested={tab}
+          onChoose={(next) =>
+            onSectionShown({ id: `${panel.id}/${next}`, label: labelOf(panel.id) })
+          }
+        />
       )}
     </div>
   )

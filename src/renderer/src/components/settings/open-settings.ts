@@ -9,7 +9,8 @@ export const CLOSE_SETTINGS_EVENT = 'dia:close-settings'
 /**
  * A Settings page: `plugin` and `id` are the key of the page's `SettingsPagesSlot` entry (the
  * adding plugin's name and the entry's `id`). `section` names a part of that page, which the page
- * interprets; the Adapters page reads it as an adapter plugin's name.
+ * interprets; the Adapters page reads it as `<adapter>` or `<adapter>/<tab>`, where `<adapter>` is
+ * an adapter plugin's name and `<tab>` is the id of one of its tabs.
  */
 export type SettingsLocation = {
   readonly plugin: string

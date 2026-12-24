@@ -118,6 +118,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0108](0108-design-system-components-over-shadcn.md) | Use draekien/design-system's components wherever its registry ships one | accepted |
 | [0109](0109-session-rail-rows-grouped-by-category.md) | Session rail rows name a category, and the rail draws one card per category | accepted |
 | [0110](0110-local-media-protocol.md) | Serve local images and videos through `dia-media:`, streaming byte ranges | accepted |
+| [0111](0111-adapter-panels-declare-tabs.md) | An adapter panel declares its settings as tabs | accepted |
 
 ## Adding a new ADR
 

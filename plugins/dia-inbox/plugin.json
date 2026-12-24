@@ -1,6 +1,6 @@
 {
   "name": "dia-inbox",
-  "api": "0.0.68",
+  "api": "0.0.69",
   "category": "feature",
   "host": "host.ts",
   "renderer": "renderer.ts",

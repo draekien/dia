@@ -29,8 +29,8 @@ const keyOf = (selection: ModelSelection): string =>
 /**
  * The composer's model choice for a thread on `value`. It renders one group per registered agent
  * adapter, headed by the adapter's label, listing that adapter's favourite models first and then
- * its other visible models, then "Manage models", which opens the Claude Code page of the Settings
- * dialog. With `only` set, the list holds just that adapter's group: a thread keeps the adapter
+ * its other visible models, then "Manage models", which opens the Claude Code Models tab of the
+ * Settings dialog. With `only` set, the list holds just that adapter's group: a thread keeps the adapter
  * its run started on. A `value` the list does not offer shows as its raw model id. Choosing a
  * different model calls `onChange` with the adapter and model.
  */
@@ -65,7 +65,12 @@ export function ModelPicker({
   const label = offered.get(keyOf(value))?.displayName
 
   const choose = (next: string) => {
-    if (next === MANAGE_MODELS) return openSettings(CLAUDE_CODE_SETTINGS)
+    if (next === MANAGE_MODELS) {
+      return openSettings({
+        ...CLAUDE_CODE_SETTINGS,
+        section: `${CLAUDE_CODE_SETTINGS.section}/models`
+      })
+    }
     const [backend, model] = JSON.parse(next) as [string, string]
     if (backend !== value.backend || model !== value.model) onChange({ backend, model })
   }

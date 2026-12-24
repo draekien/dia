@@ -4,7 +4,8 @@ import { AdapterPanelsSlot } from '@dia-plugin/dia-agent-adapters/slots'
 import { CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
 import { Effect } from 'effect'
 import { SettingsIcon } from 'lucide-react'
-import { ClaudeCodeHealthLabel, ClaudeCodeSettings } from './claude-code-settings'
+import { ClaudeCodeModels } from './models-tab'
+import { ClaudeCodeHealthLabel, ClaudeCodeOverview } from './overview-tab'
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
@@ -12,8 +13,11 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       id: 'dia-claude-code',
       order: 10,
       label: 'Claude Code',
-      component: ClaudeCodeSettings,
-      statusLine: ClaudeCodeHealthLabel
+      statusLine: ClaudeCodeHealthLabel,
+      tabs: [
+        { id: 'overview', label: 'Overview', component: ClaudeCodeOverview },
+        { id: 'models', label: 'Models', component: ClaudeCodeModels }
+      ]
     })
     yield* addEntry(ctx, CommandsSlot, {
       id: 'claude-code',
