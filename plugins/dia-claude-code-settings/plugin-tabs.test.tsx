@@ -2,7 +2,7 @@
 
 import type { ClaudePluginChange, ClaudePluginInventory } from '@dia-plugin/dia-claude-code/calls'
 import { RegistryProvider } from '@effect/atom-react'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Deferred, Effect } from 'effect'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -145,7 +145,7 @@ describe('Plugins tab', () => {
     const { changes } = installBridge()
     show(<ClaudeCodePlugins />)
 
-    await click('Actions for fmt')
+    await click('More actions fmt')
     await click('Uninstall (user)', 'menuitem')
 
     expect(await screen.findByText(/its saved data is deleted/)).toBeDefined()
@@ -379,7 +379,7 @@ const OPTIONS = [
 ]
 
 const openOptions = async () => {
-  await click('Actions for fmt')
+  await click('More actions fmt')
   await click('Options', 'menuitem')
 }
 
@@ -534,5 +534,119 @@ describe('results that arrive late', () => {
     expect(
       await screen.findByText('Done it Could not check whether alpha@acme needs options.')
     ).toBeDefined()
+  })
+})
+
+const rowOf = async (text: string | RegExp) =>
+  (await screen.findByText(text)).closest<HTMLElement>('[data-slot="list-row"]')
+
+const focusRow = async (name: string) => {
+  const row = await rowOf(name)
+  const link = row?.querySelector<HTMLElement>('[data-slot="list-row-link"]')
+  if (!link) throw new Error(`No list row for ${name}`)
+  act(() => link.focus())
+  return link
+}
+
+const press = (key: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key })
+
+const focused = (role: string, name: string) =>
+  expect(document.activeElement).toBe(screen.getByRole(role, { name }))
+
+const BROKEN = {
+  ...INVENTORY,
+  installed: [installed('fmt', { errors: ['Hook load failed'] }), installed('lint')]
+}
+
+describe('rows', () => {
+  it('shows a plugin error inside its row', async () => {
+    installBridge({ inventory: BROKEN })
+    show(<ClaudeCodePlugins />)
+
+    expect((await rowOf('Hook load failed'))?.textContent).toContain('fmt')
+  })
+
+  it('shows a description inside its row', async () => {
+    installBridge()
+    show(<ClaudeCodePlugins />)
+    await click('Browse', 'tab')
+
+    expect((await rowOf('Sorts imports'))?.textContent).toContain('zeta')
+  })
+
+  it('shows a marketplace origin inside its row', async () => {
+    installBridge()
+    show(<ClaudeCodeMarketplaces />)
+
+    expect((await rowOf('acme/tools'))?.textContent).toContain('1 installed')
+  })
+
+  it('moves between installed rows with the arrow keys', async () => {
+    installBridge({ inventory: BROKEN })
+    show(<ClaudeCodePlugins />)
+    const first = await focusRow('fmt')
+
+    press('ArrowDown')
+
+    expect(document.activeElement).not.toBe(first)
+    expect(document.activeElement?.textContent).toContain('lint')
+  })
+
+  it('reaches the switch and then the menu with Tab', async () => {
+    installBridge()
+    show(<ClaudeCodePlugins />)
+    await focusRow('fmt')
+
+    press('Tab')
+    focused('switch', 'Enable fmt')
+    press('Tab')
+    focused('button', 'More actions fmt')
+  })
+
+  it('skips the switch of a managed plugin', async () => {
+    installBridge({
+      inventory: {
+        ...INVENTORY,
+        installed: [installed('fmt', { scopes: [{ scope: 'managed', version: '1' }] })]
+      }
+    })
+    show(<ClaudeCodePlugins />)
+    await focusRow('fmt')
+
+    press('Tab')
+
+    focused('button', 'More actions fmt')
+  })
+
+  it('reaches Install with Tab and keeps one tab stop for the list', async () => {
+    installBridge()
+    show(<ClaudeCodePlugins />)
+    await click('Browse', 'tab')
+    await focusRow('alpha')
+
+    expect(screen.getByRole('button', { name: 'Install alpha' }).tabIndex).toBe(-1)
+    press('Tab')
+    focused('button', 'Install alpha')
+  })
+
+  it('reaches Refresh and then Remove with Tab', async () => {
+    installBridge()
+    show(<ClaudeCodeMarketplaces />)
+    await focusRow('acme')
+
+    press('Tab')
+    focused('button', 'Refresh acme')
+    press('Tab')
+    focused('button', 'Remove acme')
+  })
+
+  it('does not mark a row as expanded when Space is pressed', async () => {
+    installBridge()
+    show(<ClaudeCodePlugins />)
+    const link = await focusRow('fmt')
+
+    press(' ')
+
+    expect(link.getAttribute('aria-expanded')).toBe('false')
   })
 })

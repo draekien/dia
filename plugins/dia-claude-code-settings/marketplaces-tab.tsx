@@ -1,6 +1,11 @@
 import {
   Button,
   Input,
+  List,
+  ListRow,
+  ListRowAction,
+  ListRowFact,
+  ListRowLink,
   Select,
   SelectContent,
   SelectGroup,
@@ -18,12 +23,14 @@ import {
   targetFor,
   UserTarget
 } from '@dia-plugin/dia-claude-code/calls'
+import { RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { ChangeStatus } from './change-status'
 import { type Confirmation, ConfirmDialog } from './confirm-dialog'
 import { type PluginChange, useInventory, usePluginChange } from './hooks/use-claude-plugins'
 import { useSelectedDirectory } from './hooks/use-selected-project'
 import { ReadFailure, ReadPending } from './read-status'
+import { RowDetail, RowName } from './row-parts'
 import { ProjectPicker } from './selected-project'
 
 const SCOPE_LABELS: Record<Scope, string> = {
@@ -116,28 +123,23 @@ function MarketplaceRow({
   const where = directory === undefined ? {} : { directory }
 
   return (
-    <li className="flex items-start gap-3 py-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm break-words">{name}</span>
-        <span className="text-xs break-all text-muted-foreground">{origin}</span>
-        <span className="text-xs text-muted-foreground tabular-nums">
+    <ListRow value={name} className="flex-wrap">
+      <ListRowLink render={<div />} className="py-1.5">
+        <RowName>{name}</RowName>
+        <ListRowFact className="text-xs text-muted-foreground tabular-nums">
           {installedPlugins.length} installed
-        </span>
-      </div>
-      <Button
-        size="sm"
-        variant="ghost"
+        </ListRowFact>
+      </ListRowLink>
+      <ListRowAction
+        label="Refresh"
         disabled={busy}
-        aria-label={`Refresh ${name}`}
         onClick={() => change.run(RefreshMarketplace.make({ name, ...where }))}
       >
-        Refresh
-      </Button>
-      <Button
-        size="sm"
-        variant="ghost"
+        <RefreshCwIcon />
+      </ListRowAction>
+      <ListRowAction
+        label="Remove"
         disabled={busy}
-        aria-label={`Remove ${name}`}
         onClick={() =>
           confirm({
             title: `Remove ${name}?`,
@@ -150,9 +152,12 @@ function MarketplaceRow({
           })
         }
       >
-        Remove
-      </Button>
-    </li>
+        <Trash2Icon />
+      </ListRowAction>
+      <RowDetail>
+        <p className="text-xs break-all text-muted-foreground">{origin}</p>
+      </RowDetail>
+    </ListRow>
   )
 }
 
@@ -181,7 +186,7 @@ export function ClaudeCodeMarketplaces() {
             No marketplaces yet. Add one to install plugins from it.
           </p>
         ) : (
-          <ul className="flex flex-col divide-y">
+          <List aria-labelledby="marketplaces-heading" peekValue={null}>
             {inventory.marketplaces.map((marketplace) => (
               <MarketplaceRow
                 key={marketplace.name}
@@ -191,7 +196,7 @@ export function ClaudeCodeMarketplaces() {
                 confirm={setConfirmation}
               />
             ))}
-          </ul>
+          </List>
         )}
       </section>
       <ConfirmDialog confirmation={confirmation} onClose={() => setConfirmation(undefined)} />

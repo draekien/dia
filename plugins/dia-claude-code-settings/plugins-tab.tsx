@@ -6,6 +6,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Input,
+  List,
+  ListRow,
+  ListRowAction,
+  ListRowFact,
+  ListRowLink,
   Spinner,
   Switch,
   Tabs,
@@ -40,9 +45,12 @@ import {
 import { useOpenOptions } from './hooks/use-plugin-options'
 import { useSelectedDirectory } from './hooks/use-selected-project'
 import { ReadFailure, ReadPending } from './read-status'
+import { RowDetail, RowName } from './row-parts'
 import { ProjectPicker } from './selected-project'
 
 const BROWSE_LIMIT = 100
+
+const FACT = 'wrap-anywhere text-xs text-muted-foreground tabular-nums'
 
 const INSTALL_LABELS: Record<Scope, string> = {
   user: 'Install for me in every project (user)',
@@ -80,20 +88,18 @@ function InstalledRow({
   )
 
   return (
-    <li className="flex items-start gap-3 py-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm break-words">{plugin.name}</span>
-        <span className="text-xs break-words text-muted-foreground">
-          From {plugin.marketplace},{' '}
+    <ListRow value={plugin.id} className="flex-wrap">
+      <ListRowLink render={<div />} className="py-1.5">
+        <RowName>{plugin.name}</RowName>
+        <ListRowFact className={FACT}>{plugin.marketplace}</ListRowFact>
+        <ListRowFact className={FACT}>
           {plugin.scopes.map(({ scope, version }) => `${scope} ${version}`).join(', ')}
-        </span>
-        {plugin.errors.map((error) => (
-          <span key={error} className="text-xs break-words text-destructive">
-            {error}
-          </span>
-        ))}
-      </div>
+        </ListRowFact>
+      </ListRowLink>
       <Switch
+        className="ms-related"
+        tabIndex={-1}
+        data-list-row-action={busy || managed ? undefined : ''}
         aria-label={`Enable ${plugin.name}`}
         checked={plugin.enabled}
         disabled={busy || managed}
@@ -108,16 +114,7 @@ function InstalledRow({
         }
       />
       <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              disabled={busy}
-              aria-label={`Actions for ${plugin.name}`}
-            />
-          }
-        >
+        <DropdownMenuTrigger disabled={busy} render={<ListRowAction label="More actions" />}>
           <EllipsisIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
@@ -175,7 +172,16 @@ function InstalledRow({
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-    </li>
+      {plugin.errors.length === 0 ? null : (
+        <RowDetail>
+          {plugin.errors.map((error) => (
+            <p key={error} className="text-xs break-words text-destructive">
+              {error}
+            </p>
+          ))}
+        </RowDetail>
+      )}
+    </ListRow>
   )
 }
 
@@ -191,16 +197,16 @@ function AvailableRow({
   readonly change: PluginChange
 }) {
   return (
-    <li className="flex items-start gap-3 py-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm break-words">{plugin.name}</span>
-        <span className="text-xs break-words text-muted-foreground">{plugin.marketplace}</span>
-        {plugin.description === undefined ? null : (
-          <span className="line-clamp-2 text-xs break-words text-muted-foreground">
-            {plugin.description}
-          </span>
+    <ListRow value={plugin.id} className="flex-wrap">
+      <ListRowLink render={<div />} className="py-1.5">
+        <RowName>{plugin.name}</RowName>
+        <ListRowFact className={FACT}>{plugin.marketplace}</ListRowFact>
+        {installed === undefined ? null : (
+          <ListRowFact className={FACT}>
+            Installed ({installed.scopes.map(({ scope }) => scope).join(', ')})
+          </ListRowFact>
         )}
-      </div>
+      </ListRowLink>
       {installed === undefined ? (
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -208,6 +214,9 @@ function AvailableRow({
               <Button
                 size="sm"
                 variant="outline"
+                className="ms-related"
+                tabIndex={-1}
+                data-list-row-action=""
                 disabled={change.state._tag === 'Running'}
                 aria-label={`Install ${plugin.name}`}
               />
@@ -228,12 +237,15 @@ function AvailableRow({
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-      ) : (
-        <span className="text-xs text-muted-foreground">
-          Installed ({installed.scopes.map(({ scope }) => scope).join(', ')})
-        </span>
+      ) : null}
+      {plugin.description === undefined ? null : (
+        <RowDetail>
+          <p className="line-clamp-2 text-xs break-words text-muted-foreground">
+            {plugin.description}
+          </p>
+        </RowDetail>
       )}
-    </li>
+    </ListRow>
   )
 }
 
@@ -283,7 +295,7 @@ function Browse({
           ? `Showing ${BROWSE_LIMIT} of ${matches.length} plugins. Search to narrow the list.`
           : `${matches.length} ${matches.length === 1 ? 'plugin' : 'plugins'}`}
       </p>
-      <ul className="flex flex-col divide-y">
+      <List aria-label="Available plugins" peekValue={null}>
         {matches.slice(0, BROWSE_LIMIT).map(({ plugin }) => (
           <AvailableRow
             key={plugin.id}
@@ -293,7 +305,7 @@ function Browse({
             change={change}
           />
         ))}
-      </ul>
+      </List>
     </div>
   )
 }
@@ -361,7 +373,7 @@ export function ClaudeCodePlugins() {
                 No plugins are installed here. Choose Browse to install one.
               </p>
             ) : (
-              <ul className="flex flex-col divide-y">
+              <List aria-label="Installed plugins" peekValue={null}>
                 {inventory.installed.map((plugin) => (
                   <InstalledRow
                     key={plugin.id}
@@ -371,7 +383,7 @@ export function ClaudeCodePlugins() {
                     confirm={setConfirmation}
                   />
                 ))}
-              </ul>
+              </List>
             )}
           </TabsContent>
           <TabsContent value="browse">
