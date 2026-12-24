@@ -281,7 +281,7 @@ function Browse({
       <p className="text-xs text-muted-foreground tabular-nums">
         {matches.length > BROWSE_LIMIT
           ? `Showing ${BROWSE_LIMIT} of ${matches.length} plugins. Search to narrow the list.`
-          : `${matches.length} plugins`}
+          : `${matches.length} ${matches.length === 1 ? 'plugin' : 'plugins'}`}
       </p>
       <ul className="flex flex-col divide-y">
         {matches.slice(0, BROWSE_LIMIT).map(({ plugin }) => (

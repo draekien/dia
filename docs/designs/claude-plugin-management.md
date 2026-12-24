@@ -151,8 +151,7 @@ In `plugins/dia-claude-code-settings`: one file per tab (`overview-tab.tsx`, `mo
 
 ## Unverified
 
-- SDK sessions load settings-enabled plugins (check `system/init`).
-- `reloadPlugins()` connects a newly installed plugin's MCP server.
+- `reloadPlugins()` connects a newly installed plugin's MCP server: on 2.1.356 the running session had started the server before the reload ran (see `docs/reasoning/2026-12-24-claude-plugin-cli-behaviour.md`).
 
 ## Refinement Record
 
