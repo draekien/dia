@@ -7,6 +7,7 @@ import {
   type Exit,
   Option,
   Path,
+  Redacted,
   Schema,
   Semaphore,
   Stream
@@ -22,7 +23,10 @@ import {
   CommandApprovalNeeded,
   type InstalledPlugin,
   type InstalledScope,
+  type OptionField,
+  PlainOption,
   Scope,
+  SensitiveOption,
   scopeOf,
   type Target
 } from './calls'
@@ -88,6 +92,66 @@ const ResultLine = Schema.fromJsonString(
     scope: Schema.optional(Schema.String),
     shownCommand: Schema.optional(Schema.Struct({ command: Schema.String, sha256: Schema.String }))
   })
+)
+
+const OptionValue = Schema.Union([Schema.String, Schema.Number, Schema.Boolean])
+
+const ConfigureListing = Schema.fromJsonString(
+  Schema.Struct({
+    schema: Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        type: Schema.String,
+        title: Schema.optional(Schema.String),
+        description: Schema.optional(Schema.String),
+        required: Schema.optional(Schema.Boolean),
+        sensitive: Schema.optional(Schema.Boolean),
+        default: Schema.optional(OptionValue)
+      })
+    ),
+    inputs: Schema.Record(Schema.String, Schema.String),
+    choices: Schema.optional(Schema.Record(Schema.String, Schema.Array(Schema.String))),
+    configured: Schema.Array(Schema.String)
+  })
+)
+
+const Refusal = Schema.fromJsonString(
+  Schema.Struct({ refused: Schema.Struct({ message: Schema.String }) })
+)
+
+const SHORTEST_REDACTED = 4
+
+const optionFields = ({
+  schema,
+  inputs,
+  choices,
+  configured
+}: typeof ConfigureListing.Type): ReadonlyArray<OptionField> =>
+  Object.entries(schema).map(([key, option]) => {
+    const offered = choices?.[key]
+    return {
+      key,
+      title: option.title ?? key,
+      description: option.description ?? '',
+      kind: option.type,
+      required: option.required ?? false,
+      ...(offered === undefined ? {} : { choices: offered }),
+      ...(option.default === undefined ? {} : { default: String(option.default) }),
+      configured: configured.includes(key),
+      secret: option.sensitive
+        ? SensitiveOption.make({})
+        : PlainOption.make({ value: inputs[key] ?? '' })
+    }
+  })
+
+const redacting = (message: string, sent: ReadonlyArray<string>): string =>
+  [...sent]
+    .filter((value) => value.length >= SHORTEST_REDACTED)
+    .sort((left, right) => right.length - left.length)
+    .reduce((redacted, value) => redacted.replaceAll(value, '<redacted>'), message)
+
+const encodeValues = Schema.encodeEffect(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.String))
 )
 
 const writtenScope = Schema.decodeUnknownOption(Scope)
@@ -246,6 +310,20 @@ export interface ClaudePlugins {
     change: ClaudePluginChange,
     callId: string
   ) => Effect.Effect<ChangeResult, ClaudePluginsFailed>
+  /** Lists the options the installed `plugin` declares, without any sensitive value. */
+  readonly readOptions: (
+    plugin: string,
+    directory: string | undefined
+  ) => Effect.Effect<ReadonlyArray<OptionField>, ClaudePluginsFailed>
+  /**
+   * Saves `values` for the installed `plugin`, after any running change. Options left out keep their
+   * saved values. A failure's message has the sent values of four or more characters removed.
+   */
+  readonly saveOptions: (
+    plugin: string,
+    directory: string | undefined,
+    values: Readonly<Record<string, Redacted.Redacted<string>>>
+  ) => Effect.Effect<void, ClaudePluginsFailed>
 }
 
 /**
@@ -261,8 +339,14 @@ export const makeClaudePlugins = Effect.fnUntraced(function* (
   const changing = yield* Semaphore.make(1)
   const changes = new Map<string, Deferred.Deferred<ChangeResult, ClaudePluginsFailed>>()
 
-  const spawn = (path: string, args: ReadonlyArray<string>, cwd: string) => {
+  const spawn = (
+    path: string,
+    args: ReadonlyArray<string>,
+    cwd: string,
+    input: string | undefined
+  ) => {
     const options = {
+      ...(input === undefined ? {} : { stdin: Stream.make(new TextEncoder().encode(input)) }),
       cwd,
       env: Object.fromEntries(
         Object.entries(process.env).filter(([name]) => !SESSION_MARKERS.has(name))
@@ -288,7 +372,8 @@ export const makeClaudePlugins = Effect.fnUntraced(function* (
   const run = (
     command: ReadonlyArray<string>,
     directory: string | undefined,
-    timeout: Duration.Duration
+    timeout: Duration.Duration,
+    input?: string
   ): Effect.Effect<Output, ClaudePluginsFailed> =>
     Effect.gen(function* () {
       const executable = yield* install.resolve
@@ -297,7 +382,7 @@ export const makeClaudePlugins = Effect.fnUntraced(function* (
       }
       const args = ['plugin', ...command, '--json']
       const cwd = directory ?? dataDir
-      const [elapsed, output] = yield* spawn(executable.value, args, cwd).pipe(
+      const [elapsed, output] = yield* spawn(executable.value, args, cwd, input).pipe(
         Effect.timeout(timeout),
         Effect.catchTags({
           TimeoutError: () =>
@@ -398,5 +483,34 @@ export const makeClaudePlugins = Effect.fnUntraced(function* (
       )
     })
 
-  return { read, available, change }
+  const readOptions = (plugin: string, directory: string | undefined) =>
+    listing(['configure', plugin], directory, ConfigureListing).pipe(Effect.map(optionFields))
+
+  const saveOptions = (
+    plugin: string,
+    directory: string | undefined,
+    values: Readonly<Record<string, Redacted.Redacted<string>>>
+  ) =>
+    Effect.gen(function* () {
+      const sent = Object.fromEntries(
+        Object.entries(values).map(([key, value]) => [key, Redacted.value(value)])
+      )
+      const input = yield* Effect.orDie(encodeValues(sent))
+      const output = yield* run(
+        ['configure', plugin, '--values-stdin'],
+        directory,
+        CHANGE_TIMEOUT,
+        input
+      )
+      if (output.exitCode === 0) return
+      const message = Option.match(Schema.decodeUnknownOption(Refusal)(output.stdout), {
+        onNone: () => failureOf(output).message,
+        onSome: ({ refused }) => refused.message
+      })
+      return yield* new ClaudePluginsFailed({
+        message: redacting(message, Object.values(sent))
+      })
+    }).pipe(changing.withPermits(1))
+
+  return { read, available, change, readOptions, saveOptions }
 })

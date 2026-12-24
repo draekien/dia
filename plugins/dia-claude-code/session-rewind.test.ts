@@ -23,6 +23,7 @@ const openSession = (options: AgentSessionOptions) =>
     options,
     installed,
     () => Effect.void,
+    () => Effect.void,
     () => Effect.void
   )
 

@@ -206,3 +206,65 @@ export const ChangeClaudePlugins = Rpc.make('ChangeClaudePlugins', {
   success: ChangeResult,
   error: ClaudePluginsFailed
 })
+
+/** An option whose saved value is never read back. */
+export const SensitiveOption = Schema.TaggedStruct('Sensitive', {})
+
+/** An option with its saved value, `''` when none is saved. */
+export const PlainOption = Schema.TaggedStruct('Plain', { value: Schema.String })
+
+/**
+ * One configuration option a plugin declares. `kind` is Claude Code's name for the value type and
+ * `choices`, when present, lists the only values it takes.
+ */
+export const OptionField = Schema.Struct({
+  key: Schema.String,
+  title: Schema.String,
+  description: Schema.String,
+  kind: Schema.String,
+  required: Schema.Boolean,
+  choices: Schema.optional(Schema.Array(Schema.String)),
+  default: Schema.optional(Schema.String),
+  configured: Schema.Boolean,
+  secret: Schema.Union([SensitiveOption, PlainOption])
+})
+export type OptionField = typeof OptionField.Type
+
+/** Lists the options of an installed plugin seen from `directory`; empty when it declares none. */
+export const ReadClaudePluginOptions = Rpc.make('ReadClaudePluginOptions', {
+  payload: { plugin: PluginId, directory: Schema.optional(directory) },
+  success: Schema.Array(OptionField),
+  error: ClaudePluginsFailed
+})
+
+/**
+ * Saves values for the named options of an installed plugin; options left out keep their saved
+ * values. Claude Code checks every value and saves none when one is refused.
+ */
+export const SaveClaudePluginOptions = Rpc.make('SaveClaudePluginOptions', {
+  payload: {
+    plugin: PluginId,
+    directory: Schema.optional(directory),
+    values: Schema.Record(Schema.String, Schema.RedactedFromValue(Schema.String))
+  },
+  success: Schema.Void,
+  error: ClaudePluginsFailed
+})
+
+/**
+ * How a reload of the running threads ended: how many sessions reloaded, how many did not, and how
+ * many plugin errors the reloaded ones reported.
+ */
+export const SessionsReloaded = Schema.Struct({
+  reloaded: Schema.Number,
+  failed: Schema.Number,
+  pluginErrors: Schema.Number
+})
+export type SessionsReloaded = typeof SessionsReloaded.Type
+
+/**
+ * Reloads plugins in every running Claude Code session opened since this plugin was last loaded.
+ */
+export const ReloadClaudeSessions = Rpc.make('ReloadClaudeSessions', {
+  success: SessionsReloaded
+})

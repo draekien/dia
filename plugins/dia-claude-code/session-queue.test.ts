@@ -161,7 +161,8 @@ const openWith = Effect.fnUntraced(function* (
     },
     installAt(Option.some(INSTALL_PATH)),
     (reason) => Effect.sync(() => startupFailures.push(reason)),
-    (message) => Effect.sync(() => observed.push(message))
+    (message) => Effect.sync(() => observed.push(message)),
+    () => Effect.void
   )
   const query = sdk.queries[0]
   assert.isDefined(query)
@@ -553,6 +554,7 @@ describe('install', () => {
         },
         installAt(Option.none()),
         () => Effect.void,
+        () => Effect.void,
         () => Effect.void
       )
 
@@ -578,6 +580,7 @@ describe('install', () => {
         },
         installAt(Option.none()),
         () => Effect.void,
+        () => Effect.void,
         () => Effect.void
       )
 
@@ -601,6 +604,7 @@ describe('install', () => {
           tools: Option.none()
         },
         installAt(Option.none(), Option.some('D:\\claude.cmd')),
+        () => Effect.void,
         () => Effect.void,
         () => Effect.void
       )

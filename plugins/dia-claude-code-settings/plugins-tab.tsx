@@ -37,6 +37,7 @@ import {
   useInventory,
   usePluginChange
 } from './hooks/use-claude-plugins'
+import { useOptionsRequest } from './hooks/use-plugin-options'
 import { useSelectedDirectory } from './hooks/use-selected-project'
 import { ReadFailure, ReadPending } from './read-status'
 import { ProjectPicker } from './selected-project'
@@ -67,6 +68,7 @@ function InstalledRow({
   readonly confirm: (confirmation: Confirmation) => void
 }) {
   const busy = change.state._tag === 'Running'
+  const options = useOptionsRequest()
   const managed = plugin.scopes.some(({ scope }) => scope === 'managed')
   const writable = plugin.scopes.flatMap(({ scope }) => {
     if (scope === 'managed') return []
@@ -120,6 +122,9 @@ function InstalledRow({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
           <DropdownMenuGroup>
+            <DropdownMenuItem onClick={() => options.open({ plugin: plugin.id, directory })}>
+              Options
+            </DropdownMenuItem>
             {directory === undefined || managed ? null : (
               <DropdownMenuItem
                 onClick={() =>

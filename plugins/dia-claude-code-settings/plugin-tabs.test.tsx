@@ -42,9 +42,18 @@ const changed = (extra: Record<string, unknown> = {}): Answer => ({
 interface Bridge {
   readonly inventory?: ClaudePluginInventory
   readonly answers?: ReadonlyArray<Answer | Promise<Answer>>
+  readonly options?: ReadonlyArray<unknown>
+  readonly saved?: Answer
 }
 
-const installBridge = ({ inventory = INVENTORY, answers = [changed()] }: Bridge = {}) => {
+const installBridge = ({
+  inventory = INVENTORY,
+  answers = [changed()],
+  options = [],
+  saved = { _tag: 'Success', value: null }
+}: Bridge = {}) => {
+  const saves = vi.fn()
+  const reloads = vi.fn()
   const changes: Array<ClaudePluginChange> = []
   const reads = vi.fn()
   const listings = vi.fn()
@@ -57,6 +66,15 @@ const installBridge = ({ inventory = INVENTORY, answers = [changed()] }: Bridge 
       listings(payload)
       return { _tag: 'Success', value: AVAILABLE }
     }
+    if (tag === 'ReadClaudePluginOptions') return { _tag: 'Success', value: options }
+    if (tag === 'SaveClaudePluginOptions') {
+      saves(payload)
+      return saved
+    }
+    if (tag === 'ReloadClaudeSessions') {
+      reloads()
+      return { _tag: 'Success', value: { reloaded: 2, failed: 1, pluginErrors: 0 } }
+    }
     changes.push((payload as { change: ClaudePluginChange }).change)
     return answers[changes.length - 1] ?? changed()
   })
@@ -67,7 +85,7 @@ const installBridge = ({ inventory = INVENTORY, answers = [changed()] }: Bridge 
       onWorkspaceChanged: () => () => {}
     }
   })
-  return { changes, reads, listings }
+  return { changes, reads, listings, saves, reloads }
 }
 
 const show = (tab: ReactNode) => render(<RegistryProvider>{tab}</RegistryProvider>)
@@ -314,5 +332,111 @@ describe('Marketplaces tab', () => {
     await click('Refresh acme')
 
     await waitFor(() => expect(changes).toEqual([{ _tag: 'RefreshMarketplace', name: 'acme' }]))
+  })
+})
+
+const option = (key: string, extra: Record<string, unknown> = {}) => ({
+  key,
+  title: key,
+  description: '',
+  kind: 'string',
+  required: false,
+  configured: false,
+  secret: { _tag: 'Plain', value: '' },
+  ...extra
+})
+
+const OPTIONS = [
+  option('API URL', { configured: true, secret: { _tag: 'Plain', value: 'https://a.test' } }),
+  option('API key', { required: true, secret: { _tag: 'Sensitive' } })
+]
+
+const openOptions = async () => {
+  await click('Actions for fmt')
+  await click('Options', 'menuitem')
+}
+
+describe('plugin options', () => {
+  it('saves only the edited fields', async () => {
+    const { saves } = installBridge({ options: OPTIONS })
+    show(<ClaudeCodePlugins />)
+    await openOptions()
+
+    fireEvent.change(await screen.findByLabelText(/API key/), { target: { value: 'sk-1234' } })
+    await click('Save options')
+
+    await waitFor(() =>
+      expect(saves).toHaveBeenCalledWith({ plugin: 'fmt@acme', values: { 'API key': 'sk-1234' } })
+    )
+    expect(await screen.findByText('Saved the options for fmt@acme.')).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('never fills a sensitive field and cannot save an unedited form', async () => {
+    installBridge({ options: OPTIONS })
+    show(<ClaudeCodePlugins />)
+    await openOptions()
+
+    const secret = await screen.findByLabelText(/API key/)
+    expect(secret).toHaveProperty('type', 'password')
+    expect(secret).toHaveProperty('value', '')
+    expect(screen.getByLabelText(/API URL/)).toHaveProperty('value', 'https://a.test')
+    expect(screen.getByRole('button', { name: 'Save options' })).toHaveProperty('disabled', true)
+  })
+
+  it('says when a plugin has no options', async () => {
+    installBridge()
+    show(<ClaudeCodePlugins />)
+    await openOptions()
+
+    expect(await screen.findByText('This plugin has no options.')).toBeDefined()
+  })
+
+  it('keeps the form and shows why a save failed', async () => {
+    installBridge({
+      options: OPTIONS,
+      saved: {
+        _tag: 'Failure',
+        error: {
+          _tag: 'PluginCallFailed',
+          error: { _tag: 'ClaudePluginsFailed', message: 'Retries: too high' }
+        }
+      }
+    })
+    show(<ClaudeCodePlugins />)
+    await openOptions()
+
+    fireEvent.change(await screen.findByLabelText(/API key/), { target: { value: 'sk-1234' } })
+    await click('Save options')
+
+    expect(await screen.findByText('Retries: too high')).toBeDefined()
+    expect(screen.getByLabelText(/API key/)).toHaveProperty('value', 'sk-1234')
+  })
+
+  it('opens the form after an install that leaves a required option unset', async () => {
+    installBridge({ options: OPTIONS })
+    show(<ClaudeCodePlugins />)
+
+    await click('Browse', 'tab')
+    await click('Install alpha')
+    await click('Install for me in every project (user)', 'menuitem')
+
+    expect(await screen.findByRole('dialog')).toBeDefined()
+    expect(await screen.findByLabelText(/API key/)).toBeDefined()
+  })
+})
+
+describe('reloading running threads', () => {
+  it('is offered after a change and reports what was reloaded', async () => {
+    const { reloads } = installBridge()
+    show(<ClaudeCodePlugins />)
+    await screen.findByRole('switch', { name: 'Enable fmt' })
+    expect(screen.queryByRole('button', { name: 'Reload running threads' })).toBeNull()
+
+    await click('Enable fmt', 'switch')
+    await click('Reload running threads')
+
+    expect(await screen.findByText(/Reloaded 2 threads\. 1 did not reload\./)).toBeDefined()
+    expect(reloads).toHaveBeenCalledTimes(1)
   })
 })
