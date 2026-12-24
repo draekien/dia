@@ -21,8 +21,8 @@ import {
   Stream,
   SubscriptionRef
 } from 'effect'
-import { ChildProcess, ChildProcessSpawner } from 'effect/process'
-import type { ClaudeInstall } from './claude-install'
+import { ChildProcessSpawner } from 'effect/process'
+import { type ClaudeInstall, claudeCommand } from './claude-install'
 import { messageOf, withIdleQuery } from './idle-query'
 
 /** Longest `claude --version` may take before the check counts it as failed. */
@@ -152,10 +152,7 @@ export const makeClaudeHealth = Effect.fnUntraced(function* (
   const readVersion = (path: string): Effect.Effect<VersionRead> =>
     Effect.scoped(
       Effect.gen(function* () {
-        const command = path.toLowerCase().endsWith('.js')
-          ? ChildProcess.make('node', [path, '--version'])
-          : ChildProcess.make(path, ['--version'])
-        const handle = yield* spawner.spawn(command)
+        const handle = yield* spawner.spawn(claudeCommand(path, ['--version']))
         const [output, exitCode] = yield* Effect.all(
           [Stream.mkString(Stream.decodeText(handle.all)), handle.exitCode],
           { concurrency: 2 }

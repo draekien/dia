@@ -6,7 +6,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Input,
-  Skeleton,
   Spinner,
   Switch,
   Tabs,
@@ -14,12 +13,13 @@ import {
   TabsList,
   TabsTrigger
 } from '@dia/renderer-plugin'
-import type {
-  AvailablePlugin,
-  ClaudePluginInventory,
-  InstalledPlugin,
-  Scope,
-  Target
+import {
+  type AvailablePlugin,
+  type ClaudePluginInventory,
+  type InstalledPlugin,
+  type Scope,
+  type Target,
+  targetFor
 } from '@dia-plugin/dia-claude-code/calls'
 import { EllipsisIcon } from 'lucide-react'
 import { useDeferredValue, useMemo, useState } from 'react'
@@ -31,6 +31,7 @@ import {
   useInventory,
   usePluginChange
 } from './hooks/use-claude-plugins'
+import { ReadFailure, ReadPending } from './read-status'
 import { ProjectPicker, useSelectedDirectory } from './selected-project'
 
 const BROWSE_LIMIT = 100
@@ -41,18 +42,11 @@ const INSTALL_LABELS: Record<Scope, string> = {
   local: 'Install for me in this project (local)'
 }
 
-const installTargets = (directory: string | undefined): ReadonlyArray<readonly [Scope, Target]> => [
-  ['user', { _tag: 'UserTarget' }],
-  ...(directory === undefined
-    ? []
-    : ([
-        ['project', { _tag: 'ProjectTarget', directory }],
-        ['local', { _tag: 'LocalTarget', directory }]
-      ] as const))
-]
-
-const targetOf = (scope: Scope, directory: string | undefined): Target | undefined =>
-  installTargets(directory).find(([candidate]) => candidate === scope)?.[1]
+const installTargets = (directory: string | undefined): ReadonlyArray<readonly [Scope, Target]> =>
+  (['user', 'project', 'local'] as const).flatMap((scope) => {
+    const target = targetFor(scope, directory)
+    return target === undefined ? [] : [[scope, target] as const]
+  })
 
 function InstalledRow({
   plugin,
@@ -69,7 +63,7 @@ function InstalledRow({
   const managed = plugin.scopes.some(({ scope }) => scope === 'managed')
   const writable = plugin.scopes.flatMap(({ scope }) => {
     if (scope === 'managed') return []
-    const target = targetOf(scope, directory)
+    const target = targetFor(scope, directory)
     return target === undefined ? [] : [{ scope, target }]
   })
   const elsewhere = installTargets(directory).filter(
@@ -302,26 +296,24 @@ function BrowseView({
   readonly directory: string | undefined
   readonly change: PluginChange
 }) {
-  const { plugins, error, loading, refresh } = useAvailable(directory)
+  const offered = useAvailable(directory)
 
   return (
     <div className="flex flex-col gap-2">
-      {error === undefined ? null : (
-        <div role="alert" className="flex flex-col items-start gap-2 text-xs">
-          <p className="break-words whitespace-pre-wrap text-destructive">{error}</p>
-          <Button size="sm" variant="outline" loading={loading} onClick={refresh}>
-            Try again
-          </Button>
-        </div>
-      )}
-      {loading && error === undefined ? (
+      <ReadFailure read={offered} />
+      {offered.loading ? (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Spinner />
           Listing what the marketplaces offer. This can take a while.
         </p>
       ) : null}
-      {plugins === undefined ? null : (
-        <Browse offered={plugins} inventory={inventory} directory={directory} change={change} />
+      {offered.value === undefined ? null : (
+        <Browse
+          offered={offered.value}
+          inventory={inventory}
+          directory={directory}
+          change={change}
+        />
       )}
     </div>
   )
@@ -333,7 +325,8 @@ function BrowseView({
  */
 export function ClaudeCodePlugins() {
   const directory = useSelectedDirectory()
-  const { inventory, error, loading, refresh } = useInventory(directory)
+  const read = useInventory(directory)
+  const inventory = read.value
   const change = usePluginChange()
   const [confirmation, setConfirmation] = useState<Confirmation>()
 
@@ -341,22 +334,9 @@ export function ClaudeCodePlugins() {
     <div className="flex flex-col gap-4">
       <ProjectPicker />
       <ChangeStatus change={change} />
-      {error === undefined ? null : (
-        <div role="alert" className="flex flex-col items-start gap-2 text-xs">
-          <p className="break-words whitespace-pre-wrap text-destructive">{error}</p>
-          <Button size="sm" variant="outline" loading={loading} onClick={refresh}>
-            Try again
-          </Button>
-        </div>
-      )}
-      {inventory === undefined ? (
-        error === undefined ? (
-          <div className="flex flex-col gap-2" aria-busy="true">
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="h-4 w-64 max-w-full" />
-          </div>
-        ) : null
-      ) : (
+      <ReadFailure read={read} />
+      <ReadPending read={read} />
+      {inventory === undefined ? null : (
         <Tabs defaultValue="installed">
           <TabsList>
             <TabsTrigger value="installed">Installed</TabsTrigger>

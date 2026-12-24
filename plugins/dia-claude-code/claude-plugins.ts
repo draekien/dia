@@ -1,6 +1,17 @@
 // @effect-diagnostics processEnv:off -- the CLI inherits this process's environment minus the variables that mark a Claude Code session.
-import { Deferred, Duration, Effect, type Exit, Option, Schema, Semaphore, Stream } from 'effect'
-import { ChildProcess, ChildProcessSpawner } from 'effect/process'
+import { directoryKey } from '@dia/plugin'
+import {
+  Deferred,
+  Duration,
+  Effect,
+  type Exit,
+  Option,
+  Path,
+  Schema,
+  Semaphore,
+  Stream
+} from 'effect'
+import { ChildProcessSpawner } from 'effect/process'
 import {
   type AvailablePlugin,
   Changed,
@@ -12,9 +23,10 @@ import {
   type InstalledPlugin,
   type InstalledScope,
   Scope,
+  scopeOf,
   type Target
 } from './calls'
-import { type ClaudeInstall, NOT_INSTALLED_REASON } from './claude-install'
+import { type ClaudeInstall, claudeCommand, NOT_INSTALLED_REASON } from './claude-install'
 
 /** Longest a listing may take. */
 export const READ_TIMEOUT = Duration.seconds(60)
@@ -84,31 +96,23 @@ const marketplaceOf = (id: string): string => id.slice(id.lastIndexOf('@') + 1)
 
 const nameOf = (id: string): string => id.slice(0, id.lastIndexOf('@'))
 
-const comparable = (path: string): string => {
-  const forward = path.replaceAll('\\', '/').replace(/\/+$/, '')
-  return /^[a-z]:/i.test(forward) ? forward.toLowerCase() : forward
-}
-
 const visibleScope = (
   entry: ListedInstall,
-  directory: string | undefined
+  isHere: (projectPath: string) => boolean
 ): Option.Option<InstalledScope['scope']> => {
   if (entry.scope === 'user' || entry.scope === 'managed') return Option.some(entry.scope)
   if (entry.scope !== 'project' && entry.scope !== 'local') return Option.none()
-  const here =
-    directory !== undefined &&
-    entry.projectPath !== undefined &&
-    comparable(entry.projectPath) === comparable(directory)
+  const here = entry.projectPath !== undefined && isHere(entry.projectPath)
   return here ? Option.some(entry.scope) : Option.none()
 }
 
 const installedRows = (
   entries: ReadonlyArray<ListedInstall>,
-  directory: string | undefined
+  isHere: (projectPath: string) => boolean
 ): ReadonlyArray<InstalledPlugin> => {
   const rows = new Map<string, InstalledPlugin>()
   for (const entry of entries) {
-    const scope = visibleScope(entry, directory)
+    const scope = visibleScope(entry, isHere)
     if (Option.isNone(scope)) continue
     const installed = { scope: scope.value, version: entry.version ?? 'unknown' }
     const row = rows.get(entry.id)
@@ -127,12 +131,12 @@ const installedRows = (
 const inventoryOf = (
   listed: typeof InstalledListing.Type,
   marketplaces: typeof MarketplaceListing.Type,
-  directory: string | undefined
+  isHere: (projectPath: string) => boolean
 ): ClaudePluginInventory => {
   const entries = listed.filter((entry) => marketplaceOf(entry.id) !== 'builtin')
   const ids = [...new Set(entries.map((entry) => entry.id))]
   return {
-    installed: installedRows(entries, directory),
+    installed: installedRows(entries, isHere),
     marketplaces: marketplaces.map(({ name, source, repo, url, path }) => ({
       name,
       origin: repo ?? url ?? path ?? source,
@@ -143,17 +147,6 @@ const inventoryOf = (
 
 const directoryOf = (target: Target): string | undefined =>
   target._tag === 'UserTarget' ? undefined : target.directory
-
-const scopeOf = (target: Target): Scope => {
-  switch (target._tag) {
-    case 'UserTarget':
-      return 'user'
-    case 'ProjectTarget':
-      return 'project'
-    case 'LocalTarget':
-      return 'local'
-  }
-}
 
 const scoped = (target: Target): ReadonlyArray<string> => ['--scope', scopeOf(target)]
 
@@ -216,14 +209,15 @@ const failureOf = ({ stdout, stderr, exitCode }: Output): ClaudePluginsFailed =>
   })
 
 const resultOf = Effect.fnUntraced(function* (
-  output: Output
+  output: Output,
+  target: Scope | undefined
 ): Effect.fn.Return<ChangeResult, ClaudePluginsFailed> {
   const line = output.stdout.trim().split('\n').at(-1) ?? ''
   const result = yield* Schema.decodeUnknownEffect(ResultLine)(line).pipe(
     Effect.mapError(() => failureOf(output))
   )
   const { outcome, message, failureCode, shownCommand } = result
-  const scope = Option.getOrUndefined(writtenScope(result.scope))
+  const scope = Option.getOrUndefined(writtenScope(result.scope)) ?? target
   if (outcome === 'ok' || failureCode === 'already_in_goal_state') {
     return Changed.make({ message, ...(scope === undefined ? {} : { scope }) })
   }
@@ -261,8 +255,9 @@ export interface ClaudePlugins {
 export const makeClaudePlugins = Effect.fnUntraced(function* (
   install: ClaudeInstall,
   dataDir: string
-): Effect.fn.Return<ClaudePlugins, never, ChildProcessSpawner.ChildProcessSpawner> {
+): Effect.fn.Return<ClaudePlugins, never, ChildProcessSpawner.ChildProcessSpawner | Path.Path> {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const path = yield* Path.Path
   const changing = yield* Semaphore.make(1)
   const changes = new Map<string, Deferred.Deferred<ChangeResult, ClaudePluginsFailed>>()
 
@@ -276,11 +271,7 @@ export const makeClaudePlugins = Effect.fnUntraced(function* (
     }
     return Effect.scoped(
       Effect.gen(function* () {
-        const handle = yield* spawner.spawn(
-          path.toLowerCase().endsWith('.js')
-            ? ChildProcess.make('node', [path, ...args], options)
-            : ChildProcess.make(path, args, options)
-        )
+        const handle = yield* spawner.spawn(claudeCommand(path, args, options))
         const [stdout, stderr, exitCode] = yield* Effect.all(
           [
             Stream.mkString(Stream.decodeText(handle.stdout)),
@@ -300,13 +291,13 @@ export const makeClaudePlugins = Effect.fnUntraced(function* (
     timeout: Duration.Duration
   ): Effect.Effect<Output, ClaudePluginsFailed> =>
     Effect.gen(function* () {
-      const path = yield* install.resolve
-      if (Option.isNone(path)) {
+      const executable = yield* install.resolve
+      if (Option.isNone(executable)) {
         return yield* new ClaudePluginsFailed({ message: NOT_INSTALLED_REASON })
       }
       const args = ['plugin', ...command, '--json']
       const cwd = directory ?? dataDir
-      const [elapsed, output] = yield* spawn(path.value, args, cwd).pipe(
+      const [elapsed, output] = yield* spawn(executable.value, args, cwd).pipe(
         Effect.timeout(timeout),
         Effect.catchTags({
           TimeoutError: () =>
@@ -347,6 +338,17 @@ export const makeClaudePlugins = Effect.fnUntraced(function* (
       )
     })
 
+  const projectMatcher = (directory: string | undefined, paths: ReadonlyArray<string>) =>
+    Effect.gen(function* () {
+      if (directory === undefined) return () => false
+      const wanted = yield* directoryKey(directory)
+      const keys = new Map<string, string>()
+      for (const projectPath of new Set(paths)) {
+        keys.set(projectPath, yield* directoryKey(projectPath))
+      }
+      return (projectPath: string) => keys.get(projectPath) === wanted
+    }).pipe(Effect.provideService(Path.Path, path))
+
   const read = (directory: string | undefined) =>
     Effect.all(
       [
@@ -354,7 +356,14 @@ export const makeClaudePlugins = Effect.fnUntraced(function* (
         listing(['marketplace', 'list'], directory, MarketplaceListing)
       ],
       { concurrency: 2 }
-    ).pipe(Effect.map(([plugins, marketplaces]) => inventoryOf(plugins, marketplaces, directory)))
+    ).pipe(
+      Effect.flatMap(([plugins, marketplaces]) =>
+        projectMatcher(
+          directory,
+          plugins.flatMap((plugin) => plugin.projectPath ?? [])
+        ).pipe(Effect.map((isHere) => inventoryOf(plugins, marketplaces, isHere)))
+      )
+    )
 
   const available = (directory: string | undefined) =>
     listing(['list', '--available'], directory, AvailableListing).pipe(
@@ -369,8 +378,9 @@ export const makeClaudePlugins = Effect.fnUntraced(function* (
 
   const apply = (change: ClaudePluginChange) => {
     const { args, directory } = invocationOf(change)
+    const target = 'target' in change ? scopeOf(change.target) : undefined
     return run(args, directory, CHANGE_TIMEOUT).pipe(
-      Effect.flatMap(resultOf),
+      Effect.flatMap((output) => resultOf(output, target)),
       changing.withPermits(1)
     )
   }

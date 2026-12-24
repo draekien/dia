@@ -1,3 +1,4 @@
+import * as NodePath from '@effect/platform-node/NodePath'
 import { describe, expect, it } from '@effect/vitest'
 import { Deferred, Effect, Fiber, Option, Sink, Stream } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
@@ -58,7 +59,8 @@ const setup = (reply: (args: ReadonlyArray<string>) => Reply, claude = Option.so
     return Effect.succeed(handleOf(reply(command.args)))
   })
   const plugins = makeClaudePlugins(installAt(claude), DATA_DIR).pipe(
-    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner)
+    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+    Effect.provide(NodePath.layer)
   )
   return { plugins, runs }
 }
@@ -164,7 +166,14 @@ describe('change', () => {
   it.effect('reports the message of the last output line', () =>
     Effect.gen(function* () {
       const { result } = yield* changeWith(installChange, ok('Installed fmt'))
-      expect(result).toEqual({ _tag: 'Changed', message: 'Installed fmt' })
+      expect(result).toEqual({ _tag: 'Changed', message: 'Installed fmt', scope: 'user' })
+    })
+  )
+
+  it.effect('reports the targeted scope when Claude Code names none', () =>
+    Effect.gen(function* () {
+      const { result } = yield* changeWith(installChange)
+      expect(result).toEqual({ _tag: 'Changed', message: 'done', scope: 'user' })
     })
   )
 
@@ -183,7 +192,7 @@ describe('change', () => {
         installChange,
         failed({ message: 'already enabled', failureCode: 'already_in_goal_state' })
       )
-      expect(result).toEqual({ _tag: 'Changed', message: 'already enabled' })
+      expect(result).toEqual({ _tag: 'Changed', message: 'already enabled', scope: 'user' })
     })
   )
 

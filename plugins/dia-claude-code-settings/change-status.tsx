@@ -68,7 +68,7 @@ export function ChangeStatus({ change }: { readonly change: PluginChange }) {
             <AlertDialogHeader>
               <AlertDialogTitle>Run this command to install?</AlertDialogTitle>
               <AlertDialogDescription>
-                The marketplace installs {subjectOf(state.change)} by running a command on this
+                The marketplace installs {subjectOf(state.approved)} by running a command on this
                 computer with your permissions. Run it only if you trust the marketplace.
               </AlertDialogDescription>
             </AlertDialogHeader>
@@ -77,15 +77,7 @@ export function ChangeStatus({ change }: { readonly change: PluginChange }) {
             </pre>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => {
-                  if (state.change._tag === 'Install' || state.change._tag === 'Update') {
-                    run({ ...state.change, acceptedCommand: state.sha256 })
-                  }
-                }}
-              >
-                Run command
-              </AlertDialogAction>
+              <AlertDialogAction onClick={() => run(state.approved)}>Run command</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         ) : null}

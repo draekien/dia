@@ -8,10 +8,10 @@ import {
   ReadClaudePlugins,
   type Scope
 } from '@dia-plugin/dia-claude-code/calls'
-import { useAtomSet, useAtomValue } from '@effect/atom-react'
-import { Effect } from 'effect'
-import { Atom } from 'effect/reactivity'
-import { useEffect } from 'react'
+import { RegistryContext, useAtomRefresh, useAtomSet, useAtomValue } from '@effect/atom-react'
+import { Cause, Effect, Option } from 'effect'
+import { AsyncResult, Atom } from 'effect/reactivity'
+import { useContext, useEffect } from 'react'
 
 const HOST = 'dia-claude-code'
 
@@ -22,183 +22,96 @@ const INTERRUPTED =
 export type ChangeState =
   | { readonly _tag: 'Idle' }
   | { readonly _tag: 'Running'; readonly change: ClaudePluginChange }
+  | Extract<ChangeOutcome, { readonly _tag: 'Done' | 'Failed' | 'NeedsApproval' }>
+
+type ChangeOutcome =
   | { readonly _tag: 'Done'; readonly message: string; readonly written: Scope | undefined }
   | { readonly _tag: 'Failed'; readonly message: string }
   | {
       readonly _tag: 'NeedsApproval'
-      readonly change: ClaudePluginChange
+      /** The change to repeat once the user approves `command`. */
+      readonly approved: ClaudePluginChange
       readonly command: string
-      readonly sha256: string
     }
 
-const IDLE: ChangeState = { _tag: 'Idle' }
-
-const changeStateAtom = Atom.make<ChangeState>(IDLE).pipe(Atom.keepAlive)
+const changeStateAtom = Atom.make<ChangeState>({ _tag: 'Idle' }).pipe(Atom.keepAlive)
 
 const revisionAtom = Atom.make(0).pipe(Atom.keepAlive)
 
 const catalogRevisionAtom = Atom.make(0).pipe(Atom.keepAlive)
 
-interface Offered {
-  readonly request: string | undefined
-  readonly plugins: ReadonlyArray<AvailablePlugin> | undefined
-  readonly error: string | undefined
-}
+const payloadFor = (directory: string) => (directory === '' ? {} : { directory })
 
-const offeredAtom = Atom.make<Offered>({
-  request: undefined,
-  plugins: undefined,
-  error: undefined
-}).pipe(Atom.keepAlive)
+const inventoryAtom = Atom.family((directory: string) =>
+  Atom.make((get) => {
+    get(revisionAtom)
+    return callHost(HOST, ReadClaudePlugins, payloadFor(directory)).pipe(
+      Effect.tapError((error) =>
+        Effect.logWarning('Could not read Claude Code plugins', { reason: error._tag })
+      )
+    )
+  }).pipe(Atom.keepAlive)
+)
 
-interface Listed {
-  readonly request: string | undefined
-  readonly directory: string | undefined
-  readonly inventory: ClaudePluginInventory | undefined
-  readonly error: string | undefined
-}
-
-const listedAtom = Atom.make<Listed>({
-  request: undefined,
-  directory: undefined,
-  inventory: undefined,
-  error: undefined
-}).pipe(Atom.keepAlive)
+const availableAtom = Atom.family((directory: string) =>
+  Atom.make((get) => {
+    get(catalogRevisionAtom)
+    return callHost(HOST, ReadAvailableClaudePlugins, payloadFor(directory)).pipe(
+      Effect.tapError((error) =>
+        Effect.logWarning('Could not list the offered Claude Code plugins', { reason: error._tag })
+      )
+    )
+  }).pipe(Atom.keepAlive)
+)
 
 const changesCatalog = (change: ClaudePluginChange): boolean =>
   change._tag === 'AddMarketplace' ||
   change._tag === 'RefreshMarketplace' ||
   change._tag === 'RemoveMarketplace'
 
-const targetScope = (change: ClaudePluginChange): Scope | undefined => {
-  if (!('target' in change)) return undefined
-  switch (change.target._tag) {
-    case 'UserTarget':
-      return 'user'
-    case 'ProjectTarget':
-      return 'project'
-    case 'LocalTarget':
-      return 'local'
-  }
-}
-
-/** The plugins and marketplaces seen from one directory, and the latest failure to read them. */
-export interface Inventory {
-  /** The last inventory read; `undefined` until the first one arrives. */
-  readonly inventory: ClaudePluginInventory | undefined
+/** Something read from the host, with the latest failure to read it. */
+export interface Read<A> {
+  /** The last value read; `undefined` until the first one arrives. */
+  readonly value: A | undefined
   readonly error: string | undefined
   readonly loading: boolean
-  /** Reads again, keeping the current inventory on screen meanwhile. */
+  /** Reads again, keeping the current value on screen meanwhile. */
   readonly refresh: () => void
 }
+
+const readOf = <A, E extends { readonly message: string }>(
+  result: AsyncResult.AsyncResult<A, E>,
+  refresh: () => void
+): Read<A> => ({
+  value: Option.getOrUndefined(AsyncResult.value(result)),
+  error: AsyncResult.isFailure(result) ? (Cause.squash(result.cause) as E).message : undefined,
+  loading: result.waiting,
+  refresh
+})
 
 /**
- * Reads the plugins and marketplaces seen from `directory`, again after every change made through
- * {@link usePluginChange}.
+ * Reads the installed plugins and marketplaces seen from `directory`: again on each use, and after
+ * every change made through {@link usePluginChange}.
  */
-export function useInventory(directory: string | undefined): Inventory {
-  const revision = useAtomValue(revisionAtom)
-  const setRevision = useAtomSet(revisionAtom)
-  const request = `${revision}:${directory ?? ''}`
-  const listed = useAtomValue(listedAtom)
-  const setListed = useAtomSet(listedAtom)
+export function useInventory(directory: string | undefined): Read<ClaudePluginInventory> {
+  const registry = useContext(RegistryContext)
+  const atom = inventoryAtom(directory ?? '')
+  const result = useAtomValue(atom)
 
   useEffect(() => {
-    let current = true
-    Effect.runFork(
-      Effect.logDebug('Reading Claude Code plugins', { request }).pipe(
-        Effect.andThen(
-          callHost(HOST, ReadClaudePlugins, directory === undefined ? {} : { directory })
-        ),
-        Effect.matchEffect({
-          onSuccess: (inventory) =>
-            Effect.sync(() => {
-              if (current) setListed({ request, directory, inventory, error: undefined })
-            }),
-          onFailure: (error) =>
-            Effect.logWarning('Could not read Claude Code plugins', { reason: error._tag }).pipe(
-              Effect.andThen(
-                Effect.sync(() => {
-                  if (!current) return
-                  setListed((previous) => ({
-                    request,
-                    directory,
-                    inventory: previous.directory === directory ? previous.inventory : undefined,
-                    error: error.message
-                  }))
-                })
-              )
-            )
-        })
-      )
-    )
-    return () => {
-      current = false
-    }
-  }, [directory, request, setListed])
+    if (!registry.get(atom).waiting) registry.refresh(atom)
+  }, [registry, atom])
 
-  const sameProject = listed.directory === directory
-  return {
-    inventory: sameProject ? listed.inventory : undefined,
-    error: sameProject ? listed.error : undefined,
-    loading: listed.request !== request,
-    refresh: () => setRevision((value) => value + 1)
-  }
-}
-
-/** The plugins the marketplaces offer, and the latest failure to list them. */
-export interface Available {
-  /** The last list read; `undefined` until the first one arrives. */
-  readonly plugins: ReadonlyArray<AvailablePlugin> | undefined
-  readonly error: string | undefined
-  readonly loading: boolean
-  /** Lists them again. */
-  readonly refresh: () => void
+  return readOf(result, useAtomRefresh(atom))
 }
 
 /**
  * Lists what the marketplaces seen from `directory` offer. The list is kept between uses and read
- * again only after a marketplace change or a new `directory`, because reading it is slow.
+ * again only after a marketplace change, because reading it is slow.
  */
-export function useAvailable(directory: string | undefined): Available {
-  const revision = useAtomValue(catalogRevisionAtom)
-  const setRevision = useAtomSet(catalogRevisionAtom)
-  const offered = useAtomValue(offeredAtom)
-  const setOffered = useAtomSet(offeredAtom)
-  const request = `${revision}:${directory ?? ''}`
-  const answered = offered.request === request
-
-  useEffect(() => {
-    if (answered) return
-    Effect.runFork(
-      Effect.logDebug('Listing the offered Claude Code plugins', { request }).pipe(
-        Effect.andThen(
-          callHost(HOST, ReadAvailableClaudePlugins, directory === undefined ? {} : { directory })
-        ),
-        Effect.matchEffect({
-          onSuccess: (plugins) =>
-            Effect.sync(() => setOffered({ request, plugins, error: undefined })),
-          onFailure: (error) =>
-            Effect.logWarning('Could not list the offered Claude Code plugins', {
-              reason: error._tag
-            }).pipe(
-              Effect.andThen(
-                Effect.sync(() =>
-                  setOffered((previous) => ({ ...previous, request, error: error.message }))
-                )
-              )
-            )
-        })
-      )
-    )
-  }, [answered, directory, request, setOffered])
-
-  return {
-    plugins: offered.plugins,
-    error: offered.error,
-    loading: !answered,
-    refresh: () => setRevision((value) => value + 1)
-  }
+export function useAvailable(directory: string | undefined): Read<ReadonlyArray<AvailablePlugin>> {
+  const atom = availableAtom(directory ?? '')
+  return readOf(useAtomValue(atom), useAtomRefresh(atom))
 }
 
 /** The latest change to Claude Code's plugins, shared by every tab. */
@@ -220,43 +133,48 @@ export function usePluginChange(): PluginChange {
   const run = (change: ClaudePluginChange) => {
     if (state._tag === 'Running') return
     setState({ _tag: 'Running', change })
-    const settle = (next: ChangeState) =>
+    const settle = (next: ChangeState, applied: boolean) =>
       Effect.sync(() => {
         setState(next)
+        if (!applied) return
         setRevision((value) => value + 1)
         if (changesCatalog(change)) setCatalogRevision((value) => value + 1)
       })
     Effect.runFork(
       callHost(HOST, ChangeClaudePlugins, { change }).pipe(
         Effect.matchEffect({
-          onSuccess: (result) =>
-            settle(
-              result._tag === 'Changed'
-                ? {
-                    _tag: 'Done',
-                    message: result.message,
-                    written: result.scope ?? targetScope(change)
-                  }
-                : {
-                    _tag: 'NeedsApproval',
-                    change,
-                    command: result.command,
-                    sha256: result.sha256
-                  }
-            ),
+          onSuccess: (result) => {
+            if (result._tag === 'Changed') {
+              return settle({ _tag: 'Done', message: result.message, written: result.scope }, true)
+            }
+            if (change._tag !== 'Install' && change._tag !== 'Update') {
+              return settle({ _tag: 'Failed', message: result.command }, false)
+            }
+            return settle(
+              {
+                _tag: 'NeedsApproval',
+                approved: { ...change, acceptedCommand: result.sha256 },
+                command: result.command
+              },
+              false
+            )
+          },
           onFailure: (error) =>
             Effect.logWarning('A Claude Code plugin change failed', {
               change: change._tag,
               reason: error._tag
             }).pipe(
               Effect.andThen(
-                settle({
-                  _tag: 'Failed',
-                  message:
-                    error._tag === 'PluginNotServing'
-                      ? `${INTERRUPTED} ${error.message}`
-                      : error.message
-                })
+                settle(
+                  {
+                    _tag: 'Failed',
+                    message:
+                      error._tag === 'PluginNotServing'
+                        ? `${INTERRUPTED} ${error.message}`
+                        : error.message
+                  },
+                  true
+                )
               )
             )
         })
@@ -264,5 +182,5 @@ export function usePluginChange(): PluginChange {
     )
   }
 
-  return { state, run, dismiss: () => setState(IDLE) }
+  return { state, run, dismiss: () => setState({ _tag: 'Idle' }) }
 }

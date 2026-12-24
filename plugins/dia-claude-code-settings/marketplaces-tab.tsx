@@ -7,25 +7,20 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  SettingsSectionHeading,
-  Skeleton
+  SettingsSectionHeading
 } from '@dia/renderer-plugin'
-import type { Marketplace, Scope, Target } from '@dia-plugin/dia-claude-code/calls'
+import { type Marketplace, type Scope, targetFor } from '@dia-plugin/dia-claude-code/calls'
 import { type FormEvent, useState } from 'react'
 import { ChangeStatus } from './change-status'
 import { type Confirmation, ConfirmDialog } from './confirm-dialog'
 import { type PluginChange, useInventory, usePluginChange } from './hooks/use-claude-plugins'
+import { ReadFailure, ReadPending } from './read-status'
 import { ProjectPicker, useSelectedDirectory } from './selected-project'
 
 const SCOPE_LABELS: Record<Scope, string> = {
   user: 'For me (user)',
   project: 'This project (project)',
   local: 'Me, this project (local)'
-}
-
-const targetFor = (scope: Scope, directory: string | undefined): Target => {
-  if (scope === 'user' || directory === undefined) return { _tag: 'UserTarget' }
-  return { _tag: scope === 'project' ? 'ProjectTarget' : 'LocalTarget', directory }
 }
 
 function AddMarketplaceForm({
@@ -47,7 +42,7 @@ function AddMarketplaceForm({
     change.run({
       _tag: 'AddMarketplace',
       source: trimmed,
-      target: targetFor(scope, directory)
+      target: targetFor(scope, directory) ?? { _tag: 'UserTarget' }
     })
   }
 
@@ -157,7 +152,8 @@ function MarketplaceRow({
  */
 export function ClaudeCodeMarketplaces() {
   const directory = useSelectedDirectory()
-  const { inventory, error, loading, refresh } = useInventory(directory)
+  const read = useInventory(directory)
+  const inventory = read.value
   const change = usePluginChange()
   const [confirmation, setConfirmation] = useState<Confirmation>()
 
@@ -168,22 +164,9 @@ export function ClaudeCodeMarketplaces() {
         <SettingsSectionHeading id="marketplaces-heading">Marketplaces</SettingsSectionHeading>
         <AddMarketplaceForm directory={directory} change={change} />
         <ChangeStatus change={change} />
-        {error === undefined ? null : (
-          <div role="alert" className="flex flex-col items-start gap-2 text-xs">
-            <p className="break-words whitespace-pre-wrap text-destructive">{error}</p>
-            <Button size="sm" variant="outline" loading={loading} onClick={refresh}>
-              Try again
-            </Button>
-          </div>
-        )}
-        {inventory === undefined ? (
-          error === undefined ? (
-            <div className="flex flex-col gap-2" aria-busy="true">
-              <Skeleton className="h-4 w-40" />
-              <Skeleton className="h-4 w-64 max-w-full" />
-            </div>
-          ) : null
-        ) : inventory.marketplaces.length === 0 ? (
+        <ReadFailure read={read} />
+        <ReadPending read={read} />
+        {inventory === undefined ? null : inventory.marketplaces.length === 0 ? (
           <p className="py-3 text-xs text-muted-foreground">
             No marketplaces yet. Add one to install plugins from it.
           </p>
