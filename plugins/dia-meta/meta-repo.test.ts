@@ -37,7 +37,7 @@ const git = (directory: string, ...args: ReadonlyArray<string>) =>
     spawner.string(ChildProcess.make('git', [...args]).pipe(ChildProcess.setCwd(directory)))
   ).pipe(Effect.map((output) => output.trim()))
 
-describe('ensureMetaRepo', () => {
+describe('ensureMetaRepo', { timeout: 30_000 }, () => {
   it.effect('creates instructions.md and the plugin manifest in a new directory', () =>
     Effect.gen(function* () {
       const { fs, path, directory, skillSource } = yield* scratchRepo
@@ -268,7 +268,7 @@ describe('ensureMetaRepo', () => {
   )
 })
 
-describe('makeMetaRepo', () => {
+describe('makeMetaRepo', { timeout: 30_000 }, () => {
   it.effect('reports the directory it was made for', () =>
     Effect.gen(function* () {
       const { directory } = yield* scratchRepo

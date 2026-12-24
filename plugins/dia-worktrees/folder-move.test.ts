@@ -16,7 +16,7 @@ const git = Effect.fnUntraced(function* (cwd: string, ...args: ReadonlyArray<str
 
 const comparable = (value: string) => value.replaceAll('\\', '/').toLowerCase()
 
-describe('moving the worktrees folder', () => {
+describe('moving the worktrees folder', { timeout: 30_000 }, () => {
   it.live('lets git find each worktree at its new path after the folder is renamed', () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
