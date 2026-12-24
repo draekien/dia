@@ -1,3 +1,5 @@
+import type { WorktreeInfo } from '@shared/domain/pane'
+
 /**
  * A label naming a thread's worktree `branch`, with the worktree `path` as its tooltip. It is cut
  * off with an ellipsis when its container is too narrow.
@@ -5,7 +7,7 @@
 export function WorktreeChip({
   worktree
 }: {
-  readonly worktree: { readonly path: string; readonly branch: string }
+  readonly worktree: Pick<WorktreeInfo, 'path' | 'branch'>
 }) {
   return (
     <span

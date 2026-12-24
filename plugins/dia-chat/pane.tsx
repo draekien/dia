@@ -83,7 +83,8 @@ import {
   DEFAULT_PERMISSION_MODE,
   DEFAULT_THINKING_LEVEL,
   type PermissionMode,
-  type ThinkingLevel
+  type ThinkingLevel,
+  type WorktreeInfo
 } from '@shared/domain/pane'
 import type { RunSummary } from '@shared/domain/run-summary'
 import { useForm, useStore } from '@tanstack/react-form'
@@ -139,7 +140,7 @@ interface PaneProps {
   permissionMode?: PermissionMode
   focusComposer?: boolean
   projectName?: string
-  worktree?: { readonly path: string; readonly branch: string }
+  worktree?: Pick<WorktreeInfo, 'path' | 'branch'>
   /** The session's owner sets its model, thinking level and permission mode; hides their pickers and rewind. */
   fixedSettings?: boolean
 }
@@ -927,18 +928,16 @@ function PaneChat({
                           />
                         </>
                       )}
-                      {contextWarning !== null && contextRow !== undefined && (
-                        <ContextWarning
-                          row={contextRow}
-                          usage={contextWarning}
-                          compactFailed={compactFailed}
-                        />
-                      )}
-                      {worktree !== undefined && (
-                        <div className="ml-auto flex min-w-0 pl-2">
-                          <WorktreeChip worktree={worktree} />
-                        </div>
-                      )}
+                      <div className="ml-auto flex min-w-0 items-center gap-2 pl-2">
+                        {contextWarning !== null && contextRow !== undefined && (
+                          <ContextWarning
+                            row={contextRow}
+                            usage={contextWarning}
+                            compactFailed={compactFailed}
+                          />
+                        )}
+                        {worktree !== undefined && <WorktreeChip worktree={worktree} />}
+                      </div>
                     </div>
                   </div>
                 )
