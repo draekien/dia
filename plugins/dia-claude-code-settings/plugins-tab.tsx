@@ -176,7 +176,7 @@ function InstalledRow({
         </DropdownMenuContent>
       </DropdownMenu>
       {plugin.errors.length === 0 ? null : (
-        <div className="min-w-0 basis-full px-1 pb-2">
+        <div className="-mt-1.5 min-w-0 basis-full px-1 pb-2">
           {plugin.errors.map((error) => (
             <p key={error} className="text-xs break-words text-destructive">
               {error}
@@ -244,7 +244,7 @@ function AvailableRow({
         </DropdownMenu>
       ) : null}
       {plugin.description === undefined ? null : (
-        <div className="min-w-0 basis-full px-1 pb-2">
+        <div className="-mt-1.5 min-w-0 basis-full px-1 pb-2">
           <p className="line-clamp-2 text-xs break-words text-muted-foreground">
             {plugin.description}
           </p>

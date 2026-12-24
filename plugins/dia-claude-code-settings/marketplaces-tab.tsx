@@ -157,7 +157,7 @@ function MarketplaceRow({
       >
         <Trash2Icon />
       </ListRowAction>
-      <div className="min-w-0 basis-full px-1 pb-2">
+      <div className="-mt-1.5 min-w-0 basis-full px-1 pb-2">
         <p className="text-xs break-all text-muted-foreground">{origin}</p>
       </div>
     </ListRow>
