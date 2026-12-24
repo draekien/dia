@@ -124,7 +124,7 @@ function MarketplaceRow({
 
   return (
     <ListRow value={name} className="flex-wrap">
-      <ListRowLink render={<div />}>
+      <ListRowLink render={<div />} className="py-1.5">
         <RowName>{name}</RowName>
         <ListRowFact className="text-xs text-muted-foreground tabular-nums">
           {installedPlugins.length} installed

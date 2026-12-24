@@ -89,7 +89,7 @@ function InstalledRow({
 
   return (
     <ListRow value={plugin.id} className="flex-wrap">
-      <ListRowLink render={<div />}>
+      <ListRowLink render={<div />} className="py-1.5">
         <RowName>{plugin.name}</RowName>
         <ListRowFact className={FACT}>{plugin.marketplace}</ListRowFact>
         <ListRowFact className={FACT}>
@@ -198,7 +198,7 @@ function AvailableRow({
 }) {
   return (
     <ListRow value={plugin.id} className="flex-wrap">
-      <ListRowLink render={<div />}>
+      <ListRowLink render={<div />} className="py-1.5">
         <RowName>{plugin.name}</RowName>
         <ListRowFact className={FACT}>{plugin.marketplace}</ListRowFact>
         {installed === undefined ? null : (
