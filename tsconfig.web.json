@@ -42,6 +42,7 @@
     "plugins/**/hooks/**/*.ts",
     "plugins/dia-threads/overview.ts",
     "plugins/dia-example/messages.ts",
+    "plugins/dia-claude-code/calls.ts",
     "plugins/dia-mcp/servers.ts",
     "plugins/dia-mcp/draft.ts",
     "plugins/dia-mcp/editor.ts",

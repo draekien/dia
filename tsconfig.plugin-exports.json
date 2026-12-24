@@ -35,6 +35,7 @@
     "plugins/dia-skills/frontmatter.ts",
     "plugins/dia-skills/picker.ts",
     "plugins/dia-run-events/calls.ts",
+    "plugins/dia-claude-code/calls.ts",
     "plugins/dia-agent-adapters/backend.ts",
     "plugins/dia-agent-adapters/registry.ts",
     "plugins/dia-agent-adapters/calls.ts",

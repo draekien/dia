@@ -4,5 +4,6 @@
   "category": "adapter",
   "host": "host.ts",
   "load": "eager",
+  "exports": ["calls.ts"],
   "dataMigrations": [{ "id": "1_dia_prefix", "from": "plugins/claude-code" }]
 }
