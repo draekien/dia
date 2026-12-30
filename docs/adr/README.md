@@ -27,7 +27,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0016](0016-electron-builder-distribution-and-auto-update.md) | Distribute dia as an electron-builder NSIS installer with GitHub-backed auto-update | accepted, amended by ADR-0044 |
 | [0017](0017-frameless-window-with-native-overlay-controls.md) | Replace the native window frame with a custom titlebar and native overlay controls | accepted, header strip and colour sync superseded by ADR-0038 |
 | [0018](0018-transcript-anchored-file-checkpointing-with-conversation-fork.md) | Transcript-anchored file checkpointing that forks the conversation on rewind | accepted; its rewind-control sentence superseded by ADR-0045 |
-| [0019](0019-thin-plugin-kernel-on-effect.md) | Build dia as a thin plugin kernel on Effect, with every feature as a plugin | accepted, amended by ADR-0029, ADR-0059, ADR-0065, ADR-0069, ADR-0075 and ADR-0087; kernel row 1 superseded by ADR-0074 |
+| [0019](0019-thin-plugin-kernel-on-effect.md) | Build dia as a thin plugin kernel on Effect, with every feature as a plugin | accepted, amended by ADR-0029, ADR-0059, ADR-0065, ADR-0069, ADR-0075, ADR-0087, ADR-0114 and ADR-0116; kernel row 1 superseded by ADR-0074 |
 | [0020](0020-plugin-source-loading-and-hot-reload.md) | Load first-party plugins from source in the dia repo, with per-plugin worktree overrides and hot reload | accepted, amended by ADR-0059 |
 | [0021](0021-single-host-process-for-all-panes.md) | Run every pane's agent session and all non-UI plugins in one Host process | accepted, amended by ADR-0092 |
 | [0022](0022-renderer-to-host-over-local-websocket.md) | Connect the renderer to the Host over an authenticated localhost WebSocket | accepted, amended by ADR-0051, ADR-0052 and ADR-0074 |
@@ -39,8 +39,8 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0028](0028-essential-plugins-and-the-permissions-plugin.md) | Keep essential plugins loaded and un-overridable, and move permission handling into one | superseded by ADR-0029 |
 | [0029](0029-plugin-categories-adapter-and-feature.md) | Split plugins into one adapter category and one feature category, and move the Agent SDK into a Claude Code adapter | accepted, category rules superseded by ADR-0065 |
 | [0030](0030-user-turns-appear-when-the-host-reports-them-sent.md) | Show a user turn in the transcript when the Host reports it sent, not when the composer submits it | accepted |
-| [0031](0031-renderer-plugins-fill-slots.md) | Renderer plugins draw the UI by filling slots: one root slot, and child slots declared by the plugin that fills it | accepted, amended by ADR-0038, ADR-0040, ADR-0057, ADR-0061 and ADR-0063 |
-| [0032](0032-background-activities-and-semver-plugin-api.md) | Plugins schedule background activities through the kernel, keep files in a data directory, and declare a semver plugin API version | accepted, amended by ADR-0078 |
+| [0031](0031-renderer-plugins-fill-slots.md) | Renderer plugins draw the UI by filling slots: one root slot, and child slots declared by the plugin that fills it | superseded by ADR-0112 |
+| [0032](0032-background-activities-and-semver-plugin-api.md) | Plugins schedule background activities through the kernel, keep files in a data directory, and declare a semver plugin API version | accepted, amended by ADR-0078 and ADR-0115 |
 | [0033](0033-one-org-of-hired-role-agents.md) | Run one org of hired agents with roles, per-role and overall concurrency caps, and ad-hoc tabs outside the caps | superseded by ADR-0091 |
 | [0034](0034-decision-path-and-decision-queue.md) | Review objective plans as a live decision path, and route everything that waits on the user through one decision queue | superseded by ADR-0091 |
 | [0035](0035-task-memory-and-retros.md) | Give each task a scratchpad and a transcript record, require a retro before a task completes, and let the retro write scoped long-term memory | superseded by ADR-0091 |
@@ -48,7 +48,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0037](0037-run-the-users-claude-code-install.md) | Run the user's own Claude Code install, found by an override or on `PATH`, instead of the binary bundled with the Agent SDK | accepted |
 | [0038](0038-transparent-overlay-and-inset-sidebar-frame.md) | Draw the window controls over a transparent overlay and use the shadcn inset sidebar as the window frame | accepted; frame superseded by ADR-0039 |
 | [0039](0039-flush-window-frame.md) | Drop the inset card and make the window frame flush with 32px top rows | accepted |
-| [0040](0040-chat-plugin-fills-a-main-tab-slot.md) | The chat plugin fills a `main.tab` slot inside the kernel's `main` default | accepted |
+| [0040](0040-chat-plugin-fills-a-main-tab-slot.md) | The chat plugin fills a `main.tab` slot inside the kernel's `main` default | superseded by ADR-0114 |
 | [0041](0041-park-refused-turns.md) | Park a turn the account refused instead of failing it, and resume it with `continue` | accepted |
 | [0042](0042-sqlite-for-host-runtime-state.md) | Store Host runtime state in SQLite, one database file per owner | accepted, amended by ADR-0043, ADR-0051 and ADR-0079 |
 | [0043](0043-workspace-in-host-db.md) | Store the workspace in `host.db` as relational tables, with every session of each agent | accepted, amended by ADR-0074 |
@@ -68,7 +68,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0057](0057-plugin-pages-and-plugin-messages.md) | Let a renderer plugin add pages, and let a plugin's renderer entry call its own host entry over one `CallPlugin` RPC | accepted, amended by ADR-0061, ADR-0068 and ADR-0074 |
 | [0059](0059-plugin-module-exports.md) | Let a plugin export source modules that other plugins import | accepted, amended by ADR-0061 and ADR-0065 |
 | [0060](0060-typed-plugin-service-keys.md) | Type a plugin service by a key its provider exports | accepted, amended by ADR-0062 |
-| [0061](0061-list-slots.md) | List slots: a plugin declares a list it draws, and other plugins add entries to it | accepted, amended by ADR-0109 |
+| [0061](0061-list-slots.md) | List slots: a plugin declares a list it draws, and other plugins add entries to it | accepted, amended by ADR-0109 and ADR-0112 |
 | [0062](0062-host-service-keys.md) | Type the services the Host reads by keys defined in `src/` | accepted, amended by ADR-0065, ADR-0073, ADR-0074 and ADR-0086 |
 | [0063](0063-settings-and-palette-plugins.md) | Plugins own the Settings dialog, the command palette and their entries | accepted, amended by ADR-0065 |
 | [0064](0064-job-titles-and-task-kinds.md) | Name what an agent is hired as a job title, ship seven built-in job titles, and make planning and retro kinds of task | superseded by ADR-0091 |
@@ -104,7 +104,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0094](0094-react-markdown-with-highlight-remark-adapter.md) | Render Markdown with react-markdown, sanitised raw HTML and TanStack Highlight's remark adapter | accepted, amended by ADR-0095 |
 | [0095](0095-shiki-stream-highlighting-plugin.md) | Highlight code with Shiki's stream tokenizer in a `dia-highlight` plugin | accepted, amended by ADR-0096 |
 | [0096](0096-file-panel-host-read-and-tokenizer-worker.md) | Read files for the File panel through a host stream, and tokenize in a Web Worker | accepted, amended by ADR-0110 |
-| [0097](0097-tanstack-hotkeys-for-renderer-shortcuts.md) | Register every renderer keyboard shortcut with TanStack Hotkeys, and suspend them behind dialogs | accepted |
+| [0097](0097-tanstack-hotkeys-for-renderer-shortcuts.md) | Register every renderer keyboard shortcut with TanStack Hotkeys, and suspend them behind dialogs | accepted, amended by ADR-0112 |
 | [0098](0098-one-appdata-folder-for-every-build.md) | Keep every build's profile under `%APPDATA%/dia`, with one dev profile per worktree | accepted |
 | [0099](0099-renderer-entries-for-folder-plugins.md) | The Host compiles a folder plugin's renderer entry with esbuild, and the renderer runs it with an injected `require` | accepted |
 | [0100](0100-update-shipped-meta-skills-by-three-way-merge.md) | Update the shipped skills in an existing meta repo by a three-way merge, and resolve conflicts in a Creator thread | accepted |
@@ -116,9 +116,14 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0106](0106-checkout-sync-plugin.md) | `dia-checkout-sync` fetches every project's checkout on a schedule and fast-forwards it when no work can be lost | accepted |
 | [0107](0107-design-system-tokens-theme.md) | Use draekien/design-system's tokens as dia's renderer theme | accepted |
 | [0108](0108-design-system-components-over-shadcn.md) | Use draekien/design-system's components wherever its registry ships one | accepted |
-| [0109](0109-session-rail-rows-grouped-by-category.md) | Session rail rows name a category, and the rail draws one card per category | accepted |
+| [0109](0109-session-rail-rows-grouped-by-category.md) | Session rail rows name a category, and the rail draws one card per category | accepted, amended by ADR-0114 |
 | [0110](0110-local-media-protocol.md) | Serve local images and videos through `dia-media:`, streaming byte ranges | accepted |
 | [0111](0111-adapter-panels-declare-tabs.md) | An adapter panel declares its settings as tabs | accepted |
+| [0112](0112-plugins-declare-replace-and-wrap-slots.md) | Any plugin declares a slot, and any plugin replaces, wraps or changes what another plugin draws | accepted |
+| [0113](0113-plugins-intercept-operations-through-hooks.md) | A plugin declares an operation as a hook, and other plugins intercept it | accepted |
+| [0114](0114-layout-and-chat-plugins-own-header-rail-and-panels.md) | The layout and chat plugins own the header, the session rail and the panels | accepted |
+| [0115](0115-additive-plugin-api-changes-keep-older-plugins.md) | Adding to the plugin API raises the patch version and keeps older plugins loading | accepted |
+| [0116](0116-capabilities-that-stay-in-the-kernel.md) | The kernel keeps ten capabilities, and Electron main loads no plugins | accepted |
 
 ## Adding a new ADR
 
