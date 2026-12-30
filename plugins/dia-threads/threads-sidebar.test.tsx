@@ -147,7 +147,7 @@ describe('ThreadsSidebar expanded', () => {
     expect(screen.getByRole('button', { name: 'New thread in alpha' }).tabIndex).toBe(-1)
   })
 
-  it('moves focus down from a header to the most urgent row and back up with the arrow keys', () => {
+  it('moves focus down from a header to the first row in tab order and back up with the arrow keys', () => {
     render(<Harness initialOpen />)
     const header = tabStops()[0]
     header.focus()
@@ -155,7 +155,7 @@ describe('ThreadsSidebar expanded', () => {
     fireEvent.keyDown(header, { key: 'ArrowDown' })
     const row = document.activeElement as HTMLElement
 
-    expect(row.getAttribute('aria-label')).toBe('review, Needs input. Approve plan')
+    expect(row.getAttribute('aria-label')).toMatch(/^build, /)
 
     fireEvent.keyDown(row, { key: 'ArrowUp' })
 
@@ -458,12 +458,12 @@ describe('ThreadsSidebar collapsed', () => {
     expect(sequence).toEqual(['meta', 'separator', 'agent', 'agent', 'separator', 'agent'])
   })
 
-  it('names each dot "project / agent, status, activity", most urgent first', () => {
+  it('names each dot "project / agent, status, activity", in tab order', () => {
     render(<Harness initialOpen={false} />)
 
     expect(rowNames()).toEqual([
-      'alpha / review, Needs input, Approve plan',
       'alpha / build, Working, Edit',
+      'alpha / review, Needs input, Approve plan',
       'beta / docs, Idle, No activity yet'
     ])
   })
@@ -646,10 +646,10 @@ describe('ThreadsSidebar selection', () => {
   it('selects every row from the anchor to a Shift-clicked row of the same project', () => {
     render(<Harness initialOpen />)
 
-    fireEvent.click(row('review'))
+    fireEvent.click(row('build'))
     fireEvent.click(row('tests'), { shiftKey: true })
 
-    expect(selectedNames()).toEqual(['review', 'build', 'tests'])
+    expect(selectedNames()).toEqual(['build', 'review', 'tests'])
   })
 
   it('selects only the Shift-clicked row when the anchor is in another project', () => {
@@ -667,13 +667,13 @@ describe('ThreadsSidebar selection', () => {
       dia: { archiveTab: () => new Promise<string | null>((resolve) => (finish = resolve)) }
     })
     render(<Harness initialOpen />)
-    fireEvent.contextMenu(row('build'))
+    fireEvent.contextMenu(row('review'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }))
 
-    fireEvent.click(row('review'))
+    fireEvent.click(row('build'))
     fireEvent.click(row('tests'), { shiftKey: true })
 
-    expect(selectedNames()).toEqual(['review', 'tests'])
+    expect(selectedNames()).toEqual(['build', 'tests'])
     await act(async () => finish(null))
   })
 
@@ -768,7 +768,7 @@ describe('ThreadsSidebar selection', () => {
     fireEvent.contextMenu(header('alpha'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Select all threads' }))
 
-    expect(selectedNames()).toEqual(['review', 'build', 'tests'])
+    expect(selectedNames()).toEqual(['build', 'review', 'tests'])
   })
 
   it('disables Select all threads on a collapsed project', () => {

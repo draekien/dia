@@ -14,7 +14,7 @@ Confirmed with the user before design. Each maps to a test or to the Verify phas
 2. Every pane saved before the migration appears as a tab under a project created from its source directory.
 3. Registering a directory that is already registered is refused; a directory that is not a git repo registers, and its New agent form has no worktree option.
 4. Each row's activity line matches the latest `TodoWrite` `in_progress` item, else the last tool call; needs-input and failed rows show the reason instead.
-5. Inside a group, rows sort needs input, failed, working, finished, idle; a status change never moves a project.
+5. Inside a group, rows keep the order of the project's tabs; a status change never moves a row or a project.
 6. A collapsed group header shows its most urgent status and its agent count.
 7. Search matches agent and project names; status filters combine with search by AND; `Ctrl P` focuses search; arrow keys and `Enter` select a row and show its tab.
 8. Dragging a project header, or the keyboard drag, changes the project order, and the order survives a restart.
@@ -108,7 +108,7 @@ export const RunSummary = Schema.Struct({ paneId: Uuid, status: RunSummaryStatus
 export const foldSummary: (summary: RunSummary, event: IpcEvent) => RunSummary
 /** The summary once the user has shown the tab: `StatusFinished` becomes `StatusIdle`; other statuses are unchanged. Used inside `RunSummaries`. */
 export const markShown: (summary: RunSummary) => RunSummary
-/** Overview order: needs input, failed, working, finished, idle. */
+/** Status urgency, most urgent first: needs input, failed, working, finished, idle. */
 export const statusRank: (status: RunSummaryStatus) => number
 ```
 
