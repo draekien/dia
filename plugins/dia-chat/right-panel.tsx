@@ -20,12 +20,12 @@ import { usePanelsAvailable, useRightPanel } from './hooks/use-right-panel'
 import {
   drawnRightPanelWidth,
   fitRightPanelWidth,
+  panelKey,
   RIGHT_PANEL_MIN_WIDTH,
   type RightPanelView,
   recordPanelsAvailable,
   resetRightPanelWidth,
   resizeRightPanel,
-  rightPanelKey,
   selectRightPanel,
   shownPanel,
   TRANSCRIPT_MIN_WIDTH,
@@ -142,7 +142,7 @@ function ResizeHandle({
 
 /**
  * The borderless `Select` of `panels` titles a panel region's header shows when it has two or more
- * panels, with `shown` selected. Choosing a panel calls `onSelect` with its {@link rightPanelKey}.
+ * panels, with `shown` selected. Choosing a panel calls `onSelect` with its {@link panelKey}.
  */
 export function PanelSwitcher({
   panels,
@@ -155,7 +155,7 @@ export function PanelSwitcher({
 }): React.JSX.Element {
   return (
     <Select
-      value={rightPanelKey(shown)}
+      value={panelKey(shown.key)}
       onValueChange={(next) => {
         if (next !== null) onSelect(next)
       }}
@@ -170,7 +170,7 @@ export function PanelSwitcher({
       <SelectContent align="start">
         <SelectGroup>
           {panels.map((panel) => (
-            <SelectItem key={rightPanelKey(panel)} value={rightPanelKey(panel)}>
+            <SelectItem key={panelKey(panel.key)} value={panelKey(panel.key)}>
               {panel.title}
             </SelectItem>
           ))}

@@ -4,7 +4,7 @@ import { CardFact } from './card'
  * One labelled fact of a card: `label` in the card's label column and `children` on one line after
  * it, with `title` as the full text on hover. A string child ends in an ellipsis at the card edge; an
  * element child sits in a flex line, where text that should end in an ellipsis carries `truncate`.
- * Render it inside `CardFacts` with the `labelled` layout, as every session rail row is.
+ * Render it inside `CardFacts` with the `labelled` layout.
  */
 export function FactLine({
   label,

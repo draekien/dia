@@ -52,7 +52,10 @@ const show = (view: View) => {
   return <TabContent />
 }
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 describe('TabContent', () => {
   it("renders the thread slot's filler for a tab", async () => {
@@ -94,5 +97,19 @@ describe('TabContent', () => {
     rerender(show(TabView.make({ paneId: PANE })))
 
     expect(screen.getByText('chat, opened from new thread')).toBeTruthy()
+  })
+
+  it('draws the thread the user opens after the filler threw on the new-thread page', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await fillThread(() => {
+      if (shown.view?._tag === 'NewThreadView') throw new Error('no composer')
+      return <p>chat</p>
+    })
+    const { rerender } = render(show(NewThreadView.make({ draftId: DRAFT })))
+    expect(screen.queryByText('chat')).toBeNull()
+
+    rerender(show(TabView.make({ paneId: PANE })))
+
+    expect(screen.getByText('chat')).toBeTruthy()
   })
 })

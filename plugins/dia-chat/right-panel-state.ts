@@ -10,9 +10,6 @@ export type RightPanelView = ListEntry<Panel>
 /** The app-wide key of the panel with this plugin and id, under which a tab remembers its selected panel. */
 export const panelKey = ({ plugin, id }: ListEntryKey): string => `${plugin}.${id}`
 
-/** The {@link panelKey} of `panel`. */
-export const rightPanelKey = (panel: RightPanelView): string => panelKey(panel.key)
-
 /** The narrowest the region draws, in px; it wins over {@link TRANSCRIPT_MIN_WIDTH} in a pane under 640px. */
 export const RIGHT_PANEL_MIN_WIDTH = 240
 /** The narrowest the transcript area beside the region becomes while the pane is at least 640px wide, in px. */
@@ -121,7 +118,7 @@ export const shownPanel = (
   panels: ReadonlyArray<RightPanelView>,
   selected: string | undefined
 ): RightPanelView | undefined =>
-  panels.find((panel) => rightPanelKey(panel) === selected) ?? panels[0]
+  panels.find((panel) => panelKey(panel.key) === selected) ?? panels[0]
 
 /**
  * The width in px to give the region when `width` is asked for in a pane `paneWidth` px wide: no

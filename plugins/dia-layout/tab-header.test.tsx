@@ -78,7 +78,10 @@ const button = (id: string, order: number): HeaderAction => ({
 const labels = () => screen.getAllByRole('button').map((each) => each.textContent)
 
 beforeEach(() => startRendererRegistry({ layout }))
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 describe('TabHeader', () => {
   it('shows project then agent for a tab, marking the agent as the current page', () => {
@@ -184,6 +187,29 @@ describe('header actions', () => {
 
     expect(screen.getByRole('button', { name: /broken plugin failed/ })).toBeTruthy()
     expect(screen.getByText(`deploy for ${PANE}`)).toBeTruthy()
+  })
+
+  it('draws a button that threw without a thread again once a thread is in view', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const needsThread: HeaderAction = {
+      id: 'deploy',
+      order: 10,
+      component: ({ paneId }) => {
+        if (paneId === undefined) throw new Error('no thread')
+        return <button type="button">{`deploy for ${paneId}`}</button>
+      }
+    }
+    await startRendererRegistry({ layout, deploys: adds(needsThread) })
+    const { rerender } = show(
+      { _tag: 'NewThreadView', draftId: '00000000-0000-4000-8000-0000000000aa' },
+      { projects: [entry], visibleTab: null }
+    )
+    expect(screen.getByRole('button', { name: /deploys plugin failed/ })).toBeTruthy()
+
+    shown.view = { _tag: 'TabView', paneId: PANE }
+    rerender(<TabHeader />)
+
+    expect(labels()).toEqual([`deploy for ${PANE}`])
   })
 
   it('drops a button when its plugin unloads', async () => {

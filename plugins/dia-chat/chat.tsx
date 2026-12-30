@@ -9,8 +9,8 @@ import Pane from './pane'
 /**
  * The chat for the visible tab, filling `ThreadSlot`; an archived tab shows its transcript
  * read-only, and the new-thread view shows the new-thread page for its draft. Renders nothing for
- * any other view, or when the tab is gone. The composer takes focus when `openedFromNewThread`. While mounted it reports the session rail's categories
- * to the dia-chat host entry.
+ * any other view, or when the tab is gone. The composer takes focus when `openedFromNewThread`.
+ * While mounted it reports the session rail's categories to the dia-chat host entry.
  */
 export function Chat({ openedFromNewThread }: { readonly openedFromNewThread: boolean }) {
   useRailCategoriesReport()

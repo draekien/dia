@@ -28,5 +28,12 @@ export function TabContent() {
   if (view === undefined || workspace === undefined) return <StartupStream />
   if (view._tag === 'PageView') return null
   const openedFromNewThread = view._tag === 'TabView' && previousView?._tag === 'NewThreadView'
-  return <Slot of={ThreadSlot} props={{ openedFromNewThread }} empty={<NoChatPlugin />} />
+  return (
+    <Slot
+      key={view._tag}
+      of={ThreadSlot}
+      props={{ openedFromNewThread }}
+      empty={<NoChatPlugin />}
+    />
+  )
 }

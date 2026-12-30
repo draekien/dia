@@ -1,4 +1,4 @@
-import type { Project } from '@dia/plugin'
+import type { PaneId, Project } from '@dia/plugin'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -14,8 +14,9 @@ import {
   WorktreeChip
 } from '@dia/renderer-plugin'
 import { Result } from 'effect'
+import { useMemo } from 'react'
 import { FailedEntry } from './failed-entry'
-import { HeaderActionsSlot } from './slots'
+import { type HeaderAction, HeaderActionsSlot } from './slots'
 
 function Crumbs({ project, page }: { readonly project?: Project; readonly page: string }) {
   return (
@@ -34,6 +35,28 @@ function Crumbs({ project, page }: { readonly project?: Project; readonly page: 
         </BreadcrumbItem>
       </BreadcrumbList>
     </Breadcrumb>
+  )
+}
+
+function HeaderButton({
+  plugin,
+  component: Action,
+  paneId
+}: {
+  readonly plugin: string
+  readonly component: HeaderAction['component']
+  readonly paneId: PaneId | undefined
+}) {
+  const resetKey = useMemo(() => ({ Action, paneId }), [Action, paneId])
+  return (
+    <PluginBoundary
+      plugin={plugin}
+      at={HeaderActionsSlot.name}
+      resetKey={resetKey}
+      fallback={(_error, retry) => <FailedEntry plugin={plugin} onRetry={retry} />}
+    >
+      <Action paneId={paneId} />
+    </PluginBoundary>
   )
 }
 
@@ -66,15 +89,12 @@ export function TabHeader() {
       {view?._tag === 'NewThreadView' && <Crumbs page="New thread" />}
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {headerActions.map((action) => (
-          <PluginBoundary
+          <HeaderButton
             key={`${action.key.plugin}/${action.key.id}`}
             plugin={action.key.plugin}
-            at={HeaderActionsSlot.name}
-            resetKey={action.component}
-            fallback={(_error, retry) => <FailedEntry plugin={action.key.plugin} onRetry={retry} />}
-          >
-            <action.component paneId={tab?.tab.config.paneId} />
-          </PluginBoundary>
+            component={action.component}
+            paneId={tab?.tab.config.paneId}
+          />
         ))}
         <WindowStatus />
       </div>
