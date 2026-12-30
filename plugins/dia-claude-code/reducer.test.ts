@@ -106,7 +106,7 @@ const toolResult = (
     content?: Extract<UserContent[number], { type: 'tool_result' }>['content']
     isError?: boolean
   }
-): UserContent => [
+): Exclude<UserContent, string> => [
   {
     type: 'tool_result',
     tool_use_id: toolUseId,
@@ -1379,9 +1379,12 @@ describe('makeSessionEventReducer — background subagents', () => {
     return reducer
   }
 
+  const agentResult = (status: string, content: UserContent): SDKMessage =>
+    ({ ...userMessage(content), tool_use_result: { status } }) as SDKMessage
+
   const launchInBackground = () => {
-    const reducer = startAgent({ description: 'Wait and echo', run_in_background: true })
-    reducer.step(userMessage(toolResult(AGENT_CALL, { content: LAUNCHED })))
+    const reducer = startAgent({ description: 'Wait and echo' })
+    reducer.step(agentResult('async_launched', toolResult(AGENT_CALL, { content: LAUNCHED })))
     return reducer
   }
 
@@ -1429,11 +1432,18 @@ describe('makeSessionEventReducer — background subagents', () => {
     ])
   })
 
-  const subagentToolUse = (id: string) =>
+  const subagentToolUse = (id: string, name = 'Bash', parentToolCallId = AGENT_CALL) =>
     ({
-      ...assistantMessage([{ type: 'tool_use', id, name: 'Bash', input: { command: 'sleep 7' } }]),
-      parent_tool_use_id: AGENT_CALL
+      ...assistantMessage([{ type: 'tool_use', id, name, input: { command: 'sleep 7' } }]),
+      parent_tool_use_id: parentToolCallId
     }) as SDKMessage
+
+  const launchWithNestedStep = () => {
+    const reducer = launchInBackground()
+    reducer.step(subagentToolUse('toolu_nested_agent', 'Agent'))
+    reducer.step(subagentToolUse('toolu_nested_bash', 'Bash', 'toolu_nested_agent'))
+    return reducer
+  }
 
   const notification = (status: string, summary: string) =>
     system('task_notification', {
@@ -1444,11 +1454,19 @@ describe('makeSessionEventReducer — background subagents', () => {
       summary
     })
 
-  it('keeps the Agent call running past its launch result and the turn’s end', () => {
-    const reducer = launchInBackground()
+  it.each(['async_launched', 'remote_launched'])(
+    'keeps the Agent call running past a %s result and the turn’s end',
+    (status) => {
+      const reducer = startAgent({ description: 'Wait and echo' })
 
-    expect(toolCompletions(reducer.step(turnEnd))).toEqual([])
-  })
+      const emitted = [
+        ...reducer.step(agentResult(status, toolResult(AGENT_CALL, { content: LAUNCHED }))),
+        ...reducer.step(turnEnd)
+      ]
+
+      expect(toolCompletions(emitted)).toEqual([])
+    }
+  )
 
   it('keeps a step of the background subagent running past the turn’s end', () => {
     const reducer = launchInBackground()
@@ -1468,7 +1486,7 @@ describe('makeSessionEventReducer — background subagents', () => {
         _tag: 'ToolCallCompleted',
         toolCallId: AGENT_CALL,
         toolName: 'Agent',
-        input: { description: 'Wait and echo', run_in_background: true },
+        input: { description: 'Wait and echo' },
         output: 'It printed finished.',
         isError: false
       }
@@ -1502,24 +1520,65 @@ describe('makeSessionEventReducer — background subagents', () => {
     expect(toolCompletions(reducer.step(notification('completed', 'Done again')))).toEqual([])
   })
 
-  it('completes an Agent call without run_in_background on its tool result', () => {
-    const reducer = startAgent({ description: 'Inspect the repo' })
+  it('completes an Agent call whose result reports completed, whatever its input says', () => {
+    const reducer = startAgent({ description: 'Inspect the repo', run_in_background: true })
 
-    const emitted = reducer.step(userMessage(toolResult(AGENT_CALL, { content: 'Two commits.' })))
+    const emitted = reducer.step(
+      agentResult('completed', toolResult(AGENT_CALL, { content: 'Two commits.' }))
+    )
 
     expect(toolCompletions(emitted).map((completion) => completion.output)).toEqual([
       'Two commits.'
     ])
   })
 
-  it('completes a background Agent call whose launch failed on its tool result', () => {
-    const reducer = startAgent({ description: 'Wait and echo', run_in_background: true })
+  it('completes every call of a message whose launch status names no single result', () => {
+    const reducer = startAgent({ description: 'Wait and echo' })
+    reducer.step(toolUseStart(1, 'toolu_second', 'Agent'))
+    reducer.step(blockStop(1))
 
     const emitted = reducer.step(
-      userMessage(toolResult(AGENT_CALL, { content: 'Too many agents', isError: true }))
+      agentResult('async_launched', [
+        ...toolResult(AGENT_CALL, { content: LAUNCHED }),
+        ...toolResult('toolu_second', { content: 'Two commits.' })
+      ])
+    )
+
+    expect(toolCompletions(emitted).map((completion) => completion.toolCallId)).toEqual([
+      AGENT_CALL,
+      'toolu_second'
+    ])
+  })
+
+  it('completes a background Agent call whose launch failed on its tool result', () => {
+    const reducer = startAgent({ description: 'Wait and echo' })
+
+    const emitted = reducer.step(
+      agentResult(
+        'async_launched',
+        toolResult(AGENT_CALL, { content: 'Too many agents', isError: true })
+      )
     )
 
     expect(toolCompletions(emitted).map((completion) => completion.isError)).toEqual([true])
+  })
+
+  it('keeps a step of a nested subagent running past the turn’s end', () => {
+    const reducer = launchWithNestedStep()
+
+    expect(toolCompletions(reducer.step(turnEnd))).toEqual([])
+  })
+
+  it('settles a nested subagent’s open step when the background subagent finishes', () => {
+    const reducer = launchWithNestedStep()
+
+    const emitted = reducer.step(notification('completed', 'Done'))
+
+    expect(toolCompletions(emitted).map((completion) => completion.toolCallId)).toEqual([
+      'toolu_nested_agent',
+      'toolu_nested_bash',
+      AGENT_CALL
+    ])
   })
 
   it('settles every open call, the background subagent’s included, when the stream ends', () => {

@@ -1020,13 +1020,14 @@ describe('background subagent', () => {
       index: 0,
       delta: {
         type: 'input_json_delta',
-        partial_json: '{"description":"Wait and echo","run_in_background":true}'
+        partial_json: '{"description":"Wait and echo"}'
       }
     }),
     streamEvent({ type: 'content_block_stop', index: 0 }),
     {
       type: 'user',
       parent_tool_use_id: null,
+      tool_use_result: { status: 'async_launched' },
       message: {
         role: 'user',
         content: [{ type: 'tool_result', tool_use_id: AGENT_CALL, content: 'Launched.' }]
