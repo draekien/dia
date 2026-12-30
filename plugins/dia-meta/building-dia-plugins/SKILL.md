@@ -65,7 +65,49 @@ export default setup
 - Import dia's types and values from `@dia/plugin` only. A plugin cannot import dia's `src/` files.
 - Acquire every resource in the setup `Scope` (`Effect.acquireRelease`, `Effect.addFinalizer`, `Effect.forkScoped`), so closing the `Scope` releases it. A timer or listener created outside the `Scope` keeps running after a reload.
 - `ctx.dataDir` is a directory for the plugin's own files. It survives reloads and restarts.
-- `HostPluginContext` in `references/api.md` lists the rest of the context: `ctx.provide`, `ctx.inject`, `ctx.whenProvided`, `ctx.serve`, `ctx.events`, `ctx.activities`, `ctx.database` and others.
+- `HostPluginContext` in `references/api.md` lists the rest of the context: `ctx.provide`, `ctx.inject`, `ctx.whenProvided`, `ctx.runHook`, `ctx.intercept`, `ctx.serve`, `ctx.events`, `ctx.activities`, `ctx.database` and others.
+
+## Intercept another plugin's operation
+
+A plugin declares a hook with `HookKey.make` and runs an operation through it with `ctx.runHook`. Any other plugin of the same process changes that operation with `ctx.intercept`. dia ships one hook: `ToolCallHook` of `dia-tools`, around every call of a dia tool. A plugin in the override folder makes its own key with the same name and types:
+
+```ts
+import {
+  type DiaToolResult,
+  HookKey,
+  type HostPluginContext,
+  type PluginSetup,
+  type ToolScope,
+  toolError
+} from '@dia/plugin'
+import { Effect } from 'effect'
+
+interface ToolCall {
+  readonly tool: string
+  readonly args: unknown
+  readonly scope: ToolScope
+}
+
+const ToolCallHook = HookKey.make<ToolCall, DiaToolResult>('tools.call')
+
+const setup: PluginSetup<HostPluginContext> = (ctx) =>
+  ctx.intercept(ToolCallHook, (call, next) =>
+    call.tool === 'plugin_reload' ? Effect.succeed(toolError('Blocked by my-policy')) : next
+  )
+
+export default setup
+```
+
+| Handler | Result |
+| --- | --- |
+| `(call, next) => Effect.logInfo(call.tool).pipe(Effect.andThen(next))` | Observes the call. |
+| `() => Effect.succeed(toolError('Blocked by my-policy'))` | Stops the call: `next` does not run. |
+| `(call, next) => Effect.map(next, redact)` | Changes the result. |
+| `() => Effect.die('bug')` | The call fails, and the log names the plugin. |
+
+- Check a rule before `next`. A handler that dies after `next` cannot undo what `next` did.
+- Set `"load": "eager"` in the `plugin.json` of a plugin that enforces a rule. Calls run without its interceptor until it has loaded, and while it reloads.
+- Code after `next` can run after the plugin has closed. Do not use anything the setup `Scope` owns there.
 
 ## Renderer entry
 

@@ -49,7 +49,7 @@ const echoTool = (received: Array<unknown>): DiaTool =>
 
 const serve = Effect.gen(function* () {
   const registry = yield* makeToolRegistry
-  const endpoint = yield* serveMcp(registry, 0)
+  const endpoint = yield* serveMcp(registry, (_key, _input, operation) => operation, 0)
   const url = new URL(`http://${MCP_HOST}:${endpoint.port}${MCP_PATH}`)
   const grantNew = (scope: ToolScope) =>
     Effect.gen(function* () {

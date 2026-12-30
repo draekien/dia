@@ -9,6 +9,7 @@ import type {
 import type { AgentNotification } from '../domain/notification'
 import type { AgentName, TabNotFoundError, Workspace } from '../domain/project'
 import type { EventFrame } from '../ipc/rpc'
+import type { HookKey } from './hook-key'
 import type { PluginCallAttempt } from './messages'
 import type { PathsMoved } from './paths-moved'
 
@@ -97,6 +98,21 @@ export class WhenProvidedRefusedError extends Data.TaggedError('WhenProvidedRefu
  * returns `Option<A>` and `whenProvided` passes each value under the key's name. A provided value
  * that fails the reading key's `is`, or whose `is` throws, counts as not provided, and the
  * registry logs a warning naming the key and the provider. A string key reads `unknown`.
+ *
+ * `runHook(key, input, operation)` runs `operation` inside every interceptor of `key` that is
+ * present when it starts, and returns what the outermost one returns. `intercept(key, handler)` adds
+ * an interceptor until the calling scope closes. `handler` receives the input and `next`, the rest
+ * of the hook: run it to continue, return without running it to stop the operation, or run it again
+ * to retry. A lower `order` is outside (0 by default); equal orders go by plugin name, then by
+ * registration. Interceptors and `runHook` must be in the same process (ADR-0113).
+ *
+ * A handler that dies makes `runHook` die with its defect, also when an outer interceptor catches
+ * it, and the defect is logged once. A handler that enforces a rule checks it before `next`: what
+ * `next` did is not undone. When the scope that called `intercept` closes, it waits up to 30 seconds
+ * for calls running the handler's own code and then ends them with a defect. It does not wait for a
+ * call inside `next`, so code after `next` can run after the scope has closed and must not use
+ * anything the scope owns. Calls run without a plugin's interceptors until it has loaded and while it
+ * reloads; a plugin that enforces a rule declares `"load": "eager"`.
  */
 export interface PluginServices {
   readonly name: string
@@ -116,6 +132,16 @@ export interface PluginServices {
       }
     ) => Effect.Effect<void, unknown, Scope.Scope>
   ) => Effect.Effect<void, WhenProvidedRefusedError, Scope.Scope>
+  readonly runHook: <I, A, E, R>(
+    key: HookKey<I, A, E>,
+    input: NoInfer<I>,
+    operation: Effect.Effect<NoInfer<A>, NoInfer<E>, R>
+  ) => Effect.Effect<A, E, R>
+  readonly intercept: <I, A, E>(
+    key: HookKey<I, A, E>,
+    handler: (input: I, next: Effect.Effect<A, E>) => Effect.Effect<A, E>,
+    options?: { readonly order?: number }
+  ) => Effect.Effect<void, never, Scope.Scope>
 }
 
 /**

@@ -1,4 +1,10 @@
-import { type DiaTool, type DiaToolResult, type ToolScope, toolError } from '@dia/plugin'
+import {
+  type DiaTool,
+  type DiaToolResult,
+  type PluginServices,
+  type ToolScope,
+  toolError
+} from '@dia/plugin'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
   CallToolRequestSchema,
@@ -8,7 +14,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js'
 import { type Context, Effect, Schema } from 'effect'
 import type { ToolRegistry } from './registry'
-import { DIA_SERVER_NAME } from './tools'
+import { DIA_SERVER_NAME, ToolCallHook } from './tools'
 
 const SERVER_VERSION = '1.0.0'
 
@@ -33,12 +39,18 @@ const describe = (tool: DiaTool): Tool => ({
   inputSchema: inputSchemaOf(tool)
 })
 
+/** Runs a dia tool call inside its interceptors: the `runHook` of the plugin's context. */
+export type RunHook = PluginServices['runHook']
+
 /**
- * Runs the call of tool `name` with `args` for `scope`: a tool `scope` does not list, or `args`
- * its input schema does not decode, is refused with a reason; a tool that dies returns a failure.
+ * Runs the call of tool `name` with `args` for `scope` inside the interceptors of
+ * {@link ToolCallHook}: a tool `scope` does not list, or `args`
+ * its input schema does not decode, is refused with a reason; a tool or an
+ * interceptor that dies returns a failure.
  */
 export const callTool = Effect.fn('DiaTools.call')(function* (
   registry: ToolRegistry,
+  runHook: RunHook,
   scope: ToolScope,
   name: string,
   args: unknown
@@ -59,15 +71,17 @@ export const callTool = Effect.fn('DiaTools.call')(function* (
     return toolError(`Invalid input: ${input.failure.message}`)
   }
   yield* Effect.logInfo('Dia tool call', { tool: name, runId: scope.runId })
-  const result = yield* tool
-    .run(input.success, scope)
-    .pipe(
-      Effect.catchDefect((defect) =>
-        Effect.logError('A dia tool died', { tool: name, defect }).pipe(
-          Effect.as(toolError(`The ${name} tool failed.`))
-        )
+  const result = yield* runHook(
+    ToolCallHook,
+    { tool: name, args: structuredClone(args ?? {}), scope },
+    tool.run(input.success, scope)
+  ).pipe(
+    Effect.catchDefect((defect) =>
+      Effect.logError('A dia tool call died', { tool: name, defect }).pipe(
+        Effect.as(toolError(`The ${name} tool failed.`))
       )
     )
+  )
   yield* Effect.logInfo('Dia tool call returned', {
     tool: name,
     isError: result.isError,
@@ -77,13 +91,14 @@ export const callTool = Effect.fn('DiaTools.call')(function* (
 })
 
 /**
- * A new MCP server that lists and calls `registry`'s tools for `scope`, and announces
+ * A new MCP server that lists `registry`'s tools for `scope`, calls them through `runHook`, and announces
  * `notifications/tools/list_changed`. Connect it to one transport; tool calls run with `services`,
  * each wrapped in `track`, and a cancelled call, or closing the server, interrupts the call's tool
  * handler.
  */
 export const makeMcpServer = (
   registry: ToolRegistry,
+  runHook: RunHook,
   scope: ToolScope,
   services: Context.Context<never>,
   track: <A>(call: Effect.Effect<A>) => Effect.Effect<A> = (call) => call
@@ -99,7 +114,7 @@ export const makeMcpServer = (
   server.server.setRequestHandler(CallToolRequestSchema, (request, extra) =>
     run(
       Effect.map(
-        track(callTool(registry, scope, request.params.name, request.params.arguments)),
+        track(callTool(registry, runHook, scope, request.params.name, request.params.arguments)),
         toMcpResult
       ),
       { signal: extra.signal }
