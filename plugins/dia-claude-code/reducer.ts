@@ -28,7 +28,7 @@ import {
 } from '@dia/plugin'
 import type { ConversationMessage } from '@shared/domain/pane'
 import type { SlashCommandInfo } from '@shared/domain/slash-command'
-import { Option, Predicate } from 'effect'
+import { Option, Predicate, Schema } from 'effect'
 import { toolResultImagePaths } from './tool-result-images'
 
 /**
@@ -80,6 +80,10 @@ export const flattenToolResultContent = (
 const isImagePrompt = (content: ReadonlyArray<UserContentBlock>): boolean =>
   content.some((block) => block.type === 'image') &&
   !content.some((block) => block.type === 'tool_result')
+
+const isBackgroundLaunch = Schema.is(
+  Schema.Struct({ status: Schema.Literals(['async_launched', 'remote_launched']) })
+)
 
 type ResultMessage = Extract<SDKMessage, { type: 'result' }>
 type RateLimitInfo = Extract<SDKMessage, { type: 'rate_limit_event' }>['rate_limit_info']
@@ -289,9 +293,9 @@ interface PendingToolCall {
  * turn and no fallback model retries it, the reducer ends the turn with `TurnErrored` naming the
  * refusal instead of `TurnCompleted`. A subagent's messages (non-null `parent_tool_use_id`) become
  * `SubagentContentReceived` and tool-call messages carrying `parentToolCallId`; they never change
- * the main conversation's resume anchor. An `Agent` call with `run_in_background: true` whose
- * tool result is not an error stays awaiting its result past the turn's end, with the steps of its
- * subagent, until the `task_notification` naming it settles it with that notification's summary
+ * the main conversation's resume anchor. An `Agent` call whose tool result is not an error and
+ * reports a background launch (`tool_use_result.status` is `async_launched` or `remote_launched`)
+ * stays awaiting its result past the turn's end, with the steps of its subagent, until the `task_notification` naming it settles it with that notification's summary
  * (an error unless its status is `completed`). A heartbeat `tool_progress` (`<id>-heartbeat-<n>`)
  * updates the `Agent` call `<id>` while that call awaits its result. Which Agent SDK messages are
  * shown is recorded in `docs/designs/agent-sdk-message-display.md`. While a tool call's input
@@ -404,10 +408,10 @@ export const makeSessionEventReducer = (
     )
   }
 
-  const launchesBackgroundAgent = (pending: PendingToolCall): boolean =>
-    pending?.name === 'Agent' &&
+  const launchesBackgroundAgent = (pending: PendingToolCall, toolUseResult: unknown): boolean =>
+    pending.name === 'Agent' &&
     pending.parentToolCallId === undefined &&
-    pending.input.run_in_background === true
+    isBackgroundLaunch(toolUseResult)
 
   const settleBackgroundAgent = (
     toolCallId: string,
@@ -655,11 +659,12 @@ export const makeSessionEventReducer = (
           : []
       }
       const completed: OutboundMessage[] = []
-      for (const block of content) {
-        if (block.type !== 'tool_result') continue
+      const results = content.flatMap((block) => (block.type === 'tool_result' ? [block] : []))
+      const toolUseResult = results.length === 1 ? message.tool_use_result : undefined
+      for (const block of results) {
         const isError = block.is_error ?? false
         const pending = pendingToolCalls.get(block.tool_use_id)
-        if (!isError && pending !== undefined && launchesBackgroundAgent(pending)) {
+        if (!isError && pending !== undefined && launchesBackgroundAgent(pending, toolUseResult)) {
           pending.background = true
           continue
         }

@@ -14,7 +14,7 @@ In scope:
 - A `Subagents` panel in the right panel region, with a list view and a detail view.
 - The per-pane state that records which subagent the panel shows.
 - Moving the transcript part renderers out of `pane.tsx` so the card and the panel can share them.
-- Keeping a background subagent (`run_in_background: true`) running until the SDK reports it finished, so its card does not read `Done` while it works.
+- Keeping a background subagent running until the SDK reports it finished, so its card does not read `Done` while it works.
 
 Out of scope:
 
@@ -37,7 +37,7 @@ Out of scope:
 
 The app run found that the model often starts subagents with `run_in_background: true`. The `Agent` tool result for such a call arrives at once and holds only launch metadata (`Async agent launched successfully. …`); the subagent's result arrives later in a `system` / `task_notification` message whose `tool_use_id` names the `Agent` call. The SDK documents this on `SDKTaskNotificationMessage.resource_links`: "A backgrounded task's tool_result is the placeholder text and its real result arrives as this notification".
 
-- A non-error tool result for a top-level `Agent` call whose input has `run_in_background: true` does not complete the call. The reducer keeps it pending.
+- A non-error tool result for a top-level `Agent` call whose `tool_use_result.status` is `async_launched` or `remote_launched` does not complete the call. The reducer keeps it pending. The input's `run_in_background` is not read, and a message with more than one `tool_result` block keeps no call pending, because `tool_use_result` appears once per message.
 - The turn-end flush (`result`) skips that call and every pending call whose `parentToolCallId` is that call.
 - A `task_notification` whose `tool_use_id` names that call completes its subagent's pending steps with blank output, then completes the call with `output: summary` and `isError: status !== 'completed'`. A `stopped` subagent therefore reads as `Failed`; telling `Stopped` apart needs a stored field and is left out.
 - `SessionEventReducer.end()` completes every call still pending as an error (`Claude Code ended before this call finished.`). The session calls it when the event stream ends, because the Claude Code process's background tasks end with it.
