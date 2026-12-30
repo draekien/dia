@@ -202,6 +202,10 @@ export const makePluginHooks = (closeTimeLimit: Duration.Duration): PluginHooks 
       Effect.gen(function* () {
         const present = interceptorsOf(key.name)
         if (present.length === 0) return yield* operation
+        yield* Effect.logDebug('Running a hook', {
+          hook: key.name,
+          interceptors: present.map((each) => each.plugin)
+        })
         const context = yield* Effect.context<R>()
         const run: HookRun = { seenDefects: new Set(), operationRan: false, broken: undefined }
         const innermost = observedOperation(

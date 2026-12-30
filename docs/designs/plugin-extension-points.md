@@ -319,7 +319,7 @@ The `localStorage` keys (`dia.rail.open`, `dia.rail.hiddenParts`) do not change,
 - **`src/renderer/src/lib/slot-contributions.ts`** — owns every fill, wrap and change: which one is drawn, order, failures and the original UI mode.
 - **`src/renderer/src/lib/slots.tsx`** — owns how one slot is drawn and which error boundary surrounds each part.
 - **`src/renderer/src/lib/list-slots.ts`** — owns list entries. `useList` replaces a changed `component` or `icon` with one that draws the previous value when it throws.
-- **`src/shared/plugin/hooks.ts`** — owns interceptors and the calls in progress; the registry creates one per process and binds it into each plugin's context.
+- **`src/shared/plugin/plugin-hooks.ts`** — owns interceptors and the calls in progress; the registry creates one per process and binds it into each plugin's context.
 
 ## Design rationale
 
