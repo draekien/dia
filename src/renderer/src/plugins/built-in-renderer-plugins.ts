@@ -1,6 +1,7 @@
 import type { PluginRegistry } from '@shared/plugin/plugin-registry'
 import type { RendererBundle } from '@shared/plugin/renderer-bundle'
 import { Effect, Ref, Scope } from 'effect'
+import { setShippedPlugins } from '../lib/slot-contributions'
 import {
   type FolderBundles,
   followHostPlugins,
@@ -34,6 +35,7 @@ const builtIn: RendererPluginSources = {
 export const startRendererPlugins = (): Promise<PluginRegistry> =>
   Effect.runPromise(
     Effect.gen(function* () {
+      setShippedPlugins(Object.keys(builtIn.manifests))
       const scope = yield* Scope.make()
       const folders: FolderBundles = yield* Ref.make<ReadonlyMap<string, RendererBundle>>(new Map())
       const registry = yield* makeRendererPlugins(builtIn, folders).pipe(Scope.provide(scope))

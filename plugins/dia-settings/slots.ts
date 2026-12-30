@@ -1,4 +1,4 @@
-import { ListSlot } from '@dia/plugin'
+import { type EntryLabel, ListSlot } from '@dia/plugin'
 import type { ComponentType } from 'react'
 
 /** A part of a Settings page the page reported showing: `id` is its key, `label` its breadcrumb text. */
@@ -36,10 +36,9 @@ export type SettingsGroup = (typeof SETTINGS_GROUPS)[number]['id']
  * page body. `group` is the nav group it shows under; a page without one, or with an id not in
  * `SETTINGS_GROUPS`, shows under `plugins`. `order` orders the pages within a group.
  */
-export interface SettingsPage {
+export interface SettingsPage extends EntryLabel {
   readonly id: string
   readonly order: number
-  readonly label: string
   readonly group?: SettingsGroup
   readonly icon: ComponentType<{ readonly className?: string }>
   readonly component: ComponentType<SettingsPageProps>
@@ -52,10 +51,9 @@ export interface SettingsPage {
 export const SettingsPagesSlot = ListSlot.make<SettingsPage>('settings.pages')
 
 /** A button above the Settings › Plugins list: `label` is its text, `run` its click handler. */
-export interface PluginPageAction {
+export interface PluginPageAction extends EntryLabel {
   readonly id: string
   readonly order: number
-  readonly label: string
   readonly icon: ComponentType<{ readonly className?: string }>
   readonly run: () => void
 }

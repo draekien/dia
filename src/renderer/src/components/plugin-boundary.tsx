@@ -12,6 +12,7 @@ type PluginBoundaryProps = {
   readonly at: string
   readonly resetKey: unknown
   readonly fallback?: PluginFallback
+  readonly onFailure?: (error: unknown) => void
   readonly children: ReactNode
 }
 
@@ -25,7 +26,7 @@ type PluginBoundaryState = {
  * renders `fallback` (nothing by default) in its place and logs the error, so the rest of the
  * window keeps working. Renders `children` again when the fallback calls `retry`, or once
  * `resetKey` changes; pass the component being drawn, so a plugin that reloads with a new
- * component is shown again.
+ * component is shown again. `onFailure` is called with each error thrown.
  */
 export class PluginBoundary extends Component<PluginBoundaryProps, PluginBoundaryState> {
   override state: PluginBoundaryState = { resetKey: this.props.resetKey, failure: undefined }
@@ -44,6 +45,7 @@ export class PluginBoundary extends Component<PluginBoundaryProps, PluginBoundar
   }
 
   override componentDidCatch(error: unknown, info: ErrorInfo): void {
+    this.props.onFailure?.(error)
     Effect.runFork(
       Effect.logError('A plugin component failed to render', {
         plugin: this.props.plugin,

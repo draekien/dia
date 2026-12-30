@@ -1,12 +1,11 @@
-import { ListSlot } from '@dia/plugin'
+import { type EntryLabel, ListSlot } from '@dia/plugin'
 import type { Atom } from 'effect/reactivity'
 import type { ComponentType } from 'react'
 
-/** A page in the content area, listed in the sidebar. `label` is the sidebar entry's text and the header's breadcrumb; `component` draws the page body and receives the `target` the page was opened with (`actions.openPage`), or undefined. */
-export interface Page {
+/** A page in the content area, listed in the sidebar. `label` is the sidebar entry's text, unless it has `content`, and the header's breadcrumb; `component` draws the page body and receives the `target` the page was opened with (`actions.openPage`), or undefined. */
+export interface Page extends EntryLabel {
   readonly id: string
   readonly order: number
-  readonly label: string
   readonly icon: ComponentType<{ readonly className?: string }>
   readonly component: ComponentType<{ readonly target: string | undefined }>
   /**

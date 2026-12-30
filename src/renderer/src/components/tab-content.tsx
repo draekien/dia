@@ -1,5 +1,5 @@
 import { usePrevious } from '@renderer/hooks/use-previous'
-import { MAIN_TAB, Slot } from '../lib/slots'
+import { Slot, ThreadSlot } from '../lib/slots'
 import { TabOpenedFromNewAgent } from '../lib/tab-opened-from-new-agent'
 import { useView, useWorkspace } from '../plugin-api'
 import { StartupStream } from './startup-stream'
@@ -20,8 +20,8 @@ function NoChatPlugin() {
 }
 
 /**
- * The kernel's content area, shown in the `main` slot unless a plugin fills it. Renders by the
- * current view: nothing for a plugin's page (the layout plugin draws it), and the `main.tab` slot
+ * The kernel's content area, shown in `MainSlot` unless a plugin fills it. Renders by the
+ * current view: nothing for a plugin's page (the layout plugin draws it), and `ThreadSlot`
  * for the visible tab and for the new-thread page (or a notice that no chat plugin is loaded); the
  * startup stream until the workspace loads.
  */
@@ -37,11 +37,11 @@ export function TabContent() {
     case 'TabView':
       return (
         <TabOpenedFromNewAgent.Provider value={cameFromNewThread}>
-          <Slot name={MAIN_TAB} empty={<NoChatPlugin />} />
+          <Slot of={ThreadSlot} empty={<NoChatPlugin />} />
         </TabOpenedFromNewAgent.Provider>
       )
     case 'NewThreadView':
-      return <Slot name={MAIN_TAB} empty={<NoChatPlugin />} />
+      return <Slot of={ThreadSlot} empty={<NoChatPlugin />} />
   }
 }
 

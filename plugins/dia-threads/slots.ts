@@ -1,10 +1,24 @@
-import { type ListEntryFields, ListSlot, type PaneId, type Project, ServiceKey } from '@dia/plugin'
+import {
+  type EntryLabel,
+  type ListEntryFields,
+  ListSlot,
+  type PaneId,
+  type Project,
+  ServiceKey,
+  SingleSlot
+} from '@dia/plugin'
 import { type Effect, type Option, Predicate, type Scope } from 'effect'
 import type { ComponentType, ReactNode } from 'react'
 
+/**
+ * The content of a thread row's button in the sidebar: status dot, name and second line. Drawn by
+ * dia-threads for every row, except while the row is being renamed. It is inside a button, so draw
+ * nothing interactive. The button has its own accessible name, so added text is not announced.
+ */
+export const ThreadRowSlot = SingleSlot.make<{ readonly paneId: PaneId }>('threads.row')
+
 /** One entry another plugin adds to a thread row's right-click menu. */
-export interface ThreadRowMenuEntry extends ListEntryFields {
-  readonly label: string
+export interface ThreadRowMenuEntry extends ListEntryFields, EntryLabel {
   /** Runs when the user picks the entry on the row of thread `paneId`. */
   readonly onSelect: (thread: { readonly paneId: string }) => void
 }

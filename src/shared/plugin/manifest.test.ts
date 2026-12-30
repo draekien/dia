@@ -91,7 +91,9 @@ describe('isApiCompatible', () => {
     ['0.0.1', '0.0.1', true, 'the same 0.0 version'],
     ['0.0.2', '0.0.1', false, 'an older patch version below 0.1.0'],
     ['0.0.1', '0.0.2', false, 'a newer patch version below 0.1.0'],
-    ['0.2.0', '0.2.5', true, 'a different patch version on the same 0 minor'],
+    ['0.2.5', '0.2.0', true, 'an older patch version on the same 0 minor'],
+    ['0.2.5', '0.2.5', true, 'the same 0.2 version'],
+    ['0.2.0', '0.2.5', false, 'a newer patch version on the same 0 minor'],
     ['0.2.0', '0.1.0', false, 'an older minor version below 1.0.0'],
     ['0.1.0', '0.2.0', false, 'a newer minor version below 1.0.0']
   ]

@@ -1,6 +1,6 @@
 {
   "name": "dia-git",
-  "api": "0.0.70",
+  "api": "0.1.0",
   "category": "feature",
   "host": "host.ts",
   "load": "eager",

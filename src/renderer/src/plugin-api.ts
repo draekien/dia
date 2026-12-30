@@ -40,8 +40,11 @@ import {
   workspaceAtom
 } from './lib/workspace-atoms'
 
+export { ListSlot } from '@shared/plugin/list-slot'
 export { PluginCallInvalid, PluginNotServing } from '@shared/plugin/messages'
+export { SingleSlot } from '@shared/plugin/single-slot'
 export { BottomPanel } from './components/bottom-panel'
+export { EntryLabelContent } from './components/entry-label-content'
 export { PluginBoundary, type PluginFallback } from './components/plugin-boundary'
 export { PluginFailed } from './components/plugin-failed'
 export { RightPanel } from './components/right-panel'
@@ -57,7 +60,7 @@ export {
   ProjectTarget,
   ThreadTarget
 } from './lib/drafts'
-export { addEntry, declareList, useList } from './lib/list-slots'
+export { addEntry, changeEntry, declareList, useList } from './lib/list-slots'
 export { callHost, followHost, type PluginTarget } from './lib/plugin-messages'
 export { openRightPanel, useRightPanelShows } from './lib/right-panel'
 export {
@@ -70,16 +73,17 @@ export {
   useRailLayout,
   useRailRowShown
 } from './lib/session-rail'
+export { type SlotContribution, useSlotContributions } from './lib/slot-contributions'
 export {
   fillSlot,
-  MAIN,
-  MAIN_HEADER,
-  MAIN_TAB,
-  ROOT,
-  SIDEBAR,
+  HeaderSlot,
+  MainSlot,
+  RootSlot,
+  SidebarSlot,
   Slot,
-  type SlotName,
-  useProvided
+  ThreadSlot,
+  useProvided,
+  wrapSlot
 } from './lib/slots'
 export { useTabOpenedFromNewAgent } from './lib/tab-opened-from-new-agent'
 export type { PageKey, View } from './lib/view'

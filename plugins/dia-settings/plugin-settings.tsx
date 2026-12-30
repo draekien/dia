@@ -6,6 +6,7 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  EntryLabelContent,
   formatWhen,
   List,
   type ListInstance,
@@ -21,6 +22,7 @@ import {
   PluginBoundary,
   pluginStatusLabel,
   Skeleton,
+  type SlotContribution,
   Status,
   StatusMedia,
   StatusName,
@@ -31,7 +33,8 @@ import {
   useList,
   useListKeyboard,
   useListRow,
-  usePlugins
+  usePlugins,
+  useSlotContributions
 } from '@dia/renderer-plugin'
 import type { ActivityInfoJson } from '@shared/ipc/contract'
 import {
@@ -157,12 +160,80 @@ function ActivityRow({ list, activity, onRun }: ActivityRowProps) {
   )
 }
 
+const isListed = (plugin: PluginInfo, { _tag, state }: SlotContribution): boolean =>
+  plugin.origin !== 'default' || _tag !== 'Fill' || ('hides' in state && state.hides !== undefined)
+
+function Literal({ children }: { readonly children: string }) {
+  return <span className="font-mono">{children}</span>
+}
+
+function ContributionText({ contribution }: { readonly contribution: SlotContribution }) {
+  const { state } = contribution
+  if (contribution._tag === 'Change') {
+    const { list, entry } = contribution
+    const target = <Literal>{`${list} › ${entry.plugin}/${entry.id}`}</Literal>
+    return state._tag === 'Failed' ? (
+      <>
+        Failed to change {target}: <Literal>{state.message}</Literal>
+      </>
+    ) : (
+      <>Changes {target}</>
+    )
+  }
+  const slot = <Literal>{contribution.slot}</Literal>
+  if (state._tag === 'Failed') {
+    return (
+      <>
+        Failed to draw {slot}: <Literal>{state.message}</Literal>
+      </>
+    )
+  }
+  if (contribution._tag === 'Wrap') return <>Wraps {slot}</>
+  if (contribution.state._tag === 'Behind') {
+    return (
+      <>
+        Not drawn in {slot}, <Literal>{contribution.state.plugin}</Literal> is drawn instead
+      </>
+    )
+  }
+  if (contribution.state._tag === 'Drawn' && contribution.state.hides !== undefined) {
+    return (
+      <>
+        Replaces {slot} from <Literal>{contribution.state.hides}</Literal>
+      </>
+    )
+  }
+  return <>Fills {slot}</>
+}
+
+function PluginContributions({
+  contributions
+}: {
+  readonly contributions: ReadonlyArray<SlotContribution>
+}) {
+  if (contributions.length === 0) return null
+  return (
+    <ul
+      aria-label="Changes to the UI"
+      className="flex flex-col gap-1 text-xs text-muted-foreground"
+    >
+      {contributions.map((contribution, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a plugin can make the same contribution twice, and a line has no state
+        <li key={index} className="break-words">
+          <ContributionText contribution={contribution} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 interface PluginRowProps {
   readonly list: ListInstance
   readonly plugin: PluginInfo
   readonly expanded: boolean
   readonly onToggle: () => void
   readonly activities: ReadonlyArray<ActivityInfoJson>
+  readonly contributions: ReadonlyArray<SlotContribution>
   readonly onRunActivity: (id: string) => void
   readonly busy: boolean
   readonly rejection: OverrideRejection | undefined
@@ -178,6 +249,7 @@ function PluginRow({
   expanded,
   onToggle,
   activities,
+  contributions,
   onRunActivity,
   busy,
   rejection,
@@ -288,6 +360,7 @@ function PluginRow({
               Memory {formatMegabytes(plugin.memoryBytes)} of {formatMegabytes(limitBytes)}
             </p>
           ) : null}
+          <PluginContributions contributions={contributions} />
           {activities.length === 0 ? null : (
             <List
               {...activityList.getListProps()}
@@ -324,7 +397,7 @@ function PluginPageActions() {
         >
           <Button variant="outline" onClick={action.run}>
             <action.icon data-icon="inline-start" />
-            {action.label}
+            <EntryLabelContent at={PluginPageActionsSlot.name} entry={action} />
           </Button>
         </PluginBoundary>
       ))}
@@ -361,7 +434,8 @@ function PluginListSkeleton() {
  * The plugin list: one line per plugin with its state and a reload button, and a menu to unload
  * it and to point it at a folder on disk or back at the bundled copy. Expanding a row shows the
  * folder it loads from, the reason for its last failed load or reload, and its memory use against
- * the limit. Plugins that failed, need a restart, or had a folder refused are listed first and
+ * the limit, and what it fills, wraps or changes in the UI; a plugin dia ships lists a fill only
+ * when it hides another plugin's. Plugins that failed, need a restart, or had a folder refused are listed first and
  * expanded. Render it inside a scrolling container; it sizes to its content. Each
  * `PluginPageActionsSlot` entry shows as a button above the list.
  */
@@ -369,6 +443,7 @@ export function PluginSettings() {
   const { plugins, pending, rejection, reload, unload, chooseOverride, clearOverride } =
     usePlugins()
   const { activities, run } = useActivities()
+  const contributions = useSlotContributions()
   const announcement = useActivityAnnouncement(activities)
   const list = useListKeyboard()
   const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map())
@@ -398,6 +473,9 @@ export function PluginSettings() {
               expanded={isExpanded(plugin)}
               onToggle={() => toggle(plugin)}
               activities={activities?.filter((activity) => activity.plugin === plugin.name) ?? []}
+              contributions={contributions.filter(
+                (each) => each.plugin === plugin.name && isListed(plugin, each)
+              )}
               onRunActivity={(id) => run(plugin.name, id)}
               busy={pending.has(plugin.name)}
               rejection={rejection?.name === plugin.name ? rejection : undefined}

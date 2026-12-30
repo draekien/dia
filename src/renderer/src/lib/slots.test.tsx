@@ -1,159 +1,375 @@
 // @vitest-environment jsdom
-import type { AnyServiceKey, PluginServices } from '@shared/plugin/api'
-import type { PluginRegistry } from '@shared/plugin/plugin-registry'
-import { fakeInject } from '@shared/plugin/plugin-registry.fake'
-import { nameOf } from '@shared/plugin/service-key'
-import { act, cleanup, render, screen } from '@testing-library/react'
-import { Duration, Effect, Exit, Option, PubSub, Scope, Stream } from 'effect'
-import type { ReactNode } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
-import {
-  fillSlot,
-  MAIN,
-  MAIN_HEADER,
-  ROOT,
-  SIDEBAR,
-  Slot,
-  setKernelDefault,
-  setPluginRegistry
-} from './slots'
+import type { PluginServices } from '@shared/plugin/api'
+import { SingleSlot } from '@shared/plugin/single-slot'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { Effect, Exit, Scope } from 'effect'
+import { type ReactNode, useEffect } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setShippedPlugins, showOriginalUi, useSlotContributions } from './slot-contributions'
+import { fillSlot, Slot, setKernelDefault, wrapSlot } from './slots'
 
-const makeFakeRegistry = Effect.gen(function* () {
-  const values = new Map<string, unknown>()
-  const changed = yield* PubSub.unbounded<string>()
-  const registry: PluginRegistry = {
-    list: () => Effect.succeed([]),
-    start: () => Effect.void,
-    load: () => Effect.die(new Error('not used')),
-    unload: () => Effect.die(new Error('not used')),
-    use: () => Effect.die(new Error('use should not be called in these tests')),
-    inject: fakeInject((key) => Option.fromNullishOr(values.get(key))),
-    changes: Stream.fromPubSub(changed)
-  }
-  const services = (name: string): PluginServices => ({
-    name,
-    inject: registry.inject,
-    whenProvided: () => Effect.void,
-    provide: (key: AnyServiceKey, value: unknown) => {
-      const slot = nameOf(key)
-      return Effect.acquireRelease(
-        Effect.sync(() => values.set(slot, value)).pipe(
-          Effect.andThen(PubSub.publish(changed, slot))
-        ),
-        () =>
-          Effect.sync(() => values.delete(slot)).pipe(Effect.andThen(PubSub.publish(changed, slot)))
-      )
-    }
-  })
-  return { registry, services }
+const RowSlot = SingleSlot.make<{ readonly name: string }>('test.row')
+const PanelSlot = SingleSlot.make('test.panel')
+
+const services = (name: string): PluginServices => ({
+  name,
+  inject: () => Effect.die(new Error('not used')),
+  whenProvided: () => Effect.die(new Error('not used')),
+  provide: () => Effect.die(new Error('not used'))
 })
 
-const Sidebar = () => <p>overview sidebar</p>
-const Content = () => <p>kernel content</p>
-const Broken = (): never => {
-  throw new Error('broken sidebar')
+const opened: Array<Scope.Closeable> = []
+
+const contribute = async (contribution: Effect.Effect<void, never, Scope.Scope>) => {
+  const scope = Effect.runSync(Scope.make())
+  opened.push(scope)
+  await act(() => Effect.runPromise(contribution.pipe(Scope.provide(scope))))
+  return () => act(() => Effect.runPromise(Scope.close(scope, Exit.void)))
 }
-const Fixed = () => <p>fixed sidebar</p>
 
-const settle = () => act(() => Effect.runPromise(Effect.sleep(Duration.millis(1))))
+const text = (content: string) => () => <p>{content}</p>
 
-afterEach(cleanup)
+const throws = (message: string) => (): ReactNode => {
+  throw new Error(message)
+}
+
+const Contributions = () => <output>{useSlotContributions().map((each) => each.state._tag)}</output>
+
+const Listed = () => (
+  <output>
+    {JSON.stringify(
+      useSlotContributions().map(({ plugin, _tag, state }) => ({ plugin, _tag, state }))
+    )}
+  </output>
+)
+
+const Counted = ({ onDrawn }: { readonly onDrawn: () => void }) => {
+  useEffect(() => onDrawn())
+  return null
+}
+
+const shown = (container: HTMLElement) => container.textContent
+
+afterEach(async () => {
+  for (const scope of opened.splice(0)) await Effect.runPromise(Scope.close(scope, Exit.void))
+  setShippedPlugins([])
+  showOriginalUi(false)
+  cleanup()
+})
 
 describe('Slot', () => {
-  it('renders the empty fallback while no plugin fills the slot and it has no kernel default', async () => {
-    const { registry } = Effect.runSync(makeFakeRegistry)
-    setPluginRegistry(registry)
+  it('draws the owner’s children until a plugin fills the slot, and again after its scope closes', async () => {
+    const { container } = render(<Slot of={PanelSlot}>original</Slot>)
+    const before = shown(container)
 
-    render(<Slot name={SIDEBAR} empty={<p>no sidebar plugin</p>} />)
-    await settle()
+    const release = await contribute(fillSlot(services('a'), PanelSlot, text('filled')))
+    const whileFilled = shown(container)
+    await release()
 
-    expect(screen.getByText('no sidebar plugin')).toBeTruthy()
+    expect([before, whileFilled, shown(container)]).toEqual(['original', 'filled', 'original'])
   })
 
-  it('renders the kernel default while no plugin fills the slot', async () => {
-    const { registry } = Effect.runSync(makeFakeRegistry)
-    setPluginRegistry(registry)
-    setKernelDefault(MAIN, Content)
+  it('draws `empty` only while there is neither a filler nor children', async () => {
+    const { container } = render(<Slot of={PanelSlot} empty={<p>nothing here</p>} />)
+    const before = shown(container)
 
-    render(<Slot name={MAIN} />)
-    await settle()
+    await contribute(fillSlot(services('a'), PanelSlot, text('filled')))
 
-    expect(screen.getByText('kernel content')).toBeTruthy()
+    expect([before, shown(container)]).toEqual(['nothing here', 'filled'])
   })
 
-  it('shows a plugin filler once the plugin fills the slot and the fallback once its scope closes', async () => {
-    const { registry, services } = Effect.runSync(makeFakeRegistry)
-    setPluginRegistry(registry)
-    render(<Slot name={ROOT} empty={<p>no layout plugin</p>} />)
-    await settle()
-    const scope = Effect.runSync(Scope.make())
+  it('draws the kernel default as the children of a slot whose owner passes none', () => {
+    const DefaultSlot = SingleSlot.make('test.kernelDefault')
+    setKernelDefault(DefaultSlot, text('kernel content'))
 
-    await act(() =>
-      Effect.runPromise(
-        fillSlot(services('agent-overview'), ROOT, Sidebar).pipe(Scope.provide(scope))
-      )
-    )
-    await settle()
-    const whileFilled = screen.queryByText('overview sidebar')
-    await act(() => Effect.runPromise(Scope.close(scope, Exit.void)))
-    await settle()
+    const { container } = render(<Slot of={DefaultSlot} />)
 
-    expect(whileFilled).toBeTruthy()
-    expect(screen.getByText('no layout plugin')).toBeTruthy()
+    expect(shown(container)).toBe('kernel content')
   })
 
-  describe('when the filling component throws while rendering', () => {
-    const fill = async (plugin: string, name: typeof SIDEBAR, component: () => ReactNode) => {
-      const { registry, services } = Effect.runSync(makeFakeRegistry)
-      setPluginRegistry(registry)
-      const scope = Effect.runSync(Scope.make())
-      await act(() =>
-        Effect.runPromise(fillSlot(services(plugin), name, component).pipe(Scope.provide(scope)))
-      )
-      return { services, scope }
-    }
-
-    it('shows that the plugin failed in the slot and keeps rendering its siblings', async () => {
-      await fill('agent-overview', SIDEBAR, Broken)
-
-      render(
+  it('passes the owner’s props to a filler and to a wrapper', async () => {
+    await contribute(fillSlot(services('a'), RowSlot, ({ name }) => <span>{`fill ${name}`}</span>))
+    await contribute(
+      wrapSlot(services('b'), RowSlot, ({ name, children }) => (
         <>
-          <Slot name={SIDEBAR} />
-          <p>sibling</p>
+          {`wrap ${name}: `}
+          {children}
+        </>
+      ))
+    )
+
+    const { container } = render(<Slot of={RowSlot} props={{ name: 'one' }} />)
+
+    expect(shown(container)).toBe('wrap one: fill one')
+  })
+
+  it('accepts a filler from a key made apart with the same name', async () => {
+    await contribute(fillSlot(services('a'), SingleSlot.make('test.panel'), text('filled')))
+
+    const { container } = render(<Slot of={PanelSlot}>original</Slot>)
+
+    expect(shown(container)).toBe('filled')
+  })
+
+  describe('with several fillers', () => {
+    it('draws the highest priority, and the next one when it is released', async () => {
+      await contribute(fillSlot(services('a'), PanelSlot, text('low')))
+      const release = await contribute(
+        fillSlot(services('b'), PanelSlot, text('high'), { priority: 1 })
+      )
+      const { container } = render(<Slot of={PanelSlot} />)
+      const before = shown(container)
+
+      await release()
+
+      expect([before, shown(container)]).toEqual(['high', 'low'])
+    })
+
+    it('draws a plugin dia does not ship before a shipped one of equal priority', async () => {
+      setShippedPlugins(['dia-a'])
+      await contribute(fillSlot(services('dia-a'), PanelSlot, text('shipped')))
+      await contribute(fillSlot(services('mine'), PanelSlot, text('mine')))
+
+      const { container } = render(<Slot of={PanelSlot} />)
+
+      expect(shown(container)).toBe('mine')
+    })
+
+    it('draws the first by plugin name when neither is shipped', async () => {
+      await contribute(fillSlot(services('b'), PanelSlot, text('from b')))
+      await contribute(fillSlot(services('a'), PanelSlot, text('from a')))
+
+      const { container } = render(<Slot of={PanelSlot} />)
+
+      expect(shown(container)).toBe('from a')
+    })
+
+    it('draws the last one a plugin registered when it fills the slot twice', async () => {
+      await contribute(fillSlot(services('a'), PanelSlot, text('first')))
+      await contribute(fillSlot(services('a'), PanelSlot, text('second')))
+
+      const { container } = render(<Slot of={PanelSlot} />)
+
+      expect(shown(container)).toBe('second')
+    })
+  })
+
+  describe('with several wrappers', () => {
+    const brackets =
+      (open: string, close: string) =>
+      ({ children }: { readonly children: ReactNode }) => (
+        <>
+          {open}
+          {children}
+          {close}
         </>
       )
-      await settle()
 
-      expect([
-        screen.getByText('The agent-overview plugin failed to show this').textContent,
-        screen.getByText('sibling').textContent
-      ]).toEqual(['The agent-overview plugin failed to show this', 'sibling'])
+    it('puts the lower order outside, whatever the plugin names', async () => {
+      await contribute(wrapSlot(services('a'), PanelSlot, brackets('(', ')'), { order: 2 }))
+      await contribute(wrapSlot(services('b'), PanelSlot, brackets('[', ']'), { order: 1 }))
+
+      const { container } = render(<Slot of={PanelSlot}>x</Slot>)
+
+      expect(shown(container)).toBe('[(x)]')
     })
 
-    it('shows nothing in main.header', async () => {
-      await fill('layout', MAIN_HEADER, Broken)
+    it('orders equal wrappers by plugin name, then by registration', async () => {
+      await contribute(wrapSlot(services('b'), PanelSlot, brackets('<', '>')))
+      await contribute(wrapSlot(services('a'), PanelSlot, brackets('(', ')')))
+      await contribute(wrapSlot(services('a'), PanelSlot, brackets('[', ']')))
 
-      const { container } = render(<Slot name={MAIN_HEADER} />)
-      await settle()
+      const { container } = render(<Slot of={PanelSlot}>x</Slot>)
 
-      expect(container.innerHTML).toBe('')
+      expect(shown(container)).toBe('([<x>])')
+    })
+  })
+
+  describe('when a component throws while drawing', () => {
+    it('draws the next filler', async () => {
+      await contribute(fillSlot(services('b'), PanelSlot, text('next')))
+      await contribute(fillSlot(services('a'), PanelSlot, throws('a broke'), { priority: 1 }))
+
+      const { container } = render(<Slot of={PanelSlot}>original</Slot>)
+
+      expect(shown(container)).toBe('next')
     })
 
-    it('renders the slot again once the plugin fills it with a component that does not throw', async () => {
-      const { services, scope } = await fill('agent-overview', SIDEBAR, Broken)
-      render(<Slot name={SIDEBAR} />)
-      await settle()
-      await act(() => Effect.runPromise(Scope.close(scope, Exit.void)))
-      const reloaded = Effect.runSync(Scope.make())
+    it('draws the owner’s children once every filler threw', async () => {
+      await contribute(fillSlot(services('a'), PanelSlot, throws('a broke')))
+      await contribute(fillSlot(services('b'), PanelSlot, throws('b broke')))
 
-      await act(() =>
-        Effect.runPromise(
-          fillSlot(services('agent-overview'), SIDEBAR, Fixed).pipe(Scope.provide(reloaded))
-        )
+      const { container } = render(<Slot of={PanelSlot}>original</Slot>)
+
+      expect(shown(container)).toBe('original')
+    })
+
+    it('shows which plugin failed, and tries again on request, when nothing else can be drawn', async () => {
+      let broken = true
+      await contribute(
+        fillSlot(services('mine'), PanelSlot, () => {
+          if (broken) throw new Error('mine broke')
+          return <p>working</p>
+        })
       )
-      await settle()
+      const { container } = render(<Slot of={PanelSlot} empty={<p>nothing here</p>} />)
+      const failed = screen.getByText('The mine plugin failed to show this')
 
-      expect(screen.getByText('fixed sidebar')).toBeTruthy()
+      broken = false
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+      expect(failed).toBeTruthy()
+      expect(shown(container)).toBe('working')
     })
+
+    it('draws the content without a wrapper that throws, and keeps the other wrappers', async () => {
+      await contribute(wrapSlot(services('a'), PanelSlot, throws('a broke')))
+      await contribute(
+        wrapSlot(services('b'), PanelSlot, ({ children }) => (
+          <>
+            {'b:'}
+            {children}
+          </>
+        ))
+      )
+
+      const { container } = render(<Slot of={PanelSlot}>original</Slot>)
+
+      expect(shown(container)).toBe('b:original')
+    })
+
+    it('keeps the wrappers around the owner’s children when those throw, and blames no plugin', async () => {
+      await contribute(
+        wrapSlot(services('a'), PanelSlot, ({ children }) => (
+          <>
+            {'a:'}
+            {children}
+          </>
+        ))
+      )
+      const Broken = throws('owner broke')
+
+      const { container } = render(
+        <>
+          <Slot of={PanelSlot}>
+            <Broken />
+          </Slot>
+          <Contributions />
+        </>
+      )
+
+      expect(shown(container)).toContain('a:')
+      expect(screen.getByText('This failed to show')).toBeTruthy()
+      expect(screen.getByRole('status').textContent).toBe('Drawn')
+    })
+
+    it('fails only the occurrence that threw', async () => {
+      await contribute(
+        fillSlot(services('a'), RowSlot, ({ name }) => {
+          if (name === 'bad') throw new Error('bad row')
+          return <span>{`filled ${name}`}</span>
+        })
+      )
+
+      const { container } = render(
+        <>
+          <Slot of={RowSlot} props={{ name: 'good' }}>
+            original
+          </Slot>
+          {', '}
+          <Slot of={RowSlot} props={{ name: 'bad' }}>
+            original
+          </Slot>
+        </>
+      )
+
+      expect(shown(container)).toBe('filled good, original')
+    })
+  })
+
+  it('does not draw an occurrence of another slot again when a slot is filled', async () => {
+    const drawn = vi.fn()
+    render(
+      <Slot of={PanelSlot}>
+        <Counted onDrawn={drawn} />
+      </Slot>
+    )
+    const before = drawn.mock.calls.length
+
+    await contribute(fillSlot(services('a'), RowSlot, () => null))
+
+    expect(drawn.mock.calls.length).toBe(before)
+  })
+})
+
+describe('the original UI', () => {
+  it('leaves out the fillers and wrappers of plugins dia does not ship until it is turned off', async () => {
+    setShippedPlugins(['dia-a'])
+    await contribute(fillSlot(services('dia-a'), PanelSlot, text('shipped')))
+    await contribute(fillSlot(services('mine'), PanelSlot, text('mine')))
+    await contribute(
+      wrapSlot(services('mine'), PanelSlot, ({ children }) => (
+        <>
+          {'wrapped '}
+          {children}
+        </>
+      ))
+    )
+    const { container } = render(<Slot of={PanelSlot} />)
+    const before = shown(container)
+
+    act(() => showOriginalUi(true))
+    const original = shown(container)
+    act(() => showOriginalUi(false))
+
+    expect([before, original, shown(container)]).toEqual([
+      'wrapped mine',
+      'shipped',
+      'wrapped mine'
+    ])
+  })
+})
+
+describe('useSlotContributions', () => {
+  const listed = () => JSON.parse(screen.getByRole('status').textContent ?? '')
+
+  it('names the plugin a drawn filler hides, and the plugin a hidden filler is behind', async () => {
+    setShippedPlugins(['dia-a'])
+    await contribute(fillSlot(services('dia-a'), PanelSlot, text('shipped')))
+    await contribute(fillSlot(services('mine'), PanelSlot, text('mine')))
+
+    render(<Listed />)
+
+    expect(listed()).toEqual([
+      { plugin: 'dia-a', _tag: 'Fill', state: { _tag: 'Behind', plugin: 'mine' } },
+      { plugin: 'mine', _tag: 'Fill', state: { _tag: 'Drawn', hides: 'dia-a' } }
+    ])
+  })
+
+  it('reports a filler and a wrapper that threw, with the message', async () => {
+    await contribute(fillSlot(services('a'), PanelSlot, throws('a broke')))
+    await contribute(wrapSlot(services('b'), PanelSlot, throws('b broke')))
+
+    render(
+      <>
+        <Slot of={PanelSlot}>original</Slot>
+        <Listed />
+      </>
+    )
+
+    expect(listed()).toEqual([
+      { plugin: 'a', _tag: 'Fill', state: { _tag: 'Failed', message: 'a broke' } },
+      { plugin: 'b', _tag: 'Wrap', state: { _tag: 'Failed', message: 'b broke' } }
+    ])
+  })
+
+  it('lists the same contributions while the original UI is shown', async () => {
+    setShippedPlugins(['dia-a'])
+    await contribute(fillSlot(services('mine'), PanelSlot, text('mine')))
+    render(<Listed />)
+
+    act(() => showOriginalUi(true))
+
+    expect(listed()).toEqual([{ plugin: 'mine', _tag: 'Fill', state: { _tag: 'Drawn' } }])
   })
 })

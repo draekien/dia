@@ -6,6 +6,7 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
+  EntryLabelContent,
   PluginBoundary,
   REGISTER_PROJECT_REFUSAL_TEXT,
   Sidebar,
@@ -295,7 +296,9 @@ function PageEntry({ page }: { readonly page: PageListEntry }) {
         onClick={() => (tab === null ? actions.openPage(page.key) : actions.selectTab(tab))}
       >
         <Icon />
-        <span>{page.label}</span>
+        <span>
+          <EntryLabelContent at={PagesSlot.name} entry={page} />
+        </span>
         {status !== null && (
           <span className="ml-auto flex group-data-[collapsible=icon]:hidden">
             <StatusIndicator status={status} />

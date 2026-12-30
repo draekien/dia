@@ -1,5 +1,5 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { actions, declareList, fillSlot, ROOT } from '@dia/renderer-plugin'
+import { actions, declareList, fillSlot, RootSlot } from '@dia/renderer-plugin'
 import {
   DialogsSlot,
   PagesSlot,
@@ -17,7 +17,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
     yield* declareList(ctx, DialogsSlot)
     yield* declareList(ctx, SidebarSectionsSlot)
     yield* declareList(ctx, StatusBarItemsSlot)
-    yield* fillSlot(ctx, ROOT, Layout)
+    yield* fillSlot(ctx, RootSlot, Layout)
   })
 
 export default setup

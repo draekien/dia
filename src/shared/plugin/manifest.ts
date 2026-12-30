@@ -16,12 +16,11 @@ export type PluginApiVersion = typeof PluginApiVersion.Type
 /**
  * Version of the plugin API a dia build offers. A plugin manifest declares the version it was
  * written for in `api`; the loader refuses a plugin for which {@link isApiCompatible} is false.
- * While dia is in development the version stays below 0.1.0: increment the patch version on every
- * change to the plugin context, which refuses every plugin declaring an older version. From 1.0.0,
- * increment the minor version when the plugin context gains something, and the major version when
- * it changes in a way an older plugin cannot use.
+ * Increment the patch version when the API gains something, which keeps every older plugin loading.
+ * Increment the minor version, and every shipped `plugin.json`, when the API removes or changes
+ * something an older plugin uses. From 1.0.0 those two are the minor and the major version.
  */
-export const PLUGIN_API_VERSION: PluginApiVersion = '0.0.70'
+export const PLUGIN_API_VERSION: PluginApiVersion = '0.1.0'
 
 const versionParts = (version: string): ReadonlyArray<number> | undefined => {
   const match = SEMVER.exec(version)
@@ -31,9 +30,9 @@ const versionParts = (version: string): ReadonlyArray<number> | undefined => {
 /**
  * Whether a plugin whose manifest declares `plugin` can load on a host that implements `host`,
  * following npm's caret rule. From 1.0.0 the major versions are equal and the plugin's minor
- * version is at most the host's. Below 1.0.0 the minor versions are equal, and below 0.1.0 the
- * patch versions are equal too. Otherwise the patch version is ignored. A value that is not
- * `MAJOR.MINOR.PATCH` is never compatible.
+ * version is at most the host's; the patch version is ignored. From 0.1.0 the minor versions are
+ * equal and the plugin's patch version is at most the host's. Below 0.1.0 the versions are equal.
+ * A value that is not `MAJOR.MINOR.PATCH` is never compatible.
  */
 export const isApiCompatible = (host: string, plugin: string): boolean => {
   const provided = versionParts(host)
@@ -44,7 +43,7 @@ export const isApiCompatible = (host: string, plugin: string): boolean => {
   if (hostMajor !== pluginMajor) return false
   if (hostMajor > 0) return pluginMinor <= hostMinor
   if (hostMinor !== pluginMinor) return false
-  return hostMinor > 0 || hostPatch === pluginPatch
+  return hostMinor > 0 ? pluginPatch <= hostPatch : pluginPatch === hostPatch
 }
 
 /**

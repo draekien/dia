@@ -5,7 +5,7 @@ import {
   declareList,
   fillSlot,
   openSettings,
-  SIDEBAR
+  SidebarSlot
 } from '@dia/renderer-plugin'
 import { CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
 import { SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
@@ -28,7 +28,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
     yield* declareList(ctx, MetaThreadSourcesSlot)
     yield* declareList(ctx, ProjectSettingsSlot)
     yield* ctx.provide(ArchiveChecksKey, archiveChecks)
-    yield* fillSlot(ctx, SIDEBAR, ThreadsSidebar)
+    yield* fillSlot(ctx, SidebarSlot, ThreadsSidebar)
     yield* addEntry(ctx, CommandsSlot, {
       id: 'new-thread',
       order: 5,

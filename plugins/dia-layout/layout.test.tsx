@@ -2,11 +2,11 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
 import {
   addEntry,
-  MAIN,
-  MAIN_HEADER,
-  SIDEBAR,
+  HeaderSlot,
+  MainSlot,
   Sidebar,
   SidebarRail,
+  SidebarSlot,
   useSidebar
 } from '@dia/renderer-plugin'
 import { type StatusBarItem, StatusBarItemsSlot } from '@dia-plugin/dia-layout/slots'
@@ -37,9 +37,9 @@ beforeEach(() => {
     }
   })
   localStorage.clear()
-  setKernelDefault(SIDEBAR, TestSidebar)
-  setKernelDefault(MAIN_HEADER, () => <p>header content</p>)
-  setKernelDefault(MAIN, () => <p>main content</p>)
+  setKernelDefault(SidebarSlot, TestSidebar)
+  setKernelDefault(HeaderSlot, () => <p>header content</p>)
+  setKernelDefault(MainSlot, () => <p>main content</p>)
 })
 
 afterEach(() => {

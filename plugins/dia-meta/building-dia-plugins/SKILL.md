@@ -37,7 +37,7 @@ weather/
 | Key | Rule |
 | --- | --- |
 | `name` | Lowercase letters, digits and hyphens, starting with a letter. dia refuses a plugin whose `name` differs from the name it is loaded under. Do not start a new plugin's name with `dia-`: the plugins dia ships use that prefix, and an override under a shipped plugin's name replaces that plugin. |
-| `api` | The plugin API version stated at the top of `references/api.md`. While dia is below `0.1.0`, dia refuses any other version, and every change to the plugin context increments it. |
+| `api` | The plugin API version stated at the top of `references/api.md`. dia `0.2.3` loads a plugin whose `api` is `0.2.0` to `0.2.3`, and refuses `0.2.4` and `0.1.9`: the first two numbers must be equal and the last at most dia's. |
 | `category` | `feature` for a plugin you write. `adapter` is for plugins that connect dia to an agent. |
 | `host` | Path of the host entry module, relative to the plugin folder. |
 | `renderer` | Path of a renderer entry module (`.ts` or `.tsx`). See the "Renderer entry" section. An override of a plugin dia ships runs the renderer entry built into dia, not the folder's. |
@@ -80,6 +80,37 @@ For a plugin dia does not ship, the Host compiles the renderer entry and the fil
 - Style the UI with the components `@dia/renderer-plugin` exports. Write CSS for anything else: a `.module.css` file's class names are local to the plugin (`import styles from './card.module.css'`, then `className={styles.card}`). dia adds the plugin's CSS to the window while the plugin is loaded. Tailwind classes that dia itself does not use are not available.
 - `plugin_reload` reloads the renderer entry together with the host entry. State inside the plugin's React components is lost on each reload, and a page of the plugin that is open closes; open it again from the sidebar to see the new version.
 - A failure while the renderer entry runs shows in Settings › Plugins, not in `plugin_reload`'s result.
+
+## Change what dia draws
+
+A renderer entry can replace, wrap or change what dia or another plugin draws, with functions from `@dia/renderer-plugin`. Each lasts until the plugin unloads. This renderer entry adds the first four characters of the thread's id to every thread row:
+
+```tsx
+import type { PluginServices, PluginSetup } from '@dia/plugin'
+import { wrapSlot } from '@dia/renderer-plugin'
+import { ThreadRowSlot } from '@dia-plugin/dia-threads/slots'
+
+const setup: PluginSetup<PluginServices> = (ctx) =>
+  wrapSlot(ctx, ThreadRowSlot, ({ paneId, children }) => (
+    <>
+      {children}
+      <span>{paneId.slice(0, 4)}</span>
+    </>
+  ))
+
+export default setup
+```
+
+| Call | Result |
+| --- | --- |
+| `fillSlot(ctx, SidebarSlot, MySidebar)` | `MySidebar` is drawn in place of the sidebar. When it throws, the original is drawn. |
+| `wrapSlot(ctx, ThreadRowSlot, Badge)` | `Badge` is drawn around every thread row's content, which it receives as `children`. When it throws, the content is drawn without it. |
+| `changeEntry(ctx, CommandsSlot, { plugin: 'dia-settings', id: 'settings' }, (entry) => ({ ...entry, label: 'Preferences' }))` | The command is listed with the new label. Return `undefined` to hide an entry. |
+| `addEntry(ctx, CommandsSlot, { ..., content: MyLabel })` | `MyLabel` is drawn in place of the command's `label`; screen readers and search still use `label`. |
+
+- `@dia/renderer-plugin` exports the window's slots: `RootSlot`, `SidebarSlot`, `HeaderSlot`, `MainSlot` and `ThreadSlot`. Other slots and lists are in the owning plugin's `slots.ts`, for example `@dia-plugin/dia-threads/slots`.
+- To let other plugins draw in your plugin, make a key with `SingleSlot.make<{ readonly city: string }>('weather.card')` and draw `<Slot of={WeatherCardSlot} props={{ city }}>your own content</Slot>`. A plugin that is not shipped with dia cannot be imported from, so another plugin makes its own key with the same name and props.
+- Settings › Plugins lists what each plugin replaces, wraps and changes, and the error of one that failed to draw. When a plugin makes the window unusable, press Ctrl+Alt+Shift+O (Cmd+Alt+Shift+O on macOS) to show dia's original UI, and unload the plugin in Settings › Plugins.
 
 ## Status bar entry
 

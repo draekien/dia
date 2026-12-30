@@ -1,10 +1,15 @@
+import { OriginalUiStrip, useOriginalUiShortcut } from './components/original-ui'
 import { NoLayoutPlugin } from './components/tab-content'
-import { ROOT, Slot } from './lib/slots'
+import { RootSlot, Slot } from './lib/slots'
 
 function App() {
+  useOriginalUiShortcut()
   return (
-    <div className="h-screen bg-sidebar">
-      <Slot name={ROOT} empty={<NoLayoutPlugin />} />
+    <div className="flex h-screen flex-col bg-sidebar">
+      <OriginalUiStrip />
+      <div className="min-h-0 flex-1">
+        <Slot of={RootSlot} empty={<NoLayoutPlugin />} />
+      </div>
     </div>
   )
 }
