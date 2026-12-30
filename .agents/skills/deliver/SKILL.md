@@ -74,12 +74,13 @@ Write down, and confirm with the user:
 - **Runtime effect** — whether the change alters what the app does at runtime. A change to docs, skills or CI config does not; **Prove** then makes no app run.
 - **Conflicts** — any ADR the task would contradict. Raise it with the user before designing; if they agree to change course, **Design** writes a new ADR or supersedes the old one.
 - **Stacking** — whether the task splits into two or more PRs that each build on the PR below (an ADR PR, then the PR that implements it), and their order from the bottom. Such a task is a stacked task.
+- **Interfaces** — every interface the task adds or changes that code outside its module calls: exported functions and types, plugin API exports, RPCs, slots. Name each one and the PR that delivers it, and state that **Design** runs `module-design` on them. "`fillSlot` accepts a priority (PR 2)" is an entry; "the slot code" is not. Record "no interface change" instead when the task has none.
 
 Put every business decision — one that depends on how the user wants the product to work, which no repository source settles — to the user one at a time, with options and a recommendation, through the `get-aligned` skill (`/plugin install productivity-skills@draekien-skills`, or `npx skills add draekien/skills --skill "get-aligned"`). Technical decisions are yours.
 
 **Capture the before state.** When a success criterion changes what a screen shows or a value the app reports, run `verify-in-app` on the unchanged code now, and copy its screenshots and values into `.deliver.local/before/`. `verify-in-app` deletes `~/dia-verify/<checkout folder name>` at the start of every run, so the before state survives only in the **scratch directory**. Skip this for a change with no runtime effect or no before state (a new screen).
 
-Completion criterion: the user has confirmed the scope (in and out), the success criteria, each observable in a test or the running app, the user journey, the runtime effect and the stacking; no business decision is open; and `.deliver.local/before/` holds the before state, or the before state is recorded as not applicable with the reason.
+Completion criterion: the user has confirmed the scope (in and out), the success criteria, each observable in a test or the running app, the user journey, the runtime effect, the stacking and the interfaces; no business decision is open; and `.deliver.local/before/` holds the before state, or the before state is recorded as not applicable with the reason.
 
 ## Design
 
@@ -94,9 +95,13 @@ Before writing any file, put the work on the task branch. If the task already ha
 
 With `worktree.enabled` true, the task branch — new or existing — lives in the worktree at `<worktree.dir>/<branch name>`, with `worktree.dir` relative to the repository root: create it with `git worktree add <worktree.dir>/<branch name> -b <branch name> origin/main` when it does not exist, and work there.
 
-Invoke the `module-design` skill in `design` mode on the module the task creates or changes (`/plugin install software-design-skills@draekien-skills`, or `npx skills add draekien/skills --skill "module-design"`). Hand it the scope, success criteria and user journey from **Understand** so it does not interview for them again; the UI it specifies shows each step's information where that step happens. A change confined to one method or class runs `module-design` at that scope, and its spec stays in chat. An ADR conflict the user agreed to resolve gets its ADR here, from `docs/adr/template.md`, as the root `CLAUDE.md` states.
+Invoke the `module-design` skill in `design` mode on the modules that own the interfaces recorded in **Understand**, or on the module the task changes when it records no interface change (`/plugin install software-design-skills@draekien-skills`, or `npx skills add draekien/skills --skill "module-design"`). Hand it the scope, success criteria, user journey and interfaces from **Understand** so it does not interview for them again; the UI it specifies shows each step's information where that step happens. A change confined to one method or class runs `module-design` at that scope, and its spec stays in chat. An ADR conflict the user agreed to resolve gets its ADR here, from `docs/adr/template.md`, as the root `CLAUDE.md` states.
 
-Completion criterion: `git branch --show-current` prints the task branch before the spec or any code is written, `module-design` has finished its rounds, the user has replied at its gate, the spec covers every success criterion, and it is written to `docs/designs/` (or held in chat at method or class scope).
+For a stacked task, one `module-design` run on the bottom PR covers the interfaces of every PR in the stack, because a lower PR's interface has to serve the PRs above it. Before starting each later PR, compare its interfaces with the spec. If they match, do not run `module-design` again; if one has to change, run `module-design` in `refine` mode on the spec.
+
+**Run what the spec claims before its gate.** `module-design` rounds read the draft; they do not compile it. In the **scratch directory**, compile every new or changed signature with `pnpm exec tsc --noEmit -p <scratch tsconfig>`, where the scratch `tsconfig.json` extends the root one that will cover the code (`tsconfig.web.json` for a renderer API), sets `"composite": false` and lists only the scratch file in `include`. Give each signature one correct call and one call that must be refused, marked `// @ts-expect-error`. Where the spec states an order, a failure or a cancellation rule for concurrent code, run a prototype of that rule. Correct the draft where a result contradicts it, and show the results at the gate with the draft.
+
+Completion criterion: `git branch --show-current` prints the task branch before the spec or any code is written, `module-design` has finished its rounds, every new or changed signature has compiled, the user has replied at its gate, the spec covers every success criterion and every recorded interface, and it is written to `docs/designs/` (or held in chat at method or class scope).
 
 ## Implement
 
@@ -116,7 +121,7 @@ git worktree remove --force ../<checkout folder name>-red
 
 A bug fix runs this before the fix is written. A test for code with no old version fails on its missing import; record that instead. Record each red result for the PR body.
 
-Build the design as specified. Where the code shows the spec is wrong, stop, update the spec, and tell the user what changed and why; the PR body cites the spec, so it must match the code. Commit in small steps with conventional-commit messages. A root cause or library quirk found during the task goes in `docs/reasoning/`, in the same branch, as the root `CLAUDE.md` states.
+Build the design as specified. Where the code shows the spec is wrong, stop, update the spec, and tell the user what changed and why; the PR body cites the spec, so it must match the code. When the correction adds or changes an interface, make it by running `module-design` in `refine` mode with `--effort low` on the spec, and continue once the user has replied at its gate. Commit in small steps with conventional-commit messages. A root cause or library quirk found during the task goes in `docs/reasoning/`, in the same branch, as the root `CLAUDE.md` states.
 
 Run the **check commands**.
 
