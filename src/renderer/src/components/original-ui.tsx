@@ -15,8 +15,8 @@ const show = (shown: boolean): void => {
 }
 
 /**
- * Shows dia's original UI when the user presses Mod+Alt+Shift+O, wherever the focus is and whether
- * or not a dialog is open. Call it once, in the app's root component.
+ * Shows dia's original UI when the user presses Mod+Alt+Shift+O, whether or not a dialog is open. It
+ * does nothing while the focus is inside an iframe. Call it once, in the app's root component.
  */
 export function useOriginalUiShortcut(): void {
   useEffect(() => {
