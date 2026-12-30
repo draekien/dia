@@ -8,7 +8,7 @@ ADR-0108 replaced the shadcn `Button` with the `draekien/design-system` registry
 
 ## Reasoning / Learning
 
-The registry `Button` passes `disabled={disabled || loading}` and `focusableWhenDisabled={loading ? true : focusableWhenDisabled}` to Base UI. A Base UI button that is disabled but focusable renders no native `disabled` attribute; it renders `aria-disabled="true"`, keeps its tab stop, and ignores clicks. `loading` also sets `aria-busy="true"` and shimmers the label; it draws no spinner.
+The registry `Button` passes `disabled={disabled || loading}` and `focusableWhenDisabled={loading ? true : focusableWhenDisabled}` to Base UI. A Base UI button that is disabled but focusable renders no native `disabled` attribute; it renders `aria-disabled="true"`, keeps its tab stop, and ignores clicks. `loading` also sets `aria-busy="true"` and draws a progress bar along the bottom edge; it draws no spinner.
 
 | Prop | `button.disabled` | `aria-disabled` | Focusable |
 | --- | --- | --- | --- |

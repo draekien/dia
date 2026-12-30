@@ -2,6 +2,7 @@ import {
   Button,
   Input,
   List,
+  type ListInstance,
   ListRow,
   ListRowFact,
   ListRowLink,
@@ -9,7 +10,9 @@ import {
   ListRowSubject,
   SettingsRow,
   SettingsSectionHeading,
-  Skeleton
+  Skeleton,
+  useListKeyboard,
+  useListRow
 } from '@dia/renderer-plugin'
 // @effect-diagnostics asyncFunction:off -- React callbacks await the Promise-based window.dia bridge; no Effect runtime exists in the renderer.
 import type {
@@ -27,14 +30,21 @@ const plural = (count: number, word: string): string => `${count} ${word}${count
 const findingKey = (finding: SecretFinding): string =>
   `${finding.commit}:${finding.file ?? ''}:${finding.line}`
 
-function FindingRow({ finding }: { readonly finding: SecretFinding }) {
+function FindingRow({
+  list,
+  finding
+}: {
+  readonly list: ListInstance
+  readonly finding: SecretFinding
+}) {
+  const row = useListRow(list, findingKey(finding))
   const location =
     finding.file === null
       ? `commit message, line ${finding.line}`
       : `${finding.file}:${finding.line}`
   return (
-    <ListRow value={findingKey(finding)}>
-      <ListRowLink render={<div />}>
+    <ListRow {...row.rowProps}>
+      <ListRowLink {...row.linkProps} render={<div />}>
         <ListRowSubject>
           <ListRowName>{finding.description}</ListRowName>
         </ListRowSubject>
@@ -54,6 +64,7 @@ function FindingRow({ finding }: { readonly finding: SecretFinding }) {
 }
 
 function PushOutcome({ result }: { readonly result: MetaRepoPushResult }) {
+  const list = useListKeyboard()
   switch (result._tag) {
     case 'MetaRepoPushed':
       return (
@@ -75,9 +86,9 @@ function PushOutcome({ result }: { readonly result: MetaRepoPushResult }) {
               commits to push, and sent nothing.
             </span>
           </p>
-          <List aria-label="Findings">
+          <List {...list.getListProps()} aria-label="Findings">
             {result.findings.map((finding) => (
-              <FindingRow key={findingKey(finding)} finding={finding} />
+              <FindingRow key={findingKey(finding)} list={list} finding={finding} />
             ))}
           </List>
           <p className="text-xs text-muted-foreground">

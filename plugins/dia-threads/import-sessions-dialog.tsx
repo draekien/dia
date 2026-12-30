@@ -14,6 +14,7 @@ import {
   EmptyTitle,
   Label,
   List,
+  type ListInstance,
   ListRow,
   ListRowFact,
   ListRowLink,
@@ -22,7 +23,12 @@ import {
   ListRowSelect,
   ListRowSubject,
   RelativeTime,
-  toast
+  type Selection,
+  toast,
+  useListKeyboard,
+  useListRow,
+  useSelection,
+  useSelectionCheckbox
 } from '@dia/renderer-plugin'
 import type { ImportableSession, Project } from '@shared/domain/project'
 import { Array as Arr, DateTime, Effect } from 'effect'
@@ -104,13 +110,10 @@ export function ImportSessionsDialog({ project, onClose, returnFocus }: ImportSe
 
   const sessions = listing._tag === 'Listed' ? listing.sessions : []
   const allSelected = sessions.length > 0 && selected.length === sessions.length
-
-  const toggle = (sessionId: string) =>
-    setSelected((current) =>
-      current.includes(sessionId)
-        ? current.filter((id) => id !== sessionId)
-        : [...current, sessionId]
-    )
+  const selection = useSelection({
+    selectedValues: selected,
+    onSelectedValuesChange: setSelected
+  })
 
   const confirm = () => {
     const ids = sessions
@@ -151,9 +154,7 @@ export function ImportSessionsDialog({ project, onClose, returnFocus }: ImportSe
           listing={listing}
           directory={project.directory}
           now={now}
-          selected={selected}
-          onSelectedChange={setSelected}
-          onToggle={toggle}
+          selection={selection}
         />
         <DialogFooter className="items-center sm:justify-between">
           {sessions.length > 0 ? (
@@ -188,26 +189,54 @@ interface ImportListingProps {
   readonly listing: Listing
   readonly directory: string
   readonly now: string
-  readonly selected: ReadonlyArray<string>
-  readonly onSelectedChange: (values: ReadonlyArray<string>) => void
-  readonly onToggle: (sessionId: string) => void
+  readonly selection: Selection
 }
 
-function ImportListing({
-  listing,
-  directory,
-  now,
-  selected,
-  onSelectedChange,
-  onToggle
-}: ImportListingProps) {
+function SessionRow({
+  list,
+  selection,
+  session,
+  now
+}: {
+  readonly list: ListInstance
+  readonly selection: Selection
+  readonly session: ImportableSession
+  readonly now: string
+}) {
+  const row = useListRow(list, session.sessionId)
+  const checkbox = useSelectionCheckbox(selection, [session.sessionId])
+  const untitled = session.title.trim() === ''
+  return (
+    <ListRow {...row.rowProps}>
+      <ListRowSelect {...checkbox} label="Select" shortcut="X" className="visible" />
+      <ListRowLink
+        {...row.linkProps}
+        render={<div />}
+        className="cursor-pointer"
+        onClick={() => selection.toggle([session.sessionId])}
+      >
+        <ListRowSubject>
+          <ListRowName className={untitled ? 'text-muted-foreground' : undefined}>
+            {untitled ? 'Untitled session' : session.title}
+          </ListRowName>
+        </ListRowSubject>
+        <ListRowFact className="text-muted-foreground">
+          <RelativeTime dateTime={toIso(session.startedAt)} now={now} />
+        </ListRowFact>
+      </ListRowLink>
+    </ListRow>
+  )
+}
+
+function ImportListing({ listing, directory, now, selection }: ImportListingProps) {
+  const list = useListKeyboard({ selection })
   switch (listing._tag) {
     case 'Loading':
       return (
         <List aria-label="Sessions to import" aria-busy className="min-h-0">
           {LOADING_ROWS.map((key) => (
             <ListRowLoading key={key}>
-              <ListRowSelect />
+              <ListRowSelect label="Select" />
               <ListRowLink>
                 <ListRowSubject>
                   <ListRowName />
@@ -232,33 +261,19 @@ function ImportListing({
       }
       return (
         <List
+          {...list.getListProps()}
           aria-label="Sessions to import"
           className="min-h-0 overflow-y-auto"
-          selectedValues={selected}
-          onSelectedValuesChange={onSelectedChange}
         >
-          {listing.sessions.map((session) => {
-            const untitled = session.title.trim() === ''
-            return (
-              <ListRow key={session.sessionId} value={session.sessionId}>
-                <ListRowSelect className="visible" />
-                <ListRowLink
-                  render={<div />}
-                  className="cursor-pointer"
-                  onClick={() => onToggle(session.sessionId)}
-                >
-                  <ListRowSubject>
-                    <ListRowName className={untitled ? 'text-muted-foreground' : undefined}>
-                      {untitled ? 'Untitled session' : session.title}
-                    </ListRowName>
-                  </ListRowSubject>
-                  <ListRowFact className="text-muted-foreground">
-                    <RelativeTime dateTime={toIso(session.startedAt)} now={now} />
-                  </ListRowFact>
-                </ListRowLink>
-              </ListRow>
-            )
-          })}
+          {listing.sessions.map((session) => (
+            <SessionRow
+              key={session.sessionId}
+              list={list}
+              selection={selection}
+              session={session}
+              now={now}
+            />
+          ))}
         </List>
       )
   }

@@ -168,18 +168,14 @@ describe('PluginSettings', () => {
     ]).toEqual([true, true, 'true'])
   })
 
-  it('expands a row on Space and collapses it on a second Space', async () => {
+  it('leaves Space on a row to its button, which the browser turns into a click', async () => {
     installBridge([info('chat')])
     render(<PluginSettings />)
     await screen.findByText('chat')
-    const states: Array<string | null> = []
 
-    fireEvent.keyDown(linkOf('chat'), { key: ' ' })
-    states.push(linkOf('chat').getAttribute('aria-expanded'))
-    fireEvent.keyDown(linkOf('chat'), { key: ' ' })
-    states.push(linkOf('chat').getAttribute('aria-expanded'))
+    const notCancelled = fireEvent.keyDown(linkOf('chat'), { key: ' ' })
 
-    expect(states).toEqual(['true', 'false'])
+    expect([linkOf('chat').tagName, notCancelled]).toEqual(['BUTTON', true])
   })
 
   it('lists a failed plugin first, expanded, with its error', async () => {

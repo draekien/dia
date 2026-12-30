@@ -245,7 +245,7 @@ function QuestionnaireNext({
   children,
   className,
   size = 'md',
-  variant = 'primary',
+  variant = 'filled',
   ...props
 }: React.ComponentProps<typeof QuestionnairePrimitive.Next> &
   Exclude<ButtonLook, { variant: 'inline' | 'hero' }>) {
@@ -269,7 +269,7 @@ function QuestionnaireSubmit({
   children,
   className,
   size = 'md',
-  variant = 'primary',
+  variant = 'filled',
   ...props
 }: React.ComponentProps<typeof QuestionnairePrimitive.Submit> &
   Exclude<ButtonLook, { variant: 'inline' | 'hero' }>) {

@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
   followHost,
   List,
+  type ListInstance,
   ListRow,
   ListRowAction,
   ListRowDescription,
@@ -22,7 +23,9 @@ import {
   Status,
   StatusMedia,
   StatusName,
-  toast
+  toast,
+  useListKeyboard,
+  useListRow
 } from '@dia/renderer-plugin'
 import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { Cause, Effect, Option, Result, Schema } from 'effect'
@@ -225,12 +228,15 @@ function WorktreeFolderSection({
 }
 
 function WorktreeRow({
+  list,
   ctx,
   entry
 }: {
+  readonly list: ListInstance
   readonly ctx: Pick<PluginServices, 'name'>
   readonly entry: LedgerEntry
 }) {
+  const row = useListRow(list, entry.info.path)
   const [pending, setPending] = useState(false)
   const [holdersLookup, setHoldersLookup] = useState<number | undefined>(undefined)
   const closeHolders = useCallback(() => setHoldersLookup(undefined), [])
@@ -247,8 +253,8 @@ function WorktreeRow({
   const leftover = entry.state._tag === 'Leftover' ? entry.state.reason : undefined
 
   return (
-    <ListRow value={entry.info.path}>
-      <ListRowLink render={<div />} title={entry.info.path}>
+    <ListRow {...row.rowProps}>
+      <ListRowLink {...row.linkProps} render={<div />} title={entry.info.path}>
         <ListRowSubject>
           <ListRowName className="font-mono">{entry.info.branch}</ListRowName>
           <ListRowDescription>{entry.owner.label}</ListRowDescription>
@@ -328,6 +334,7 @@ export function WorktreesSettings({
   readonly worktreesAtom: WorktreesAtom
   readonly folderAtom: WorktreesFolderAtom
 }) {
+  const list = useListKeyboard()
   const result = useAtomValue(worktreesAtom)
   const retry = useAtomRefresh(worktreesAtom)
 
@@ -359,9 +366,9 @@ export function WorktreesSettings({
                     dia has not created a worktree yet.
                   </p>
                 ) : (
-                  <List aria-labelledby="worktrees-heading">
+                  <List {...list.getListProps()} aria-labelledby="worktrees-heading">
                     {entries.map((entry) => (
-                      <WorktreeRow key={entry.info.path} ctx={ctx} entry={entry} />
+                      <WorktreeRow key={entry.info.path} list={list} ctx={ctx} entry={entry} />
                     ))}
                   </List>
                 )

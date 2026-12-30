@@ -12,6 +12,7 @@ import {
   EmptyHeader,
   EmptyTitle,
   List,
+  type ListInstance,
   ListRow,
   ListRowAction,
   ListRowDescription,
@@ -24,6 +25,8 @@ import {
   REGISTER_PROJECT_REFUSAL_TEXT,
   SettingsSectionHeading,
   useList,
+  useListKeyboard,
+  useListRow,
   userProjects,
   useWorkspace
 } from '@dia/renderer-plugin'
@@ -109,21 +112,25 @@ function ProjectsFolder() {
 }
 
 function ProjectRow({
+  list,
   entry,
   onOpen,
   onImport,
   onRemove
 }: {
+  readonly list: ListInstance
   readonly entry: ProjectEntry
   readonly onOpen: () => void
   readonly onImport: (trigger: HTMLElement | null) => void
   readonly onRemove: (trigger: HTMLElement | null) => void
 }) {
   const { project } = entry
+  const row = useListRow(list, project.projectId)
   const trigger = useRef<HTMLButtonElement>(null)
   return (
-    <ListRow value={project.projectId}>
+    <ListRow {...row.rowProps}>
       <ListRowLink
+        {...row.linkProps}
         render={<button type="button" />}
         className="text-left"
         title={project.directory}
@@ -218,6 +225,7 @@ export function ProjectsSettings({
   onSectionShown
 }: SettingsPageProps) {
   const workspace = useWorkspace()
+  const list = useListKeyboard()
   const [removing, setRemoving] = useState<{
     readonly projectId: ProjectId
     readonly trigger: HTMLElement | null
@@ -264,10 +272,11 @@ export function ProjectsSettings({
         {projects.length === 0 ? (
           <NoProjects />
         ) : (
-          <List aria-labelledby="projects-heading">
+          <List {...list.getListProps()} aria-labelledby="projects-heading">
             {projects.map((entry) => (
               <ProjectRow
                 key={entry.project.projectId}
+                list={list}
                 entry={entry}
                 onOpen={() => open(entry.project)}
                 onImport={(trigger) => importInto(entry.project.projectId, trigger)}

@@ -425,7 +425,12 @@ export function ComposerActionButton({
           render={
             <InputGroupButton
               type="button"
-              variant={isStop ? 'outline' : action.disabled ? 'secondary' : 'primary'}
+              {...(isStop
+                ? { variant: 'outline' as const }
+                : {
+                    variant: 'filled' as const,
+                    color: action.disabled ? ('secondary' as const) : ('primary' as const)
+                  })}
               size="icon"
               className="ml-auto transition-colors duration-150 motion-reduce:transition-none"
               aria-label={action.label}

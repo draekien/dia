@@ -647,6 +647,6 @@ describe('rows', () => {
 
     press(' ')
 
-    expect(link.getAttribute('aria-expanded')).toBe('false')
+    expect(link.getAttribute('aria-expanded')).toBeNull()
   })
 })

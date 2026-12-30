@@ -1,6 +1,6 @@
 {
   "name": "dia-thread-scripts",
-  "api": "0.0.69",
+  "api": "0.0.70",
   "category": "feature",
   "host": "host.ts",
   "renderer": "renderer.ts",

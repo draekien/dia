@@ -10,6 +10,7 @@ import {
   EmptyHeader,
   EmptyTitle,
   List,
+  type ListInstance,
   ListRow,
   ListRowAction,
   ListRowDescription,
@@ -18,6 +19,8 @@ import {
   ListRowSubject,
   SettingsSectionHeading,
   toast,
+  useListKeyboard,
+  useListRow,
   userProjects,
   useWorkspace
 } from '@dia/renderer-plugin'
@@ -57,17 +60,21 @@ const archivedTabs = (entry: ProjectEntry): ReadonlyArray<Tab> =>
   entry.tabs.filter((tab) => tab.archived && tab.owner === undefined)
 
 function ArchivedRow({
+  list,
   tab,
   onDelete
 }: {
+  readonly list: ListInstance
   readonly tab: Tab
   readonly onDelete: (trigger: HTMLElement | null) => void
 }) {
+  const row = useListRow(list, tab.config.paneId)
   const trigger = useRef<HTMLButtonElement>(null)
   const deleting = useRetirement(tab.config.paneId) === 'delete'
   return (
-    <ListRow value={tab.config.paneId}>
+    <ListRow {...row.rowProps}>
       <ListRowLink
+        {...row.linkProps}
         render={
           <button
             type="button"
@@ -101,6 +108,30 @@ function ArchivedRow({
         </DropdownMenuContent>
       </DropdownMenu>
     </ListRow>
+  )
+}
+
+function ArchivedList({
+  labelledBy,
+  tabs,
+  onDelete
+}: {
+  readonly labelledBy: string
+  readonly tabs: ReadonlyArray<Tab>
+  readonly onDelete: (paneId: PaneId, trigger: HTMLElement | null) => void
+}) {
+  const list = useListKeyboard()
+  return (
+    <List {...list.getListProps()} aria-labelledby={labelledBy}>
+      {tabs.map((tab) => (
+        <ArchivedRow
+          key={tab.config.paneId}
+          list={list}
+          tab={tab}
+          onDelete={(trigger) => onDelete(tab.config.paneId, trigger)}
+        />
+      ))}
+    </List>
   )
 }
 
@@ -152,15 +183,11 @@ export function ArchivedThreadsSettings() {
             <SettingsSectionHeading id={`archived-${project.projectId}`}>
               {project.displayName}
             </SettingsSectionHeading>
-            <List aria-labelledby={`archived-${project.projectId}`}>
-              {tabs.map((tab) => (
-                <ArchivedRow
-                  key={tab.config.paneId}
-                  tab={tab}
-                  onDelete={(trigger) => remove(tab.config.paneId, trigger)}
-                />
-              ))}
-            </List>
+            <ArchivedList
+              labelledBy={`archived-${project.projectId}`}
+              tabs={tabs}
+              onDelete={remove}
+            />
           </section>
         ))
       )}

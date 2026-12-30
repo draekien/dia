@@ -2,6 +2,7 @@ import {
   Button,
   Input,
   List,
+  type ListInstance,
   ListRow,
   ListRowAction,
   ListRowFact,
@@ -12,7 +13,9 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  SettingsSectionHeading
+  SettingsSectionHeading,
+  useListKeyboard,
+  useListRow
 } from '@dia/renderer-plugin'
 import {
   AddMarketplace,
@@ -108,23 +111,26 @@ function AddMarketplaceForm({
 }
 
 function MarketplaceRow({
+  list,
   marketplace,
   directory,
   change,
   confirm
 }: {
+  readonly list: ListInstance
   readonly marketplace: Marketplace
   readonly directory: string | undefined
   readonly change: PluginChange
   readonly confirm: (confirmation: Confirmation) => void
 }) {
+  const row = useListRow(list, marketplace.name)
   const busy = change.state._tag === 'Running'
   const { name, origin, installedPlugins } = marketplace
   const where = directory === undefined ? {} : { directory }
 
   return (
-    <ListRow value={name} className="flex-wrap">
-      <ListRowLink render={<div />} className="py-1.5">
+    <ListRow {...row.rowProps} className="flex-wrap">
+      <ListRowLink {...row.linkProps} render={<div />} className="py-1.5">
         <RowName>{name}</RowName>
         <ListRowFact className="text-xs text-muted-foreground tabular-nums">
           {installedPlugins.length} installed
@@ -171,6 +177,7 @@ export function ClaudeCodeMarketplaces() {
   const inventory = read.value
   const change = usePluginChange()
   const [confirmation, setConfirmation] = useState<Confirmation>()
+  const list = useListKeyboard()
 
   return (
     <div className="flex flex-col gap-4">
@@ -186,10 +193,11 @@ export function ClaudeCodeMarketplaces() {
             No marketplaces yet. Add one to install plugins from it.
           </p>
         ) : (
-          <List aria-labelledby="marketplaces-heading" peekValue={null}>
+          <List {...list.getListProps()} aria-labelledby="marketplaces-heading">
             {inventory.marketplaces.map((marketplace) => (
               <MarketplaceRow
                 key={marketplace.name}
+                list={list}
                 marketplace={marketplace}
                 directory={directory}
                 change={change}

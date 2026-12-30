@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
   Input,
   List,
+  type ListInstance,
   ListRow,
   ListRowAction,
   ListRowFact,
@@ -16,7 +17,9 @@ import {
   Tabs,
   TabsContent,
   TabsList,
-  TabsTrigger
+  TabsTrigger,
+  useListKeyboard,
+  useListRow
 } from '@dia/renderer-plugin'
 import {
   type AvailablePlugin,
@@ -65,16 +68,19 @@ const installTargets = (directory: string | undefined): ReadonlyArray<readonly [
   })
 
 function InstalledRow({
+  list,
   plugin,
   directory,
   change,
   confirm
 }: {
+  readonly list: ListInstance
   readonly plugin: InstalledPlugin
   readonly directory: string | undefined
   readonly change: PluginChange
   readonly confirm: (confirmation: Confirmation) => void
 }) {
+  const row = useListRow(list, plugin.id)
   const busy = change.state._tag === 'Running'
   const openOptions = useOpenOptions()
   const managed = plugin.scopes.some(({ scope }) => scope === 'managed')
@@ -88,8 +94,8 @@ function InstalledRow({
   )
 
   return (
-    <ListRow value={plugin.id} className="flex-wrap">
-      <ListRowLink render={<div />} className="py-1.5">
+    <ListRow {...row.rowProps} className="flex-wrap">
+      <ListRowLink {...row.linkProps} render={<div />} className="py-1.5">
         <RowName>{plugin.name}</RowName>
         <ListRowFact className={FACT}>{plugin.marketplace}</ListRowFact>
         <ListRowFact className={FACT}>
@@ -186,19 +192,22 @@ function InstalledRow({
 }
 
 function AvailableRow({
+  list,
   plugin,
   installed,
   directory,
   change
 }: {
+  readonly list: ListInstance
   readonly plugin: AvailablePlugin
   readonly installed: InstalledPlugin | undefined
   readonly directory: string | undefined
   readonly change: PluginChange
 }) {
+  const row = useListRow(list, plugin.id)
   return (
-    <ListRow value={plugin.id} className="flex-wrap">
-      <ListRowLink render={<div />} className="py-1.5">
+    <ListRow {...row.rowProps} className="flex-wrap">
+      <ListRowLink {...row.linkProps} render={<div />} className="py-1.5">
         <RowName>{plugin.name}</RowName>
         <ListRowFact className={FACT}>{plugin.marketplace}</ListRowFact>
         {installed === undefined ? null : (
@@ -260,6 +269,7 @@ function Browse({
   readonly directory: string | undefined
   readonly change: PluginChange
 }) {
+  const list = useListKeyboard()
   const [query, setQuery] = useState('')
   const search = useDeferredValue(query.trim().toLowerCase())
   const sorted = useMemo(
@@ -295,10 +305,11 @@ function Browse({
           ? `Showing ${BROWSE_LIMIT} of ${matches.length} plugins. Search to narrow the list.`
           : `${matches.length} ${matches.length === 1 ? 'plugin' : 'plugins'}`}
       </p>
-      <List aria-label="Available plugins" peekValue={null}>
+      <List {...list.getListProps()} aria-label="Available plugins">
         {matches.slice(0, BROWSE_LIMIT).map(({ plugin }) => (
           <AvailableRow
             key={plugin.id}
+            list={list}
             plugin={plugin}
             installed={installed.get(plugin.id)}
             directory={directory}
@@ -354,6 +365,7 @@ export function ClaudeCodePlugins() {
   const inventory = read.value
   const change = usePluginChange()
   const [confirmation, setConfirmation] = useState<Confirmation>()
+  const list = useListKeyboard()
 
   return (
     <div className="flex flex-col gap-4">
@@ -373,10 +385,11 @@ export function ClaudeCodePlugins() {
                 No plugins are installed here. Choose Browse to install one.
               </p>
             ) : (
-              <List aria-label="Installed plugins" peekValue={null}>
+              <List {...list.getListProps()} aria-label="Installed plugins">
                 {inventory.installed.map((plugin) => (
                   <InstalledRow
                     key={plugin.id}
+                    list={list}
                     plugin={plugin}
                     directory={directory}
                     change={change}
