@@ -45,7 +45,7 @@ The decisions apply three rules, in this order:
 | `system` / `api_retry` | show: `TurnStatusChanged` (`Retrying (attempt 2 of 10) in 4s · 529`) | activity line |
 | `system` / `model_refusal_fallback` | show: `SessionNotice` | divider |
 | `system` / `local_command_output` | show: `AssistantMessageReceived` | assistant message |
-| `system` / `task_notification` | for a background `Agent` call (`tool_use_result.status` `async_launched` or `remote_launched`): `ToolCallCompleted` with the summary as output, an error unless `completed` (`docs/designs/subagent-row.md`); otherwise show when failed: `ToolCallUpdated` detail | subagent card; tool row |
+| `system` / `task_notification` | for a background `Agent` call (`tool_use_result.status` `async_launched` or `remote_launched`, or `is_backgrounded: true` on its `task_started`): `ToolCallCompleted` with the summary as output, an error unless `completed` (`docs/designs/subagent-row.md`); otherwise show when failed: `ToolCallUpdated` detail | subagent card; tool row |
 | `system` / `task_progress` | show: `ToolCallUpdated` detail | tool row |
 | `system` / `thinking_tokens` | show: `TurnStatusChanged` (`Thinking · ~1.2k tokens`) | activity line |
 | `system` / `permission_denied` | show: `ToolCallUpdated` detail (`Denied: …`) | tool row |
@@ -66,7 +66,7 @@ The decisions apply three rules, in this order:
 | `system` / `memory_recall` | show: `SessionNotice` (`Recalled from memory: auth.md, testing.md and 1 more`) | divider | The SDK documents it for an inline "Recalled from memory" row; it explains context the user did not send. File names only, at most three, to keep one line; a synthesis entry (`<synthesis:DIR>`) is named `synthesized memories` |
 | `auth_status` | show: `TurnStatusChanged` (`Signing in`) while `isAuthenticating`, cleared when it ends; `error` → `SessionNotice` (`Sign-in failed: <error>`) | activity line, divider | A turn waiting on sign-in otherwise looks stalled |
 | `system` / `background_tasks_changed` | show: new `BackgroundTasksChanged` → the session rail's Background tasks card lists the tasks' descriptions, and is hidden while none run | session rail card | Work the agent started (a background shell, a subagent) keeps running after the turn ends and can wake the agent; nothing else shows it. The message is a level signal, so the list is replaced on each message |
-| `system` / `task_started` | log only | | The tool row of the call that started the task already shows it; background tasks appear through `background_tasks_changed` |
+| `system` / `task_started` | holds an `Agent` call with `is_backgrounded: true` until its `task_notification`; emits nothing | | The tool row of the call that started the task already shows it; background tasks appear through `background_tasks_changed` |
 | `system` / `task_updated` | log only | | Failures arrive in `task_notification`; membership in `background_tasks_changed` |
 | `system` / `session_state_changed` | log only | | `result` already ends turns; `requires_action` is the permission request dia already shows |
 | `tool_use_summary` | log only | | The steps section already summarises a run of tool calls (count, failures, duration) |
