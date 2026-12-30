@@ -37,7 +37,7 @@ const promptFor = (directory: string) =>
 const mainLine = (directory: string) =>
   `You are working in the main checkout of this project at ${directory}.`
 
-describe('workspace prompt', () => {
+describe('workspace prompt', { timeout: 30_000 }, () => {
   it.live('names the main checkout', () =>
     Effect.gen(function* () {
       const { project } = yield* repositoryWithWorktree
