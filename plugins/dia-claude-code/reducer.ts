@@ -419,9 +419,7 @@ export const makeSessionEventReducer = (
   }
 
   const launchesBackgroundAgent = (pending: PendingToolCall, toolUseResult: unknown): boolean =>
-    pending.name === 'Agent' &&
-    pending.parentToolCallId === undefined &&
-    isBackgroundLaunch(toolUseResult)
+    pending.name === 'Agent' && isBackgroundLaunch(toolUseResult)
 
   const settleBackgroundAgent = (
     toolCallId: string,

@@ -1445,10 +1445,10 @@ describe('makeSessionEventReducer — background subagents', () => {
     return reducer
   }
 
-  const notification = (status: string, summary: string) =>
+  const notification = (status: string, summary: string, toolUseId = AGENT_CALL) =>
     system('task_notification', {
-      task_id: 'task_1',
-      tool_use_id: AGENT_CALL,
+      task_id: `task_${toolUseId}`,
+      tool_use_id: toolUseId,
       status,
       output_file: 'out.txt',
       summary
@@ -1604,18 +1604,29 @@ describe('makeSessionEventReducer — background subagents', () => {
     return { reducer, launched }
   }
 
-  const nestedNotification = system('task_notification', {
-    task_id: 'task_nested',
-    tool_use_id: 'toolu_nested_agent',
-    status: 'completed',
-    output_file: 'out.txt',
-    summary: 'It printed looped.'
-  })
+  const nestedNotification = notification('completed', 'It printed looped.', 'toolu_nested_agent')
 
   it('keeps a nested background Agent call running past its launch result and the turn’s end', () => {
     const { reducer, launched } = launchNestedInBackground()
 
     expect(toolCompletions([...launched, ...reducer.step(turnEnd)])).toEqual([])
+  })
+
+  it('keeps a nested Agent call running when only its result reports a background launch', () => {
+    const reducer = launchInBackground()
+    reducer.step(subagentToolUse('toolu_nested_agent', 'Agent'))
+
+    const emitted = [
+      ...reducer.step({
+        ...nestedResult(LAUNCHED),
+        tool_use_result: { status: 'async_launched' }
+      } as SDKMessage),
+      ...reducer.step(notification('completed', 'Done'))
+    ]
+
+    expect(toolCompletions(emitted).map((completion) => completion.toolCallId)).toEqual([
+      AGENT_CALL
+    ])
   })
 
   it('completes a nested foreground Agent call on its tool result', () => {
