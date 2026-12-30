@@ -10,6 +10,8 @@ import {
   StatusNeedsInput,
   StatusWorking
 } from '@shared/domain/run-summary'
+import { addTab, archiveTab } from '@shared/domain/workspace'
+import { Result } from 'effect'
 import { describe, expect, it } from 'vitest'
 import {
   buildMetaRows,
@@ -138,10 +140,29 @@ describe('buildOverview', () => {
     summary(7, StatusFailed.make({ reason: 'exit 2' }))
   )
 
-  it('sorts rows needs input, failed, working, finished, idle inside a group', () => {
+  it('keeps tab order whatever the statuses', () => {
     expect(names(workspace, statuses)[0]).toEqual([
       'dia',
-      ['asking-one', 'failed-one', 'working-one', 'finished-one', 'idle-one']
+      ['idle-one', 'finished-one', 'working-one', 'failed-one', 'asking-one']
+    ])
+  })
+
+  it('lists a new thread after the existing rows of its project', () => {
+    const added = Result.getOrThrow(addTab(workspace, projectId(2), tab(8, 'hotfix')))
+    const asking = summaries(summary(8, StatusNeedsInput.make({ reason: 'Allow Bash?' })))
+
+    expect(names(added, asking)[1]).toEqual([
+      'dia-site',
+      ['deploy-preview', 'rewind-lab', 'hotfix']
+    ])
+  })
+
+  it('keeps the order of the other rows when a thread is archived', () => {
+    const archived = Result.getOrThrow(archiveTab(workspace, paneId(3)))
+
+    expect(names(archived, statuses)[0]).toEqual([
+      'dia',
+      ['idle-one', 'finished-one', 'failed-one', 'asking-one']
     ])
   })
 
@@ -152,12 +173,6 @@ describe('buildOverview', () => {
     )
 
     expect(names(workspace, urgentLater).map(([name]) => name)).toEqual(['dia', 'dia-site'])
-  })
-
-  it('keeps creation order between agents with the same status', () => {
-    const allIdle = summaries()
-
-    expect(names(workspace, allIdle)[1]).toEqual(['dia-site', ['deploy-preview', 'rewind-lab']])
   })
 
   it('reports the most urgent status and the agent count of each group', () => {
@@ -181,14 +196,14 @@ describe('buildOverview', () => {
 
   it('shows every agent of a project whose name matches the query', () => {
     expect(names(workspace, statuses, filters({ query: 'site' }))).toEqual([
-      ['dia-site', ['rewind-lab', 'deploy-preview']]
+      ['dia-site', ['deploy-preview', 'rewind-lab']]
     ])
   })
 
   it('combines the query and the status filter with AND', () => {
     const narrowed = filters({ query: 'one', statuses: ['StatusFailed', 'StatusIdle'] })
 
-    expect(names(workspace, statuses, narrowed)).toEqual([['dia', ['failed-one', 'idle-one']]])
+    expect(names(workspace, statuses, narrowed)).toEqual([['dia', ['idle-one', 'failed-one']]])
   })
 
   it('counts the shown rows against all agents while a filter applies', () => {
@@ -325,7 +340,7 @@ describe('buildMetaRows', () => {
     expect(buildMetaRows(workspace, summaries(), new Set(['dia-creator']))).toEqual([])
   })
 
-  it('lists the most urgent row first', () => {
+  it('keeps workspace order whatever the statuses', () => {
     const workspace: Workspace = {
       projects: [
         project(1, 'meta', [owned(1, 'idle', 'dia-creator'), owned(2, 'failed', 'dia-creator')])
@@ -339,7 +354,7 @@ describe('buildMetaRows', () => {
       new Set(['dia-creator'])
     )
 
-    expect(rows.map((row) => row.name)).toEqual(['failed', 'idle'])
+    expect(rows.map((row) => row.name)).toEqual(['idle', 'failed'])
   })
 
   it('marks the rows buildOverview lists as not owned', () => {

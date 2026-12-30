@@ -28,7 +28,7 @@ William is dia's developer and its first user. dia's MVP (`docs/prds/mvp.md`) is
 9. As a user, I want a finished agent to badge its tab without a notification so that notifications stay limited to agents that need me.
 10. As a user, I want to click a notification and land on that agent's tab so that I can answer it immediately.
 11. As a user, I want an overview of every agent in every project with its status and current activity, which is also how I switch between agents, so that I know what each agent is doing without opening it.
-12. As a user, I want agents that need input or have failed sorted to the top of their project in the overview so that I see them first.
+12. As a user, I want an agent's row to stay where it is when its status changes so that I can find it by position.
 13. As a user, I want to collapse project groups and filter the overview by agent or project name so that 10+ projects and 20+ agents stay usable.
 14. As a user, I want a finished agent to stay in the overview until I archive it so that nothing disappears without my action.
 15. As a user, I want archiving an agent to remove its worktree and keep its session transcripts, and deleting it to remove both, so that I can clean up without losing history I may want back.
@@ -56,7 +56,7 @@ William is dia's developer and its first user. dia's MVP (`docs/prds/mvp.md`) is
 - Copying parts of the meta repo into `~/.claude` (roadmap)
 - Measuring task outcome quality; the meta project looks only at waste in the agent environment
 - Users other than William (roadmap); defaults must still not assume his machine or configuration
-- An inbox view of agents waiting for input (roadmap; the overview's ordering covers it for now)
+- An inbox view of agents waiting for input (roadmap; the status indicators on rows and collapsed project headers cover it for now)
 - Lifecycle rules that archive an agent automatically, for example when its pull request is merged or after a number of days without activity (roadmap)
 
 ## Additional Notes

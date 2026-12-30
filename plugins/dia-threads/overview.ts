@@ -63,9 +63,10 @@ export const OverviewRow = Schema.Struct({
 export type OverviewRow = typeof OverviewRow.Type
 
 /**
- * One project group. `rows` are the matching open agents, most urgent first and then in creation
- * order. `mostUrgent` is the most urgent status among all the project's open agents. `shown`
- * counts `rows`; `total` counts every open agent. An open agent is a tab that is not archived.
+ * One project group. `rows` are the matching open agents, in the order of the project's tabs,
+ * which no status change alters. `mostUrgent` is the most urgent status among all the project's
+ * open agents. `shown` counts `rows`; `total` counts every open agent. An open agent is a tab
+ * that is not archived.
  */
 export const OverviewGroup = Schema.Struct({
   project: Project,
@@ -75,15 +76,6 @@ export const OverviewGroup = Schema.Struct({
   total: Schema.Int
 })
 export type OverviewGroup = typeof OverviewGroup.Type
-
-const byUrgency = (rows: ReadonlyArray<OverviewRow>): ReadonlyArray<OverviewRow> =>
-  rows
-    .map((row, order) => ({ row, order }))
-    .sort(
-      (a, b) =>
-        statusRank(a.row.summary.status) - statusRank(b.row.summary.status) || a.order - b.order
-    )
-    .map(({ row }) => row)
 
 const mostUrgentOf = (first: OverviewRow, rows: ReadonlyArray<OverviewRow>): RunSummaryStatus =>
   rows.reduce(
@@ -112,8 +104,8 @@ const toRow = (
 /**
  * The project groups the overview lists, in the user's project order, with their rows filtered
  * by `filters`. A project with no open thread (a tab that is not archived and has no `owner`) is
- * not listed, whatever the filters. A status change reorders rows inside a group but never moves
- * a group. A tab with no summary yet shows as idle with no activity. Tabs and projects a plugin
+ * not listed, whatever the filters. A status change never reorders rows or groups.
+ * A tab with no summary yet shows as idle with no activity. Tabs and projects a plugin
  * owns are left out: the plugin lists them itself.
  */
 export const buildOverview = (
@@ -134,7 +126,7 @@ export const buildOverview = (
       .map((tab) => toRow(tab, summaries, false))
     const [first] = active
     if (first === undefined) return []
-    const rows = byUrgency(active.filter(matches))
+    const rows = active.filter(matches)
     const groupMatches = rows.length > 0 || (filters.statuses.length === 0 && projectMatches)
     if (narrowing && filters.hideUnmatchedProjects && !groupMatches) return []
     return [
@@ -151,20 +143,18 @@ export const buildOverview = (
 
 /**
  * The Meta group's rows: every tab that is not archived and whose `owner` is one of `owners`, in
- * any project, most urgent first and then in workspace order. A tab with no summary yet shows as
- * idle with no activity.
+ * any project, in workspace order (by project, then by tab order) whatever their status. A tab
+ * with no summary yet shows as idle with no activity.
  */
 export const buildMetaRows = (
   workspace: Workspace,
   summaries: ReadonlyMap<PaneId, RunSummary>,
   owners: ReadonlySet<string>
 ): ReadonlyArray<OverviewRow> =>
-  byUrgency(
-    workspace.projects.flatMap((entry) =>
-      entry.tabs
-        .filter((tab) => !tab.archived && tab.owner !== undefined && owners.has(tab.owner))
-        .map((tab) => toRow(tab, summaries, true))
-    )
+  workspace.projects.flatMap((entry) =>
+    entry.tabs
+      .filter((tab) => !tab.archived && tab.owner !== undefined && owners.has(tab.owner))
+      .map((tab) => toRow(tab, summaries, true))
   )
 
 /** The `data-nav` key of the header of project `projectId`, which keyboard navigation focuses. */

@@ -61,7 +61,7 @@ export type StatusFinished = typeof StatusFinished.Type
 export const StatusIdle = Schema.TaggedStruct('StatusIdle', {})
 export type StatusIdle = typeof StatusIdle.Type
 
-/** The status an overview row shows. Order rows with {@link statusRank}. */
+/** The status an overview row shows. Compare the urgency of two with {@link statusRank}. */
 export const RunSummaryStatus = Schema.Union([
   StatusNeedsInput,
   StatusFailed,
@@ -336,7 +336,7 @@ const STATUS_RANK: Record<RunSummaryStatus['_tag'], number> = {
 }
 
 /**
- * The overview order of a status: needs input 0, failed 1, parked 2, working 3, finished 4,
+ * The urgency rank of a status: needs input 0, failed 1, parked 2, working 3, finished 4,
  * idle 5. A lower rank is more urgent.
  */
 export const statusRank = (status: RunSummaryStatus): number => STATUS_RANK[status._tag]
