@@ -22,11 +22,11 @@ Out of scope: stock shadcn components the registry does not ship (`dialog`, `sel
 2. Revert what the CLI changes outside the component files:
    - `git checkout -- package.json pnpm-lock.yaml` and `pnpm install --frozen-lockfile`. The CLI pins the registry's dependency versions, which are older than dia's: `cn` 0.4.0 (dia 0.5.1, which `lib/cn.ts` imports as `cn/config`) and `@base-ui/react` 1.8.0 (dia 1.9.0).
    - `git checkout -- src/renderer/src/index.css`. The tokens are already installed (ADR-0107); a re-run adds self-referencing `@theme inline` lines (`docs/reasoning/2026-12-19-shadcn-theme-item-install-leftovers.md`). If `git diff` shows a token value that differs from the registry, take only that value.
-   - The revert also drops the CSS that a component item ships in its `css` field in `registry/registry.json` (`gh api repos/draekien/design-system/contents/registry/registry.json -H "Accept: application/vnd.github.raw"`). For each re-pulled component item with a `css` field, replace that item's rules in `index.css` with the field's content, with `"` changed to `'`. The `tokens` item's `css` field is the exception: its rules stay as ADR-0107 installed them. Of dia's component items, `button` and `card` have a `css` field. `index.css` holds `button`'s. dia's `card.tsx` was installed before the registry added `card`'s `css` field (the generated `CardMedia` cover), so `index.css` holds no `card` rules until `card` is next re-pulled, when this step adds them.
+   - The revert also drops the CSS that a component item ships in its `css` field in `registry/registry.json` (`gh api repos/draekien/design-system/contents/registry/registry.json -H "Accept: application/vnd.github.raw"`). For each re-pulled component item with a `css` field, replace that item's rules in `index.css` with the field's content, with `"` changed to `'`. The `tokens` item's `css` field is the exception: its rules stay as ADR-0107 installed them. Of dia's component items, `button` and `card` have a `css` field. `index.css` holds both.
    - `src/renderer/src/lib/cn.ts`: keep dia's file if the CLI's differs only in formatting. Registry files import `@renderer/lib/cn`; the remaining `components/ui/` files keep importing `@renderer/lib/utils`.
    - After the revert, `pnpm typecheck` must pass. If it fails on a missing package, add only that package with `pnpm add`.
-3. `pnpm exec biome check --write src/renderer/src/components`.
-4. Check the result against the registry. For each item: download `registry/components/<item>.tsx` from `draekien/design-system` with `gh api repos/draekien/design-system/contents/registry/components/<item>.tsx -H "Accept: application/vnd.github.raw"`, replace `"@/components/` with `"@renderer/components/` and `"@/lib/cn"` with `"@renderer/lib/cn"`, format it and dia's file with `pnpm exec biome check --write --linter-enabled=false --stdin-file-path=src/renderer/src/components/<item>.tsx`, and `diff -w` the two. The only differences may be the Local patches; the PR quotes the per-file changed-line counts. For an item with a `css` field, also `diff -w` its rules in `index.css` against that field.
+3. `pnpm exec biome check --write src/renderer/src/components src/renderer/src/hooks`.
+4. Check the result against the registry. For each registry hook in `src/renderer/src/hooks/`, make the same comparison with `registry/hooks/<hook>.ts`, also replacing `"@/hooks/` with `"@renderer/hooks/`. For each item: download `registry/components/<item>.tsx` from `draekien/design-system` with `gh api repos/draekien/design-system/contents/registry/components/<item>.tsx -H "Accept: application/vnd.github.raw"`, replace `"@/components/` with `"@renderer/components/` and `"@/lib/cn"` with `"@renderer/lib/cn"`, format it and dia's file with `pnpm exec biome check --write --linter-enabled=false --stdin-file-path=src/renderer/src/components/<item>.tsx`, and `diff -w` the two. The only differences may be the Local patches; the PR quotes the per-file changed-line counts. For an item with a `css` field, also `diff -w` its rules in `index.css` against that field.
 
 ## Local patches
 
@@ -94,8 +94,10 @@ Each `<Button>` keeps its meaning under the registry's looks:
 
 | dia `variant` | registry `variant` |
 | --- | --- |
-| `default` (or none) | `primary` |
-| `secondary`, `outline`, `ghost`, `destructive` | same name |
+| `default` (or none) | `filled` (`color` defaults to `primary`) |
+| `secondary` | `filled` with `color="secondary"` |
+| `destructive` | `filled` with `color="destructive"` |
+| `outline`, `ghost` | same name |
 | `link` | `inline` (takes no `size`) |
 
 | dia `size` | height | registry `size` | height |
@@ -109,18 +111,18 @@ Each `<Button>` keeps its meaning under the registry's looks:
 | `icon-lg` | 40 px | `icon` | 32 px |
 
 - An icon size requires `aria-label` in the registry's types; a button without one gets the label its `Tooltip` or `sr-only` text already shows.
-- `buttonVariants({ variant, size })` callers (`alert-dialog.tsx`, `questionnaire.tsx`, `plugins/dia-pull-requests/pull-request-panel.tsx`) call `buttonClass({ variant, size })` with the mapped look, and also set `data-slot="button"` and `data-variant`, which the registry requires on an element styled by `buttonClass` so it gets the hover and press layers. That `data-slot="button"` replaces their own `alert-dialog-action`, `alert-dialog-cancel` and `questionnaire-*` slot names, which nothing read. `AlertDialogAction`/`Cancel` and the questionnaire parts type their `variant`/`size` props as `ButtonLook` without `inline` and `hero`, defaulting to `primary` and `md`.
+- `buttonVariants({ variant, size })` callers (`alert-dialog.tsx`, `questionnaire.tsx`, `plugins/dia-pull-requests/pull-request-panel.tsx`) call `buttonClass({ variant, size })` with the mapped look, and also set `data-slot="button"` and `data-variant`, which the registry requires on an element styled by `buttonClass` so it gets the hover and press layers. That `data-slot="button"` replaces their own `alert-dialog-action`, `alert-dialog-cancel` and `questionnaire-*` slot names, which nothing read. `AlertDialogAction`/`Cancel` and the questionnaire parts type their `variant`/`size` props as `ButtonLook` without `inline` and `hero`, defaulting to `filled` and `md`.
 - The shadcn wrappers that render `Button` move onto the registry looks:
   - `ui/attachment.tsx` `AttachmentAction`: renders a ghost `icon-sm` button; its props narrow to `aria-label` (required, which `plugins/dia-chat/attachment-chips.tsx` passes), `className`, `onClick` and `children`.
   - `ui/sidebar.tsx` `SidebarTrigger`: `size="icon"` with `aria-label="Toggle Sidebar"` in place of its `sr-only` span; its props narrow to `className`. Its `size-7` override stays and is listed in the PR. Its one caller, `plugins/dia-layout/layout.tsx:139`, passes no props.
-  - `ui/input-group.tsx` `InputGroupButton`: takes `ButtonProps` unchanged and renders `<Button type="button" variant="ghost" {...props} />`, so a caller's `variant` and `size` win and the `aria-label` requirement of icon sizes survives; `inputGroupButtonVariants` and its `h-6`/`size-6` classes are removed. Callers move `icon-xs` → `icon-sm`, the Send button `icon-sm` → `icon`, and `variant="default"` (`plugins/dia-chat/pane.tsx`) → `primary`.
+  - `ui/input-group.tsx` `InputGroupButton`: takes `ButtonProps` unchanged and renders a `Button` with `type="button"` and `variant="ghost"` that the caller's props override, so a caller's `variant` and `size` win and the `aria-label` requirement of icon sizes survives; `inputGroupButtonVariants` and its `h-6`/`size-6` classes are removed. Callers move `icon-xs` → `icon-sm`, the Send button `icon-sm` → `icon`, and `variant="default"` (`plugins/dia-chat/pane.tsx`) → `filled`.
   - `ui/questionnaire.tsx`, `ui/alert-dialog.tsx`: `variant`/`size` props typed as `ButtonLook`.
 - A button rendered as a trigger (`render={<Button ... />}`: `ui/dialog.tsx`, `plugins/dia-checkout-sync/status-entry.tsx`, `bottom-panel.tsx`, `right-panel.tsx`, `session-rail.tsx`, `tab-header.tsx`) keeps that form: the registry's `ButtonProps` include `render`, and it forbids only rendering a link through it.
 - `className` overrides on a `<Button>` that set height, padding, colour or radius are removed where the mapped look already gives the same result; others stay and are listed in the PR.
 
 ## Spinner migration
 
-Each `Loader2Icon`/`RefreshCwIcon` with `animate-spin` that shows work in progress becomes `<Spinner />`. A refresh button whose icon spins while refreshing (`plan-limits-card.tsx`, `changes-panel.tsx`) shows `<Spinner />` in place of the icon while busy and the `RefreshCwIcon` otherwise. Where the button itself is the busy action (for example Save while saving), the spinner child is removed and the button sets `loading`: the registry Button then shimmers its label, sets `aria-busy` and `aria-disabled` (not the native `disabled`) and ignores presses. It draws no spinner. In `workspace-problems.tsx`, a row's button sets `loading` while its own row is busy and `disabled` while any row is.
+Each `Loader2Icon`/`RefreshCwIcon` with `animate-spin` that shows work in progress becomes `<Spinner />`. A refresh button whose icon spins while refreshing (`plan-limits-card.tsx`, `changes-panel.tsx`) shows `<Spinner />` in place of the icon while busy and the `RefreshCwIcon` otherwise. Where the button itself is the busy action (for example Save while saving), the spinner child is removed and the button sets `loading`: the registry Button then draws a progress bar along its bottom edge, sets `aria-busy` and `aria-disabled` (not the native `disabled`) and ignores presses. It draws no spinner. In `workspace-problems.tsx`, a row's button sets `loading` while its own row is busy and `disabled` while any row is.
 
 ## Design Rationale
 

@@ -17,12 +17,7 @@
     },
     {
       "path": "./biome-plugins/noMiddleDot.grit",
-      "includes": [
-        "**/src/**",
-        "**/plugins/**",
-        "!**/src/renderer/src/components/list.tsx",
-        "!**/src/renderer/src/components/table.tsx"
-      ]
+      "includes": ["**/src/**", "**/plugins/**"]
     }
   ],
   "formatter": {

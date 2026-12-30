@@ -224,11 +224,11 @@ The status dot's fill tells states apart by shape before colour: a dashed ring (
 
 ### Buttons
 - **Shape:** gently rounded (6px, `rounded-sm`), small and consistent with a native-app control, never sharp-square and never pill-shaped.
-- **Source:** the `draekien/design-system` registry `Button` (`components/button.tsx`, ADR-0108). A link styled as a button uses `buttonClass({ variant, size })` and carries `data-slot="button"` and its `data-variant`.
-- **Primary** (`primary`): Signal Orange fill with Orange Ink text, used only for the single clear primary action in a given dialog (e.g. "Approve" in a permission prompt).
+- **Source:** the `draekien/design-system` registry `Button` (`components/button.tsx`, ADR-0108). A link styled as a button uses `buttonClass({ variant, color, size })` and carries `data-slot="button"`, its `data-variant` and, when it sets a colour, its `data-color`.
+- **Primary** (`variant="filled"`, the default): Signal Orange fill with Orange Ink text, used only for the single clear primary action in a given dialog (e.g. "Approve" in a permission prompt).
 - **Outline:** a 1px control border on the background, for secondary actions that need a visible edge (`Try again`, `Change`).
 - **Ghost:** text only, with a Quiet Fill on hover, for the majority of buttons in dense rows and menus.
-- **Secondary:** a Quiet Fill button, used where an action must read as neutral, such as the composer's action button while there is nothing to send.
+- **Secondary** (`color="secondary"`): a Quiet Fill button, used where an action must read as neutral, such as the composer's action button while there is nothing to send.
 - **Destructive:** an Error Red fill with background-coloured text (`color="destructive"`), only on the step that confirms a deletion: an alert dialog, or a button that turned into its own confirm in place inside a popover over a dialog (Settings › Worktrees › End → Confirm), where an alert dialog would stack a third overlay.
 - **Inline:** text in the surrounding colour with a 30% underline that turns solid on hover; it takes no size.
 - **Toggle group:** an unselected item has Muted Ink text; the selected item has a Quiet Fill and dark text.
