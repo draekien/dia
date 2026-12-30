@@ -295,7 +295,8 @@ interface PendingToolCall {
  * `SubagentContentReceived` and tool-call messages carrying `parentToolCallId`; they never change
  * the main conversation's resume anchor. An `Agent` call whose tool result is not an error and
  * reports a background launch (`tool_use_result.status` is `async_launched` or `remote_launched`)
- * stays awaiting its result past the turn's end, with the steps of its subagent, until the `task_notification` naming it settles it with that notification's summary
+ * stays awaiting its result past the turn's end, with the steps of its subagent, until the
+ * `task_notification` naming it settles it with that notification's summary
  * (an error unless its status is `completed`). A heartbeat `tool_progress` (`<id>-heartbeat-<n>`)
  * updates the `Agent` call `<id>` while that call awaits its result. Which Agent SDK messages are
  * shown is recorded in `docs/designs/agent-sdk-message-display.md`. While a tool call's input
@@ -371,13 +372,20 @@ export const makeSessionEventReducer = (
       : []
   }
 
+  const descendsFrom = (toolCallId: string, ancestorId: string): boolean => {
+    const parentToolCallId = pendingToolCalls.get(toolCallId)?.parentToolCallId
+    return (
+      parentToolCallId !== undefined &&
+      (parentToolCallId === ancestorId || descendsFrom(parentToolCallId, ancestorId))
+    )
+  }
+
   const runsInBackground = (toolCallId: string): boolean => {
     const pending = pendingToolCalls.get(toolCallId)
     const parentToolCallId = pending?.parentToolCallId
     return (
       pending?.background === true ||
-      (parentToolCallId !== undefined &&
-        pendingToolCalls.get(parentToolCallId)?.background === true)
+      (parentToolCallId !== undefined && runsInBackground(parentToolCallId))
     )
   }
 
@@ -417,9 +425,7 @@ export const makeSessionEventReducer = (
     toolCallId: string,
     notification: { readonly status: string; readonly summary: string }
   ): OutboundMessage[] => {
-    const steps = completeWhere(
-      (pendingId) => pendingToolCalls.get(pendingId)?.parentToolCallId === toolCallId
-    )
+    const steps = completeWhere((pendingId) => descendsFrom(pendingId, toolCallId))
     const agent = completeToolCall(toolCallId, {
       output: notification.summary,
       isError: notification.status !== 'completed',

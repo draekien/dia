@@ -22,7 +22,7 @@ duration_ms: 88692</usage>
 - In the Claude Code version in use on 2026-12-06, a subagent ends by calling a `SubagentHandback` tool. Its `tool_use` input is `{"message": "<the report>"}`, and its tool result is `{"success":true,"message":"Report delivered to your caller."}`. Source: the subagent transcripts under `~/.claude/projects/<project>/subagents/agent-*.jsonl`.
 - The `Agent` tool result the parent receives is then the pointer sentence above plus the `agentId: … (use SendMessage …)` line and a `<usage>` block. The report itself is not in it.
 - The schema in the Claude binary also lists `kind: "report" | "pause" | "no_report"` on `SubagentHandback`. No observed call carried a `kind`. Unverified against an SDK type: `@anthropic-ai/claude-agent-sdk` does not declare this tool.
-- dia reads only `status` from the `Agent` tool's structured result (`tool_use_result`), to detect a background launch. It does not read the report from it, which carries the report in an internal field. The subagent's own `SubagentHandback` `tool_use` reaches dia as a step in `subagentSteps`, as any subagent `tool_use` does (`docs/reasoning/2026-12-03-subagent-sdk-messages.md`).
+- dia reads only `status` from the `Agent` tool's structured result (`tool_use_result`), to detect a background launch. It does not read the report, which `tool_use_result` carries in an internal field. The subagent's own `SubagentHandback` `tool_use` reaches dia as a step in `subagentSteps`, as any subagent `tool_use` does (`docs/reasoning/2026-12-03-subagent-sdk-messages.md`).
 
 ## Implication
 

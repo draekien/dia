@@ -1382,9 +1382,9 @@ describe('makeSessionEventReducer — background subagents', () => {
   const agentResult = (status: string, content: UserContent): SDKMessage =>
     ({ ...userMessage(content), tool_use_result: { status } }) as SDKMessage
 
-  const launchInBackground = (status = 'async_launched') => {
+  const launchInBackground = () => {
     const reducer = startAgent({ description: 'Wait and echo' })
-    reducer.step(agentResult(status, toolResult(AGENT_CALL, { content: LAUNCHED })))
+    reducer.step(agentResult('async_launched', toolResult(AGENT_CALL, { content: LAUNCHED })))
     return reducer
   }
 
@@ -1432,11 +1432,18 @@ describe('makeSessionEventReducer — background subagents', () => {
     ])
   })
 
-  const subagentToolUse = (id: string) =>
+  const subagentToolUse = (id: string, name = 'Bash', parentToolCallId = AGENT_CALL) =>
     ({
-      ...assistantMessage([{ type: 'tool_use', id, name: 'Bash', input: { command: 'sleep 7' } }]),
-      parent_tool_use_id: AGENT_CALL
+      ...assistantMessage([{ type: 'tool_use', id, name, input: { command: 'sleep 7' } }]),
+      parent_tool_use_id: parentToolCallId
     }) as SDKMessage
+
+  const launchWithNestedStep = () => {
+    const reducer = launchInBackground()
+    reducer.step(subagentToolUse('toolu_nested_agent', 'Agent'))
+    reducer.step(subagentToolUse('toolu_nested_bash', 'Bash', 'toolu_nested_agent'))
+    return reducer
+  }
 
   const notification = (status: string, summary: string) =>
     system('task_notification', {
@@ -1544,13 +1551,34 @@ describe('makeSessionEventReducer — background subagents', () => {
   })
 
   it('completes a background Agent call whose launch failed on its tool result', () => {
-    const reducer = startAgent({ description: 'Wait and echo', run_in_background: true })
+    const reducer = startAgent({ description: 'Wait and echo' })
 
     const emitted = reducer.step(
-      userMessage(toolResult(AGENT_CALL, { content: 'Too many agents', isError: true }))
+      agentResult(
+        'async_launched',
+        toolResult(AGENT_CALL, { content: 'Too many agents', isError: true })
+      )
     )
 
     expect(toolCompletions(emitted).map((completion) => completion.isError)).toEqual([true])
+  })
+
+  it('keeps a step of a nested subagent running past the turn’s end', () => {
+    const reducer = launchWithNestedStep()
+
+    expect(toolCompletions(reducer.step(turnEnd))).toEqual([])
+  })
+
+  it('settles a nested subagent’s open step when the background subagent finishes', () => {
+    const reducer = launchWithNestedStep()
+
+    const emitted = reducer.step(notification('completed', 'Done'))
+
+    expect(toolCompletions(emitted).map((completion) => completion.toolCallId)).toEqual([
+      'toolu_nested_agent',
+      'toolu_nested_bash',
+      AGENT_CALL
+    ])
   })
 
   it('settles every open call, the background subagent’s included, when the stream ends', () => {
