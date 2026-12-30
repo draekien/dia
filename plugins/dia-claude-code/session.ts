@@ -391,6 +391,9 @@ const isTurnEnd = (message: OutboundMessage): boolean =>
   message._tag === 'TurnCompleted' ||
   message._tag === 'TurnParked'
 
+const mayAnswerHeldMessage = (event: SDKMessage): boolean =>
+  event.type === 'result' && event.num_turns === 0 && !('local_command' in event)
+
 const resolveContinuesFrom = Effect.fn('ClaudeCodeSession.resolveContinuesFrom')(function* (
   resume: Option.Option<SessionId>,
   branchAt: string | undefined,
@@ -586,7 +589,7 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
     const events = Stream.fromAsyncIterable(session, (cause) => new SessionStreamError({ cause }))
     const reducer = makeSessionEventReducer(continuesFrom)
 
-    const forward = Effect.fnUntraced(function* (outbound: OutboundMessage) {
+    const forward = Effect.fnUntraced(function* (outbound: OutboundMessage, mayBeSilent: boolean) {
       if (outbound._tag === 'SessionStarted') {
         yield* Ref.set(sessionIdRef, Option.some(outbound.sessionId))
         yield* Ref.set(branchAtRef, Option.none())
@@ -603,7 +606,7 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
 
       if (outbound._tag === 'TurnErrored' || outbound._tag === 'TurnParked') {
         yield* Ref.set(silentResultsRef, 0)
-      } else if (outbound._tag === 'TurnCompleted') {
+      } else if (outbound._tag === 'TurnCompleted' && mayBeSilent) {
         const silent = yield* Ref.modify(silentResultsRef, (pending) =>
           pending > 0 ? [true, pending - 1] : [false, pending]
         )
@@ -640,7 +643,10 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
           subtype: 'subtype' in event ? event.subtype : undefined
         })
       }
-      yield* Effect.forEach(outbound, forward, { discard: true })
+      const mayBeSilent = mayAnswerHeldMessage(event)
+      yield* Effect.forEach(outbound, (message) => forward(message, mayBeSilent), {
+        discard: true
+      })
     })
 
     const markNotFound = (sessionId: SessionId) =>
@@ -657,7 +663,7 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
         paneId: config.paneId,
         count: settled.length
       })
-      yield* Effect.forEach(settled, forward, { discard: true })
+      yield* Effect.forEach(settled, (message) => forward(message, false), { discard: true })
     })
 
     yield* Stream.runForEach(events, (event) =>
@@ -784,7 +790,7 @@ export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(functio
   const openedAtMillis = yield* Clock.currentTimeMillis
 
   const offerBatch = Effect.fnUntraced(function* (messages: ReadonlyArray<OutgoingMessage>) {
-    yield* Ref.update(silentResultsRef, (pending) => pending + messages.length - 1)
+    yield* Ref.set(silentResultsRef, messages.length - 1)
     yield* Effect.forEach(
       messages,
       (message, index) =>

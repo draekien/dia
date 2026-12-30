@@ -35,6 +35,8 @@ Offered with `shouldQuery: false` on the first n − 1 messages (`sdk.d.ts` line
 
 Each message is replayed as its own user record with its own uuid, and one assistant turn answers from all three. Each `shouldQuery: false` message also produces a `result` with `num_turns: 0`, about 1 ms after the message is offered. The session reducer maps every `result` to `TurnCompleted`, so without a guard each silent result ends the visible turn early.
 
+Claude does not send one empty result for every held message. Observed on 2026-12-31 with Agent SDK 0.3.311 and Claude Code 2.1.356: a batch of 3 `shouldQuery: false` messages and 1 that starts a turn produced 2 results with `num_turns: 0`, not 3, both for text and for image messages. A batch of 2 held messages produced 2. Dropping one result per held message then dropped the real turn's result, and the pane stayed running until a later turn ended.
+
 A `result` with `num_turns: 0` does not identify a `shouldQuery: false` message. Observed with the same SDK version (`F:/Dev/dia-verify/slash-result-repro.mjs`): slash commands the CLI answers without a model call produce the same result, and the visible turn must end on it.
 
 ```text
@@ -46,10 +48,13 @@ send "Reply with ok."  → result success num_turns 1
 
 The SDK reference documents `num_turns: 0` only for batched background-task completions (https://code.claude.com/docs/en/agent-sdk/typescript.md, `SDKResultMessage` `origin`), and documents `shouldQuery: false` as "held and merged into the next user message that does trigger a turn", without its own result. The `local_command` result field that marks a command completed outside the agent loop requires Agent SDK v0.3.268; 0.3.207 does not have it.
 
+With Claude Code 2.1.356, `/cost` answers with `num_turns: 0` and `local_command: "cost"`, a held message's empty result has no `local_command`, and `/doesnotexist` answers with `num_turns: 1`.
+
 ## Implication
 
-- Do not drop results by `num_turns === 0`: a pane would stay loading after `/cost`. Count the silent messages instead.
-- `offerBatch` in `plugins/dia-claude-code/session.ts` adds n − 1 to `silentResultsRef` before offering any message, and `forward` drops one `TurnCompleted` per count. The count is raised before the first offer because the silent result can arrive before the next offer runs.
+- Do not drop every result with `num_turns === 0`: a pane would stay loading after `/cost`. Do not drop by count alone: Claude can send fewer empty results than the count.
+- `offerBatch` in `plugins/dia-claude-code/session.ts` sets `silentResultsRef` to n − 1 before offering any message, replacing what an earlier batch left over. It is set before the first offer because the silent result can arrive before the next offer runs.
+- `forward` drops a `TurnCompleted` only while the count is above 0 and its result has `num_turns: 0` and no `local_command`.
 - A `TurnErrored`, a thinking-level restart and a rewind reset the count to 0, so a batch cut short does not swallow a later real turn end.
 - The silent-result drop runs before the `abortExpectedRef` suppression, so a silent result does not consume an expected abort.
 - Unverified: whether `query.interrupt()` sent right after an offer aborts the turn that offer starts.

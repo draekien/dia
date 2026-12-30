@@ -119,6 +119,9 @@ const config: PaneConfig = {
 }
 
 const success = { type: 'result', usage: NO_USAGE, subtype: 'success' } as unknown as SDKMessage
+const noTurn = { ...success, num_turns: 0 } as SDKMessage
+const oneTurn = { ...success, num_turns: 1 } as SDKMessage
+const localCommand = { ...noTurn, local_command: 'cost' } as SDKMessage
 const aborted = {
   type: 'result',
   usage: NO_USAGE,
@@ -243,14 +246,65 @@ describe('message queue', () => {
       yield* endTurn()
       const turnEnds = () => tags(emitted).filter((tag) => tag === 'TurnCompleted').length
 
-      yield* endTurn()
+      yield* endTurn(noTurn)
       assert.strictEqual(turnEnds(), 1)
 
-      yield* endTurn()
+      yield* endTurn(oneTurn)
       assert.strictEqual(turnEnds(), 2)
       yield* session.sendText('fourth', 'queue')
       yield* settle
       assert.deepStrictEqual(texts(query).at(-1), 'fourth')
+    })
+  )
+
+  const openBatch = Effect.fnUntraced(function* (queued: ReadonlyArray<string>) {
+    const pane = yield* open
+    yield* pane.session.sendText('first', 'queue')
+    for (const text of queued) yield* pane.session.sendText(text, 'queue')
+    yield* pane.endTurn(oneTurn)
+    const turnEnds = () => tags(pane.emitted).filter((tag) => tag === 'TurnCompleted').length
+    return { ...pane, turnEnds }
+  })
+
+  it.effect('ends the turn when Claude merged held messages into fewer empty results', () =>
+    Effect.gen(function* () {
+      const { endTurn, turnEnds } = yield* openBatch(['second', 'third', 'fourth', 'fifth'])
+
+      yield* endTurn(noTurn)
+      yield* endTurn(noTurn)
+      yield* endTurn(oneTurn)
+
+      assert.strictEqual(turnEnds(), 2)
+    })
+  )
+
+  it.effect('ends a later turn that needs no model call after results were merged', () =>
+    Effect.gen(function* () {
+      const { session, endTurn, turnEnds } = yield* openBatch([
+        'second',
+        'third',
+        'fourth',
+        'fifth'
+      ])
+      yield* endTurn(noTurn)
+      yield* endTurn(oneTurn)
+
+      yield* session.sendText('/unknown', 'queue')
+      yield* settle
+      yield* endTurn(noTurn)
+
+      assert.strictEqual(turnEnds(), 3)
+    })
+  )
+
+  it.effect('ends a batch whose last message is a command that Claude answers itself', () =>
+    Effect.gen(function* () {
+      const { endTurn, turnEnds } = yield* openBatch(['second', 'third', '/cost'])
+
+      yield* endTurn(noTurn)
+      yield* endTurn(localCommand)
+
+      assert.strictEqual(turnEnds(), 2)
     })
   )
 
@@ -329,7 +383,7 @@ describe('message queue', () => {
       yield* endTurn()
 
       yield* session.sendText('steer', 'steer')
-      yield* endTurn()
+      yield* endTurn(noTurn)
       yield* endTurn(aborted)
 
       assert.isFalse(tags(emitted).includes('TurnErrored'))
