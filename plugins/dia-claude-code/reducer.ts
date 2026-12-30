@@ -297,7 +297,9 @@ interface PendingToolCall {
  * reports a background launch (`tool_use_result.status` is `async_launched` or `remote_launched`)
  * stays awaiting its result past the turn's end, with the steps of its subagent, until the
  * `task_notification` naming it settles it with that notification's summary
- * (an error unless its status is `completed`). A heartbeat `tool_progress` (`<id>-heartbeat-<n>`)
+ * (an error unless its status is `completed`). An `Agent` call at any depth is held the same way
+ * when its `task_started` says `is_backgrounded`; it and the calls below it are settled by its own
+ * notification, not by the notification of the subagent that launched it. A heartbeat `tool_progress` (`<id>-heartbeat-<n>`)
  * updates the `Agent` call `<id>` while that call awaits its result. Which Agent SDK messages are
  * shown is recorded in `docs/designs/agent-sdk-message-display.md`. While a tool call's input
  * streams, `ToolCallUpdated` reports `inputBytes` each time it crosses a multiple of 256. A call
@@ -372,11 +374,11 @@ export const makeSessionEventReducer = (
       : []
   }
 
-  const descendsFrom = (toolCallId: string, ancestorId: string): boolean => {
-    const parentToolCallId = pendingToolCalls.get(toolCallId)?.parentToolCallId
+  const settlesWith = (toolCallId: string, agentCallId: string): boolean => {
+    const pending = pendingToolCalls.get(toolCallId)
+    if (pending?.parentToolCallId === undefined || pending.background === true) return false
     return (
-      parentToolCallId !== undefined &&
-      (parentToolCallId === ancestorId || descendsFrom(parentToolCallId, ancestorId))
+      pending.parentToolCallId === agentCallId || settlesWith(pending.parentToolCallId, agentCallId)
     )
   }
 
@@ -425,13 +427,19 @@ export const makeSessionEventReducer = (
     toolCallId: string,
     notification: { readonly status: string; readonly summary: string }
   ): OutboundMessage[] => {
-    const steps = completeWhere((pendingId) => descendsFrom(pendingId, toolCallId))
+    const steps = completeWhere((pendingId) => settlesWith(pendingId, toolCallId))
     const agent = completeToolCall(toolCallId, {
       output: notification.summary,
       isError: notification.status !== 'completed',
       sourceId: undefined
     })
     return agent ? [...steps, agent] : steps
+  }
+
+  const holdBackgroundedAgent = (task: Extract<SDKMessage, { subtype: 'task_started' }>): void => {
+    const pending =
+      task.tool_use_id === undefined ? undefined : pendingToolCalls.get(task.tool_use_id)
+    if (task.is_backgrounded === true && pending?.name === 'Agent') pending.background = true
   }
 
   const stepNotice = (message: SDKMessage): ReadonlyArray<OutboundMessage> | undefined => {
@@ -544,6 +552,9 @@ export const makeSessionEventReducer = (
                 detail: taskProgressDetail(message)
               })
             ]
+      case 'task_started':
+        holdBackgroundedAgent(message)
+        return []
       case 'task_notification':
         if (
           message.tool_use_id !== undefined &&
@@ -670,7 +681,11 @@ export const makeSessionEventReducer = (
       for (const block of results) {
         const isError = block.is_error ?? false
         const pending = pendingToolCalls.get(block.tool_use_id)
-        if (!isError && pending !== undefined && launchesBackgroundAgent(pending, toolUseResult)) {
+        if (
+          !isError &&
+          pending !== undefined &&
+          (pending.background === true || launchesBackgroundAgent(pending, toolUseResult))
+        ) {
           pending.background = true
           continue
         }

@@ -1581,6 +1581,83 @@ describe('makeSessionEventReducer — background subagents', () => {
     ])
   })
 
+  const taskStarted = (toolUseId: string, isBackgrounded: boolean) =>
+    system('task_started', {
+      task_id: `task_${toolUseId}`,
+      tool_use_id: toolUseId,
+      description: 'Wait and echo',
+      is_backgrounded: isBackgrounded
+    })
+
+  const nestedResult = (content: string): SDKMessage =>
+    ({
+      ...userMessage(toolResult('toolu_nested_agent', { content })),
+      parent_tool_use_id: AGENT_CALL
+    }) as SDKMessage
+
+  const launchNestedInBackground = () => {
+    const reducer = launchInBackground()
+    reducer.step(subagentToolUse('toolu_nested_agent', 'Agent'))
+    reducer.step(taskStarted('toolu_nested_agent', true))
+    const launched = reducer.step(nestedResult(LAUNCHED))
+    reducer.step(subagentToolUse('toolu_nested_bash', 'Bash', 'toolu_nested_agent'))
+    return { reducer, launched }
+  }
+
+  const nestedNotification = system('task_notification', {
+    task_id: 'task_nested',
+    tool_use_id: 'toolu_nested_agent',
+    status: 'completed',
+    output_file: 'out.txt',
+    summary: 'It printed looped.'
+  })
+
+  it('keeps a nested background Agent call running past its launch result and the turn’s end', () => {
+    const { reducer, launched } = launchNestedInBackground()
+
+    expect(toolCompletions([...launched, ...reducer.step(turnEnd)])).toEqual([])
+  })
+
+  it('completes a nested foreground Agent call on its tool result', () => {
+    const reducer = launchInBackground()
+    reducer.step(subagentToolUse('toolu_nested_agent', 'Agent'))
+    reducer.step(taskStarted('toolu_nested_agent', false))
+
+    const emitted = reducer.step(nestedResult('Two commits.'))
+
+    expect(toolCompletions(emitted).map((completion) => completion.output)).toEqual([
+      'Two commits.'
+    ])
+  })
+
+  it('leaves a nested background subagent running when the subagent that launched it finishes', () => {
+    const { reducer } = launchNestedInBackground()
+
+    const emitted = reducer.step(notification('completed', 'Done'))
+
+    expect(toolCompletions(emitted).map((completion) => completion.toolCallId)).toEqual([
+      AGENT_CALL
+    ])
+  })
+
+  it('settles a nested background Agent call with its own notification, after its launcher’s', () => {
+    const { reducer } = launchNestedInBackground()
+    reducer.step(notification('completed', 'Done'))
+
+    const settled = toolCompletions(reducer.step(nestedNotification))
+
+    expect(
+      settled.map((completion) => [
+        completion.toolCallId,
+        completion.output,
+        completion.parentToolCallId
+      ])
+    ).toEqual([
+      ['toolu_nested_bash', '', 'toolu_nested_agent'],
+      ['toolu_nested_agent', 'It printed looped.', AGENT_CALL]
+    ])
+  })
+
   it('settles every open call, the background subagent’s included, when the stream ends', () => {
     const reducer = launchInBackground()
     reducer.step(subagentToolUse('toolu_bash'))
