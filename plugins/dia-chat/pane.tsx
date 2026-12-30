@@ -1,7 +1,6 @@
 import {
   actions,
   awaitsUser,
-  BottomPanel,
   Bubble,
   BubbleContent,
   Button,
@@ -37,11 +36,8 @@ import {
   paneRewindAtom,
   paneSendAtom,
   paneSendQueuedNowAtom,
-  RightPanel,
-  railRowKey,
   rewindRowState,
   rewindTargets,
-  SessionRail,
   Spinner,
   type StepsSection as StepsSectionBlock,
   sendModeAtom,
@@ -59,8 +55,6 @@ import {
   useDisabledPermissionModes,
   useList,
   useModelCatalog,
-  useRailLayout,
-  useRightPanelShows,
   useRunSummaries,
   useTranscriptWidth,
   WorktreeChip
@@ -93,6 +87,7 @@ import { AsyncResult } from 'effect/reactivity'
 import { AlertTriangle, ArrowUp, ListPlus, Plus, RotateCcw, SquareIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AttachmentChip, SentAttachments } from './attachment-chips'
+import { BottomPanel } from './bottom-panel'
 import { ClarifyingQuestionCard, type ClarifyingQuestionHandle } from './clarifying-question-card'
 import {
   type ComposerAction,
@@ -106,6 +101,8 @@ import { PermissionModeSelect, ThinkingLevelSelect } from './composer-setting-se
 import { CONTEXT_ROW_ID } from './context-card'
 import { contextNeedsAttention } from './context-meter'
 import { ContextWarning } from './context-warning'
+import { useRightPanelShows } from './hooks/use-right-panel'
+import { useRailLayout } from './hooks/use-session-rail'
 import { SUBAGENTS_PANEL, useShownSubagent } from './hooks/use-shown-subagent'
 import { useToolCallViews } from './hooks/use-tool-call-views'
 import { Markdown } from './markdown'
@@ -117,6 +114,9 @@ import { PlanReviewCard } from './plan-review-card'
 import { PluginItemView } from './plugin-item-view'
 import { QueuedMessages } from './queued-messages'
 import { RewindAction, type RewindActionProps } from './rewind-action'
+import { RightPanel } from './right-panel'
+import { SessionRail } from './session-rail'
+import { railRowKey } from './session-rail-state'
 import { type LiveSteps, StepsSection } from './steps-section'
 import { anySubagentRunning } from './subagents'
 import { ThreadHeading } from './thread-heading'

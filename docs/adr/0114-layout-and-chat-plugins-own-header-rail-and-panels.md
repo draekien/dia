@@ -29,6 +29,7 @@ Chosen option: "`dia-layout` owns the header and content area; `dia-chat` owns t
 * `dia-layout` declares the slots `layout.sidebar`, `layout.main`, `layout.header` and `layout.thread`, and the list `layout.headerActions`. It draws the breadcrumb and the content area as the slots' own content, so neither has a kernel default.
 * `dia-chat` adds four header actions: transcript width, session rail, bottom panel and right panel. Each registers its own shortcut.
 * `dia-chat` provides `RightPanelKey`, with which another plugin opens a panel.
+* `RailFact`, which ADR-0109 names, becomes `FactLine` in `@dia/renderer-plugin`, because it draws a labelled fact and does not depend on the rail.
 * `dia-layout` shows a notice in the content area while no plugin fills `layout.thread`.
 
 This ADR supersedes ADR-0040. It amends ADR-0109 (the rail is drawn by `dia-chat`; rows, categories and cards are unchanged) and ADR-0019 (these parts are no longer an exception to "every feature is a plugin").
@@ -54,4 +55,4 @@ This ADR supersedes ADR-0040. It amends ADR-0109 (the rail is drawn by `dia-chat
 
 ## More Information
 
-* Spec: `docs/designs/plugin-extension-points.md`, Part 3. Delivered by pull request 4 of #443. Until then, the kernel supplies the content of `layout.main` and `layout.header`.
+* Spec: `docs/designs/plugin-extension-points.md`, Part 3. Delivered by pull request 4 of #443.

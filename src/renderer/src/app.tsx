@@ -1,5 +1,5 @@
+import { NoLayoutPlugin } from './components/no-layout-plugin'
 import { OriginalUiStrip, useOriginalUiShortcut } from './components/original-ui'
-import { NoLayoutPlugin } from './components/tab-content'
 import { RootSlot, Slot } from './lib/slots'
 
 function App() {

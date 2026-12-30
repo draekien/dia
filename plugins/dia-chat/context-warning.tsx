@@ -1,6 +1,8 @@
-import { Button, type RailRowView, revealRailRow, useRailRowShown } from '@dia/renderer-plugin'
+import { Button } from '@dia/renderer-plugin'
 import type { ContextUsage } from '@shared/domain/context-usage'
 import { contextColor, contextPercent } from './context-meter'
+import { useRailRowShown } from './hooks/use-session-rail'
+import { type RailRowView, revealRailRow } from './session-rail-state'
 
 /**
  * The composer's `N% context` button for `usage`, coloured by {@link contextColor}, shown only

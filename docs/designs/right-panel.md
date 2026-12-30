@@ -1,5 +1,7 @@
 # Right panel
 
+> Superseded in part by ADR-0114: the session rail, right panel and bottom panel are in `plugins/dia-chat`, not `src/renderer/src`, and `RailFact` is `FactLine`.
+
 > Superseded in part by `docs/designs/session-rail-tray-cards.md` and ADR-0109: `RailRowsSlot` replaces `RailCardsSlot`, and the rail draws one card per row category.
 
 Issue #137 (part of #72). A region to the right of the transcript in each chat tab, drawn by the chat plugin, that any number of plugins add panels to. The diff viewer (#139) is the first plugin that will add one. The visual rules are in `DESIGN.md` › Components › Right panel.

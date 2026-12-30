@@ -1,4 +1,4 @@
-import { RailFact } from '@dia/renderer-plugin'
+import { FactLine } from '@dia/renderer-plugin'
 import type { BackgroundTask } from '@shared/domain/background-task'
 import type { PaneId } from '@shared/domain/pane'
 import { usePaneChat } from './use-pane-chat'
@@ -17,9 +17,9 @@ export function BackgroundTaskList({
   return (
     <>
       {tasks.map((task) => (
-        <RailFact key={task.taskId} label="Running" title={task.description}>
+        <FactLine key={task.taskId} label="Running" title={task.description}>
           {task.description}
-        </RailFact>
+        </FactLine>
       ))}
     </>
   )

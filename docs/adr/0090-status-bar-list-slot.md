@@ -15,7 +15,7 @@ dia has no place that shows dia's own state (for example its version, or plugins
 * ADR-0019: every feature dia ships with, including dia's own entries in the bar, can be removed by a plugin.
 * ADR-0061: a plugin declares a list it draws, and contributors call `addEntry`.
 * A failing entry must not take down the bar or the window.
-* The bar must not be confused with the chat pane's resizable bottom panel (`src/renderer/src/components/bottom-panel.tsx`).
+* The bar must not be confused with the chat pane's resizable bottom panel (`plugins/dia-chat/bottom-panel.tsx`).
 * The bar spans the full window width (user choice, 2026-11-25).
 
 ## Considered Options
@@ -46,7 +46,7 @@ Chosen options: across the full window width; `component` draws the whole entry;
 
 * `Layout` in `plugins/dia-layout/layout.tsx` wraps `SidebarProvider` in a flex column of height `h-full`. `SidebarProvider` gets `min-h-0 flex-1`, and the status bar is the column's last child. The bar is one row of fixed height across the full window width, under the sidebar and the content column. It holds the `start` entries on the left and the `end` entries on the right.
 * `src/renderer/src/components/ui/sidebar.tsx` changes the `sidebar-container` element from `fixed inset-y-0 h-svh` to `absolute inset-y-0 h-full`, and the `group/sidebar-wrapper` element gets `relative`. The sidebar then ends at the top edge of the status bar instead of covering the bar's left end. This changes a vendored shadcn component; make the change with the `shadcn` skill (`src/renderer/CLAUDE.md`).
-* The status bar is not the bottom panel. The bottom panel (`src/renderer/src/components/bottom-panel.tsx`) belongs to one chat pane, is resized by dragging, is toggled with Ctrl/⌘ J, and holds panels such as terminals. The status bar belongs to the window, cannot be resized, holds only `StatusBarItemsSlot` entries, and is drawn below both the sidebar and the content column.
+* The status bar is not the bottom panel. The bottom panel (`plugins/dia-chat/bottom-panel.tsx`) belongs to one chat pane, is resized by dragging, is toggled with Ctrl/⌘ J, and holds panels such as terminals. The status bar belongs to the window, cannot be resized, holds only `StatusBarItemsSlot` entries, and is drawn below both the sidebar and the content column.
 * `Layout` does not draw the status bar while the list is empty.
 * Each entry renders inside its own `PluginBoundary` with `key` `` `${item.key.plugin}/${item.key.id}` ``, `plugin={item.key.plugin}`, `at={StatusBarItemsSlot.name}` and `resetKey={item.component}`. Its `fallback` draws a marker the height of one entry that names the plugin and calls `retry` when clicked. The other entries keep rendering. `PluginBoundary`'s default fallback renders nothing, which would hide the failure.
 * The user can hide the status bar. `dia-layout` adds a "Toggle status bar" command to `CommandsSlot` (`plugins/dia-command-palette/slots.ts`) with `addEntry`, and saves the choice in `localStorage` under `dia.statusBar.open`, the same way it saves `dia.sidebar.open`. While `dia-command-palette` is not loaded, the bar stays visible.

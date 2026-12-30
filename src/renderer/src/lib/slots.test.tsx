@@ -6,7 +6,7 @@ import { Effect, Exit, Scope } from 'effect'
 import { type ReactNode, useEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setShippedPlugins, showOriginalUi, useSlotContributions } from './slot-contributions'
-import { fillSlot, Slot, setKernelDefault, wrapSlot } from './slots'
+import { fillSlot, Slot, wrapSlot } from './slots'
 
 const RowSlot = SingleSlot.make<{ readonly name: string }>('test.row')
 const PanelSlot = SingleSlot.make('test.panel')
@@ -78,15 +78,6 @@ describe('Slot', () => {
     await contribute(fillSlot(services('a'), PanelSlot, text('filled')))
 
     expect([before, shown(container)]).toEqual(['nothing here', 'filled'])
-  })
-
-  it('draws the kernel default as the children of a slot whose owner passes none', () => {
-    const DefaultSlot = SingleSlot.make('test.kernelDefault')
-    setKernelDefault(DefaultSlot, text('kernel content'))
-
-    const { container } = render(<Slot of={DefaultSlot} />)
-
-    expect(shown(container)).toBe('kernel content')
   })
 
   it('passes the owner’s props to a filler and to a wrapper', async () => {

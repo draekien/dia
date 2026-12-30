@@ -1,14 +1,10 @@
 // @vitest-environment jsdom
+import { atomRegistry } from '@dia/renderer-plugin'
 import { RegistryContext } from '@effect/atom-react'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import {
-  openRightPanel,
-  selectRightPanel,
-  toggleRightPanel,
-  useRightPanelShows
-} from './right-panel'
-import { appRegistry } from './workspace-atoms'
+import { openRightPanel, selectRightPanel, toggleRightPanel } from '../right-panel-state'
+import { useRightPanelShows } from './use-right-panel'
 
 afterEach(cleanup)
 
@@ -20,7 +16,7 @@ const watch = () => {
   const paneId = `pane-shows-${nextPane++}`
   const hook = renderHook(() => useRightPanelShows(paneId, SUBAGENTS), {
     wrapper: ({ children }) => (
-      <RegistryContext.Provider value={appRegistry}>{children}</RegistryContext.Provider>
+      <RegistryContext.Provider value={atomRegistry}>{children}</RegistryContext.Provider>
     )
   })
   return { paneId, shows: () => hook.result.current }

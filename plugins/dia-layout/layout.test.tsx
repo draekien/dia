@@ -1,16 +1,13 @@
 // @vitest-environment jsdom
 import type { PluginServices, PluginSetup } from '@dia/plugin'
+import { addEntry, fillSlot, Sidebar, SidebarRail, useSidebar } from '@dia/renderer-plugin'
 import {
-  addEntry,
   HeaderSlot,
   MainSlot,
-  Sidebar,
-  SidebarRail,
   SidebarSlot,
-  useSidebar
-} from '@dia/renderer-plugin'
-import { type StatusBarItem, StatusBarItemsSlot } from '@dia-plugin/dia-layout/slots'
-import { setKernelDefault } from '@renderer/lib/slots'
+  type StatusBarItem,
+  StatusBarItemsSlot
+} from '@dia-plugin/dia-layout/slots'
 import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Effect } from 'effect'
@@ -29,7 +26,17 @@ function TestSidebar() {
   )
 }
 
-beforeEach(() => {
+const windowContent: PluginSetup<PluginServices> = (ctx) =>
+  Effect.gen(function* () {
+    yield* fillSlot(ctx, SidebarSlot, TestSidebar)
+    yield* fillSlot(ctx, HeaderSlot, () => <p>header content</p>)
+    yield* fillSlot(ctx, MainSlot, () => <p>main content</p>)
+  })
+
+const start = (setups: Record<string, PluginSetup<PluginServices>>) =>
+  startRendererRegistry({ 'window-content': windowContent, ...setups })
+
+beforeEach(async () => {
   Object.assign(window, {
     dia: {
       workspaceProblems: { list: async () => [] },
@@ -37,9 +44,7 @@ beforeEach(() => {
     }
   })
   localStorage.clear()
-  setKernelDefault(SidebarSlot, TestSidebar)
-  setKernelDefault(HeaderSlot, () => <p>header content</p>)
-  setKernelDefault(MainSlot, () => <p>main content</p>)
+  await start({})
 })
 
 afterEach(() => {
@@ -184,14 +189,14 @@ const groups = () => {
 
 describe('status bar', () => {
   it('is not drawn while no plugin adds an entry', async () => {
-    await startRendererRegistry({ layout })
+    await start({ layout })
     render(<Layout />)
 
     expect(statusBar()).toBeNull()
   })
 
   it('places start entries left to right and end entries right to left by ascending order', async () => {
-    await startRendererRegistry({
+    await start({
       layout,
       example: adds(
         entry('version', 'start', 20),
@@ -214,7 +219,7 @@ describe('status bar', () => {
         throw new Error('no status')
       }
     }
-    await startRendererRegistry({
+    await start({
       layout,
       broken: adds(throws),
       example: adds(entry('version', 'start', 10))
@@ -229,7 +234,7 @@ describe('status bar', () => {
   })
 
   it('drops an entry when the plugin that added it unloads', async () => {
-    const registry = await startRendererRegistry({
+    const registry = await start({
       layout,
       example: adds(entry('version', 'start', 10)),
       git: adds(entry('branch', 'end', 0))
@@ -242,7 +247,7 @@ describe('status bar', () => {
   })
 
   it('disappears when its last entry is removed', async () => {
-    const registry = await startRendererRegistry({
+    const registry = await start({
       layout,
       example: adds(entry('version', 'start', 10))
     })

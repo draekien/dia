@@ -1,14 +1,9 @@
-import {
-  callHost,
-  groupRailRows,
-  railRowKey,
-  unplacedRailRows,
-  useList
-} from '@dia/renderer-plugin'
+import { callHost, useList } from '@dia/renderer-plugin'
 import { RailRowsSlot } from '@dia-plugin/dia-chat/slots'
 import { Effect } from 'effect'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type RailCategoryReport, ReportRailCategories } from '../rail-categories'
+import { groupRailRows, railRowKey, unplacedRailRows } from '../session-rail-state'
 
 const PLUGIN = 'dia-chat'
 

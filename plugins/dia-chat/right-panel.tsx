@@ -1,7 +1,22 @@
-import type { PaneId } from '@shared/domain/pane'
+import type { PaneId } from '@dia/plugin'
+import {
+  Button,
+  PluginBoundary,
+  PluginFailed,
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
+} from '@dia/renderer-plugin'
 import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { PanelRightIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { usePanelsAvailable, useRightPanel } from './hooks/use-right-panel'
 import {
   drawnRightPanelWidth,
   fitRightPanelWidth,
@@ -14,22 +29,9 @@ import {
   selectRightPanel,
   shownPanel,
   TRANSCRIPT_MIN_WIDTH,
-  toggleRightPanel,
-  usePanelsAvailable,
-  useRightPanel
-} from '../lib/right-panel'
-import { Button } from './button'
-import { PluginBoundary } from './plugin-boundary'
-import { PluginFailed } from './plugin-failed'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from './ui/select'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
+  toggleRightPanel
+} from './right-panel-state'
+import { PanelsSlot } from './slots'
 
 const KEY_STEP = 16
 const SHIFT_KEY_STEP = 64
@@ -226,7 +228,7 @@ export function RightPanel({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <PluginBoundary
           plugin={shown.key.plugin}
-          at="chat.panels"
+          at={PanelsSlot.name}
           resetKey={Body}
           fallback={(error, retry) => (
             <PluginFailed plugin={shown.key.plugin} error={error} onRetry={retry} size="card" />

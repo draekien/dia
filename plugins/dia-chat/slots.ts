@@ -1,19 +1,20 @@
 import {
   type Attention,
+  type ListEntryKey,
   ListSlot,
   type PaneChat,
   type PaneId,
   type RunAnswer,
   ServiceKey
 } from '@dia/plugin'
-import type { Effect } from 'effect'
+import { type Effect, Predicate } from 'effect'
 import type { ComponentType } from 'react'
 
 /**
  * A row on the session rail. `category` names the card the row joins: rows whose categories are
  * equal ignoring case share one card, titled as the first of them in list order spells it, and
  * placed by that row's `order`. `name` labels the row's checkbox in Settings › Threads › Session
- * details. `component` draws zero or more `RailFact`s for the visible pane, or renders `null`.
+ * details. `component` draws zero or more `FactLine`s for the visible pane, or renders `null`.
  */
 export interface RailRow {
   readonly id: string
@@ -57,6 +58,23 @@ export interface Panel {
  * tab. Add a panel with `addEntry(ctx, PanelsSlot, panel)`.
  */
 export const PanelsSlot = ListSlot.make<Panel>('chat.panels')
+
+/** What the chat plugin lets another plugin do with the right panel region. */
+export interface RightPanelControl {
+  /** Opens the right panel of the tab showing `paneId` on `panel`, an entry of {@link PanelsSlot}. */
+  readonly open: (paneId: PaneId, panel: ListEntryKey) => void
+}
+
+/**
+ * The key the chat plugin provides its {@link RightPanelControl} under. Read it with
+ * `useProvided(RightPanelKey)` in a component, or `ctx.whenProvided([RightPanelKey], ...)`; it is
+ * absent while no chat plugin is loaded.
+ */
+export const RightPanelKey = ServiceKey.make(
+  'chat.rightPanel',
+  (value): value is RightPanelControl =>
+    Predicate.hasProperty(value, 'open') && Predicate.isFunction(value.open)
+)
 
 /**
  * The bottom panel region's panels, declared by the chat plugin. The region sits under the

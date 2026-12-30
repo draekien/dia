@@ -44,14 +44,14 @@ export { HookKey } from '@shared/plugin/hook-key'
 export { ListSlot } from '@shared/plugin/list-slot'
 export { PluginCallInvalid, PluginNotServing } from '@shared/plugin/messages'
 export { SingleSlot } from '@shared/plugin/single-slot'
-export { BottomPanel } from './components/bottom-panel'
 export { EntryLabelContent } from './components/entry-label-content'
+export { FactLine } from './components/fact-line'
 export { PluginBoundary, type PluginFallback } from './components/plugin-boundary'
 export { PluginFailed } from './components/plugin-failed'
-export { RightPanel } from './components/right-panel'
-export { RailChecklist, RailFact, SessionRail } from './components/session-rail'
+export { StartupStream } from './components/startup-stream'
 export * from './components/ui/breadcrumb'
 export * from './components/ui/sidebar'
+export { WindowStatus } from './components/window-status'
 export {
   ChosenWorkspace,
   DefaultWorkspace,
@@ -63,31 +63,17 @@ export {
 } from './lib/drafts'
 export { addEntry, changeEntry, declareList, useList } from './lib/list-slots'
 export { callHost, followHost, type PluginTarget } from './lib/plugin-messages'
-export { openRightPanel, useRightPanelShows } from './lib/right-panel'
-export {
-  groupRailRows,
-  type RailCategory,
-  type RailRowView,
-  railRowKey,
-  revealRailRow,
-  unplacedRailRows,
-  useRailLayout,
-  useRailRowShown
-} from './lib/session-rail'
 export { type SlotContribution, useSlotContributions } from './lib/slot-contributions'
 export {
   fillSlot,
-  HeaderSlot,
-  MainSlot,
   RootSlot,
-  SidebarSlot,
   Slot,
-  ThreadSlot,
   useProvided,
   wrapSlot
 } from './lib/slots'
-export { useTabOpenedFromNewAgent } from './lib/tab-opened-from-new-agent'
 export type { PageKey, View } from './lib/view'
+/** The registry `RegistryContext` provides. Read or set an atom through it outside React. */
+export { appRegistry as atomRegistry } from './lib/workspace-atoms'
 
 /** The workspace (projects, tabs, visible tab); `undefined` until it first loads. */
 export function useWorkspace(): Workspace | undefined {

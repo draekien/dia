@@ -1,5 +1,7 @@
 # Subagent row
 
+> Superseded in part by ADR-0114: the session rail, right panel and bottom panel are in `plugins/dia-chat`, not `src/renderer/src`, and `RailFact` is `FactLine`.
+
 **Status:** accepted · **Issue:** #286 item 1 · **Stack:** PR 3 of 3 (`feat/subagent-row`), on PR 2 (`feat/subagent-transcript-data`, `docs/designs/subagent-transcript-data.md`)
 
 ## Purpose

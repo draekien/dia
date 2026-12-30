@@ -1,10 +1,5 @@
-import {
-  PluginBoundary,
-  PluginFailed,
-  RailChecklist,
-  SettingsSectionHeading,
-  useList
-} from '@dia/renderer-plugin'
+import { PluginBoundary, PluginFailed, SettingsSectionHeading, useList } from '@dia/renderer-plugin'
+import { RailChecklist } from './session-rail'
 import { RailRowsSlot, ThreadsSettingsSectionsSlot } from './slots'
 
 /**

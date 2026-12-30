@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { atomRegistry } from '@dia/renderer-plugin'
 import { RegistryContext } from '@effect/atom-react'
 import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { useRightPanel } from './hooks/use-right-panel'
 import {
   drawnRightPanelWidth,
   fitRightPanelWidth,
@@ -12,10 +14,8 @@ import {
   resetRightPanelWidth,
   resizeRightPanel,
   shownPanel,
-  TRANSCRIPT_MIN_WIDTH,
-  useRightPanel
-} from './right-panel'
-import { appRegistry } from './workspace-atoms'
+  TRANSCRIPT_MIN_WIDTH
+} from './right-panel-state'
 
 const panel = (plugin: string, id: string): RightPanelView => ({
   key: { plugin, id },
@@ -79,11 +79,11 @@ describe('drawnRightPanelWidth', () => {
 describe('resizeRightPanel', () => {
   const PANE_ID = 'pane-a'
   const wrapper = ({ children }: { readonly children: ReactNode }) => (
-    <RegistryContext.Provider value={appRegistry}>{children}</RegistryContext.Provider>
+    <RegistryContext.Provider value={atomRegistry}>{children}</RegistryContext.Provider>
   )
   const share = () => renderHook(() => useRightPanel(PANE_ID), { wrapper }).result.current.share
 
-  afterEach(() => appRegistry.reset())
+  afterEach(() => atomRegistry.reset())
 
   it('starts every tab at the default share', () => {
     expect(share()).toBe(RIGHT_PANEL_DEFAULT_SHARE)

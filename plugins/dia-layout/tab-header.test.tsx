@@ -1,0 +1,200 @@
+// @vitest-environment jsdom
+import type { PluginServices, PluginSetup } from '@dia/plugin'
+import { addEntry, declareList, type View } from '@dia/renderer-plugin'
+import { AgentName, type ProjectEntry, ProjectId, type Workspace } from '@shared/domain/project'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { Effect } from 'effect'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import { type HeaderAction, HeaderActionsSlot } from './slots'
+import { TabHeader } from './tab-header'
+
+const shown = vi.hoisted(() => ({
+  view: undefined as View | undefined,
+  workspace: undefined as Workspace | undefined
+}))
+
+vi.mock('@dia/renderer-plugin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@dia/renderer-plugin')>()),
+  useView: () => shown.view,
+  useWorkspace: () => shown.workspace,
+  WindowStatus: () => <div>window status</div>
+}))
+
+const PROJECT_ID = ProjectId.make('00000000-0000-4000-8000-000000000001')
+const PANE = '00000000-0000-4000-8000-000000000101'
+const WORKTREE = {
+  path: 'F:/Dev/dia-worktrees/fix',
+  branch: 'fix-anchor',
+  sourceRepo: 'F:/Dev/dia'
+}
+
+const entry: ProjectEntry = {
+  project: {
+    projectId: PROJECT_ID,
+    directory: 'F:/Dev/dia',
+    directoryKey: 'f:/dev/dia',
+    displayName: 'dia',
+    isGitRepo: true
+  },
+  tabs: [
+    {
+      name: AgentName.make('fix-anchor'),
+      config: {
+        paneId: PANE,
+        cwd: 'F:/Dev/dia',
+        model: 'm',
+        backend: 'dia-claude-code',
+        thinkingLevel: 'adaptive',
+        permissionMode: 'default',
+        worktree: WORKTREE
+      },
+      archived: false
+    }
+  ]
+}
+
+const show = (view: View | undefined, workspace: Workspace | undefined = undefined) => {
+  shown.view = view
+  shown.workspace = workspace
+  return render(<TabHeader />)
+}
+
+const layout: PluginSetup<PluginServices> = (ctx) => declareList(ctx, HeaderActionsSlot)
+
+const adds =
+  (...actions: ReadonlyArray<HeaderAction>): PluginSetup<PluginServices> =>
+  (ctx) =>
+    Effect.forEach(actions, (action) => addEntry(ctx, HeaderActionsSlot, action), {
+      discard: true
+    })
+
+const button = (id: string, order: number): HeaderAction => ({
+  id,
+  order,
+  component: ({ paneId }) => <button type="button">{`${id} for ${paneId ?? 'no thread'}`}</button>
+})
+
+const labels = () => screen.getAllByRole('button').map((each) => each.textContent)
+
+beforeEach(() => startRendererRegistry({ layout }))
+afterEach(cleanup)
+
+describe('TabHeader', () => {
+  it('shows project then agent for a tab, marking the agent as the current page', () => {
+    show({ _tag: 'TabView', paneId: PANE }, { projects: [entry], visibleTab: PANE })
+
+    const crumbs = screen.getByRole('navigation', { name: 'breadcrumb' })
+    expect(within(crumbs).getByText('dia')).toBeTruthy()
+    expect(within(crumbs).getByText('fix-anchor').getAttribute('aria-current')).toBe('page')
+  })
+
+  it('shows only the tab name when a plugin owns the tab’s project', () => {
+    const owned = { ...entry, project: { ...entry.project, owner: 'sample-plugin' } }
+    show({ _tag: 'TabView', paneId: PANE }, { projects: [owned], visibleTab: PANE })
+
+    const crumbs = screen.getByRole('navigation', { name: 'breadcrumb' })
+    expect(within(crumbs).queryByText('dia')).toBeNull()
+    expect(within(crumbs).getByText('fix-anchor').getAttribute('aria-current')).toBe('page')
+  })
+
+  it('shows the worktree branch for an archived tab, which has no composer', () => {
+    const archived = { ...entry, tabs: entry.tabs.map((tab) => ({ ...tab, archived: true })) }
+    show({ _tag: 'TabView', paneId: PANE }, { projects: [archived], visibleTab: PANE })
+
+    expect(screen.getByTitle('F:/Dev/dia-worktrees/fix').textContent).toBe('fix-anchor')
+  })
+
+  it('leaves the branch of an open tab to the composer', () => {
+    show({ _tag: 'TabView', paneId: PANE }, { projects: [entry], visibleTab: PANE })
+
+    expect(screen.getByRole('navigation', { name: 'breadcrumb' })).toBeTruthy()
+    expect(screen.queryByTitle('F:/Dev/dia-worktrees/fix')).toBeNull()
+  })
+
+  it('shows New thread for the new-thread page', () => {
+    show(
+      { _tag: 'NewThreadView', draftId: '00000000-0000-4000-8000-0000000000aa' },
+      { projects: [entry], visibleTab: null }
+    )
+
+    const crumbs = screen.getByRole('navigation', { name: 'breadcrumb' })
+    expect(within(crumbs).getByText('New thread').getAttribute('aria-current')).toBe('page')
+    expect(within(crumbs).queryByText('dia')).toBeNull()
+  })
+
+  it('shows no breadcrumb during startup but keeps the window status', () => {
+    show(undefined, { projects: [entry], visibleTab: null })
+
+    expect(screen.queryByRole('navigation', { name: 'breadcrumb' })).toBeNull()
+    expect(screen.getByText('window status')).toBeTruthy()
+  })
+})
+
+describe('header actions', () => {
+  const openTab = () =>
+    show({ _tag: 'TabView', paneId: PANE }, { projects: [entry], visibleTab: PANE })
+
+  it('shows the buttons of every plugin by ascending order, before the window status', async () => {
+    await startRendererRegistry({
+      layout,
+      chat: adds(button('panel', 30), button('width', 10)),
+      deploys: adds(button('deploy', 20))
+    })
+
+    openTab()
+
+    expect(labels()).toEqual([`width for ${PANE}`, `deploy for ${PANE}`, `panel for ${PANE}`])
+    expect(
+      screen
+        .getByText(`panel for ${PANE}`)
+        .compareDocumentPosition(screen.getByText('window status'))
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it.each<{ readonly name: string; readonly view: View }>([
+    { name: 'a page', view: { _tag: 'PageView' } as View },
+    {
+      name: 'the new-thread page',
+      view: { _tag: 'NewThreadView', draftId: '00000000-0000-4000-8000-0000000000aa' }
+    }
+  ])('draws a button without a thread on $name', async ({ view }) => {
+    await startRendererRegistry({ layout, deploys: adds(button('deploy', 10)) })
+
+    show(view, { projects: [entry], visibleTab: null })
+
+    expect(labels()).toEqual(['deploy for no thread'])
+  })
+
+  it('keeps the other buttons when one throws', async () => {
+    const throws: HeaderAction = {
+      id: 'broken',
+      order: 10,
+      component: () => {
+        throw new Error('no deploys')
+      }
+    }
+    await startRendererRegistry({
+      layout,
+      broken: adds(throws),
+      deploys: adds(button('deploy', 20))
+    })
+
+    openTab()
+
+    expect(screen.getByRole('button', { name: /broken plugin failed/ })).toBeTruthy()
+    expect(screen.getByText(`deploy for ${PANE}`)).toBeTruthy()
+  })
+
+  it('drops a button when its plugin unloads', async () => {
+    const registry = await startRendererRegistry({
+      layout,
+      deploys: adds(button('deploy', 10))
+    })
+    openTab()
+
+    await act(() => Effect.runPromise(registry.unload('deploys')))
+
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+})

@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
+import { atomRegistry, FactLine, TooltipProvider } from '@dia/renderer-plugin'
 import { RegistryContext } from '@effect/atom-react'
 import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import type { ComponentType } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type RailRowView, toggleRail, useRailLayout } from '../lib/session-rail'
-import { appRegistry } from '../lib/workspace-atoms'
-import { RailChecklist, RailFact, RailToggle, SessionRail } from './session-rail'
-import { TooltipProvider } from './ui/tooltip'
+import { useRailLayout } from './hooks/use-session-rail'
+import { RailChecklist, RailToggle, SessionRail } from './session-rail'
+import { type RailRowView, toggleRail } from './session-rail-state'
 
 const COLUMN = 768
 const CARD_SPACE = 320
@@ -25,7 +25,7 @@ const row = (
   category,
   name: `${id} row`,
   component:
-    component ?? (({ paneId }) => <RailFact label={id}>{`${id} value for ${paneId}`}</RailFact>)
+    component ?? (({ paneId }) => <FactLine label={id}>{`${id} value for ${paneId}`}</FactLine>)
 })
 
 const ROWS = [
@@ -39,7 +39,7 @@ const fitCards = (fits: boolean) =>
 
 const showRail = (rows: ReadonlyArray<RailRowView> = ROWS) =>
   render(
-    <RegistryContext.Provider value={appRegistry}>
+    <RegistryContext.Provider value={atomRegistry}>
       <TooltipProvider>
         <RailToggle />
         <SessionRail paneId="pane-1" rows={rows} />
@@ -69,13 +69,13 @@ beforeEach(() => {
     }
   )
   localStorage.clear()
-  appRegistry.reset()
+  atomRegistry.reset()
 })
 afterEach(() => {
   cleanup()
   HotkeyManager.resetInstance()
   vi.unstubAllGlobals()
-  appRegistry.reset()
+  atomRegistry.reset()
 })
 
 const Throws = () => {
@@ -180,15 +180,15 @@ describe('SessionRail', () => {
   })
 })
 
-describe('RailFact', () => {
+describe('FactLine', () => {
   it('gives a fact its full text on hover through title', () => {
     fitCards(true)
     const long = 'Implement the session rail rows grouped by category'
     showRail([
       row('dia-chat', 'tasks', 40, 'Tasks', () => (
-        <RailFact label="Now" title={long}>
+        <FactLine label="Now" title={long}>
           {long}
-        </RailFact>
+        </FactLine>
       ))
     ])
 
@@ -199,7 +199,7 @@ describe('RailFact', () => {
 describe('RailChecklist', () => {
   const showRailWithChecklist = () =>
     render(
-      <RegistryContext.Provider value={appRegistry}>
+      <RegistryContext.Provider value={atomRegistry}>
         <TooltipProvider>
           <RailChecklist rows={ROWS} />
           <SessionRail paneId="pane-1" rows={ROWS} />

@@ -1,5 +1,5 @@
 import type { PluginServices } from '@dia/plugin'
-import { followHost, RailFact } from '@dia/renderer-plugin'
+import { FactLine, followHost } from '@dia/renderer-plugin'
 import { exactTokens } from '@dia-plugin/dia-chat/token-count'
 import { useAtomValue } from '@effect/atom-react'
 import { Option } from 'effect'
@@ -37,8 +37,8 @@ export function TokensRow({
   const total = usage === undefined ? 0 : tokenTotal(usage.total)
   if (total === 0) return null
   return (
-    <RailFact label="Tokens" title="Main agent loop, all turns">
+    <FactLine label="Tokens" title="Main agent loop, all turns">
       <span className="tabular-nums">{exactTokens(total)}</span>
-    </RailFact>
+    </FactLine>
   )
 }

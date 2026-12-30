@@ -1,8 +1,7 @@
-import { useAtomValue } from '@effect/atom-react'
-import type { PaneId } from '@shared/domain/pane'
+import type { PaneId } from '@dia/plugin'
+import { atomRegistry } from '@dia/renderer-plugin'
 import { Effect } from 'effect'
 import { Atom } from 'effect/reactivity'
-import { appRegistry } from './workspace-atoms'
 
 /** The shortest the region can be dragged to, in px. */
 export const BOTTOM_PANEL_MIN_HEIGHT = 160
@@ -27,25 +26,17 @@ const CLOSED: BottomPanelState = {
 const log = (message: string, annotations?: Record<string, unknown>): void =>
   Effect.runSync(Effect.logDebug(message, annotations))
 
-const bottomPanelStateAtom = Atom.family((_paneId: PaneId) =>
+/** The bottom panel state of the tab showing the pane; closed at the default height until changed. */
+export const bottomPanelStateAtom = Atom.family((_paneId: PaneId) =>
   Atom.make<BottomPanelState>(CLOSED).pipe(Atom.keepAlive)
 )
 
-const bottomPanelsAvailableAtom = Atom.make(false).pipe(Atom.keepAlive)
+/** Whether the visible tab has any bottom panel to show, as last recorded by {@link recordBottomPanelsAvailable}. */
+export const bottomPanelsAvailableAtom = Atom.make(false).pipe(Atom.keepAlive)
 
 const update = (paneId: PaneId, change: Partial<BottomPanelState>): void => {
   const atom = bottomPanelStateAtom(paneId)
-  appRegistry.set(atom, { ...appRegistry.get(atom), ...change })
-}
-
-/** The bottom panel state of the tab showing `paneId`; closed at the default height until changed. */
-export function useBottomPanel(paneId: PaneId): BottomPanelState {
-  return useAtomValue(bottomPanelStateAtom(paneId))
-}
-
-/** Whether the visible tab has any bottom panel to show, as last recorded by {@link recordBottomPanelsAvailable}. */
-export function useBottomPanelsAvailable(): boolean {
-  return useAtomValue(bottomPanelsAvailableAtom)
+  atomRegistry.set(atom, { ...atomRegistry.get(atom), ...change })
 }
 
 /**
@@ -54,14 +45,14 @@ export function useBottomPanelsAvailable(): boolean {
  * when it unmounts.
  */
 export const recordBottomPanelsAvailable = (available: boolean): void => {
-  if (appRegistry.get(bottomPanelsAvailableAtom) === available) return
-  appRegistry.set(bottomPanelsAvailableAtom, available)
+  if (atomRegistry.get(bottomPanelsAvailableAtom) === available) return
+  atomRegistry.set(bottomPanelsAvailableAtom, available)
   log('The bottom panels available changed', { available })
 }
 
 /** Opens the bottom panel of the tab showing `paneId`, or closes it when open. */
 export const toggleBottomPanel = (paneId: PaneId): void => {
-  const open = !appRegistry.get(bottomPanelStateAtom(paneId)).open
+  const open = !atomRegistry.get(bottomPanelStateAtom(paneId)).open
   update(paneId, { open })
   log('Toggled the bottom panel', { paneId, open })
 }

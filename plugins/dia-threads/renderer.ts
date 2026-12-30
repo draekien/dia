@@ -1,13 +1,7 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import {
-  actions,
-  addEntry,
-  declareList,
-  fillSlot,
-  openSettings,
-  SidebarSlot
-} from '@dia/renderer-plugin'
+import { actions, addEntry, declareList, fillSlot, openSettings } from '@dia/renderer-plugin'
 import { CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
+import { SidebarSlot } from '@dia-plugin/dia-layout/slots'
 import { SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
 import { Effect } from 'effect'
 import { ArchiveIcon, FolderIcon, SettingsIcon, SquarePenIcon } from 'lucide-react'

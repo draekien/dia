@@ -1,5 +1,7 @@
 # Session rail and centred composer
 
+> Superseded in part by ADR-0114: the session rail, right panel and bottom panel are in `plugins/dia-chat`, not `src/renderer/src`, and `RailFact` is `FactLine`.
+
 > Superseded in part by `docs/designs/session-rail-tray-cards.md` and ADR-0109: `RailRowsSlot` replaces `RailCardsSlot`, and the rail draws one card per row category.
 
 > Superseded in part by PR `feat/hide-empty-rail-cards`: a card whose body renders nothing is hidden instead of showing an empty-state line, and the card visibility checklist moved from each card's `⋯` popover to Settings › Threads › Session details (`RailCardChecklist`).

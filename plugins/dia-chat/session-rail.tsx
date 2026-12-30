@@ -1,5 +1,23 @@
+import type { PaneId } from '@dia/plugin'
+import {
+  Button,
+  Card,
+  CardFact,
+  CardFacts,
+  CardName,
+  CardSubject,
+  Checkbox,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+  PluginBoundary,
+  PluginFailed,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
+} from '@dia/renderer-plugin'
 import { useAtomValue } from '@effect/atom-react'
-import type { PaneId } from '@shared/domain/pane'
 import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { GalleryVerticalEndIcon } from 'lucide-react'
 import { useEffect, useId } from 'react'
@@ -16,14 +34,8 @@ import {
   setRailRowHidden,
   showAllRail,
   toggleRail
-} from '../lib/session-rail'
-import { Button } from './button'
-import { Card, CardFact, CardFacts, CardName, CardSubject } from './card'
-import { Checkbox } from './checkbox'
-import { PluginBoundary } from './plugin-boundary'
-import { PluginFailed } from './plugin-failed'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from './ui/empty'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
+} from './session-rail-state'
+import { RailRowsSlot } from './slots'
 
 const TOGGLE_RAIL = 'Mod+Shift+B'
 
@@ -48,34 +60,6 @@ function useEndPeekOnOutsideFocus(peeking: boolean): void {
       document.removeEventListener('focusin', onOutside)
     }
   }, [peeking])
-}
-
-const RAIL_ROWS_AT = 'chat.railRows'
-
-/**
- * One line of a session rail card: `label` in the card's label column and `children` on one line
- * after it, with `title` as the full text on hover. A string child ends in an ellipsis at the card
- * edge; an element child sits in a flex line, where text that should end in an ellipsis carries
- * `truncate`. Render it only from the `component` of a rail row.
- */
-export function RailFact({
-  label,
-  title,
-  children
-}: {
-  readonly label: string
-  readonly title?: string
-  readonly children: React.ReactNode
-}): React.JSX.Element {
-  return (
-    <CardFact label={label} title={title}>
-      {typeof children === 'string' ? (
-        children
-      ) : (
-        <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
-      )}
-    </CardFact>
-  )
 }
 
 function Choice({
@@ -203,7 +187,7 @@ function CategoryCard({
           <PluginBoundary
             key={railRowKey(row)}
             plugin={row.key.plugin}
-            at={RAIL_ROWS_AT}
+            at={RailRowsSlot.name}
             resetKey={row.component}
             fallback={(error, retry) => <RowFailed row={row} error={error} retry={retry} />}
           >

@@ -1,0 +1,83 @@
+import type { Project } from '@dia/plugin'
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+  PluginBoundary,
+  tabOf,
+  useList,
+  useView,
+  useWorkspace,
+  WindowStatus,
+  WorktreeChip
+} from '@dia/renderer-plugin'
+import { Result } from 'effect'
+import { FailedEntry } from './failed-entry'
+import { HeaderActionsSlot } from './slots'
+
+function Crumbs({ project, page }: { readonly project?: Project; readonly page: string }) {
+  return (
+    <Breadcrumb className="min-w-0">
+      <BreadcrumbList className="flex-nowrap">
+        {project !== undefined && (
+          <>
+            <BreadcrumbItem className="min-w-0">
+              <span className="truncate">{project.displayName}</span>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+          </>
+        )}
+        <BreadcrumbItem className="min-w-0">
+          <BreadcrumbPage className="truncate font-medium">{page}</BreadcrumbPage>
+        </BreadcrumbItem>
+      </BreadcrumbList>
+    </Breadcrumb>
+  )
+}
+
+/**
+ * The layout plugin's own content for `HeaderSlot`: a breadcrumb for the current view
+ * (`project › thread` for a thread, plus the worktree branch for an archived one; only the thread
+ * name when a plugin owns its project; `New thread` for the new-thread page; nothing for a page,
+ * whose label the layout draws) followed, at the right end, by every entry of `HeaderActionsSlot`
+ * and `WindowStatus`. A plugin that fills the slot owns the status items.
+ */
+export function TabHeader() {
+  const view = useView()
+  const workspace = useWorkspace()
+  const headerActions = useList(HeaderActionsSlot)
+  const found =
+    view?._tag === 'TabView' && workspace !== undefined ? tabOf(workspace, view.paneId) : undefined
+  const tab = found !== undefined && Result.isSuccess(found) ? found.success : undefined
+
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      {tab !== undefined && (
+        <Crumbs
+          project={tab.project.owner === undefined ? tab.project : undefined}
+          page={tab.tab.name}
+        />
+      )}
+      {tab?.tab.archived === true && tab.tab.config.worktree !== undefined && (
+        <WorktreeChip worktree={tab.tab.config.worktree} />
+      )}
+      {view?._tag === 'NewThreadView' && <Crumbs page="New thread" />}
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        {headerActions.map((action) => (
+          <PluginBoundary
+            key={`${action.key.plugin}/${action.key.id}`}
+            plugin={action.key.plugin}
+            at={HeaderActionsSlot.name}
+            resetKey={action.component}
+            fallback={(_error, retry) => <FailedEntry plugin={action.key.plugin} onRetry={retry} />}
+          >
+            <action.component paneId={tab?.tab.config.paneId} />
+          </PluginBoundary>
+        ))}
+        <WindowStatus />
+      </div>
+    </div>
+  )
+}

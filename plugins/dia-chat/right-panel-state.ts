@@ -1,27 +1,17 @@
-import { useAtomValue } from '@effect/atom-react'
-import type { PaneId } from '@shared/domain/pane'
-import type { ListEntry } from '@shared/plugin/list-slot'
+import type { ListEntry, ListEntryKey, PaneId } from '@dia/plugin'
+import { atomRegistry } from '@dia/renderer-plugin'
 import { Effect } from 'effect'
 import { Atom } from 'effect/reactivity'
-import type { ComponentType } from 'react'
-import { appRegistry } from './workspace-atoms'
+import type { Panel } from './slots'
 
-/**
- * A panel the right panel region draws: an entry of the chat plugin's panel list. The region draws
- * the frame and `title`; `component` draws the body for the pane it is given.
- */
-export type RightPanelView = ListEntry<{
-  readonly id: string
-  readonly order: number
-  readonly title: string
-  readonly component: ComponentType<{ readonly paneId: PaneId }>
-}>
+/** A panel of the right or bottom panel region as the region reads it, with its list key. */
+export type RightPanelView = ListEntry<Panel>
 
-const panelKey = (plugin: string, id: string): string => `${plugin}.${id}`
+/** The app-wide key of the panel with this plugin and id, under which a tab remembers its selected panel. */
+export const panelKey = ({ plugin, id }: ListEntryKey): string => `${plugin}.${id}`
 
-/** The app-wide key of `panel`, `<plugin>.<id>`, under which a tab remembers its selected panel. */
-export const rightPanelKey = (panel: RightPanelView): string =>
-  panelKey(panel.key.plugin, panel.key.id)
+/** The {@link panelKey} of `panel`. */
+export const rightPanelKey = (panel: RightPanelView): string => panelKey(panel.key)
 
 /** The narrowest the region draws, in px; it wins over {@link TRANSCRIPT_MIN_WIDTH} in a pane under 640px. */
 export const RIGHT_PANEL_MIN_WIDTH = 240
@@ -52,38 +42,17 @@ const CLOSED: RightPanelState = {
 const log = (message: string, annotations?: Record<string, unknown>): void =>
   Effect.runSync(Effect.logDebug(message, annotations))
 
-const rightPanelStateAtom = Atom.family((_paneId: PaneId) =>
+/** The right panel state of the tab showing the pane; closed at the default share until changed. */
+export const rightPanelStateAtom = Atom.family((_paneId: PaneId) =>
   Atom.make<RightPanelState>(CLOSED).pipe(Atom.keepAlive)
 )
 
-const panelsAvailableAtom = Atom.make(false).pipe(Atom.keepAlive)
+/** Whether the visible tab has any panel to show, as last recorded by {@link recordPanelsAvailable}. */
+export const panelsAvailableAtom = Atom.make(false).pipe(Atom.keepAlive)
 
 const update = (paneId: PaneId, change: Partial<RightPanelState>): void => {
   const atom = rightPanelStateAtom(paneId)
-  appRegistry.set(atom, { ...appRegistry.get(atom), ...change })
-}
-
-/** The right panel state of the tab showing `paneId`; closed at the default share until changed. */
-export function useRightPanel(paneId: PaneId): RightPanelState {
-  return useAtomValue(rightPanelStateAtom(paneId))
-}
-
-/**
- * Whether the right panel of the tab showing `paneId` is open on the panel with `id` that plugin
- * `plugin` added. `false` while the user has chosen no panel, even when the region shows that
- * panel first.
- */
-export function useRightPanelShows(
-  paneId: PaneId,
-  panel: { readonly plugin: string; readonly id: string }
-): boolean {
-  const { open, selected } = useRightPanel(paneId)
-  return open && selected === panelKey(panel.plugin, panel.id)
-}
-
-/** Whether the visible tab has any panel to show, as last recorded by {@link recordPanelsAvailable}. */
-export function usePanelsAvailable(): boolean {
-  return useAtomValue(panelsAvailableAtom)
+  atomRegistry.set(atom, { ...atomRegistry.get(atom), ...change })
 }
 
 /**
@@ -91,14 +60,14 @@ export function usePanelsAvailable(): boolean {
  * that draws the region with `true` or `false` as panels come and go, and with `false` when it unmounts.
  */
 export const recordPanelsAvailable = (available: boolean): void => {
-  if (appRegistry.get(panelsAvailableAtom) === available) return
-  appRegistry.set(panelsAvailableAtom, available)
+  if (atomRegistry.get(panelsAvailableAtom) === available) return
+  atomRegistry.set(panelsAvailableAtom, available)
   log('The right panels available changed', { available })
 }
 
 /** Opens the right panel of the tab showing `paneId`, or closes it when open. */
 export const toggleRightPanel = (paneId: PaneId): void => {
-  const open = !appRegistry.get(rightPanelStateAtom(paneId)).open
+  const open = !atomRegistry.get(rightPanelStateAtom(paneId)).open
   update(paneId, { open })
   log('Toggled the right panel', { paneId, open })
 }
@@ -111,14 +80,10 @@ export const selectRightPanel = (paneId: PaneId, key: string): void => {
 
 /**
  * Opens the right panel of the tab showing `paneId` on the panel with `id` that plugin `plugin`
- * added to the panel list. Call it from a plugin's UI to show its own panel, for example when the
- * user picks a row that the panel details.
+ * added to the panel list.
  */
-export const openRightPanel = (
-  paneId: PaneId,
-  panel: { readonly plugin: string; readonly id: string }
-): void => {
-  const selected = panelKey(panel.plugin, panel.id)
+export const openRightPanel = (paneId: PaneId, panel: ListEntryKey): void => {
+  const selected = panelKey(panel)
   update(paneId, { open: true, selected })
   log('Opened the right panel on a panel', { paneId, selected })
 }
@@ -135,7 +100,7 @@ export const resizeRightPanel = (paneId: PaneId, width: number, paneWidth: numbe
     return
   }
   const fitted = fitRightPanelWidth(width, paneWidth)
-  const drawn = drawnRightPanelWidth(appRegistry.get(rightPanelStateAtom(paneId)).share, paneWidth)
+  const drawn = drawnRightPanelWidth(atomRegistry.get(rightPanelStateAtom(paneId)).share, paneWidth)
   if (Math.abs(fitted - drawn) <= SAME_WIDTH_TOLERANCE) return
   const share = fitted / paneWidth
   update(paneId, { share })

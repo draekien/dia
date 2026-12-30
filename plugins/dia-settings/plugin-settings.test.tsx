@@ -1,14 +1,7 @@
 // @vitest-environment jsdom
 // @effect-diagnostics newPromise:off -- the test holds a bridge call open with a manually resolved Promise.
-import {
-  addEntry,
-  changeEntry,
-  fillSlot,
-  SidebarSlot,
-  SingleSlot,
-  Slot,
-  wrapSlot
-} from '@dia/renderer-plugin'
+import { addEntry, changeEntry, fillSlot, SingleSlot, Slot, wrapSlot } from '@dia/renderer-plugin'
+import { SidebarSlot } from '@dia-plugin/dia-layout/slots'
 import type { ActivityInfoJson } from '@shared/ipc/contract'
 import type { PluginInfo } from '@shared/plugin/manifest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { atomRegistry } from '@dia/renderer-plugin'
 import { RegistryContext } from '@effect/atom-react'
 import { renderHook } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { useRailLayout, useRailRowShown } from './hooks/use-session-rail'
 import {
   groupRailRows,
   hiddenRailAtom,
@@ -17,11 +19,8 @@ import {
   setRailRowHidden,
   showAllRail,
   toggleRail,
-  unplacedRailRows,
-  useRailLayout,
-  useRailRowShown
-} from './session-rail'
-import { appRegistry } from './workspace-atoms'
+  unplacedRailRows
+} from './session-rail-state'
 
 const DEFAULT_COLUMN = 768
 const CARD_SPACE = 320
@@ -37,9 +36,9 @@ const row = (plugin: string, id: string, category: string, order = 10): RailRowV
 })
 beforeEach(() => {
   localStorage.clear()
-  appRegistry.reset()
+  atomRegistry.reset()
 })
-afterEach(() => appRegistry.reset())
+afterEach(() => atomRegistry.reset())
 
 const recordFits = (fits: boolean) =>
   renderHook(() =>
@@ -132,16 +131,16 @@ describe('toggleRail', () => {
   it('turns the saved rail choice off while the cards fit', () => {
     recordFits(true)
     toggleRail()
-    expect(appRegistry.get(railOpenAtom)).toBe(false)
+    expect(atomRegistry.get(railOpenAtom)).toBe(false)
     expect(localStorage.getItem('dia.rail.open')).toBe('0')
   })
 
   it('shows the cards temporarily without changing the saved choice when they do not fit', () => {
     recordFits(false)
-    appRegistry.set(railOpenAtom, false)
+    atomRegistry.set(railOpenAtom, false)
     toggleRail()
-    expect(appRegistry.get(railShownAtom)).toBe(true)
-    expect(appRegistry.get(railOpenAtom)).toBe(false)
+    expect(atomRegistry.get(railShownAtom)).toBe(true)
+    expect(atomRegistry.get(railOpenAtom)).toBe(false)
   })
 
   it('drops a temporary show when the cards start to fit', () => {
@@ -151,7 +150,7 @@ describe('toggleRail', () => {
     toggleRail()
     hook.rerender({ width: DEFAULT_COLUMN + CARD_SPACE })
     hook.rerender({ width: DEFAULT_COLUMN })
-    expect(appRegistry.get(railPeekAtom)).toBe(false)
+    expect(atomRegistry.get(railPeekAtom)).toBe(false)
   })
 })
 
@@ -172,26 +171,26 @@ describe('hidden rail parts', () => {
 
     setRailCategoryHidden(session, true)
 
-    expect(appRegistry.get(hiddenRailAtom).categories).toEqual(['session'])
+    expect(atomRegistry.get(hiddenRailAtom).categories).toEqual(['session'])
   })
 
   it('shows a hidden row again', () => {
     setRailRowHidden(context, true)
     setRailRowHidden(context, false)
 
-    expect(appRegistry.get(hiddenRailAtom).rows).toEqual([])
+    expect(atomRegistry.get(hiddenRailAtom).rows).toEqual([])
   })
 
   it('ignores the hidden cards saved under the old dia.rail.hidden key', () => {
     localStorage.setItem('dia.rail.hidden', JSON.stringify(['dia-chat.context']))
 
-    expect(appRegistry.get(hiddenRailAtom)).toEqual({ categories: [], rows: [] })
+    expect(atomRegistry.get(hiddenRailAtom)).toEqual({ categories: [], rows: [] })
   })
 
   it('treats an unreadable saved value as nothing hidden', () => {
     localStorage.setItem('dia.rail.hiddenParts', '{not json')
 
-    expect(appRegistry.get(hiddenRailAtom)).toEqual({ categories: [], rows: [] })
+    expect(atomRegistry.get(hiddenRailAtom)).toEqual({ categories: [], rows: [] })
   })
 
   it('shows every card and row again', () => {
@@ -200,7 +199,7 @@ describe('hidden rail parts', () => {
 
     showAllRail()
 
-    expect(appRegistry.get(hiddenRailAtom)).toEqual({ categories: [], rows: [] })
+    expect(atomRegistry.get(hiddenRailAtom)).toEqual({ categories: [], rows: [] })
   })
 
   it('reveals a row by unhiding it and its card and showing the cards over the transcript when they do not fit', () => {
@@ -210,8 +209,8 @@ describe('hidden rail parts', () => {
 
     revealRailRow(context)
 
-    expect(appRegistry.get(hiddenRailAtom)).toEqual({ categories: [], rows: [] })
-    expect(appRegistry.get(railShownAtom)).toBe(true)
+    expect(atomRegistry.get(hiddenRailAtom)).toEqual({ categories: [], rows: [] })
+    expect(atomRegistry.get(railShownAtom)).toBe(true)
   })
 })
 
@@ -220,11 +219,11 @@ describe('useRailRowShown', () => {
   const shownOf = (view: RailRowView) =>
     renderHook(() => useRailRowShown(view), {
       wrapper: ({ children }: { children: ReactNode }) =>
-        createElement(RegistryContext.Provider, { value: appRegistry }, children)
+        createElement(RegistryContext.Provider, { value: atomRegistry }, children)
     }).result.current
   const shownRail = () => {
     recordFits(true)
-    appRegistry.set(railOpenAtom, true)
+    atomRegistry.set(railOpenAtom, true)
   }
 
   it('is true while the rail shows and neither the row nor its card is hidden', () => {
@@ -249,7 +248,7 @@ describe('useRailRowShown', () => {
 
   it('is false while the rail is off', () => {
     recordFits(true)
-    appRegistry.set(railOpenAtom, false)
+    atomRegistry.set(railOpenAtom, false)
 
     expect(shownOf(context)).toBe(false)
   })
