@@ -129,7 +129,6 @@ export function useProvided(key: AnyServiceKey): unknown {
 
 const drawOwn = (slot: string, own: ReactNode): ReactNode => (
   <PluginBoundary
-    plugin={`owner of ${slot}`}
     at={slot}
     resetKey={slot}
     fallback={(error, retry) => <PluginFailed error={error} onRetry={retry} />}
@@ -207,6 +206,6 @@ export function Slot<Props extends object>({
       ? createElement(kernelDefault, props)
       : children
   const ownDrawn = own === undefined ? undefined : drawOwn(slot.name, own)
-  const content = fillers.length === 0 ? (ownDrawn ?? empty) : drawFillers(fillers, props, ownDrawn)
+  const content = drawFillers(fillers, props, ownDrawn) ?? empty
   return wrappers.reduceRight<ReactNode>((inner, wrap) => drawWrapped(wrap, props, inner), content)
 }

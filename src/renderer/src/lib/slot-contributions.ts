@@ -2,6 +2,7 @@ import type { ListEntry, ListEntryFields, ListEntryKey } from '@shared/plugin/li
 import { errorMessage } from '@shared/plugin/plugin-registry'
 import { Effect, Order, type Scope } from 'effect'
 import { type ComponentType, type ReactNode, useCallback, useSyncExternalStore } from 'react'
+import { createStore, useStoreValue } from '../hooks/use-store'
 
 /** A component a plugin draws in slot `slot`. */
 export interface Fill {
@@ -32,21 +33,21 @@ export interface Change {
 }
 
 /** One thing a plugin does to a slot or a list another plugin owns. */
-export type Contribution = Fill | Wrap | Change
+type Contribution = Fill | Wrap | Change
 
 /** What to draw in a slot: `fillers` best first, `wrappers` outermost first. */
-export interface SlotDrawing {
+interface SlotDrawing {
   readonly fillers: ReadonlyArray<Fill>
   readonly wrappers: ReadonlyArray<Wrap>
 }
 
 /** The contribution draws, or would while its slot is on screen. */
-export interface Drawn {
+interface Drawn {
   readonly _tag: 'Drawn'
 }
 
 /** The contribution threw at least once since its plugin loaded; `message` is the last error. */
-export interface Failed {
+interface Failed {
   readonly _tag: 'Failed'
   readonly message: string
 }
@@ -76,14 +77,13 @@ export type SlotContribution = { readonly plugin: string } & (
 type Listener = () => void
 
 let shippedPlugins: ReadonlySet<string> = new Set()
-let originalUi = false
+const originalUi = createStore(false)
 let contributions: ReadonlyArray<Contribution> = []
 let described: ReadonlyArray<SlotContribution> | undefined
 const failures = new Map<Contribution, string>()
 const drawings = new Map<string, SlotDrawing>()
 const placeListeners = new Map<string, Set<Listener>>()
 const describedListeners = new Set<Listener>()
-const originalUiListeners = new Set<Listener>()
 
 const notify = (listeners: Iterable<Listener>): void => {
   for (const listener of [...listeners]) listener()
@@ -108,35 +108,28 @@ export const setShippedPlugins = (names: Iterable<string>): void => {
   shippedPlugins = new Set(names)
 }
 
-/** Whether dia ships `plugin`, as given to {@link setShippedPlugins}. */
-export const isShippedPlugin = (plugin: string): boolean => shippedPlugins.has(plugin)
+const isShippedPlugin = (plugin: string): boolean => shippedPlugins.has(plugin)
 
 /** Whether what `plugin` contributes may be drawn: always, unless the original UI is shown and dia does not ship `plugin`. */
-export const mayDraw = (plugin: string): boolean => !originalUi || shippedPlugins.has(plugin)
-
-/** Whether the window shows only what the plugins dia ships contribute. */
-export const isOriginalUi = (): boolean => originalUi
+export const mayDraw = (plugin: string): boolean => !originalUi.get() || isShippedPlugin(plugin)
 
 /**
  * Shows (`true`) or stops showing (`false`) dia's original UI, in which nothing contributed by a
  * plugin dia does not ship is drawn. Lasts until it is called again or the window reloads.
  */
 export const showOriginalUi = (shown: boolean): void => {
-  if (shown === originalUi) return
-  originalUi = shown
+  if (shown === originalUi.get()) return
   drawings.clear()
-  notify(originalUiListeners)
+  originalUi.set(shown)
   for (const listeners of [...placeListeners.values()]) notify(listeners)
 }
 
 /** Calls `listener` each time the original UI is shown or left. Returns the function that stops it. */
-export const followOriginalUi = (listener: Listener): (() => void) => {
-  originalUiListeners.add(listener)
-  return () => originalUiListeners.delete(listener)
-}
+export const followOriginalUi = (listener: Listener): (() => void) =>
+  originalUi.subscribe(listener).unsubscribe
 
 /** Whether the original UI is shown. Re-renders when that changes. */
-export const useOriginalUi = (): boolean => useSyncExternalStore(followOriginalUi, isOriginalUi)
+export const useOriginalUi = (): boolean => useStoreValue(originalUi, originalUi.get)
 
 /** Calls `listener` each time what is contributed to slot or list `place`, or may be drawn there, changes. Returns the function that stops it. */
 export const followPlace = (place: string, listener: Listener): (() => void) => {
@@ -186,16 +179,16 @@ const byOrder: Order.Order<Wrap | Change> = Order.combineAll([
   Order.mapInput(Order.String, (each: Wrap | Change) => each.plugin)
 ])
 
-const fillsOf = (slot: string): ReadonlyArray<Fill> =>
-  contributions
-    .filter((each): each is Fill => each._tag === 'Fill' && each.slot === slot)
-    .reverse()
-    .sort(byPriority)
+const contributionsAt = <Tag extends Contribution['_tag']>(tag: Tag, place: string) =>
+  contributions.filter(
+    (each): each is Extract<Contribution, { readonly _tag: Tag }> =>
+      each._tag === tag && placeOf(each) === place
+  )
 
-const wrapsOf = (slot: string): ReadonlyArray<Wrap> =>
-  contributions
-    .filter((each): each is Wrap => each._tag === 'Wrap' && each.slot === slot)
-    .sort(byOrder)
+const fillsOf = (slot: string): ReadonlyArray<Fill> =>
+  contributionsAt('Fill', slot).reverse().sort(byPriority)
+
+const wrapsOf = (slot: string): ReadonlyArray<Wrap> => contributionsAt('Wrap', slot).sort(byOrder)
 
 const drawingOf = (slot: string): SlotDrawing => {
   const current = drawings.get(slot)
@@ -217,10 +210,8 @@ export const useSlotDrawing = (slot: string): SlotDrawing =>
 
 /** The changes that may be applied to the entries of `list`, in the order to apply them. */
 export const changesOf = (list: string): ReadonlyArray<Change> =>
-  contributions
-    .filter(
-      (each): each is Change => each._tag === 'Change' && each.list === list && mayDraw(each.plugin)
-    )
+  contributionsAt('Change', list)
+    .filter((each) => mayDraw(each.plugin))
     .sort(byOrder)
 
 const drawnState = (contribution: Contribution): Drawn | Failed => {

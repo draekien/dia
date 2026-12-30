@@ -8,7 +8,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 export type PluginFallback = (error: unknown, retry: () => void) => ReactNode
 
 type PluginBoundaryProps = {
-  readonly plugin: string
+  readonly plugin?: string
   readonly at: string
   readonly resetKey: unknown
   readonly fallback?: PluginFallback
@@ -22,7 +22,7 @@ type PluginBoundaryState = {
 }
 
 /**
- * Renders `children`, a component `plugin` supplied for slot `at`. When it throws while rendering,
+ * Renders `children`, a component `plugin` supplied for slot `at`; omit `plugin` when it is not known. When it throws while rendering,
  * renders `fallback` (nothing by default) in its place and logs the error, so the rest of the
  * window keeps working. Renders `children` again when the fallback calls `retry`, or once
  * `resetKey` changes; pass the component being drawn, so a plugin that reloads with a new

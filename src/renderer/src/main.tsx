@@ -21,7 +21,7 @@ if (!rootElement) throw new Error('Root element not found')
 const root = createRoot(rootElement)
 
 const HeaderDefault = () => (
-  <PluginBoundary plugin="dia" at={HeaderSlot.name} resetKey={TabHeader}>
+  <PluginBoundary at={HeaderSlot.name} resetKey={TabHeader}>
     <TabHeader />
   </PluginBoundary>
 )

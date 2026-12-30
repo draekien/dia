@@ -43,7 +43,7 @@ const guardDrawnFields = (change: Change, before: AnyEntry, after: AnyEntry): An
       fields[field] = guarded(change, changed, previous[field])
     }
   }
-  return { ...after, ...fields }
+  return fields as unknown as AnyEntry
 }
 
 const applyOne = (change: Change, entry: AnyEntry): AnyEntry | undefined => {

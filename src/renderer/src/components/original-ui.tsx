@@ -1,9 +1,10 @@
+import { detectPlatform } from '@tanstack/react-hotkeys'
 import { Effect } from 'effect'
 import { useEffect } from 'react'
 import { showOriginalUi, useOriginalUi } from '../lib/slot-contributions'
 import { Button } from './button'
 
-const isMac = /mac/i.test(navigator.platform || navigator.userAgent)
+const isMac = detectPlatform() === 'mac'
 
 const isShortcut = (event: KeyboardEvent): boolean =>
   event.code === 'KeyO' && event.altKey && event.shiftKey && (isMac ? event.metaKey : event.ctrlKey)

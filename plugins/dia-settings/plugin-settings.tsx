@@ -196,7 +196,7 @@ function ContributionText({ contribution }: { readonly contribution: SlotContrib
       </>
     )
   }
-  if (contribution.state._tag === 'Drawn' && contribution.state.hides !== undefined) {
+  if (contribution.state.hides !== undefined) {
     return (
       <>
         Replaces {slot} from <Literal>{contribution.state.hides}</Literal>

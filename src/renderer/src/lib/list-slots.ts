@@ -11,7 +11,7 @@ import type {
   ListSlotService
 } from '@shared/plugin/list-slot'
 import { sameEntryKey } from '@shared/plugin/list-slot'
-import { Effect, Order, type Scope } from 'effect'
+import { Effect, Equivalence, Order, type Scope } from 'effect'
 import { useSyncExternalStore } from 'react'
 import { applyChanges } from './changed-entry'
 import { type Change, changesOf, contribute, followPlace, mayDraw } from './slot-contributions'
@@ -45,8 +45,7 @@ const byPosition: Order.Order<ListEntry<ListEntryFields>> = Order.combineAll([
   Order.mapInput(Order.String, (entry: ListEntry<ListEntryFields>) => entry.key.id)
 ])
 
-const sameChanges = (a: ReadonlyArray<Change>, b: ReadonlyArray<Change>): boolean =>
-  a.length === b.length && a.every((change, index) => change === b[index])
+const sameChanges = Equivalence.Array(Equivalence.strictEqual<Change>())
 
 const changedEntry = <E extends ListEntryFields>(
   list: ListInternals<E>,
