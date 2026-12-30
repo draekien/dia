@@ -110,13 +110,10 @@ export function ImportSessionsDialog({ project, onClose, returnFocus }: ImportSe
 
   const sessions = listing._tag === 'Listed' ? listing.sessions : []
   const allSelected = sessions.length > 0 && selected.length === sessions.length
-
-  const toggle = (sessionId: string) =>
-    setSelected((current) =>
-      current.includes(sessionId)
-        ? current.filter((id) => id !== sessionId)
-        : [...current, sessionId]
-    )
+  const selection = useSelection({
+    selectedValues: selected,
+    onSelectedValuesChange: setSelected
+  })
 
   const confirm = () => {
     const ids = sessions
@@ -157,9 +154,7 @@ export function ImportSessionsDialog({ project, onClose, returnFocus }: ImportSe
           listing={listing}
           directory={project.directory}
           now={now}
-          selected={selected}
-          onSelectedChange={setSelected}
-          onToggle={toggle}
+          selection={selection}
         />
         <DialogFooter className="items-center sm:justify-between">
           {sessions.length > 0 ? (
@@ -194,23 +189,19 @@ interface ImportListingProps {
   readonly listing: Listing
   readonly directory: string
   readonly now: string
-  readonly selected: ReadonlyArray<string>
-  readonly onSelectedChange: (values: ReadonlyArray<string>) => void
-  readonly onToggle: (sessionId: string) => void
+  readonly selection: Selection
 }
 
 function SessionRow({
   list,
   selection,
   session,
-  now,
-  onToggle
+  now
 }: {
   readonly list: ListInstance
   readonly selection: Selection
   readonly session: ImportableSession
   readonly now: string
-  readonly onToggle: (sessionId: string) => void
 }) {
   const row = useListRow(list, session.sessionId)
   const checkbox = useSelectionCheckbox(selection, [session.sessionId])
@@ -222,7 +213,7 @@ function SessionRow({
         {...row.linkProps}
         render={<div />}
         className="cursor-pointer"
-        onClick={() => onToggle(session.sessionId)}
+        onClick={() => selection.toggle([session.sessionId])}
       >
         <ListRowSubject>
           <ListRowName className={untitled ? 'text-muted-foreground' : undefined}>
@@ -237,18 +228,7 @@ function SessionRow({
   )
 }
 
-function ImportListing({
-  listing,
-  directory,
-  now,
-  selected,
-  onSelectedChange,
-  onToggle
-}: ImportListingProps) {
-  const selection = useSelection({
-    selectedValues: selected,
-    onSelectedValuesChange: onSelectedChange
-  })
+function ImportListing({ listing, directory, now, selection }: ImportListingProps) {
   const list = useListKeyboard({ selection })
   switch (listing._tag) {
     case 'Loading':
@@ -292,7 +272,6 @@ function ImportListing({
               selection={selection}
               session={session}
               now={now}
-              onToggle={onToggle}
             />
           ))}
         </List>

@@ -55,7 +55,34 @@ function Actions() {
   )
 }
 
+function NestedActions() {
+  const outer = useList()
+  const inner = useList()
+  return (
+    <List {...outer.getListProps()} aria-label="Outer">
+      <Row list={outer} value="chat">
+        <ListRowAction label="More actions">M</ListRowAction>
+        <List {...inner.getListProps()} aria-label="Inner">
+          <Row list={inner} value="activity">
+            <ListRowAction label="Run">R</ListRowAction>
+          </Row>
+        </List>
+      </Row>
+    </List>
+  )
+}
+
 describe('List wired with useList', () => {
+  it('leaves Tab on the last action of a row to the browser when a nested row has an action', () => {
+    render(<NestedActions />)
+    const more = screen.getByRole('button', { name: 'More actions chat' })
+    more.focus()
+
+    const notCancelled = fireEvent.keyDown(more, { key: 'Tab' })
+
+    expect([notCancelled, document.activeElement]).toEqual([true, more])
+  })
+
   it('moves ArrowDown to the next row of the same list, skipping rows of a list nested in a row', () => {
     render(<Nested />)
     const first = screen.getByTestId('first')

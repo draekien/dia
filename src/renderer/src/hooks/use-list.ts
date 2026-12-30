@@ -154,8 +154,9 @@ function siblingAction(target: EventTarget, step: 1 | -1): HTMLElement | undefin
   if (!(target instanceof HTMLElement) || !target.matches(actionSelector)) {
     return undefined
   }
-  const actions = Array.from(
-    target.closest(rowSelector)?.querySelectorAll<HTMLElement>(actionSelector) ?? []
+  const row = target.closest(rowSelector)
+  const actions = Array.from(row?.querySelectorAll<HTMLElement>(actionSelector) ?? []).filter(
+    (action) => action.closest(rowSelector) === row
   )
   return actions[actions.indexOf(target) + step]
 }
