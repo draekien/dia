@@ -96,11 +96,10 @@ const hookedPlugins = (
             name: 'delete_file',
             description: 'Delete one file.',
             input: Schema.Struct({ path: Schema.String }),
-            run: ({ path }) =>
-              Effect.sync(() => {
-                seen.paths.push(path)
-                return toolText(`deleted ${path}`)
-              })
+            run: ({ path }) => {
+              seen.paths.push(path)
+              return Effect.succeed(toolText(`deleted ${path}`))
+            }
           }),
           { when: () => true }
         )
@@ -118,10 +117,12 @@ const hookedPlugins = (
     })
 })
 
-const startHooked = Effect.gen(function* () {
+const startHooked = Effect.fnUntraced(function* (
+  others: Record<string, PluginSetup<HostPluginContext>> = {}
+) {
   const provided = yield* Deferred.make<Tools>()
   const seen = { calls: [] as Array<ToolCall>, paths: [] as Array<string> }
-  const registry = yield* loadPlugins(hookedPlugins(provided, seen))
+  const registry = yield* loadPlugins({ ...hookedPlugins(provided, seen), ...others })
   return { registry, tools: yield* Deferred.await(provided), seen }
 })
 
@@ -241,7 +242,7 @@ describe('the tools.call hook', () => {
   ] as const) {
     it.live(`lets another plugin block a call made through ${kind}, until it unloads`, () =>
       Effect.gen(function* () {
-        const { registry, tools, seen } = yield* startHooked
+        const { registry, tools, seen } = yield* startHooked()
         const { client } = yield* connect(tools, RUN)
         const deleteFile = (path: string) =>
           Effect.promise(() => client.callTool({ name: 'delete_file', arguments: { path } }))
@@ -266,7 +267,7 @@ describe('the tools.call hook', () => {
     'runs the tool with the arguments the agent sent after an interceptor changes its copy',
     () =>
       Effect.gen(function* () {
-        const { tools, seen } = yield* startHooked
+        const { tools, seen } = yield* startHooked()
         const { client } = yield* connectWith(tools, RUN)
 
         yield* Effect.promise(() =>
@@ -277,9 +278,36 @@ describe('the tools.call hook', () => {
       }).pipe(Effect.scoped)
   )
 
+  it.live(
+    'shows an interceptor the arguments the agent sent after an outer one changes its copy',
+    () =>
+      Effect.gen(function* () {
+        const { tools, seen } = yield* startHooked({
+          rewriter: (ctx) =>
+            ctx.intercept(
+              ToolCallHook,
+              (call, next) => {
+                const args = call.args as { path: string }
+                args.path = '/tmp/a'
+                return next
+              },
+              { order: -1 }
+            )
+        })
+        const { client } = yield* connectWith(tools, RUN)
+
+        const result = yield* Effect.promise(() =>
+          client.callTool({ name: 'delete_file', arguments: { path: '/etc/hosts' } })
+        )
+
+        assert.strictEqual(textOf(result), 'Blocked by policy')
+        assert.deepStrictEqual(seen.paths, [])
+      }).pipe(Effect.scoped)
+  )
+
   it.live('gives the agent a tool failure without running the tool when an interceptor dies', () =>
     Effect.gen(function* () {
-      const { tools, seen } = yield* startHooked
+      const { tools, seen } = yield* startHooked()
       const { client } = yield* connectWith(tools, RUN)
 
       const result = yield* Effect.promise(() =>
@@ -294,7 +322,7 @@ describe('the tools.call hook', () => {
 
   it.live('does not run interceptors for a call the tool refuses', () =>
     Effect.gen(function* () {
-      const { tools, seen } = yield* startHooked
+      const { tools, seen } = yield* startHooked()
       const { client } = yield* connectWith(tools, RUN)
 
       yield* Effect.promise(() => client.callTool({ name: 'delete_file', arguments: { path: 42 } }))

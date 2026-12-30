@@ -1,4 +1,4 @@
-import { Cause, Context, Data, Deferred, type Duration, Effect, Exit } from 'effect'
+import { Cause, Context, Data, Deferred, type Duration, Effect, Exit, Order } from 'effect'
 import type { PluginServices } from './api'
 
 type Handler = <A, E>(input: unknown, next: Effect.Effect<A, E>) => Effect.Effect<A, E>
@@ -34,11 +34,10 @@ const defectsOf = (exit: Exit.Exit<unknown, unknown>): ReadonlyArray<unknown> =>
     ? exit.cause.reasons.filter(Cause.isDieReason).map((reason) => reason.defect)
     : []
 
-const byOrderThenPlugin = (a: Interceptor, b: Interceptor): number => {
-  if (a.order !== b.order) return a.order - b.order
-  if (a.plugin === b.plugin) return 0
-  return a.plugin < b.plugin ? -1 : 1
-}
+const byOrderThenPlugin: Order.Order<Interceptor> = Order.combine(
+  Order.mapInput(Order.Number, (each: Interceptor) => each.order),
+  Order.mapInput(Order.String, (each: Interceptor) => each.plugin)
+)
 
 const leaveOwnCode = (interceptor: Interceptor, call: Call) => {
   interceptor.inOwnCode.delete(call)
@@ -126,19 +125,21 @@ export interface PluginHooks {
 }
 
 /**
- * An empty {@link PluginHooks}. The scope that called `intercept` waits at most `closeTimeLimit`
- * for the calls that run its handler's own code.
+ * An empty {@link PluginHooks}. Closing a scope that called `intercept` waits at most
+ * `closeTimeLimit` for each of its interceptors, while calls run that handler's own code.
  */
 export const makePluginHooks = (closeTimeLimit: Duration.Duration): PluginHooks => {
   const interceptors = new Map<string, ReadonlyArray<Interceptor>>()
 
+  const interceptorsOf = (hook: string) => interceptors.get(hook) ?? []
+
   const add = (interceptor: Interceptor) => {
-    const present = interceptors.get(interceptor.hook) ?? []
+    const present = interceptorsOf(interceptor.hook)
     interceptors.set(interceptor.hook, [...present, interceptor].sort(byOrderThenPlugin))
   }
 
   const remove = (interceptor: Interceptor) => {
-    const present = interceptors.get(interceptor.hook) ?? []
+    const present = interceptorsOf(interceptor.hook)
     interceptors.set(
       interceptor.hook,
       present.filter((each) => each !== interceptor)
@@ -199,14 +200,14 @@ export const makePluginHooks = (closeTimeLimit: Duration.Duration): PluginHooks 
       operation: Effect.Effect<A, E, R>
     ) =>
       Effect.gen(function* () {
-        const present = interceptors.get(key.name) ?? []
+        const present = interceptorsOf(key.name)
         if (present.length === 0) return yield* operation
         const context = yield* Effect.context<R>()
         const run: HookRun = { seenDefects: new Set(), operationRan: false, broken: undefined }
         const innermost = observedOperation(
           run,
           Effect.updateContext(operation, (current: Context.Context<never>) =>
-            Context.merge(context, current)
+            Context.merge(current, context)
           )
         )
         const chain = present.reduceRight<Effect.Effect<A, E>>(

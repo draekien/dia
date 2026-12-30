@@ -109,7 +109,7 @@ export class WhenProvidedRefusedError extends Data.TaggedError('WhenProvidedRefu
  * A handler that dies makes `runHook` die with its defect, also when an outer interceptor catches
  * it, and the defect is logged once. A handler that enforces a rule checks it before `next`: what
  * `next` did is not undone. When the scope that called `intercept` closes, it waits up to 30 seconds
- * for calls running the handler's own code and then ends them with a defect. It does not wait for a
+ * per interceptor for calls running the handler's own code and then ends them with a defect. It does not wait for a
  * call inside `next`, so code after `next` can run after the scope has closed and must not use
  * anything the scope owns. Calls run without a plugin's interceptors until it has loaded and while it
  * reloads; a plugin that enforces a rule declares `"load": "eager"`.

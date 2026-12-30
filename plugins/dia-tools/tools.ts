@@ -84,8 +84,8 @@ export const ToolsKey = ServiceKey.make('tools', isTools)
 
 /**
  * A call of a dia tool, as an interceptor of {@link ToolCallHook} sees it: the name of the tool, the
- * JSON arguments the agent sent, and the scope of the caller. `args` is a copy: changing it does not
- * change the call.
+ * JSON arguments the agent sent, and the scope of the caller. Each read of `args` returns a new copy:
+ * changing one changes neither the call nor what another interceptor sees.
  */
 export interface ToolCall {
   readonly tool: string

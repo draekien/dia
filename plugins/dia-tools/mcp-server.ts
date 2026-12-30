@@ -73,8 +73,14 @@ export const callTool = Effect.fn('DiaTools.call')(function* (
   yield* Effect.logInfo('Dia tool call', { tool: name, runId: scope.runId })
   const result = yield* runHook(
     ToolCallHook,
-    { tool: name, args: structuredClone(args ?? {}), scope },
-    tool.run(input.success, scope)
+    {
+      tool: name,
+      get args() {
+        return structuredClone(args ?? {})
+      },
+      scope
+    },
+    Effect.suspend(() => tool.run(input.success, scope))
   ).pipe(
     Effect.catchDefect((defect) =>
       Effect.logError('A dia tool call died', { tool: name, defect }).pipe(

@@ -66,6 +66,15 @@ const openScope = Effect.acquireRelease(Scope.make(), (scope) => Scope.close(sco
 const save = (hooks: PluginHooks, operation: Effect.Effect<string, Offline> = saved) =>
   hooks.runHook(SaveHook, 'note 1', operation)
 
+const closeDuringCall = (hooks: PluginHooks, scope: Scope.Closeable) =>
+  Effect.gen(function* () {
+    const call = yield* Effect.forkChild(Effect.exit(save(hooks)), { startImmediately: true })
+    const closing = yield* Effect.forkChild(Scope.close(scope, Exit.void), {
+      startImmediately: true
+    })
+    return { call, closing }
+  })
+
 describe('running a hook', () => {
   it.effect('returns what the operation returns when nothing intercepts it', () =>
     Effect.gen(function* () {
@@ -176,6 +185,22 @@ describe('running a hook', () => {
         .pipe(Effect.provideService(Author, 'Ada'))
 
       assert.strictEqual(result, 'saved by Ada')
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("keeps the operation's resources open when an interceptor closes its scope", () =>
+    Effect.gen(function* () {
+      const hooks = makeHooks()
+      const released = yield* Ref.make(false)
+      yield* hooks.interceptAs('audit')(SaveHook, (_input, next) => Effect.scoped(next))
+      const operation = Effect.acquireRelease(saved, () => Ref.set(released, true))
+
+      const releasedDuringCall = yield* Effect.scoped(
+        Effect.andThen(hooks.runHook(SaveHook, 'note 1', operation), Ref.get(released))
+      )
+
+      assert.isFalse(releasedDuringCall)
+      assert.isTrue(yield* Ref.get(released))
     }).pipe(Effect.scoped)
   )
 
@@ -345,10 +370,7 @@ describe('closing the scope of an interceptor', () => {
       yield* hooks
         .interceptAs('policy')(SaveHook, () => Effect.as(Deferred.await(release), 'checked'))
         .pipe(Scope.provide(scope))
-      const call = yield* Effect.forkChild(save(hooks), { startImmediately: true })
-      const closing = yield* Effect.forkChild(Scope.close(scope, Exit.void), {
-        startImmediately: true
-      })
+      const { call, closing } = yield* closeDuringCall(hooks, scope)
       yield* TestClock.adjust(Duration.seconds(29))
       const closedEarly = closing.pollUnsafe() !== undefined
 
@@ -356,7 +378,7 @@ describe('closing the scope of an interceptor', () => {
       yield* Fiber.join(closing)
 
       assert.isFalse(closedEarly)
-      assert.strictEqual(yield* Fiber.join(call), 'checked')
+      assert.strictEqual(messageOf(yield* Fiber.join(call)), 'succeeded: checked')
     }).pipe(Effect.scoped)
   )
 
@@ -370,10 +392,7 @@ describe('closing the scope of an interceptor', () => {
           Effect.tap(next, () => Deferred.await(release))
         )
         .pipe(Scope.provide(scope))
-      const call = yield* Effect.forkChild(save(hooks), { startImmediately: true })
-      const closing = yield* Effect.forkChild(Scope.close(scope, Exit.void), {
-        startImmediately: true
-      })
+      const { call, closing } = yield* closeDuringCall(hooks, scope)
       yield* TestClock.adjust(Duration.seconds(1))
       const closedEarly = closing.pollUnsafe() !== undefined
 
@@ -381,7 +400,7 @@ describe('closing the scope of an interceptor', () => {
       yield* Fiber.join(closing)
 
       assert.isFalse(closedEarly)
-      assert.strictEqual(yield* Fiber.join(call), 'saved')
+      assert.strictEqual(messageOf(yield* Fiber.join(call)), 'succeeded: saved')
     }).pipe(Effect.scoped)
   )
 
@@ -392,10 +411,7 @@ describe('closing the scope of an interceptor', () => {
       yield* hooks
         .interceptAs('slow')(SaveHook, () => Effect.never)
         .pipe(Scope.provide(scope))
-      const call = yield* Effect.forkChild(Effect.exit(save(hooks)), { startImmediately: true })
-      const closing = yield* Effect.forkChild(Scope.close(scope, Exit.void), {
-        startImmediately: true
-      })
+      const { call, closing } = yield* closeDuringCall(hooks, scope)
 
       yield* TestClock.adjust(CLOSE_LIMIT)
       yield* Fiber.join(closing)
