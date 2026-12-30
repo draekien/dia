@@ -108,7 +108,7 @@ export const RunSummary = Schema.Struct({ paneId: Uuid, status: RunSummaryStatus
 export const foldSummary: (summary: RunSummary, event: IpcEvent) => RunSummary
 /** The summary once the user has shown the tab: `StatusFinished` becomes `StatusIdle`; other statuses are unchanged. Used inside `RunSummaries`. */
 export const markShown: (summary: RunSummary) => RunSummary
-/** Status urgency, most urgent first: needs input, failed, working, finished, idle. */
+/** Status urgency, most urgent first: needs input, failed, parked, working, finished, idle. */
 export const statusRank: (status: RunSummaryStatus) => number
 ```
 
