@@ -391,6 +391,9 @@ const isTurnEnd = (message: OutboundMessage): boolean =>
   message._tag === 'TurnCompleted' ||
   message._tag === 'TurnParked'
 
+const mayAnswerHeldMessage = (event: SDKMessage): boolean =>
+  event.type === 'result' && event.num_turns === 0 && !('local_command' in event)
+
 const resolveContinuesFrom = Effect.fn('ClaudeCodeSession.resolveContinuesFrom')(function* (
   resume: Option.Option<SessionId>,
   branchAt: string | undefined,
@@ -586,6 +589,22 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
     const events = Stream.fromAsyncIterable(session, (cause) => new SessionStreamError({ cause }))
     const reducer = makeSessionEventReducer(continuesFrom)
 
+    const withoutHeldTurnEnd = Effect.fnUntraced(function* (
+      event: SDKMessage,
+      outbound: ReadonlyArray<OutboundMessage>
+    ) {
+      const endsTurn = outbound.some((message) => message._tag === 'TurnCompleted')
+      if (!endsTurn || !mayAnswerHeldMessage(event)) return outbound
+      const silent = yield* Ref.modify(silentResultsRef, (pending) =>
+        pending > 0 ? [true, pending - 1] : [false, pending]
+      )
+      if (!silent) return outbound
+      yield* Effect.logDebug('Dropped the result of a message that starts no turn', {
+        paneId: config.paneId
+      })
+      return outbound.filter((message) => message._tag !== 'TurnCompleted')
+    })
+
     const forward = Effect.fnUntraced(function* (outbound: OutboundMessage) {
       if (outbound._tag === 'SessionStarted') {
         yield* Ref.set(sessionIdRef, Option.some(outbound.sessionId))
@@ -603,16 +622,6 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
 
       if (outbound._tag === 'TurnErrored' || outbound._tag === 'TurnParked') {
         yield* Ref.set(silentResultsRef, 0)
-      } else if (outbound._tag === 'TurnCompleted') {
-        const silent = yield* Ref.modify(silentResultsRef, (pending) =>
-          pending > 0 ? [true, pending - 1] : [false, pending]
-        )
-        if (silent) {
-          yield* Effect.logDebug('Dropped the result of a message that starts no turn', {
-            paneId: config.paneId
-          })
-          return
-        }
       }
 
       const abortExpected = yield* Ref.get(abortExpectedRef)
@@ -640,7 +649,9 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
           subtype: 'subtype' in event ? event.subtype : undefined
         })
       }
-      yield* Effect.forEach(outbound, forward, { discard: true })
+      yield* Effect.forEach(yield* withoutHeldTurnEnd(event, outbound), forward, {
+        discard: true
+      })
     })
 
     const markNotFound = (sessionId: SessionId) =>
@@ -784,7 +795,7 @@ export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(functio
   const openedAtMillis = yield* Clock.currentTimeMillis
 
   const offerBatch = Effect.fnUntraced(function* (messages: ReadonlyArray<OutgoingMessage>) {
-    yield* Ref.update(silentResultsRef, (pending) => pending + messages.length - 1)
+    yield* Ref.set(silentResultsRef, messages.length - 1)
     yield* Effect.forEach(
       messages,
       (message, index) =>
