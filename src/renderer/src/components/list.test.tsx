@@ -1,14 +1,24 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { type ListInstance, useList, useListRow } from '../hooks/use-list'
 import { List, ListRow, ListRowAction, ListRowLink, ListRowName, ListRowSubject } from './list'
 
 afterEach(cleanup)
 
-function Row({ value, children }: { readonly value: string; readonly children?: React.ReactNode }) {
+function Row({
+  list,
+  value,
+  children
+}: {
+  readonly list: ListInstance
+  readonly value: string
+  readonly children?: React.ReactNode
+}) {
+  const row = useListRow(list, value)
   return (
-    <ListRow value={value}>
-      <ListRowLink render={<div />} data-testid={value}>
+    <ListRow {...row.rowProps}>
+      <ListRowLink {...row.linkProps} render={<div />} data-testid={value}>
         <ListRowSubject>
           <ListRowName>{value}</ListRowName>
         </ListRowSubject>
@@ -18,18 +28,36 @@ function Row({ value, children }: { readonly value: string; readonly children?: 
   )
 }
 
-describe('List', () => {
+function Nested() {
+  const outer = useList()
+  const inner = useList()
+  return (
+    <List {...outer.getListProps()} aria-label="Outer">
+      <Row list={outer} value="first">
+        <List {...inner.getListProps()} aria-label="Inner">
+          <Row list={inner} value="nested" />
+        </List>
+      </Row>
+      <Row list={outer} value="second" />
+    </List>
+  )
+}
+
+function Actions() {
+  const list = useList()
+  return (
+    <List {...list.getListProps()} aria-label="Plugins">
+      <Row list={list} value="chat">
+        <ListRowAction label="Reload">R</ListRowAction>
+        <ListRowAction label="More actions">M</ListRowAction>
+      </Row>
+    </List>
+  )
+}
+
+describe('List wired with useList', () => {
   it('moves ArrowDown to the next row of the same list, skipping rows of a list nested in a row', () => {
-    render(
-      <List aria-label="Outer">
-        <Row value="first">
-          <List aria-label="Inner">
-            <Row value="nested" />
-          </List>
-        </Row>
-        <Row value="second" />
-      </List>
-    )
+    render(<Nested />)
     const first = screen.getByTestId('first')
     first.focus()
 
@@ -39,44 +67,33 @@ describe('List', () => {
   })
 
   describe('a row with two actions', () => {
-    const renderActions = () =>
-      render(
-        <List aria-label="Plugins">
-          <Row value="chat">
-            <ListRowAction label="Reload">R</ListRowAction>
-            <ListRowAction label="More actions">M</ListRowAction>
-          </Row>
-        </List>
-      )
+    const action = (label: string) => screen.getByRole('button', { name: `${label} chat` })
 
     it('moves Tab from the first action to the second action of the same row', () => {
-      renderActions()
-      const reload = screen.getByRole('button', { name: 'Reload chat' })
-      reload.focus()
+      render(<Actions />)
+      action('Reload').focus()
 
-      fireEvent.keyDown(reload, { key: 'Tab' })
+      fireEvent.keyDown(action('Reload'), { key: 'Tab' })
 
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More actions chat' }))
+      expect(document.activeElement).toBe(action('More actions'))
     })
 
     it('moves Shift+Tab from the second action back to the first', () => {
-      renderActions()
-      const more = screen.getByRole('button', { name: 'More actions chat' })
-      more.focus()
+      render(<Actions />)
+      action('More actions').focus()
 
-      fireEvent.keyDown(more, { key: 'Tab', shiftKey: true })
+      fireEvent.keyDown(action('More actions'), { key: 'Tab', shiftKey: true })
 
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reload chat' }))
+      expect(document.activeElement).toBe(action('Reload'))
     })
 
     it('leaves Tab on the last action to the browser when no peek is open', () => {
-      renderActions()
-      const more = screen.getByRole('button', { name: 'More actions chat' })
-      more.focus()
+      render(<Actions />)
+      action('More actions').focus()
 
-      const notCancelled = fireEvent.keyDown(more, { key: 'Tab' })
+      const notCancelled = fireEvent.keyDown(action('More actions'), { key: 'Tab' })
 
-      expect([notCancelled, document.activeElement]).toEqual([true, more])
+      expect([notCancelled, document.activeElement]).toEqual([true, action('More actions')])
     })
   })
 })

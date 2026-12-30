@@ -105,7 +105,7 @@ function EndButton({
 }) {
   return (
     <Button
-      variant={armed ? 'destructive' : 'outline'}
+      {...(armed ? { color: 'destructive' as const } : { variant: 'outline' as const })}
       className="min-w-20"
       disabled={disabled}
       aria-label={armed ? `End ${holder.name} (PID ${holder.pid})` : undefined}

@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
   formatWhen,
   List,
+  type ListInstance,
   ListRow,
   ListRowAction,
   ListRowFact,
@@ -28,6 +29,8 @@ import {
   TooltipTrigger,
   useActivities,
   useList,
+  useListKeyboard,
+  useListRow,
   usePlugins
 } from '@dia/renderer-plugin'
 import type { ActivityInfoJson } from '@shared/ipc/contract'
@@ -115,17 +118,19 @@ function useActivityAnnouncement(activities: ReadonlyArray<ActivityInfoJson> | u
 }
 
 interface ActivityRowProps {
+  readonly list: ListInstance
   readonly activity: ActivityInfoJson
   readonly onRun: () => void
 }
 
-function ActivityRow({ activity, onRun }: ActivityRowProps) {
+function ActivityRow({ list, activity, onRun }: ActivityRowProps) {
+  const row = useListRow(list, activityKey(activity))
   const running = activity.status._tag === 'Running'
   const lastRun = activity.status.lastRun
 
   return (
-    <ListRow value={activityKey(activity)} data-activity={activity.id} className="flex-wrap">
-      <ListRowLink render={<div />}>
+    <ListRow {...row.rowProps} data-activity={activity.id} className="flex-wrap">
+      <ListRowLink {...row.linkProps} render={<div />}>
         <ListRowSubject>
           <ListRowName className="font-normal text-foreground">{activity.label}</ListRowName>
         </ListRowSubject>
@@ -153,6 +158,7 @@ function ActivityRow({ activity, onRun }: ActivityRowProps) {
 }
 
 interface PluginRowProps {
+  readonly list: ListInstance
   readonly plugin: PluginInfo
   readonly expanded: boolean
   readonly onToggle: () => void
@@ -167,6 +173,7 @@ interface PluginRowProps {
 }
 
 function PluginRow({
+  list,
   plugin,
   expanded,
   onToggle,
@@ -185,10 +192,13 @@ function PluginRow({
   const disabled = busy || loading
   const overridden = plugin.origin === 'override'
   const detailId = useId()
+  const row = useListRow(list, plugin.name)
+  const activityList = useListKeyboard()
 
   return (
-    <ListRow value={plugin.name} data-plugin={plugin.name} className="flex-wrap">
+    <ListRow {...row.rowProps} data-plugin={plugin.name} className="flex-wrap">
       <ListRowLink
+        {...row.linkProps}
         render={<button type="button" />}
         className="text-left"
         aria-expanded={expanded}
@@ -280,12 +290,14 @@ function PluginRow({
           ) : null}
           {activities.length === 0 ? null : (
             <List
+              {...activityList.getListProps()}
               className="mt-1 border-t pt-2"
               aria-label={`Background activities of ${plugin.name}`}
             >
               {activities.map((activity) => (
                 <ActivityRow
                   key={activity.id}
+                  list={activityList}
                   activity={activity}
                   onRun={() => onRunActivity(activity.id)}
                 />
@@ -358,13 +370,12 @@ export function PluginSettings() {
     usePlugins()
   const { activities, run } = useActivities()
   const announcement = useActivityAnnouncement(activities)
+  const list = useListKeyboard()
   const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map())
   const rows = plugins === undefined ? undefined : attentionFirst(plugins, rejection)
   const isExpanded = (plugin: PluginInfo) =>
     toggled.get(plugin.name) ?? needsAttention(plugin, rejection)
-  const toggle = (name: string | null) => {
-    const plugin = name === null ? undefined : plugins?.find((entry) => entry.name === name)
-    if (plugin === undefined) return
+  const toggle = (plugin: PluginInfo) => {
     const expanded = !isExpanded(plugin)
     setToggled((current) => new Map(current).set(plugin.name, expanded))
     Effect.runFork(Effect.logDebug('Plugin row toggled', { plugin: plugin.name, expanded }))
@@ -378,13 +389,14 @@ export function PluginSettings() {
       ) : rows.length === 0 ? (
         <p className="px-4 py-6 text-sm text-muted-foreground">No plugins found.</p>
       ) : (
-        <List aria-label="Plugins" peekValue={null} onPeekValueChange={toggle}>
+        <List {...list.getListProps()} aria-label="Plugins">
           {rows.map((plugin) => (
             <PluginRow
               key={plugin.name}
+              list={list}
               plugin={plugin}
               expanded={isExpanded(plugin)}
-              onToggle={() => toggle(plugin.name)}
+              onToggle={() => toggle(plugin)}
               activities={activities?.filter((activity) => activity.plugin === plugin.name) ?? []}
               onRunActivity={(id) => run(plugin.name, id)}
               busy={pending.has(plugin.name)}

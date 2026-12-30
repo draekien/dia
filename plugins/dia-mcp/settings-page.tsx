@@ -6,6 +6,7 @@ import {
   followHost,
   Label,
   List,
+  type ListInstance,
   ListRow,
   ListRowFact,
   ListRowLink,
@@ -14,7 +15,9 @@ import {
   type PluginCallInvalid,
   type PluginNotServing,
   SettingsSectionHeading,
-  Skeleton
+  Skeleton,
+  useListKeyboard,
+  useListRow
 } from '@dia/renderer-plugin'
 import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { Cause, Effect, Option, Result } from 'effect'
@@ -126,29 +129,41 @@ function UserServers({
   )
 }
 
+function PluginServerRow({
+  list,
+  entry
+}: {
+  readonly list: ListInstance
+  readonly entry: RegisteredServer & { readonly plugin: string }
+}) {
+  const row = useListRow(list, entry.name)
+  return (
+    <ListRow {...row.rowProps}>
+      <ListRowLink {...row.linkProps} render={<div />} title={entry.name}>
+        <ListRowSubject>
+          <ListRowName className="font-mono text-xs">{entry.name}</ListRowName>
+        </ListRowSubject>
+        <ListRowFact className="text-xs text-muted-foreground">{entry.server.type}</ListRowFact>
+        <ListRowFact className="text-xs text-muted-foreground">{entry.plugin}</ListRowFact>
+      </ListRowLink>
+    </ListRow>
+  )
+}
+
 function PluginServers({ servers }: { readonly servers: ReadonlyArray<RegisteredServer> }) {
   const fromPlugins = servers.flatMap((entry) =>
     entry.source._tag === 'Plugin' ? [{ ...entry, plugin: entry.source.plugin }] : []
   )
+  const list = useListKeyboard()
   return (
     <section className="flex flex-col gap-3 border-t pt-6" aria-labelledby="mcp-plugin-servers">
       <SettingsSectionHeading id="mcp-plugin-servers">From plugins</SettingsSectionHeading>
       {fromPlugins.length === 0 ? (
         <p className="text-sm text-muted-foreground">No plugin adds an MCP server.</p>
       ) : (
-        <List aria-labelledby="mcp-plugin-servers">
+        <List {...list.getListProps()} aria-labelledby="mcp-plugin-servers">
           {fromPlugins.map((entry) => (
-            <ListRow key={entry.name} value={entry.name}>
-              <ListRowLink render={<div />} title={entry.name}>
-                <ListRowSubject>
-                  <ListRowName className="font-mono text-xs">{entry.name}</ListRowName>
-                </ListRowSubject>
-                <ListRowFact className="text-xs text-muted-foreground">
-                  {entry.server.type}
-                </ListRowFact>
-                <ListRowFact className="text-xs text-muted-foreground">{entry.plugin}</ListRowFact>
-              </ListRowLink>
-            </ListRow>
+            <PluginServerRow key={entry.name} list={list} entry={entry} />
           ))}
         </List>
       )}

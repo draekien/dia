@@ -94,14 +94,16 @@ function AlertDialogDescription({ className, ...props }: AlertDialogPrimitive.De
 function AlertDialogAction({
   className,
   variant,
+  color,
   size,
   ...props
 }: AlertDialogPrimitive.Close.Props & Exclude<ButtonLook, { variant: 'inline' | 'hero' }>) {
   return (
     <AlertDialogPrimitive.Close
       data-slot="button"
-      data-variant={variant ?? 'primary'}
-      className={cn(buttonClass({ variant, size }), className)}
+      data-variant={variant ?? 'filled'}
+      data-color={color}
+      className={cn(buttonClass({ variant, color, size } as ButtonLook), className)}
       {...props}
     />
   )

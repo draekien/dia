@@ -17,6 +17,7 @@ import {
   Input,
   Label,
   List,
+  type ListInstance,
   ListRow,
   ListRowAction,
   ListRowDescription,
@@ -35,7 +36,9 @@ import {
   Switch,
   Textarea,
   ToggleGroup,
-  ToggleGroupItem
+  ToggleGroupItem,
+  useListKeyboard,
+  useListRow
 } from '@dia/renderer-plugin'
 import { useAtomValue } from '@effect/atom-react'
 import { Effect, Option } from 'effect'
@@ -300,6 +303,7 @@ function ScriptDialog({
 }
 
 function ScriptRow({
+  list,
   script,
   index,
   count,
@@ -307,6 +311,7 @@ function ScriptRow({
   onMove,
   onRemove
 }: {
+  readonly list: ListInstance
   readonly script: ThreadScript
   readonly index: number
   readonly count: number
@@ -314,9 +319,10 @@ function ScriptRow({
   readonly onMove: (by: MoveDirection) => void
   readonly onRemove: () => void
 }) {
+  const row = useListRow(list, script.id)
   return (
-    <ListRow value={script.id}>
-      <ListRowLink render={<div />} title={script.command}>
+    <ListRow {...row.rowProps}>
+      <ListRowLink {...row.linkProps} render={<div />} title={script.command}>
         <ListRowSubject>
           <ListRowName>{script.name}</ListRowName>
           <ListRowDescription className="font-mono">{script.command}</ListRowDescription>
@@ -361,6 +367,7 @@ type Editing =
  * change.
  */
 export function ThreadScriptsSection({ project }: { readonly project: Project }) {
+  const list = useListKeyboard()
   const result = useAtomValue(scriptsAtom(project.projectId))
   const scripts = AsyncResult.isSuccess(result) ? Option.getOrUndefined(result.value) : undefined
   const [editing, setEditing] = useState<Editing>({ _tag: 'Closed' })
@@ -395,10 +402,11 @@ export function ThreadScriptsSection({ project }: { readonly project: Project })
           No scripts yet. Add one to install dependencies or start a dev server in each new thread.
         </p>
       ) : (
-        <List aria-labelledby="thread-scripts-heading">
+        <List {...list.getListProps()} aria-labelledby="thread-scripts-heading">
           {scripts.map((script, index) => (
             <ScriptRow
               key={script.id}
+              list={list}
               script={script}
               index={index}
               count={scripts.length}

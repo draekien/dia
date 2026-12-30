@@ -179,7 +179,7 @@ function DeleteRowDialog({
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-          <Button variant="destructive" loading={busy} onClick={run}>
+          <Button color="destructive" loading={busy} onClick={run}>
             {busy ? 'Deleting…' : failure !== null ? 'Try again' : 'Delete'}
           </Button>
         </AlertDialogFooter>

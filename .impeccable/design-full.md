@@ -229,11 +229,11 @@ The status dot's fill tells states apart by shape before colour: a dashed ring (
 - **Outline:** a 1px control border on the background, for secondary actions that need a visible edge (`Try again`, `Change`).
 - **Ghost:** text only, with a Quiet Fill on hover, for the majority of buttons in dense rows and menus.
 - **Secondary:** a Quiet Fill button, used where an action must read as neutral, such as the composer's action button while there is nothing to send.
-- **Destructive:** Error Red border and text, only on the step that confirms a deletion: an alert dialog, or a button that turned into its own confirm in place inside a popover over a dialog (Settings › Worktrees › End → Confirm), where an alert dialog would stack a third overlay.
+- **Destructive:** an Error Red fill with background-coloured text (`color="destructive"`), only on the step that confirms a deletion: an alert dialog, or a button that turned into its own confirm in place inside a popover over a dialog (Settings › Worktrees › End → Confirm), where an alert dialog would stack a third overlay.
 - **Inline:** text in the surrounding colour with a 30% underline that turns solid on hover; it takes no size.
 - **Toggle group:** an unselected item has Muted Ink text; the selected item has a Quiet Fill and dark text.
 - **Sizes:** `sm` 24px and `md` 32px (the default), and square `icon-sm` 24px and `icon` 32px. An icon-only button has an `aria-label`. dia has no 36px or 40px button.
-- **Busy:** a labelled button whose action is running sets `loading`: it keeps its label and icon, shimmers the label, stays focusable and reports `aria-busy` and `aria-disabled`. An icon-only button shows a `Spinner` in place of its icon while busy.
+- **Busy:** a labelled button whose action is running sets `loading`: it keeps its label and icon, draws a progress bar along its bottom edge, stays focusable and reports `aria-busy` and `aria-disabled`. An icon-only button shows a `Spinner` in place of its icon while busy.
 - **Focus:** a 2px ring-colour outline 2px outside the edge; no scale or bounce. Disabled is 50% opacity.
 
 ### Spinner

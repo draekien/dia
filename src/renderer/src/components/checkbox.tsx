@@ -11,7 +11,7 @@ const mixedPath = 'M4 8 L8 8 L12 8'
 const boxClass = cn(
   'group/checkbox relative inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-checkbox [corner-shape:squircle] border border-control-border bg-background text-primary-foreground outline-none transition-colors duration-quick ease-out',
   'after:absolute after:top-1/2 after:left-1/2 after:size-hit-min after:-translate-1/2 pointer-coarse:after:size-hit-coarse',
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+  'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
   'not-data-checked:not-data-indeterminate:not-data-disabled:not-data-readonly:not-aria-invalid:hover:border-muted-foreground',
   'aria-invalid:not-data-checked:not-data-indeterminate:border-destructive',
   'data-checked:border-ring data-checked:bg-primary data-indeterminate:border-ring data-indeterminate:bg-primary',
@@ -32,7 +32,8 @@ const markClass = cn(
 /**
  * A checkbox on Base UI Checkbox. Name it with a `<label>` around it, `aria-label`, or a Base UI
  * `Field.Label`. Pair `aria-invalid` with a `Field.Error` saying what is wrong, as the edge alone
- * does not reach a screen reader.
+ * does not reach a screen reader. The destructive edge shows only on an unchecked box, so clear
+ * `aria-invalid` once the box no longer holds an error.
  */
 export function Checkbox({
   className,

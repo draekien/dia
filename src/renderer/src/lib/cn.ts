@@ -24,19 +24,21 @@ export const cn = createCn({
         'peek',
         'related',
         'row',
+        'row-compact',
         'row-inset',
+        'row-spacious',
         'run',
         'section'
       ],
       text: ['body', 'display', 'label', 'micro', 'title'],
       shadow: ['popover'],
-      ease: ['out'],
-      container: ['abbreviate', 'card-abbreviate', 'card-hide', 'hide']
+      ease: ['in-out', 'out'],
+      container: ['abbreviate', 'bar-abbreviate', 'card-abbreviate', 'card-hide', 'hide', 'stack']
     },
     classGroups: {
       duration: [
         {
-          duration: ['hold', 'quick', 'shimmer', 'streak']
+          duration: ['disk', 'hold', 'progress', 'quick', 'streak']
         }
       ],
       delay: [
@@ -46,7 +48,7 @@ export const cn = createCn({
       ],
       z: [
         {
-          z: ['popover', 'raised', 'toast']
+          z: ['popover', 'raised', 'toast', 'tooltip']
         }
       ]
     }

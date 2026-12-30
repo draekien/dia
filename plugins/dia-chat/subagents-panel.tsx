@@ -8,6 +8,7 @@ import {
   formatElapsed,
   isSubagentCall,
   List,
+  type ListInstance,
   ListRow,
   ListRowFact,
   ListRowLink,
@@ -17,6 +18,8 @@ import {
   StatusMedia,
   StatusName,
   StepStatusIcon,
+  useListKeyboard,
+  useListRow,
   useWorkspace
 } from '@dia/renderer-plugin'
 import type { PaneId } from '@shared/domain/pane'
@@ -222,6 +225,44 @@ function StepList({
   )
 }
 
+function SubagentRow({
+  list,
+  subagent,
+  part,
+  onShow
+}: {
+  readonly list: ListInstance
+  readonly subagent: Subagent
+  readonly part: ToolCallPart | undefined
+  readonly onShow: (toolCallId: string) => void
+}): React.JSX.Element {
+  const row = useListRow(list, subagent.toolCallId)
+  return (
+    <ListRow {...row.rowProps}>
+      <ListRowLink
+        {...row.linkProps}
+        render={<button type="button" />}
+        className="text-left"
+        onClick={() => onShow(subagent.toolCallId)}
+      >
+        <ListRowSubject>
+          <ListRowName title={subagent.description}>{subagent.description}</ListRowName>
+        </ListRowSubject>
+        <ListRowFact className="text-xs">
+          <SubagentStatusView status={subagent.status} />
+        </ListRowFact>
+        <ListRowFact className="text-xs text-muted-foreground">
+          <Figure value={subagent.toolCount} />
+          <span className="ps-1">{toolNoun(subagent.toolCount)}</span>
+        </ListRowFact>
+        <ListRowFact className="text-xs text-muted-foreground tabular-nums">
+          <SubagentElapsed part={part} />
+        </ListRowFact>
+      </ListRowLink>
+    </ListRow>
+  )
+}
+
 function SubagentList({
   subagents,
   partOf,
@@ -236,15 +277,12 @@ function SubagentList({
   readonly onShow: (toolCallId: string) => void
 }): React.JSX.Element {
   const captionId = useId()
-  const list = useRef<HTMLUListElement>(null)
+  const list = useListKeyboard()
   useLayoutEffect(() => {
     if (focusRow === undefined) return
-    const links = list.current?.querySelectorAll<HTMLElement>('[data-slot="list-row-link"]') ?? []
-    Array.from(links)
-      .find((link) => link.dataset.value === focusRow)
-      ?.focus()
+    list.rovingFocus.focus(focusRow)
     onRowFocused()
-  }, [focusRow, onRowFocused])
+  }, [list, focusRow, onRowFocused])
   if (subagents.length === 0) {
     return (
       <div className="p-3">
@@ -264,29 +302,15 @@ function SubagentList({
       <p id={captionId} className="text-muted-foreground text-xs">
         {subagents.length} {subagents.length === 1 ? 'subagent' : 'subagents'} in this thread
       </p>
-      <List ref={list} aria-labelledby={captionId} peekValue={null}>
+      <List {...list.getListProps()} aria-labelledby={captionId}>
         {subagents.map((subagent) => (
-          <ListRow key={subagent.toolCallId} value={subagent.toolCallId}>
-            <ListRowLink
-              render={<button type="button" />}
-              className="text-left"
-              onClick={() => onShow(subagent.toolCallId)}
-            >
-              <ListRowSubject>
-                <ListRowName title={subagent.description}>{subagent.description}</ListRowName>
-              </ListRowSubject>
-              <ListRowFact className="text-xs">
-                <SubagentStatusView status={subagent.status} />
-              </ListRowFact>
-              <ListRowFact className="text-xs text-muted-foreground">
-                <Figure value={subagent.toolCount} />
-                <span className="ps-1">{toolNoun(subagent.toolCount)}</span>
-              </ListRowFact>
-              <ListRowFact className="text-xs text-muted-foreground tabular-nums">
-                <SubagentElapsed part={partOf(subagent.toolCallId)} />
-              </ListRowFact>
-            </ListRowLink>
-          </ListRow>
+          <SubagentRow
+            key={subagent.toolCallId}
+            list={list}
+            subagent={subagent}
+            part={partOf(subagent.toolCallId)}
+            onShow={onShow}
+          />
         ))}
       </List>
     </div>

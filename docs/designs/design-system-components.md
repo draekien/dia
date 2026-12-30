@@ -35,9 +35,14 @@ A local patch is a difference from the registry file that dia keeps on purpose. 
 | File | Patch | Drops out when |
 | --- | --- | --- |
 | `lib/cn.ts` | the registry's `///` line comment is replaced by a JSDoc on `cn`, which the root `CLAUDE.md` requires on every export | the registry gives `cn` a JSDoc |
-| `biome.json` | the `noMiddleDot` plugin's `includes` exclude `src/renderer/src/components/list.tsx` and `table.tsx`, whose tooltips read `Select · <name>` | the registry drops the `·` from those strings |
-| `list.tsx` | `siblingAction` and the `List`'s `onKeyDown`: Tab on a `ListRowAction` moves to the next `ListRowAction` of the same row, and Shift+Tab to the previous one, before Tab moves into an open `ListPeek`; `actionClass` shows every action of a row while any one of them has keyboard focus. A row's actions form one action group, such as Reload beside a `…` menu in Settings › Plugins. The registry's Tab on an action moves only into peek, so a second action cannot be reached from the keyboard, and shows only the focused action. | the registry supports a row action group |
-| `list.tsx` | `focusTargets` keeps only targets whose nearest `[data-slot="list"]` ancestor is the list's own root, so a nested `List` is not walked by its parent. The registry's `focusTargets` returns `root.querySelectorAll(selector)` unscoped. | the registry scopes the keys itself |
+| `hooks/use-list.ts` | `siblingAction` and two bindings in `onListKeyDown`: Tab on a `ListRowAction` moves to the next `ListRowAction` of the same row, and Shift+Tab to the previous one, before Tab moves into an open `ListPeek` | draekien/design-system#304 |
+| `list.tsx` | `actionClass` shows every action of a row while any one of them has keyboard focus | draekien/design-system#304 |
+
+## Hooks
+
+`List` and `Table` hold no state and handle no keys. The registry hooks in `src/renderer/src/hooks/` (`use-list`, `use-treegrid`, `use-sort` and the hooks they depend on) are installed like components. A `List` whose rows hold a link or an action is wired with `useList`: without it, an action (`tabIndex={-1}`) cannot be reached from the keyboard. Each row is its own component that calls `useListRow`. Plugins import `useListKeyboard` (the registry's `useList`; `useList` is already the slot hook), `useListRow`, `useSelection` and `useSelectionCheckbox` from `@dia/renderer-plugin`.
+
+`index.css` holds the `tokens` variables and its `[data-art]` rules, and the `button` and `card` stylesheets (`registry/styles/`) verbatim before formatting. It does not hold the `--seed`, `data-mood` or `data-harmony` rules (draekien/dia#456).
 
 ## Interface
 

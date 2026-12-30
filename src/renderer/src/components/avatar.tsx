@@ -2,6 +2,7 @@ import { Avatar as BaseAvatar } from '@base-ui/react/avatar'
 import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
 import { cn } from '@renderer/lib/cn'
+import { artPalette } from '@renderer/lib/generated-art'
 import * as React from 'react'
 
 /** Props for {@link Avatar}. */
@@ -10,7 +11,14 @@ export type AvatarProps = BaseAvatar.Root.Props & {
   size?: 'default' | 'lg'
   /** `"square"` for a team or organisation. */
   shape?: 'circle' | 'square'
+  /** The person's stable id, or their username or email when there is none; while there is no picture, the initials sit on a gradient drawn from it. Never a name that can change. */
+  seed?: string
 }
+
+const artClass = [
+  'data-art:bg-linear-135 data-art:from-art-avatar-start data-art:via-art-avatar-mid data-art:to-art-avatar-end data-art:text-foreground',
+  'data-[tier=shiny]:not-has-[img]:after:absolute data-[tier=shiny]:not-has-[img]:after:inset-0 data-[tier=shiny]:not-has-[img]:after:bg-linear-135 data-[tier=shiny]:not-has-[img]:after:from-transparent data-[tier=shiny]:not-has-[img]:after:from-5% data-[tier=shiny]:not-has-[img]:after:via-streak data-[tier=shiny]:not-has-[img]:after:via-15% data-[tier=shiny]:not-has-[img]:after:to-transparent data-[tier=shiny]:not-has-[img]:after:to-25% data-[tier=shiny]:not-has-[img]:after:mix-blend-soft-light'
+].join(' ')
 
 /**
  * One person or team drawn as their picture, or their initials while there is none. Compose
@@ -20,15 +28,26 @@ export type AvatarProps = BaseAvatar.Root.Props & {
 export function Avatar({
   size = 'default',
   shape = 'circle',
+  seed,
+  style,
   className,
   ...props
 }: AvatarProps): React.ReactElement {
+  const art = seed === undefined ? undefined : artPalette(seed)
   return (
     <BaseAvatar.Root
       data-slot="avatar"
+      data-art={art === undefined ? undefined : ''}
+      data-tier={art?.tier}
       aria-hidden="true"
+      style={
+        typeof style === 'function'
+          ? (state) => ({ ...art?.style, ...style(state) })
+          : { ...art?.style, ...style }
+      }
       className={cn(
         'relative inline-flex size-(--avatar-size) [--avatar-offset:calc(var(--avatar-size)*var(--avatar-overlap))] shrink-0 select-none items-center justify-center overflow-hidden bg-muted font-medium text-micro text-muted-foreground uppercase',
+        artClass,
         size === 'lg' ? '[--avatar-size:--spacing(6)]' : '[--avatar-size:--spacing(5)]',
         shape === 'square' ? 'rounded-sm' : 'rounded-full',
         className

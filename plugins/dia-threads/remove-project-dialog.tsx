@@ -211,13 +211,13 @@ export function RemoveProjectDialog({ entry, onClose, returnFocus }: RemoveProje
               <Button variant="ghost" onClick={onClose}>
                 Cancel
               </Button>
-              <Button variant="destructive" disabled={!confirmed} onClick={() => run(false)}>
+              <Button color="destructive" disabled={!confirmed} onClick={() => run(false)}>
                 Remove
               </Button>
             </>
           )}
           {phase === 'removing' && (
-            <Button loading variant="destructive">
+            <Button loading color="destructive">
               Removing…
             </Button>
           )}
@@ -226,7 +226,7 @@ export function RemoveProjectDialog({ entry, onClose, returnFocus }: RemoveProje
               <Button variant="ghost" onClick={() => run(true)}>
                 Remove anyway
               </Button>
-              <Button variant="destructive" onClick={() => run(false)}>
+              <Button color="destructive" onClick={() => run(false)}>
                 Remove again
               </Button>
             </>

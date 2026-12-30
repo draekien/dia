@@ -1,5 +1,5 @@
 import { Toast as BaseToast } from '@base-ui/react/toast'
-import { Tooltip } from '@base-ui/react/tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/tooltip'
 import { cn } from '@renderer/lib/cn'
 import type * as React from 'react'
 
@@ -79,7 +79,7 @@ const contentClass = cn(
 )
 
 const buttonClass = cn(
-  'relative inline-flex h-hit-min min-w-hit-min shrink-0 cursor-pointer items-center justify-center rounded-sm font-medium text-xs transition-colors duration-quick ease-out hover:bg-foreground/7 hover:text-foreground',
+  'relative inline-flex h-hit-min min-w-hit-min shrink-0 cursor-pointer items-center justify-center rounded-sm font-medium text-xs transition-colors duration-quick ease-out hover:bg-state-active hover:text-foreground',
   'focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2',
   'pointer-coarse:after:absolute pointer-coarse:after:-inset-hit-outset'
 )
@@ -110,13 +110,13 @@ function ToastMark({ type }: { type: ToastType }): React.ReactElement {
 
 function ToastClose(): React.ReactElement {
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger
-        delay={300}
+    <Tooltip>
+      <TooltipTrigger
         render={
           <BaseToast.Close
             data-slot="toast-close"
             aria-label="Close"
+            aria-keyshortcuts="Escape"
             className={cn(
               buttonClass,
               'col-start-3 row-start-1 -mt-0.5 -mr-1 text-muted-foreground'
@@ -135,16 +135,9 @@ function ToastClose(): React.ReactElement {
         >
           <path d="m5 5 6 6m0-6-6 6" />
         </svg>
-      </Tooltip.Trigger>
-      <Tooltip.Portal>
-        <Tooltip.Positioner side="top" sideOffset={4} className="z-toast">
-          <Tooltip.Popup className="flex items-center gap-related rounded-sm bg-foreground px-1.5 py-0.5 text-background text-xs">
-            Close
-            <kbd className="font-sans text-background/70">Esc</kbd>
-          </Tooltip.Popup>
-        </Tooltip.Positioner>
-      </Tooltip.Portal>
-    </Tooltip.Root>
+      </TooltipTrigger>
+      <TooltipContent shortcut="Escape">Close</TooltipContent>
+    </Tooltip>
   )
 }
 

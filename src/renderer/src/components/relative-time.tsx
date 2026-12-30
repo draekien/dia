@@ -1,8 +1,10 @@
+import { mergeProps } from '@base-ui/react/merge-props'
+import { useRender } from '@base-ui/react/use-render'
 import { cn } from '@renderer/lib/cn'
 import type * as React from 'react'
 
 /** Props for {@link RelativeTime}. */
-export type RelativeTimeProps = Omit<React.ComponentProps<'time'>, 'children' | 'dateTime'> & {
+export type RelativeTimeProps = Omit<useRender.ComponentProps<'time'>, 'children' | 'dateTime'> & {
   dateTime: string
   /** Pass it in rather than reading the clock, so server and browser render the same text. */
   now: string
@@ -36,23 +38,31 @@ export function RelativeTime({
   dateTime,
   now,
   locale = 'en',
+  render,
   className,
   ...props
 }: RelativeTimeProps): React.ReactElement {
   const { amount, unit } = relativeParts(dateTime, now)
   const long = new Intl.RelativeTimeFormat(locale, { numeric: 'always' }).format(amount, unit)
   const short = new Intl.RelativeTimeFormat(locale, { style: 'narrow' }).format(amount, unit)
-  return (
-    <time
-      data-slot="relative-time"
-      dateTime={dateTime}
-      className={cn('whitespace-nowrap tabular-nums', className)}
-      {...props}
-    >
-      <span data-abbreviation="long">{long}</span>
-      <span data-abbreviation="short" aria-hidden="true" className="hidden">
-        {short}
-      </span>
-    </time>
-  )
+  return useRender({
+    defaultTagName: 'time',
+    render,
+    state: { slot: 'relative-time' },
+    props: mergeProps<'time'>(
+      {
+        dateTime,
+        className: cn('whitespace-nowrap tabular-nums', className),
+        children: (
+          <>
+            <span data-abbreviation="long">{long}</span>
+            <span data-abbreviation="short" aria-hidden="true" className="hidden">
+              {short}
+            </span>
+          </>
+        )
+      },
+      props
+    )
+  })
 }

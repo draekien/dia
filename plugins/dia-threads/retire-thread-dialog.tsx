@@ -75,7 +75,7 @@ export function RetireThreadDialog({ tab, onClose, returnFocus }: RetireAgentDia
 
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button variant="destructive" onClick={confirm}>
+          <Button color="destructive" onClick={confirm}>
             Delete
           </Button>
         </AlertDialogFooter>

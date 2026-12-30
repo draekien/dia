@@ -40,7 +40,7 @@ export function ConfirmDialog({
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              variant="destructive"
+              color="destructive"
               onClick={() => {
                 confirmation.confirm()
                 onClose()
