@@ -54,7 +54,7 @@ With Claude Code 2.1.356, `/cost` answers with `num_turns: 0` and `local_command
 
 - Do not drop every result with `num_turns === 0`: a pane would stay loading after `/cost`. Do not drop by count alone: Claude can send fewer empty results than the count.
 - `offerBatch` in `plugins/dia-claude-code/session.ts` sets `silentResultsRef` to n − 1 before offering any message, replacing what an earlier batch left over. It is set before the first offer because the silent result can arrive before the next offer runs.
-- `forward` drops a `TurnCompleted` only while the count is above 0 and its result has `num_turns: 0` and no `local_command`.
-- A `TurnErrored`, a thinking-level restart and a rewind reset the count to 0, so a batch cut short does not swallow a later real turn end.
+- The session drops a `TurnCompleted` only while the count is above 0 and its result has `num_turns: 0` and no `local_command`.
+- A `TurnErrored`, a `TurnParked`, a thinking-level restart and a rewind reset the count to 0, so a batch cut short does not swallow a later real turn end.
 - The silent-result drop runs before the `abortExpectedRef` suppression, so a silent result does not consume an expected abort.
 - Unverified: whether `query.interrupt()` sent right after an offer aborts the turn that offer starts.

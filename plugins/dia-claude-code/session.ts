@@ -589,7 +589,23 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
     const events = Stream.fromAsyncIterable(session, (cause) => new SessionStreamError({ cause }))
     const reducer = makeSessionEventReducer(continuesFrom)
 
-    const forward = Effect.fnUntraced(function* (outbound: OutboundMessage, mayBeSilent: boolean) {
+    const withoutHeldTurnEnd = Effect.fnUntraced(function* (
+      event: SDKMessage,
+      outbound: ReadonlyArray<OutboundMessage>
+    ) {
+      const endsTurn = outbound.some((message) => message._tag === 'TurnCompleted')
+      if (!endsTurn || !mayAnswerHeldMessage(event)) return outbound
+      const silent = yield* Ref.modify(silentResultsRef, (pending) =>
+        pending > 0 ? [true, pending - 1] : [false, pending]
+      )
+      if (!silent) return outbound
+      yield* Effect.logDebug('Dropped the result of a message that starts no turn', {
+        paneId: config.paneId
+      })
+      return outbound.filter((message) => message._tag !== 'TurnCompleted')
+    })
+
+    const forward = Effect.fnUntraced(function* (outbound: OutboundMessage) {
       if (outbound._tag === 'SessionStarted') {
         yield* Ref.set(sessionIdRef, Option.some(outbound.sessionId))
         yield* Ref.set(branchAtRef, Option.none())
@@ -606,16 +622,6 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
 
       if (outbound._tag === 'TurnErrored' || outbound._tag === 'TurnParked') {
         yield* Ref.set(silentResultsRef, 0)
-      } else if (outbound._tag === 'TurnCompleted' && mayBeSilent) {
-        const silent = yield* Ref.modify(silentResultsRef, (pending) =>
-          pending > 0 ? [true, pending - 1] : [false, pending]
-        )
-        if (silent) {
-          yield* Effect.logDebug('Dropped the result of a message that starts no turn', {
-            paneId: config.paneId
-          })
-          return
-        }
       }
 
       const abortExpected = yield* Ref.get(abortExpectedRef)
@@ -643,8 +649,7 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
           subtype: 'subtype' in event ? event.subtype : undefined
         })
       }
-      const mayBeSilent = mayAnswerHeldMessage(event)
-      yield* Effect.forEach(outbound, (message) => forward(message, mayBeSilent), {
+      yield* Effect.forEach(yield* withoutHeldTurnEnd(event, outbound), forward, {
         discard: true
       })
     })
@@ -663,7 +668,7 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
         paneId: config.paneId,
         count: settled.length
       })
-      yield* Effect.forEach(settled, (message) => forward(message, false), { discard: true })
+      yield* Effect.forEach(settled, forward, { discard: true })
     })
 
     yield* Stream.runForEach(events, (event) =>
