@@ -2,6 +2,7 @@ import type { PluginServices, PluginSetup } from '@dia/plugin'
 import { addEntry, declareList, fillSlot } from '@dia/renderer-plugin'
 import {
   BottomPanelsSlot,
+  ComposerStatusSlot,
   PanelsSlot,
   RailRowsSlot,
   RequestCardKey,
@@ -30,6 +31,7 @@ import { ThreadsSettingsPage } from './threads-settings'
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
     yield* declareList(ctx, RailRowsSlot)
+    yield* declareList(ctx, ComposerStatusSlot)
     yield* declareList(ctx, ThreadsSettingsSectionsSlot)
     yield* declareList(ctx, PanelsSlot)
     yield* declareList(ctx, BottomPanelsSlot)

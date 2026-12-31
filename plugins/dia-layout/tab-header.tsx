@@ -10,13 +10,12 @@ import {
   useList,
   useView,
   useWorkspace,
-  WindowStatus,
-  WorktreeChip
+  WindowStatus
 } from '@dia/renderer-plugin'
 import { Result } from 'effect'
-import { useMemo } from 'react'
+import { type ComponentType, useMemo } from 'react'
 import { FailedEntry } from './failed-entry'
-import { type HeaderAction, HeaderActionsSlot, WindowStatusSlot } from './slots'
+import { BreadcrumbsSlot, HeaderActionsSlot, WindowStatusSlot } from './slots'
 
 function Crumbs({ project, page }: { readonly project?: Project; readonly page: string }) {
   return (
@@ -38,26 +37,40 @@ function Crumbs({ project, page }: { readonly project?: Project; readonly page: 
   )
 }
 
-function HeaderButton({
+function PaneEntry<P extends PaneId | undefined>({
   plugin,
-  component: Action,
+  at,
+  component: Entry,
   paneId
 }: {
   readonly plugin: string
-  readonly component: HeaderAction['component']
-  readonly paneId: PaneId | undefined
+  readonly at: string
+  readonly component: ComponentType<{ readonly paneId: P }>
+  readonly paneId: P
 }) {
-  const resetKey = useMemo(() => ({ Action, paneId }), [Action, paneId])
+  const resetKey = useMemo(() => ({ Entry, paneId }), [Entry, paneId])
   return (
     <PluginBoundary
       plugin={plugin}
-      at={HeaderActionsSlot.name}
+      at={at}
       resetKey={resetKey}
       fallback={(_error, retry) => <FailedEntry plugin={plugin} onRetry={retry} />}
     >
-      <Action paneId={paneId} />
+      <Entry paneId={paneId} />
     </PluginBoundary>
   )
+}
+
+function BreadcrumbEntries({ paneId }: { readonly paneId: PaneId }) {
+  return useList(BreadcrumbsSlot).map((entry) => (
+    <PaneEntry
+      key={`${entry.key.plugin}/${entry.key.id}`}
+      plugin={entry.key.plugin}
+      at={BreadcrumbsSlot.name}
+      component={entry.component}
+      paneId={paneId}
+    />
+  ))
 }
 
 function WindowStatusEntries() {
@@ -76,9 +89,8 @@ function WindowStatusEntries() {
 
 /**
  * The layout plugin's own content for `HeaderSlot`: a breadcrumb for the current view
- * (`project › thread` for a thread, plus the worktree branch for an archived one; only the thread
- * name when a plugin owns its project; `New thread` for the new-thread page; nothing for a page,
- * whose label the layout draws) followed, at the right end, by every entry of `HeaderActionsSlot`
+ * (`project › thread` for a thread; only the thread name when a plugin owns its project; `New thread` for the new-thread page; nothing for a page,
+ * whose label the layout draws), every entry of `BreadcrumbsSlot` for a thread, and, at the right end, by every entry of `HeaderActionsSlot`
  * and `WindowStatus` with every entry of `WindowStatusSlot` inside it. A plugin that fills the slot owns the status items.
  */
 export function TabHeader() {
@@ -97,15 +109,14 @@ export function TabHeader() {
           page={tab.tab.name}
         />
       )}
-      {tab?.tab.archived === true && tab.tab.config.worktree !== undefined && (
-        <WorktreeChip worktree={tab.tab.config.worktree} />
-      )}
+      {tab !== undefined && <BreadcrumbEntries paneId={tab.tab.config.paneId} />}
       {view?._tag === 'NewThreadView' && <Crumbs page="New thread" />}
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {headerActions.map((action) => (
-          <HeaderButton
+          <PaneEntry
             key={`${action.key.plugin}/${action.key.id}`}
             plugin={action.key.plugin}
+            at={HeaderActionsSlot.name}
             component={action.component}
             paneId={tab?.tab.config.paneId}
           />

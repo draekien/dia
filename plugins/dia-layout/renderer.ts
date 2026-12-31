@@ -1,6 +1,7 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
 import { actions, declareList, fillSlot, RootSlot } from '@dia/renderer-plugin'
 import {
+  BreadcrumbsSlot,
   DialogsSlot,
   HeaderActionsSlot,
   PagesSlot,
@@ -17,6 +18,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       onRemove: (page) => Effect.sync(() => actions.closePage(page.key))
     })
     yield* declareList(ctx, DialogsSlot)
+    yield* declareList(ctx, BreadcrumbsSlot)
     yield* declareList(ctx, HeaderActionsSlot)
     yield* declareList(ctx, SidebarSectionsSlot)
     yield* declareList(ctx, StatusBarItemsSlot)

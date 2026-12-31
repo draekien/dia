@@ -36,7 +36,6 @@ export function Chat({ openedFromNewThread }: { readonly openedFromNewThread: bo
       permissionMode={config.permissionMode}
       focusComposer={openedFromNewThread}
       projectName={project.displayName}
-      worktree={config.worktree}
     />
   )
 }

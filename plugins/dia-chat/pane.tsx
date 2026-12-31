@@ -40,8 +40,7 @@ import {
   TooltipTrigger,
   useList,
   useServiceAtom,
-  useTranscriptWidth,
-  WorktreeChip
+  useTranscriptWidth
 } from '@dia/renderer-plugin'
 import {
   disabledPermissionModesFor,
@@ -69,8 +68,7 @@ import {
   DEFAULT_PERMISSION_MODE,
   DEFAULT_THINKING_LEVEL,
   type PermissionMode,
-  type ThinkingLevel,
-  type WorktreeInfo
+  type ThinkingLevel
 } from '@shared/domain/pane'
 import { useForm, useStore } from '@tanstack/react-form'
 import { cva } from 'class-variance-authority'
@@ -89,6 +87,7 @@ import {
 } from './composer-action'
 import { useComposerCompletion } from './composer-completion'
 import { PermissionModeSelect, ThinkingLevelSelect } from './composer-setting-selects'
+import { ComposerStatusEntries } from './composer-status'
 import { CONTEXT_ROW_ID } from './context-card'
 import { contextNeedsAttention } from './context-meter'
 import { ContextWarning } from './context-warning'
@@ -137,7 +136,6 @@ interface PaneProps {
   permissionMode?: PermissionMode
   focusComposer?: boolean
   projectName?: string
-  worktree?: Pick<WorktreeInfo, 'path' | 'branch'>
   /** The session's owner sets its model, thinking level and permission mode; hides their pickers and rewind. */
   fixedSettings?: boolean
 }
@@ -522,7 +520,6 @@ function PaneChat({
   columnMax,
   focusComposer,
   projectName,
-  worktree,
   fixedSettings
 }: {
   paneId: string
@@ -540,7 +537,6 @@ function PaneChat({
   onPermissionModeChange: (mode: PermissionMode) => void
   focusComposer: boolean
   projectName: string | undefined
-  worktree: PaneProps['worktree']
   fixedSettings: boolean
 }): React.JSX.Element {
   const chat = usePaneChat(paneId)
@@ -939,7 +935,7 @@ function PaneChat({
                             compactFailed={compactFailed}
                           />
                         )}
-                        {worktree !== undefined && <WorktreeChip worktree={worktree} />}
+                        <ComposerStatusEntries paneId={paneId} />
                       </div>
                     </div>
                   </div>
@@ -1025,7 +1021,6 @@ function Pane({
   permissionMode,
   focusComposer = false,
   projectName,
-  worktree,
   fixedSettings = false
 }: PaneProps) {
   const [width] = useTranscriptWidth()
@@ -1110,7 +1105,6 @@ function Pane({
             columnMax={COLUMN_MAX_PX[width]}
             focusComposer={focusComposer}
             projectName={projectName}
-            worktree={worktree}
             fixedSettings={fixedSettings}
           />
         </PaneIdContext>

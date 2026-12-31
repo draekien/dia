@@ -44,6 +44,17 @@ export interface WindowStatusEntry {
 /** The header row's window status items, declared by the layout plugin and shown in `order` before the command palette hint. Add one with `addEntry(ctx, WindowStatusSlot, entry)`. */
 export const WindowStatusSlot = ListSlot.make<WindowStatusEntry>('layout.windowStatus')
 
+/** An item drawn after the header's breadcrumb for the thread in view. */
+export interface BreadcrumbEntry {
+  readonly id: string
+  readonly order: number
+  /** Draws the whole item for the thread `paneId`, or null while it has nothing to show. */
+  readonly component: ComponentType<{ readonly paneId: PaneId }>
+}
+
+/** The items after the header's breadcrumb, declared by the layout plugin and shown in `order` while a thread is in view. Add one with `addEntry(ctx, BreadcrumbsSlot, entry)`. */
+export const BreadcrumbsSlot = ListSlot.make<BreadcrumbEntry>('layout.breadcrumbs')
+
 /** A page in the content area, listed in the sidebar. `label` is the sidebar entry's text, unless it has `content`, and the header's breadcrumb; `component` draws the page body and receives the `target` the page was opened with (`actions.openPage`), or undefined. */
 export interface Page extends EntryLabel {
   readonly id: string

@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 
-import { type PaneChatState, TooltipProvider } from '@dia/renderer-plugin'
+import type { PluginServices, PluginSetup } from '@dia/plugin'
+import { addEntry, declareList, type PaneChatState, TooltipProvider } from '@dia/renderer-plugin'
 import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
 import { Effect } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import worktrees from '../dia-worktrees/renderer'
 import { Chat } from './chat'
+import { type ComposerStatusEntry, ComposerStatusSlot } from './slots'
 
 const PANE = '00000000-0000-4000-8000-000000000101'
 
@@ -126,6 +130,10 @@ describe('Chat for an open thread', () => {
     }
   }
 
+  const declaresStatus: PluginSetup<PluginServices> = (ctx) => declareList(ctx, ComposerStatusSlot)
+
+  beforeEach(() => startRendererRegistry({ chat: declaresStatus, 'dia-worktrees': worktrees }))
+
   const show = () => {
     const silent: () => unknown = new Proxy(() => {}, {
       get: () => silent,
@@ -178,6 +186,40 @@ describe('Chat for an open thread', () => {
     const branch = screen.getByText('fix-anchor')
     expect(branch.getAttribute('title')).toBe('/worktrees/old-heron')
     expect(composer().compareDocumentPosition(branch)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('shows no chip and no error while dia-worktrees is not loaded', async () => {
+    await startRendererRegistry({ chat: declaresStatus })
+    state.workspace = openWorkspace(WORKTREE)
+
+    show()
+
+    expect(composer()).toBeTruthy()
+    expect(screen.queryByText('fix-anchor')).toBeNull()
+    expect(screen.queryByRole('button', { name: /plugin failed/ })).toBeNull()
+  })
+
+  it('draws every composer status entry by ascending order for the thread', async () => {
+    const status = (id: string, order: number): ComposerStatusEntry => ({
+      id,
+      order,
+      component: ({ paneId }) => <span>{`${id} ${paneId};`}</span>
+    })
+    await startRendererRegistry({
+      chat: declaresStatus,
+      tags: (ctx) =>
+        Effect.gen(function* () {
+          yield* addEntry(ctx, ComposerStatusSlot, status('later', 20))
+          yield* addEntry(ctx, ComposerStatusSlot, status('sooner', 10))
+        })
+    })
+    state.workspace = openWorkspace()
+
+    show()
+
+    expect(screen.getByText(`sooner ${PANE};`).nextElementSibling).toBe(
+      screen.getByText(`later ${PANE};`)
+    )
   })
 })
 
