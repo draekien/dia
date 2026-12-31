@@ -1,5 +1,5 @@
 import { Marker, MarkerContent, MarkerIcon, StepStatusIcon } from '@dia/renderer-plugin'
-import type { CopySetupStep, SetupStep } from '@shared/domain/tab-setup'
+import type { CopySetupStep, SetupStep } from '@dia-plugin/dia-agent-adapters/session'
 import { formatElapsed } from './elapsed'
 
 const LISTED_FILES_LIMIT = 5

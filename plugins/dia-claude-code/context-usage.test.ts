@@ -1,5 +1,5 @@
 import type { SDKControlGetContextUsageResponse } from '@anthropic-ai/claude-agent-sdk'
-import { ContextUsage } from '@shared/domain/context-usage'
+import { ContextUsage } from '@dia-plugin/dia-agent-adapters/session'
 import { Schema } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { toContextUsage } from './context-usage'

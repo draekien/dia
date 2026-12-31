@@ -1,10 +1,12 @@
-import { directoryKey, PaneConfig, SessionId } from '@dia/plugin'
+import { directoryKey } from '@dia/plugin'
+import { SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import { Crypto, Effect, Option, Schema } from 'effect'
 import { withDefaultVisibleTab } from './operations'
 import { probeProject } from './project-directory'
 import {
   agentNameFromBranch,
   generateAgentName,
+  PaneConfig,
   type ProjectEntry,
   ProjectId,
   type Tab,

@@ -1,60 +1,17 @@
 import { ActivityNotFound } from '@shared/domain/background-activity'
-import { emptyPaneChatState } from '@shared/domain/pane-chat'
-import {
-  type IpcEvent,
-  type ModelCatalogSnapshotJson,
-  PaneTurnStatusChanged
-} from '@shared/ipc/contract'
-import type { EventFrame } from '@shared/ipc/rpc'
+import { type HostEvent, PluginStatusChanged } from '@shared/ipc/contract'
 import { PluginCallFailed, PluginNotServing } from '@shared/plugin/messages'
-import { Data, Deferred, Effect, Stream } from 'effect'
+import { Data, Effect, Stream } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type DiaRpcClient, makeHostApi } from './host-api'
-
-const PANE = '00000000-0000-4000-8000-00000000000a'
-const statusEvent = (label: string): IpcEvent => PaneTurnStatusChanged.make({ paneId: PANE, label })
-const paneFrame = (seq: number, text: string): EventFrame => ({
-  _tag: 'PaneEvent',
-  paneId: PANE,
-  seq,
-  event: statusEvent(text)
-})
-const reloadFrame: EventFrame = { _tag: 'ReloadHistory', paneId: PANE }
-
-const SNAPSHOT_JSON: ModelCatalogSnapshotJson = {
-  revision: 7,
-  state: {
-    _tag: 'Ready',
-    models: [
-      {
-        value: 'sonnet',
-        displayName: 'Sonnet',
-        description: 'Everyday tasks',
-        adaptiveThinking: true,
-        effortLevels: ['low', 'medium', 'high'],
-        autoMode: true,
-        fastMode: false
-      }
-    ],
-    fetchedAt: '2026-10-25T15:00:00.000Z',
-    refreshing: false
-  }
-}
 
 class ConnectionError extends Data.TaggedError('ConnectionError')<{ readonly reason: string }> {}
 
 const dropped = Stream.fail(new ConnectionError({ reason: 'connection dropped' }))
 
-const afterListenersAttach = (stream: Stream.Stream<EventFrame, ConnectionError>) =>
-  Stream.fromEffect(Effect.promise(() => Promise.resolve())).pipe(
-    Stream.drain,
-    Stream.concat(stream)
-  )
-
 interface ClientScript {
-  readonly subscriptions?: ReadonlyArray<Stream.Stream<EventFrame, ConnectionError>>
+  readonly subscriptions?: ReadonlyArray<Stream.Stream<HostEvent, ConnectionError>>
   readonly runActivity?: Effect.Effect<void, ActivityNotFound>
-  readonly paneChatSeq?: number
   readonly pluginSubscriptions?: ReadonlyArray<Stream.Stream<unknown, unknown>>
   readonly callPluginFailures?: number
   readonly notServingCalls?: number
@@ -63,7 +20,7 @@ interface ClientScript {
 
 const makeClient = (script: ClientScript = {}) => {
   let subscribeAttempts = 0
-  const subscribeEvents = vi.fn((_payload: { cursors: Record<string, number> }) => {
+  const subscribeEvents = vi.fn(() => {
     const next = script.subscriptions?.[subscribeAttempts++]
     return next ?? Stream.never
   })
@@ -105,7 +62,6 @@ const makeClient = (script: ClientScript = {}) => {
     Effect.succeed({ _tag: 'Rejected' as const, message: 'no plugin.json' })
   )
   const client = {
-    GetPaneChat: () => Effect.succeed({ state: emptyPaneChatState, seq: script.paneChatSeq ?? 0 }),
     LoadPlugin: loadPlugin,
     SetPluginOverride: setPluginOverride,
     SubscribeEvents: subscribeEvents,
@@ -145,21 +101,6 @@ describe('makeHostApi', () => {
 
   afterEach(() => {
     vi.useRealTimers()
-  })
-
-  it('resends a session command that failed while the connection was down under the one call id it was issued', async () => {
-    const { client, callPlugin } = makeClient({ callPluginFailures: 2 })
-    const { api, issuedRequestIds } = makeApi(client)
-
-    api.sendMessage(PANE, 'hello', 'queue')
-    await advance(1200)
-
-    expect(callPlugin.mock.calls.map(([payload]) => payload.call)).toEqual([
-      { id: 'request-0', resent: false },
-      { id: 'request-0', resent: true },
-      { id: 'request-0', resent: true }
-    ])
-    expect(issuedRequestIds()).toBe(1)
   })
 
   it('resends a plugin call under its one call id, marking every attempt after the first a resend', async () => {
@@ -228,158 +169,37 @@ describe('makeHostApi', () => {
     ])
   })
 
-  it('sends SendMessage to dia-runs with the pane as the run and the text and mode unchanged', async () => {
-    const { client, callPlugin } = makeClient()
-    const { api } = makeApi(client)
-
-    api.sendMessage(PANE, 'change course', 'steer')
-    await advance(0)
-
-    expect(
-      callPlugin.mock.calls.map(([payload]) => [payload.plugin, payload.tag, payload.payload])
-    ).toEqual([['dia-runs', 'SendMessage', { runId: PANE, text: 'change course', mode: 'steer' }]])
-  })
-
-  it('reads and follows the models of one adapter by its id through dia-agent-adapters', async () => {
-    const { client, callPlugin, subscribePlugin } = makeClient({
-      pluginSubscriptions: [Stream.make(SNAPSHOT_JSON)]
-    })
-    const { api } = makeApi(client)
-    const received: Array<unknown> = []
-    void api.models.get('adapter-b')
-    api.models.onChanged('adapter-b', (snapshot) => received.push(snapshot))
-
-    await advance(10)
-
-    expect(
-      [...callPlugin.mock.calls, ...subscribePlugin.mock.calls].map(([payload]) => [
-        payload.plugin,
-        payload.tag,
-        payload.payload
-      ])
-    ).toEqual([
-      ['dia-agent-adapters', 'GetModels', { adapter: 'adapter-b' }],
-      ['dia-agent-adapters', 'FollowModels', { adapter: 'adapter-b' }]
-    ])
-    expect(received).toEqual([SNAPSHOT_JSON])
-  })
-
-  it('stops resending a session command once the resend window has passed and reports the failure', async () => {
+  it('stops resending a plugin call once the resend window has passed and rejects', async () => {
     const { client, callPlugin } = makeClient({ callPluginFailures: Number.MAX_SAFE_INTEGER })
-    const { api, warn } = makeApi(client)
+    const { api } = makeApi(client)
 
-    api.sendMessage(PANE, 'hello', 'queue')
+    const rejected = expect(api.plugins.callWhenServed('dia-other', 'Count', {})).rejects.toThrow()
     await advance(31_000)
+    await rejected
     const attemptsAtWindowEnd = callPlugin.mock.calls.length
     await advance(5_000)
 
     expect(callPlugin.mock.calls.length).toBe(attemptsAtWindowEnd)
-    expect(warn).toHaveBeenCalledWith('Command SendMessage failed', expect.any(ConnectionError))
   })
 
-  it('subscribes with no cursors at first and resumes from the last received sequence number after a drop', async () => {
-    const { client, subscribeEvents } = makeClient({
-      subscriptions: [
-        afterListenersAttach(
-          Stream.make(paneFrame(1, 'a'), paneFrame(2, 'b')).pipe(Stream.concat(dropped))
-        )
-      ]
-    })
+  it('delivers platform events from the stream it subscribes to after a drop', async () => {
+    const reconnected = Stream.make(PluginStatusChanged.make({ name: 'dia-other' })).pipe(
+      Stream.concat(Stream.never)
+    )
+    const { client, subscribeEvents } = makeClient({ subscriptions: [dropped, reconnected] })
     const { api } = makeApi(client)
-    const received: Array<string> = []
-    api.onPaneEvent((frame) => {
-      if (frame.event._tag === 'PaneTurnStatusChanged') received.push(frame.event.label ?? '')
+    const changed: Array<string> = []
+    let activityChanges = 0
+    api.plugins.onStatusChanged((event) => changed.push(event.name))
+    api.activities.onChanged(() => {
+      activityChanges += 1
     })
 
     await advance(1500)
 
-    expect(subscribeEvents.mock.calls.map(([payload]) => payload.cursors)).toEqual([
-      {},
-      { [PANE]: 2 }
-    ])
-    expect(received).toEqual(['a', 'b'])
-  })
-
-  it('hands each pane event to onPaneEvent with its sequence number', async () => {
-    const { client } = makeClient({
-      subscriptions: [
-        afterListenersAttach(
-          Stream.make(paneFrame(1, 'a'), paneFrame(2, 'b')).pipe(Stream.concat(dropped))
-        )
-      ]
-    })
-    const { api } = makeApi(client)
-    const received: Array<[number, string]> = []
-    api.onPaneEvent((frame) => {
-      if (frame.event._tag === 'PaneTurnStatusChanged')
-        received.push([frame.seq, frame.event.label ?? ''])
-    })
-
-    await advance(1500)
-
-    expect(received).toEqual([
-      [1, 'a'],
-      [2, 'b']
-    ])
-  })
-
-  it('resubscribes from a fetched chat snapshot when no later event arrived for its pane', async () => {
-    const snapshotFetched = Deferred.makeUnsafe<void>()
-    const { client, subscribeEvents } = makeClient({
-      paneChatSeq: 40,
-      subscriptions: [
-        Stream.fromEffect(Deferred.await(snapshotFetched)).pipe(
-          Stream.drain,
-          Stream.concat(dropped)
-        )
-      ]
-    })
-    const { api } = makeApi(client)
-
-    await api.getPaneChat(PANE)
-    Deferred.doneUnsafe(snapshotFetched, Effect.void)
-    await advance(1500)
-
-    expect(subscribeEvents.mock.calls[1][0].cursors).toEqual({ [PANE]: 40 })
-  })
-
-  it('keeps a pane cursor that is ahead of a fetched chat snapshot', async () => {
-    const snapshotFetched = Deferred.makeUnsafe<void>()
-    const { client, subscribeEvents } = makeClient({
-      paneChatSeq: 3,
-      subscriptions: [
-        Stream.make(paneFrame(5, 'a')).pipe(
-          Stream.concat(Stream.fromEffect(Deferred.await(snapshotFetched)).pipe(Stream.drain)),
-          Stream.concat(dropped)
-        )
-      ]
-    })
-    const { api } = makeApi(client)
-    await advance(0)
-
-    await api.getPaneChat(PANE)
-    Deferred.doneUnsafe(snapshotFetched, Effect.void)
-    await advance(1500)
-
-    expect(subscribeEvents.mock.calls[1][0].cursors).toEqual({ [PANE]: 5 })
-  })
-
-  it('asks the renderer to reload a pane history on ReloadHistory and forgets that pane cursor', async () => {
-    const { client, subscribeEvents } = makeClient({
-      subscriptions: [
-        afterListenersAttach(
-          Stream.make(paneFrame(4, 'a'), reloadFrame).pipe(Stream.concat(dropped))
-        )
-      ]
-    })
-    const { api } = makeApi(client)
-    const reloads: Array<string> = []
-    api.onHistoryReloadRequested((paneId) => reloads.push(paneId))
-
-    await advance(1500)
-
-    expect(reloads).toEqual([PANE])
-    expect(subscribeEvents.mock.calls[1][0].cursors).toEqual({})
+    expect(subscribeEvents).toHaveBeenCalledTimes(2)
+    expect(changed).toEqual(['dia-other'])
+    expect(activityChanges).toBe(1)
   })
 
   it('re-reads the activities after a reconnect', async () => {

@@ -12,8 +12,8 @@ import {
   type PermissionModeOption,
   thinkingLevelLabel
 } from '@dia-plugin/dia-agent-adapters/models'
+import type { PermissionMode, ThinkingLevel } from '@dia-plugin/dia-agent-adapters/session'
 import { AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
-import type { PermissionMode, ThinkingLevel } from '@shared/domain/pane'
 import type React from 'react'
 import {
   composerSettingTrigger,

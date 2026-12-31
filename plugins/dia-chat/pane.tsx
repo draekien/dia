@@ -11,26 +11,12 @@ import {
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
-  isParkNotice,
-  lastConversationMessage,
-  lastUserText,
   Marker,
   MarkerContent,
   MarkerIcon,
   Message,
   MessageContent,
-  type MessagePart,
-  type PaneMessage,
   PluginBoundary,
-  paneChatAtom,
-  paneEditQueuedAtom,
-  paneInterruptAtom,
-  paneRemoveQueuedAtom,
-  paneRewindAtom,
-  paneSendAtom,
-  paneSendQueuedNowAtom,
-  rewindRowState,
-  rewindTargets,
   Spinner,
   Tooltip,
   TooltipContent,
@@ -44,6 +30,18 @@ import {
   fitThinkingLevel,
   thinkingLevelsFor
 } from '@dia-plugin/dia-agent-adapters/models'
+import type {
+  PermissionResponse,
+  QuestionResponse,
+  SendMode,
+  UserInputRequest
+} from '@dia-plugin/dia-agent-adapters/session'
+import {
+  DEFAULT_PERMISSION_MODE,
+  DEFAULT_THINKING_LEVEL,
+  type PermissionMode,
+  type ThinkingLevel
+} from '@dia-plugin/dia-agent-adapters/session'
 import { AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
 import {
   BottomPanelsSlot,
@@ -52,22 +50,17 @@ import {
   type TurnFooter,
   TurnFootersSlot
 } from '@dia-plugin/dia-chat/slots'
+import {
+  isParkNotice,
+  lastConversationMessage,
+  lastUserText,
+  type MessagePart,
+  type PaneMessage
+} from '@dia-plugin/dia-run-events/chat'
 import { awaitsUser, type RunSummary } from '@dia-plugin/dia-run-events/summaries'
 import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
 import { WorkspaceUiKey, workspaceActionsOrAbsent } from '@dia-plugin/dia-workspace/ui'
 import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
-import type {
-  PermissionResponse,
-  QuestionResponse,
-  UserInputRequest
-} from '@shared/domain/attention'
-import type { SendMode } from '@shared/domain/message-queue'
-import {
-  DEFAULT_PERMISSION_MODE,
-  DEFAULT_THINKING_LEVEL,
-  type PermissionMode,
-  type ThinkingLevel
-} from '@shared/domain/pane'
 import { useForm, useStore } from '@tanstack/react-form'
 import { cva } from 'class-variance-authority'
 import { AsyncResult } from 'effect/reactivity'
@@ -99,8 +92,18 @@ import { useToolCallViews } from './hooks/use-tool-call-views'
 import { InstallNotice } from './install-notice'
 import { Markdown } from './markdown'
 import { ModelPicker } from './model-picker'
+import {
+  paneChatAtom,
+  paneEditQueuedAtom,
+  paneInterruptAtom,
+  paneRemoveQueuedAtom,
+  paneRewindAtom,
+  paneSendAtom,
+  paneSendQueuedNowAtom
+} from './pane-chat-atoms'
 import { PaneDirectoryContext } from './pane-directory'
 import { PaneIdContext } from './pane-id'
+import { rewindRowState, rewindTargets } from './pane-rewind'
 import { PermissionRequestCard } from './permission-request-card'
 import { PlanReviewCard } from './plan-review-card'
 import { PluginItemView } from './plugin-item-view'

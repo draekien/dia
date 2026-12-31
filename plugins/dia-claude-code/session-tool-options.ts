@@ -1,5 +1,5 @@
 import type { McpServerConfig, Options } from '@anthropic-ai/claude-agent-sdk'
-import type { SessionToolOptions } from '@dia/plugin'
+import type { SessionToolOptions } from '@dia-plugin/dia-agent-adapters/session'
 import { McpServer } from '@dia-plugin/dia-mcp/servers'
 import { Effect, Option, Result, Schema } from 'effect'
 

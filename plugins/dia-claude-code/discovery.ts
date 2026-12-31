@@ -1,7 +1,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- pure path comparison inside a synchronous filter, with no I/O.
 import { relative } from 'node:path'
 import { listSessions, type SDKSessionInfo } from '@anthropic-ai/claude-agent-sdk'
-import { SessionId } from '@dia/plugin'
+import { SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import type { DiscoveredSession } from '@dia-plugin/dia-runs/runs'
 import { Effect } from 'effect'
 

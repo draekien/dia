@@ -1,4 +1,4 @@
-import type { CommittedEvent } from '@dia/plugin'
+import type { CommittedEvent } from '@dia-plugin/dia-run-events/events'
 import { isGeneratedAgentName, tabOf, type Workspace } from '@dia-plugin/dia-workspace/workspace'
 import { Effect, Result, type Scope, Stream } from 'effect'
 import { conversationText } from './conversation'

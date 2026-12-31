@@ -1,6 +1,6 @@
 import { callHostWhenServed } from '@dia/renderer-plugin'
 import { GetAttachmentTypes } from '@dia-plugin/dia-agent-adapters/calls'
-import type { AttachmentType } from '@shared/domain/attachment'
+import type { AttachmentType } from '@dia-plugin/dia-agent-adapters/session'
 import { Effect } from 'effect'
 import { useEffect, useState } from 'react'
 

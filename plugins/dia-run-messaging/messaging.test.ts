@@ -1,12 +1,8 @@
-import {
-  AgentEvents,
-  Attention,
-  type CommittedEvent,
-  PaneChat,
-  PaneEvents,
-  type RunEvents,
-  type StoredEvent
-} from '@dia/plugin'
+import { AgentEvents, Attention } from '@dia-plugin/dia-agent-adapters/session'
+import * as PaneChat from '@dia-plugin/dia-run-events/chat'
+import type { CommittedEvent, StoredEvent } from '@dia-plugin/dia-run-events/events'
+import * as PaneEvents from '@dia-plugin/dia-run-events/events'
+import type { RunEvents } from '@dia-plugin/dia-run-events/run-events'
 import type { RunInfo, Runs, StartRunOptions } from '@dia-plugin/dia-runs/runs'
 import {
   type DiaTool,
@@ -153,7 +149,6 @@ const makeWorld = (runList: ReadonlyArray<RunInfo>) =>
       append: () => Effect.die('not used'),
       committed: Stream.fromPubSub(committed),
       subscribe: Effect.map(PubSub.subscribe(committed), Stream.fromSubscription),
-      readAfter: () => Effect.die('not used'),
       readTagged: () => Effect.die('not used'),
       highestSequence: Effect.succeed(0),
       startSequence: 0,

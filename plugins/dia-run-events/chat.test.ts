@@ -1,28 +1,31 @@
+import type {
+  AttentionState,
+  ConversationMessage,
+  SlashCommandInfo
+} from '@dia-plugin/dia-agent-adapters/session'
 import {
-  type AgentItem,
-  MessageItem,
-  MessageUpdated,
-  PluginItem,
-  PluginItemAdded,
-  ReasoningItem,
-  ReasoningUpdated,
-  ToolCallCompleted,
-  ToolCallItem,
-  ToolCallStarted
-} from '@shared/domain/agent-event'
-import type { AttentionState } from '@shared/domain/attention'
-import {
+  AgentEvents,
   AwaitingPermission,
   Completed,
   Crashed,
   Errored,
   Idle,
-  PermissionRequest
-} from '@shared/domain/attention'
-import type { ConversationMessage } from '@shared/domain/pane'
-import { RESUME_TEXT } from '@shared/domain/parking'
-import type { SlashCommandInfo } from '@shared/domain/slash-command'
-import { SessionSetupStep, WorktreeSetupStep } from '@shared/domain/tab-setup'
+  PermissionRequest,
+  RESUME_TEXT,
+  SessionSetupStep,
+  WorktreeSetupStep
+} from '@dia-plugin/dia-agent-adapters/session'
+import { describe, expect, it } from 'vitest'
+import type { PaneChatState } from './chat'
+import {
+  emptyPaneChatState,
+  isParkNotice,
+  lastConversationMessage,
+  lastUserText,
+  NOTICE_MARKER,
+  paneChatStateFromItems,
+  reducePaneChat
+} from './chat'
 import {
   PaneAgentEvent,
   PaneAttentionChanged,
@@ -40,18 +43,20 @@ import {
   PaneToolCallUpdated,
   PaneTurnStatusChanged,
   PaneUserMessagesSent
-} from '@shared/ipc/contract'
-import { describe, expect, it } from 'vitest'
-import type { PaneChatState } from './pane-chat'
-import {
-  emptyPaneChatState,
-  isParkNotice,
-  lastConversationMessage,
-  lastUserText,
-  NOTICE_MARKER,
-  paneChatStateFromItems,
-  reducePaneChat
-} from './pane-chat'
+} from './events'
+
+const {
+  MessageItem,
+  MessageUpdated,
+  PluginItem,
+  PluginItemAdded,
+  ReasoningItem,
+  ReasoningUpdated,
+  ToolCallCompleted,
+  ToolCallItem,
+  ToolCallStarted
+} = AgentEvents
+type AgentItem = AgentEvents.AgentItem
 
 const PANE = '00000000-0000-4000-8000-000000000000'
 

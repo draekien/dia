@@ -1,8 +1,8 @@
-import { ModelsUnavailable } from '@dia/plugin'
 import { assert, describe, it } from '@effect/vitest'
 import { DateTime, Effect, Exit, Option, Ref, Scope, Stream } from 'effect'
 import { makeAgentAdapterRegistry } from './adapter-registry'
 import { type AgentBackend, unavailableBackend } from './backend'
+import { ModelsUnavailable } from './models'
 import { NoPlanLimits, PlanLimits, type PlanUsage } from './plan-usage'
 import { isAgentAdapters, type TextGeneration } from './registry'
 

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 
 import { atomRegistry } from '@dia/renderer-plugin'
-import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
 import { Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyDraft, PluginThreadTarget, ProjectTarget } from './drafts'
 import { stubHost } from './host.fake'
 import { createWorkspaceUi } from './ui.fake'
+import { AgentName, ProjectId, type Workspace } from './workspace'
 
 const PROJECT_A = ProjectId.make('00000000-0000-4000-8000-000000000001')
 const PROJECT_B = ProjectId.make('00000000-0000-4000-8000-000000000002')

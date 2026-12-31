@@ -1,5 +1,5 @@
 import { permissionModeLabel, thinkingLevelLabel } from '@dia-plugin/dia-agent-adapters/models'
-import type { PermissionMode, ThinkingLevel } from '@shared/domain/pane'
+import type { PermissionMode, ThinkingLevel } from '@dia-plugin/dia-agent-adapters/session'
 import { cva } from 'class-variance-authority'
 
 /**

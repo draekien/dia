@@ -1,3 +1,4 @@
+import type { PermissionMode } from '@dia-plugin/dia-agent-adapters/session'
 import {
   NoActivity,
   type RunSummary,
@@ -9,8 +10,7 @@ import {
   StatusWorking
 } from '@dia-plugin/dia-run-events/summaries'
 import type { Tab, Workspace } from '@dia-plugin/dia-workspace/workspace'
-import type { PermissionMode } from '@shared/domain/pane'
-import { AgentName, ProjectId } from '@shared/domain/project'
+import { AgentName, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { Result } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { addTab, archiveTab } from '../dia-workspace/operations'

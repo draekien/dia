@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { Tab } from '@dia-plugin/dia-workspace/workspace'
-import { AgentName } from '@shared/domain/project'
+import { AgentName } from '@dia-plugin/dia-workspace/workspace'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bridgedActions } from '../dia-workspace/ui.fake'

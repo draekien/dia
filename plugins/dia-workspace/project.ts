@@ -1,7 +1,12 @@
+import { Uuid } from '@dia/plugin'
+import {
+  Attachment,
+  SessionId,
+  StartupPermissionMode,
+  ThinkingLevel
+} from '@dia-plugin/dia-agent-adapters/session'
 import { Schema } from 'effect'
-import { Attachment } from './attachment'
-import { PaneConfig, SessionId, StartupPermissionMode, ThinkingLevel } from './pane'
-import { Uuid } from './uuid'
+import { PaneConfig } from './pane-config'
 
 /** Id of a registered project. Create one with `crypto.randomUUID()` on the client that registers it. */
 export const ProjectId = Uuid.pipe(Schema.brand('ProjectId'))

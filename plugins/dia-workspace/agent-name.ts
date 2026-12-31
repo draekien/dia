@@ -1,5 +1,5 @@
-import { AGENT_NAME_MAX_LENGTH, AgentName } from '@dia/plugin'
 import { Effect, Option, Random, Schema } from 'effect'
+import { AGENT_NAME_MAX_LENGTH, AgentName } from './project'
 
 /** The first words of generated agent names and worktree slugs. */
 export const AGENT_NAME_ADJECTIVES = [

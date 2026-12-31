@@ -1,14 +1,14 @@
 import type { Tab, Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { assert, describe, it } from '@effect/vitest'
-import { AgentName, ProjectId } from '@shared/domain/project'
-import type { PaneAgentEvent, PaneAttentionChanged } from '@shared/ipc/contract'
 import { Duration, Effect, Exit, Layer, Option, Scope, Stream, SubscriptionRef } from 'effect'
 import { TestClock } from 'effect/testing'
-import { RunEventStoreTestLayer } from '../../src/host/services/event-hub-test-layer'
 import { ActivityStore } from './activity-store'
+import type { PaneAgentEvent, PaneAttentionChanged } from './events'
 import { RunWorkspace } from './projection'
 import { ACTIVITY_SAVE_DELAY, RunSummariesLive, RunSummariesProjection } from './run-summaries'
 import { RunEventStore } from './store'
+import { RunEventStoreTestLayer } from './store.fake'
 import {
   type Activity,
   NoActivity,

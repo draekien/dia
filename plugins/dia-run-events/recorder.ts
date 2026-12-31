@@ -1,12 +1,10 @@
+import type { AgentBackend } from '@dia-plugin/dia-agent-adapters/backend'
+import type { SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import {
   AgentEvents,
   type OutboundMessage,
-  type OutgoingMessage,
-  type RecordingOptions,
-  type SessionId,
-  TranscriptCursor
-} from '@dia/plugin'
-import type { AgentBackend } from '@dia-plugin/dia-agent-adapters/backend'
+  type OutgoingMessage
+} from '@dia-plugin/dia-agent-adapters/session'
 import {
   type Cause,
   Clock,
@@ -22,6 +20,7 @@ import {
   Semaphore,
   Stream
 } from 'effect'
+import { type RecordingOptions, TranscriptCursor } from './run-events'
 import { RunEventStore } from './store'
 
 const {

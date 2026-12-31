@@ -1,4 +1,3 @@
-import type { PaneEvents } from '@dia/plugin'
 import type { PaneId, Workspace } from '@dia-plugin/dia-workspace/workspace'
 import {
   Context,
@@ -13,7 +12,9 @@ import {
   SubscriptionRef
 } from 'effect'
 import { ActivityStore } from './activity-store'
-import { ipcEventOf, RunWorkspace } from './projection'
+import type * as PaneEvents from './events'
+import { paneEventOf } from './events'
+import { RunWorkspace } from './projection'
 import { RunEventStore } from './store'
 import {
   type Activity,
@@ -71,7 +72,7 @@ const applyWorkspace = (state: State, next: Workspace): State => {
   return { summaries, lines, visibleTab: next.visibleTab, tabIds, workspaceKnown: true }
 }
 
-const applyPaneEvent = (state: State, event: PaneEvents.IpcEvent & { paneId: PaneId }): State => {
+const applyPaneEvent = (state: State, event: PaneEvents.PaneEvent & { paneId: PaneId }): State => {
   const current = startOf(state, event.paneId)
   const next = shownIfVisible(foldSummary(current, event), state.visibleTab)
   if (next === current && state.summaries.has(event.paneId)) return state
@@ -212,10 +213,8 @@ export const RunSummariesLive = Layer.effect(
     )
     yield* committed.pipe(
       Stream.runForEach((event) => {
-        const paneEvent = ipcEventOf(event)
-        return 'paneId' in paneEvent
-          ? apply((state) => applyPaneEvent(state, paneEvent))
-          : Effect.void
+        const paneEvent = paneEventOf(event.runId, event.event)
+        return apply((state) => applyPaneEvent(state, paneEvent))
       }),
       Effect.forkScoped({ startImmediately: true })
     )

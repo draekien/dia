@@ -11,6 +11,22 @@ import {
   type SDKUserMessage
 } from '@anthropic-ai/claude-agent-sdk'
 import {
+  type AgentSession,
+  type AgentSessionOptions,
+  type SessionEnd,
+  SessionFailed,
+  SessionNotFound
+} from '@dia-plugin/dia-agent-adapters/backend'
+import type {
+  Attachment,
+  OutgoingMessage,
+  QuestionResponse,
+  RewindFailureCause,
+  SendMode,
+  SessionId,
+  ThinkingLevel
+} from '@dia-plugin/dia-agent-adapters/session'
+import {
   BackgroundTasksChanged,
   ContextUsageChanged,
   MessageQueueChanged,
@@ -30,21 +46,9 @@ import {
   SlashCommandsWarming,
   TurnCompleted,
   UserMessagesSent
-} from '@dia/plugin'
-import {
-  type AgentSession,
-  type AgentSessionOptions,
-  type SessionEnd,
-  SessionFailed,
-  SessionNotFound
-} from '@dia-plugin/dia-agent-adapters/backend'
+} from '@dia-plugin/dia-agent-adapters/session'
 import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
 import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
-import type { Attachment } from '@shared/domain/attachment'
-import type { QuestionResponse } from '@shared/domain/attention'
-import type { OutgoingMessage, SendMode } from '@shared/domain/message-queue'
-import type { SessionId, ThinkingLevel } from '@shared/domain/pane'
-import type { RewindFailureCause } from '@shared/domain/rewind'
 import {
   Cause,
   Clock,

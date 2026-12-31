@@ -1,5 +1,6 @@
-import { type PaneId, type Project, type Tab, TabNotFoundError, type Workspace } from '@dia/plugin'
 import { Result } from 'effect'
+import type { PaneId } from './pane-config'
+import { type Project, type Tab, TabNotFoundError, type Workspace } from './project'
 
 /**
  * The project entries of `workspace` that no plugin owns, in workspace order: the projects the user

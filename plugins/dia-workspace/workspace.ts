@@ -1,30 +1,10 @@
-import { Workspace } from '@dia/plugin'
 import { Schema } from 'effect'
+import { Workspace } from './project'
 
-export {
-  AGENT_NAME_MAX_LENGTH,
-  AgentName,
-  CreateTabRequest,
-  DirectoryNotFoundError,
-  FirstMessage,
-  ImportableSession,
-  PaneConfig,
-  type PaneId,
-  Project,
-  ProjectAlreadyRegisteredError,
-  ProjectEntry,
-  ProjectId,
-  RegisterProjectError,
-  type RegisterProjectRefusal,
-  StoredProjectUnreadableError,
-  Tab,
-  TabNotFoundError,
-  TabOwner,
-  Workspace,
-  WorktreeStart
-} from '@dia/plugin'
 export * from './agent-name'
+export * from './pane-config'
 export * from './problem'
+export * from './project'
 export * from './project-removal'
 export * from './queries'
 

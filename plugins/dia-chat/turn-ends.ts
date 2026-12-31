@@ -1,4 +1,4 @@
-import type { PaneMessage } from '@shared/domain/pane-chat'
+import type { PaneMessage } from '@dia-plugin/dia-run-events/chat'
 
 /**
  * Where each turn of a transcript ends: the id of a turn's last reply or error, or of its last

@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 
+import type { ModelOption } from '@dia-plugin/dia-agent-adapters/models'
+import {
+  EMPTY_MODEL_PREFERENCES,
+  type ModelPreferences
+} from '@dia-plugin/dia-agent-adapters/models'
 import { AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
 import type { ThreadTargetEntry } from '@dia-plugin/dia-chat/slots'
 import type { BranchList } from '@dia-plugin/dia-git/calls'
 import type { Draft, ThreadTarget } from '@dia-plugin/dia-workspace/ui'
 import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import {
   DEFAULT_WORKSPACE_SETTINGS,
   RepositoryDefaultBase,
@@ -12,9 +18,6 @@ import {
 } from '@dia-plugin/dia-worktrees/calls'
 import { WorktreesKey } from '@dia-plugin/dia-worktrees/worktrees'
 import { RegistryContext } from '@effect/atom-react'
-import type { ModelOption } from '@shared/domain/model'
-import { EMPTY_MODEL_PREFERENCES, type ModelPreferences } from '@shared/domain/model-preferences'
-import { ProjectId } from '@shared/domain/project'
 import { Uuid } from '@shared/domain/uuid'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import type { PluginInfo } from '@shared/plugin/manifest'
@@ -89,7 +92,7 @@ const ready = (models: readonly [ModelOption, ...Array<ModelOption>]) =>
   ({ _tag: 'Ready', models, fetchedAt: DateTime.makeUnsafe(0), refreshing: false }) as const
 
 const state = vi.hoisted(() => ({
-  preferences: { adapters: {}, defaults: {} } as ModelPreferences,
+  preferences: { adapters: {}, defaults: {} } as ModelPreferences.ModelPreferences,
   workspace: undefined as Workspace | undefined,
   drafts: [] as Array<Draft>,
   entries: [] as Array<unknown>,

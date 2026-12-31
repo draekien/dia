@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Deny, FreeformResponse } from '@shared/domain/attention'
+import { Deny, FreeformResponse } from '@dia-plugin/dia-agent-adapters/session'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolvePermission, resolvePlanReview, resolveQuestion } from './answer-requests'
 

@@ -1,5 +1,9 @@
 import { callHost } from '@dia/renderer-plugin'
-import { type Attachment, type AttachmentType, ContentAttachment } from '@shared/domain/attachment'
+import {
+  type Attachment,
+  type AttachmentType,
+  ContentAttachment
+} from '@dia-plugin/dia-agent-adapters/session'
 import { useQuery } from '@tanstack/react-query'
 import { Duration, Effect } from 'effect'
 import { Base64 } from 'effect/encoding'

@@ -4,7 +4,7 @@ import {
   type TextPart,
   type ThinkingPart,
   type ToolCallPart
-} from '@shared/domain/pane-chat'
+} from '@dia-plugin/dia-run-events/chat'
 
 /** A thinking or tool-call part of an assistant turn: one step the agent took. */
 export type StepPart = ThinkingPart | ToolCallPart

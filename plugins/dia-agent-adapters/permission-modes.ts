@@ -1,4 +1,5 @@
-import type { ModelOption, PermissionMode, StartupPermissionMode } from '@dia/plugin'
+import type { PermissionMode, StartupPermissionMode } from './conversation'
+import type { ModelOption } from './model'
 
 /** A permission mode as a picker shows it: its label and a one-line description. */
 export interface PermissionModeOption<M extends PermissionMode> {

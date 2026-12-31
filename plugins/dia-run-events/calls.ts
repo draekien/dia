@@ -1,11 +1,12 @@
-import { PaneChat, StoredEvent } from '@dia/plugin'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
+import { PaneChatSnapshot } from './chat'
+import { StoredEvent } from './events'
 import { RunSummary } from './summaries'
 
 /** A run's chat state and the sequence of the last event in it; the first update of a follow. */
 export const RunChatSnapshot = Schema.TaggedStruct('RunChatSnapshot', {
-  snapshot: PaneChat.PaneChatSnapshot
+  snapshot: PaneChatSnapshot
 })
 export type RunChatSnapshot = typeof RunChatSnapshot.Type
 

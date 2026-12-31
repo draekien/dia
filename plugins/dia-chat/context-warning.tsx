@@ -1,5 +1,5 @@
 import { Button } from '@dia/renderer-plugin'
-import type { ContextUsage } from '@shared/domain/context-usage'
+import type { ContextUsage } from '@dia-plugin/dia-agent-adapters/session'
 import { contextColor, contextPercent } from './context-meter'
 import { useRailRowShown } from './hooks/use-session-rail'
 import { type RailRowView, revealRailRow } from './session-rail-state'

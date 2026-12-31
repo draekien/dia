@@ -3,7 +3,7 @@
 import { fillSlot, type PluginHealth } from '@dia/renderer-plugin'
 import { NewThreadView, TabView, type View } from '@dia-plugin/dia-workspace/ui'
 import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
-import { ProjectId } from '@shared/domain/project'
+import { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentType } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'

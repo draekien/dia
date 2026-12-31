@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
-import { AgentName, ProjectId } from '@shared/domain/project'
+import { AgentName, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { cleanup, render, screen } from '@testing-library/react'
 import { Option, Stream } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'

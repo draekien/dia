@@ -1,63 +1,15 @@
-import { AgentEvent } from '@shared/domain/agent-event'
-import { SessionId } from '@shared/domain/pane'
-import type { PaneChatSnapshot } from '@shared/domain/pane-chat'
-import { PaneSignal } from '@shared/ipc/contract'
-import { ServiceKey } from '@shared/plugin/api'
+import { ServiceKey } from '@dia/plugin'
+import type { OutboundMessage } from '@dia-plugin/dia-agent-adapters/session'
+import { SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import { Data, Effect, type Option, Predicate, Schema, type Scope, Stream } from 'effect'
 import type { NonEmptyReadonlyArray } from 'effect/Array'
-import type { OutboundMessage } from '../session/protocol'
-
-/**
- * Any event a run's log stores: a conversation {@link AgentEvent}, which also updates the run's
- * items, or a {@link PaneSignal} about the run's tab, which is stored and replayed only.
- */
-export const StoredEvent = Schema.Union([AgentEvent, PaneSignal])
-/** A stored event; see {@link StoredEvent}. */
-export type StoredEvent = typeof StoredEvent.Type
+import type { PaneChatSnapshot } from './chat'
+import type { CommittedEvent, StoredEvent } from './events'
 
 /** An event to append, with the SDK message uuid it came from when it came from one. */
 export interface AppendEntry {
   readonly event: StoredEvent
   readonly sourceUuid?: string
-}
-
-/** A stored event of run `runId` with the `sequence` its row was committed under. */
-export const CommittedEvent = Schema.Struct({
-  runId: Schema.String,
-  sequence: Schema.Int,
-  event: StoredEvent
-})
-/** A committed event; see {@link CommittedEvent}. */
-export type CommittedEvent = typeof CommittedEvent.Type
-
-/**
- * The events of a run after a cursor, in sequence order, and `through`: the run's highest sequence
- * when they were read. Every event of the run up to `through` is in `events` or at or before the
- * cursor.
- */
-export const Replay = Schema.TaggedStruct('Replay', {
-  events: Schema.Array(CommittedEvent),
-  through: Schema.Int
-})
-/** A replay; see {@link Replay}. */
-export type Replay = typeof Replay.Type
-
-/**
- * The events after a cursor cannot be replayed, so the reader must start from the run's history:
- * the cursor is past the run's last event (`ahead`), there are more events or bytes than the
- * limits allow (`tooLarge`), one of them does not decode (`undecodable`), or the log could not be
- * read (`readFailed`).
- */
-export const ReloadRequired = Schema.TaggedStruct('ReloadRequired', {
-  reason: Schema.Literals(['ahead', 'tooLarge', 'undecodable', 'readFailed'])
-})
-/** A reload requirement; see {@link ReloadRequired}. */
-export type ReloadRequired = typeof ReloadRequired.Type
-
-/** How many events (`maxEvents`) and payload bytes (`maxBytes`) one replay may hold. */
-export interface ReplayLimits {
-  readonly maxEvents: number
-  readonly maxBytes: number
 }
 
 /** A write to the run event log failed; the failing method states what stays stored. */
@@ -125,16 +77,6 @@ export interface RunEvents {
    */
   readonly subscribe: Effect.Effect<Stream.Stream<CommittedEvent>, never, Scope.Scope>
   /**
-   * The events of run `runId` after sequence `afterSequence`: a {@link Replay}, or
-   * {@link ReloadRequired} when they cannot be replayed within `limits` (bytes count each event's
-   * stored JSON in UTF-8). Never fails; a failed read is returned as `readFailed`.
-   */
-  readonly readAfter: (
-    runId: string,
-    afterSequence: number,
-    limits: ReplayLimits
-  ) => Effect.Effect<Replay | ReloadRequired>
-  /**
    * The events of run `runId` whose tag is one of `tags`, in sequence order. An event that does not
    * decode is left out and logged. Fails with {@link RunEventReadError} when the log cannot be read.
    */
@@ -174,15 +116,7 @@ export interface RunEvents {
   readonly release: (runId: string) => Effect.Effect<void>
 }
 
-const functionMembers = [
-  'append',
-  'readAfter',
-  'readTagged',
-  'record',
-  'snapshot',
-  'seed',
-  'release'
-] as const
+const functionMembers = ['append', 'readTagged', 'record', 'snapshot', 'seed', 'release'] as const
 
 const isRunEvents = (value: unknown): value is RunEvents =>
   functionMembers.every(
@@ -199,7 +133,6 @@ const isRunEvents = (value: unknown): value is RunEvents =>
 
 /**
  * The key `dia-run-events` provides {@link RunEvents} under, named `runEvents`. A value whose
- * members do not have the shapes {@link RunEvents} names reads as not provided. Host code reads it
- * through `RunEventLog`.
+ * members do not have the shapes {@link RunEvents} names reads as not provided.
  */
 export const RunEventsKey = ServiceKey.make('runEvents', isRunEvents)

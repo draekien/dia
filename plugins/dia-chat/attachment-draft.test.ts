@@ -1,4 +1,4 @@
-import { ContentAttachment, PathAttachment } from '@shared/domain/attachment'
+import { ContentAttachment, PathAttachment } from '@dia-plugin/dia-agent-adapters/session'
 import { describe, expect, it } from 'vitest'
 import {
   activeMentionToken,

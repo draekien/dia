@@ -1,18 +1,20 @@
+import { AgentEvents } from '@dia-plugin/dia-agent-adapters/session'
 import {
-  type AgentEvent,
-  MessageUpdated,
-  ToolCallCompleted,
-  ToolCallStarted
-} from '@shared/domain/agent-event'
-import { emptyPaneChatState, type PaneChatState, reducePaneChat } from '@shared/domain/pane-chat'
+  emptyPaneChatState,
+  type PaneChatState,
+  reducePaneChat
+} from '@dia-plugin/dia-run-events/chat'
 import {
   PaneAgentEvent,
   PaneSessionNotice,
   PaneSetupProgress,
   PaneToolCallUpdated
-} from '@shared/ipc/contract'
+} from '@dia-plugin/dia-run-events/events'
 import { describe, expect, it } from 'vitest'
 import { turnProgressSignature } from './turn-progress'
+
+const { MessageUpdated, ToolCallCompleted, ToolCallStarted } = AgentEvents
+type AgentEvent = AgentEvents.AgentEvent
 
 const PANE = '00000000-0000-4000-8000-000000000000'
 

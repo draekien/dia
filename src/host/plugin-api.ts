@@ -1,65 +1,13 @@
-export * as AgentEvents from '../shared/domain/agent-event'
-export {
-  Attachment,
-  AttachmentType,
-  ContentAttachment,
-  PathAttachment
-} from '../shared/domain/attachment'
-export * as Attention from '../shared/domain/attention'
-export {
-  PermissionResponse,
-  PlanReviewResponse,
-  Question,
-  QuestionResponse
-} from '../shared/domain/attention'
 export { ActivityId } from '../shared/domain/background-activity'
-export { ContextUsage, TokenUsage } from '../shared/domain/context-usage'
 export {
   CapturedConsoleMessage,
   HtmlCapture,
   HtmlCaptureFailureReason,
   HtmlCaptureRequest
 } from '../shared/domain/html-capture'
-export { LEGACY_ADAPTER_ID } from '../shared/domain/legacy-adapter'
-export {
-  EMPTY_MESSAGE_QUEUE,
-  MessageQueueSnapshot,
-  OutgoingMessage,
-  SendMode
-} from '../shared/domain/message-queue'
-export {
-  ModelCatalogSnapshot,
-  type ModelCatalogState,
-  ModelOption,
-  ModelsLoading,
-  ModelsReady,
-  ModelsUnavailable
-} from '../shared/domain/model'
-export * as ModelPreferences from '../shared/domain/model-preferences'
 export { PluginNotification } from '../shared/domain/notification'
-export {
-  ConversationMessage,
-  DEFAULT_PERMISSION_MODE,
-  DEFAULT_THINKING_LEVEL,
-  EffortLevel,
-  PaneConfig,
-  type PaneId,
-  PermissionMode,
-  SessionId,
-  StartupPermissionMode,
-  ThinkingLevel,
-  WorktreeInfo
-} from '../shared/domain/pane'
-export * as PaneChat from '../shared/domain/pane-chat'
-export * as Parking from '../shared/domain/parking'
-export { ParkCause, RESUME_TEXT, SignedOut, UsageLimit } from '../shared/domain/parking'
-export * from '../shared/domain/project'
-export { PermissionRules, SessionToolOptions } from '../shared/domain/session-tools'
-export { SlashCommandInfo } from '../shared/domain/slash-command'
-export * as TabSetup from '../shared/domain/tab-setup'
 export { Uuid } from '../shared/domain/uuid'
-export * as PaneEvents from '../shared/ipc/contract'
-export { PaneAgentEvent } from '../shared/ipc/contract'
+export { formatResetTime } from '../shared/format-reset-time'
 export { isAbsolutePath, isImagePath, isVideoPath } from '../shared/local-media'
 export * from '../shared/plugin/api'
 export type { EntryLabel } from '../shared/plugin/entry-label'
@@ -81,18 +29,3 @@ export * from '../shared/plugin/single-slot'
 export type { HostPluginContext, PluginControl } from './plugins/host-plugin-context'
 export { hostDatabaseOf, hostSettingsOf } from './plugins/plugin-paths'
 export { directoryKey } from './services/directory-key'
-export {
-  type AppendEntry,
-  CommittedEvent,
-  type RecordingOptions,
-  ReloadRequired,
-  Replay,
-  type ReplayLimits,
-  RunEventReadError,
-  type RunEvents,
-  RunEventsKey,
-  RunEventWriteError,
-  StoredEvent,
-  TranscriptCursor
-} from './services/run-events-seam'
-export * from './session/protocol'

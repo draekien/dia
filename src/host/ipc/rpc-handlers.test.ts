@@ -1,6 +1,5 @@
 import { NodePath } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
-import { emptyPaneChatState } from '@shared/domain/pane-chat'
 import type { PluginServices } from '@shared/plugin/api'
 import type { PluginRegistry } from '@shared/plugin/plugin-registry'
 import { fakeUse } from '@shared/plugin/plugin-registry.fake'
@@ -12,11 +11,8 @@ import { InvalidOverrideError, PluginSources } from '../plugins/plugin-sources'
 import { RendererBundles } from '../plugins/renderer-bundles'
 import { BackgroundActivities } from '../services/background-activities'
 import { EventHub } from '../services/event-hub'
-import { RunEventLog } from '../services/run-event-log'
 import { SettingsStore } from '../services/settings-store'
 import { makeDiaRpcHandlers } from './rpc-handlers'
-
-const OTHER_PANE_ID = '00000000-0000-4000-8000-00000000000b'
 
 interface Harness {
   readonly calls: Array<string>
@@ -28,7 +24,6 @@ interface Harness {
     | PluginSources
     | RendererBundles
     | BackgroundActivities
-    | RunEventLog
   >
 }
 
@@ -100,19 +95,9 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
       })
   })
 
-  const paneChats = Layer.succeed(RunEventLog, {
-    snapshot: (paneId: string) =>
-      Effect.sync(() => {
-        calls.push(`snapshot:${paneId}`)
-        return { state: emptyPaneChatState, seq: 7 }
-      }),
-    seed: () => Effect.void,
-    release: () => Effect.void
-  } as unknown as RunEventLog['Service'])
-
   const hub = Layer.succeed(EventHub, {
     publish: () => Effect.void,
-    subscribe: () => Stream.empty
+    events: Stream.empty
   })
 
   return {
@@ -127,8 +112,7 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
         within: (_root, _manifest, use) => use,
         read: () => Effect.succeed(Option.none())
       }),
-      activities,
-      paneChats
+      activities
     )
   }
 }
@@ -207,19 +191,6 @@ describe('Dia RPC handlers', () => {
       yield* withHandlers(harness, (handlers) => handlers.ClearPluginOverride({ name: 'chat' }))
 
       assert.deepStrictEqual(harness.calls, ['clearOverride:chat'])
-    })
-  )
-
-  it.effect('serves the chat snapshot of the pane named in a GetPaneChat payload', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness()
-
-      const snapshot = yield* withHandlers(harness, (handlers) =>
-        handlers.GetPaneChat({ paneId: OTHER_PANE_ID })
-      )
-
-      assert.deepStrictEqual(harness.calls, [`snapshot:${OTHER_PANE_ID}`])
-      assert.strictEqual(snapshot.seq, 7)
     })
   )
 

@@ -1,14 +1,11 @@
+import { ModelsReady } from '@dia-plugin/dia-agent-adapters/models'
+import { AgentEvents, Errored, Idle, SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import type { Tab, Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { assert, describe, it } from '@effect/vitest'
-import { MessageUpdated, ToolCallCompleted, ToolCallStarted } from '@shared/domain/agent-event'
-import { Errored, Idle } from '@shared/domain/attention'
-import { ModelsReady } from '@shared/domain/model'
-import { SessionId } from '@shared/domain/pane'
-import { AgentName, ProjectId } from '@shared/domain/project'
-import { PaneAttentionChanged, PaneModelChanged, type PaneSignal } from '@shared/ipc/contract'
 import { DateTime, Deferred, Effect, Fiber, Layer, Option, SubscriptionRef } from 'effect'
 import { SqlClient } from 'effect/sql'
-import { RunEventStoreTestLayer } from '../../src/host/services/event-hub-test-layer'
+import { PaneAttentionChanged, PaneModelChanged, type PaneSignal } from './events'
 import {
   RunChatProjection,
   RunChatProjectionLive,
@@ -17,6 +14,9 @@ import {
 } from './projection'
 import { RunEventRecorder } from './recorder'
 import { RunEventStore } from './store'
+import { RunEventStoreTestLayer } from './store.fake'
+
+const { MessageUpdated, ToolCallCompleted, ToolCallStarted } = AgentEvents
 
 const PANE_A = 'aaaaaaaa-0000-4000-8000-000000000001'
 const PANE_B = 'bbbbbbbb-0000-4000-8000-000000000002'

@@ -1,4 +1,3 @@
-import type { PaneConfig } from '@dia/plugin'
 import {
   type RunChange,
   type RunEndingError,
@@ -12,6 +11,7 @@ import type {
   WorktreeReattachError
 } from '@dia-plugin/dia-worktrees/worktrees'
 import { Context, Effect, Layer, Option, Queue, Stream, SubscriptionRef } from 'effect'
+import type { PaneConfig } from './workspace'
 
 const NOT_LOADED = 'The dia-runs plugin is not loaded'
 

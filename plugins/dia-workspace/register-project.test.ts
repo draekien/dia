@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { DirectoryNotFoundError } from '@shared/domain/project'
+
 import { Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PROJECT_REGISTERED_EVENT } from './ui'
 import { createWorkspaceUi } from './ui.fake'
+import { DirectoryNotFoundError } from './workspace'
 
 const refusal = Schema.encodeSync(DirectoryNotFoundError)(
   new DirectoryNotFoundError({ directory: 'F:/Dev/dia' })

@@ -1,11 +1,6 @@
-import {
-  LEGACY_ADAPTER_ID,
-  ModelPreferences,
-  PermissionRules,
-  ServiceKey,
-  ThinkingLevel,
-  Uuid
-} from '@dia/plugin'
+import { ServiceKey, Uuid } from '@dia/plugin'
+import { LEGACY_ADAPTER_ID, ModelPreferences } from '@dia-plugin/dia-agent-adapters/models'
+import { PermissionRules, ThinkingLevel } from '@dia-plugin/dia-agent-adapters/session'
 import { Effect, Predicate, Schema, SchemaTransformation, type Scope, Stream, Struct } from 'effect'
 
 /** Identifies an agent definition; a UUID. A contributed definition keeps the same id on every install. */

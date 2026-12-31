@@ -1,4 +1,4 @@
-import { PathAttachment } from '@dia/plugin'
+import { PathAttachment } from '@dia-plugin/dia-agent-adapters/session'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 

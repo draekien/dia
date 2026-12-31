@@ -1,4 +1,6 @@
-import { type Attention, type ListEntryKey, ListSlot, type PaneChat, ServiceKey } from '@dia/plugin'
+import { type ListEntryKey, ListSlot, ServiceKey } from '@dia/plugin'
+import type { Attention } from '@dia-plugin/dia-agent-adapters/session'
+import type * as PaneChat from '@dia-plugin/dia-run-events/chat'
 import type { RunAnswer } from '@dia-plugin/dia-runs/runs'
 import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { type Effect, Predicate } from 'effect'

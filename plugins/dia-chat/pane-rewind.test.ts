@@ -1,4 +1,4 @@
-import type { PaneMessage } from '@shared/domain/pane-chat'
+import type { PaneMessage } from '@dia-plugin/dia-run-events/chat'
 import { describe, expect, it } from 'vitest'
 import {
   type RewindProgress,

@@ -11,6 +11,10 @@ export {
   HealthReady,
   HealthUnknown
 } from './adapter-status'
+export * from './legacy-adapter'
+export * from './model'
+export * from './model-preferences'
+export * as ModelPreferences from './model-preferences'
 export {
   CREATE_PERMISSION_MODE_OPTIONS,
   disabledPermissionModesFor,

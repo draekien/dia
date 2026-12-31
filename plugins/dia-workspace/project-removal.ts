@@ -1,5 +1,6 @@
-import { AgentName, type Tab, Uuid } from '@dia/plugin'
+import { Uuid } from '@dia/plugin'
 import { Schema } from 'effect'
+import { AgentName, type Tab } from './project'
 
 /** An agent of the project being removed; removing it stops its session. */
 export const AgentItem = Schema.TaggedStruct('AgentItem', { paneId: Uuid, name: AgentName })

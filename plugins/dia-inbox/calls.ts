@@ -1,4 +1,4 @@
-import { Attention } from '@dia/plugin'
+import { Attention } from '@dia-plugin/dia-agent-adapters/session'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 

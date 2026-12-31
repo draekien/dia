@@ -1,7 +1,7 @@
 import { Schema, SchemaTransformation } from 'effect'
+import { StartupPermissionMode, ThinkingLevel } from './conversation'
 import { LEGACY_ADAPTER_ID } from './legacy-adapter'
 import type { ModelOption } from './model'
-import { StartupPermissionMode, ThinkingLevel } from './pane'
 
 /**
  * What the user chose for one model. A model with neither preference is absent from

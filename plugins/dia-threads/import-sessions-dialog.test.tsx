@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
+import { SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import type { ImportableSession, Project } from '@dia-plugin/dia-workspace/workspace'
-import { SessionId } from '@shared/domain/pane'
-import { ProjectId } from '@shared/domain/project'
+import { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bridgedActions, fakeWorkspaceUi, provideWorkspaceUi } from '../dia-workspace/ui.fake'

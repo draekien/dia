@@ -1,8 +1,8 @@
-import { AttachmentType, ModelCatalogSnapshot, PermissionMode } from '@dia/plugin'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
-import { AdapterStatusSnapshot } from './models'
+import { AdapterStatusSnapshot, ModelCatalogSnapshot } from './models'
 import { PlanUsage } from './plan-usage'
+import { AttachmentType, PermissionMode } from './session'
 
 /**
  * The adapter that answers a call below: the id of a registered adapter, which is the adapter

@@ -1,10 +1,5 @@
-import {
-  LocalImage,
-  Marker,
-  MarkerContent,
-  MarkerIcon,
-  type ToolCallPart
-} from '@dia/renderer-plugin'
+import { LocalImage, Marker, MarkerContent, MarkerIcon } from '@dia/renderer-plugin'
+import type { ToolCallPart } from '@dia-plugin/dia-run-events/chat'
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { formatElapsed } from './elapsed'

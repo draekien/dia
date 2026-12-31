@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { TooltipProvider } from '@dia/renderer-plugin'
-import type { CompactionFailure, ContextUsage } from '@shared/domain/context-usage'
+import type { CompactionFailure, ContextUsage } from '@dia-plugin/dia-agent-adapters/session'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ContextUsageView } from './context-card'

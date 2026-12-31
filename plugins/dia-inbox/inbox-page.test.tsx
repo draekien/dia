@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // @effect-diagnostics asyncFunction:off -- the fake stands in for the Promise-based window.dia bridge.
-import { Attention, type PluginServices, type PluginSetup } from '@dia/plugin'
+import type { PluginServices, PluginSetup } from '@dia/plugin'
+import { Attention } from '@dia-plugin/dia-agent-adapters/session'
 import { RequestCardKey } from '@dia-plugin/dia-chat/slots'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Schema } from 'effect'

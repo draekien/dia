@@ -1,8 +1,8 @@
 import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
 import { assert, describe, it } from '@effect/vitest'
-import { SessionId } from '@shared/domain/pane'
 import { Effect, Option, Stream } from 'effect'
 import { agentBackendProblems, SessionFailed, unavailableBackend } from './backend'
+import { SessionId } from './session'
 
 const config: PaneConfig = {
   paneId: '00000000-0000-0000-0000-000000000001',

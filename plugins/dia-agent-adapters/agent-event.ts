@@ -1,6 +1,6 @@
 import { Schema } from 'effect'
+import { ConversationMessage, SessionId } from './conversation'
 import { JsonRecord } from './json-record'
-import { ConversationMessage, SessionId } from './pane'
 
 /** A count of UTF-8 bytes of a tool call's input that have arrived while it streams; positive. */
 export const InputBytes = Schema.Int.check(Schema.isGreaterThan(0))

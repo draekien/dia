@@ -1,4 +1,5 @@
-import { type HostPluginContext, type PluginSetup, SessionId } from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
+import { SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import { type RunInfo, type Runs, RunsKey } from '@dia-plugin/dia-runs/runs'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'

@@ -5,7 +5,7 @@ import type {
   SDKMessage,
   SDKUserMessage
 } from '@anthropic-ai/claude-agent-sdk'
-import type { OutboundMessage } from '@dia/plugin'
+import type { OutboundMessage } from '@dia-plugin/dia-agent-adapters/session'
 import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Option, Queue } from 'effect'

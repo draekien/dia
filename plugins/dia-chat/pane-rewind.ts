@@ -1,5 +1,5 @@
-import type { PaneMessage } from '@shared/domain/pane-chat'
-import type { RewindFailureCause } from '@shared/domain/rewind'
+import type { RewindFailureCause } from '@dia-plugin/dia-agent-adapters/session'
+import type { PaneMessage } from '@dia-plugin/dia-run-events/chat'
 
 /** The pair of uuids identifying a rewind target: the user turn's checkpoint id and, when a prior assistant turn exists, the branch point to resume from. */
 export interface RewindTarget {

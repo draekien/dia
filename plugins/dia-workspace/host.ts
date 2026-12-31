@@ -1,11 +1,9 @@
+import { type HostPluginContext, hostDatabaseOf, type PluginSetup } from '@dia/plugin'
 import {
-  type HostPluginContext,
-  hostDatabaseOf,
-  type PluginSetup,
   type RunEvents,
   RunEventsKey,
   RunEventWriteError
-} from '@dia/plugin'
+} from '@dia-plugin/dia-run-events/run-events'
 import { type Runs, RunsKey } from '@dia-plugin/dia-runs/runs'
 import { WorktreesKey } from '@dia-plugin/dia-worktrees/worktrees'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'

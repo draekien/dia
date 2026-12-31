@@ -17,10 +17,10 @@ import {
   useSidebar
 } from '@dia/renderer-plugin'
 import { permissionModeLabel } from '@dia-plugin/dia-agent-adapters/models'
+import type { PermissionMode } from '@dia-plugin/dia-agent-adapters/session'
 import { type RunSummary, subagentsRunningAfterTurn } from '@dia-plugin/dia-run-events/summaries'
 import { WorkspaceUiKey, workspaceActionsOrAbsent } from '@dia-plugin/dia-workspace/ui'
-import type { PermissionMode } from '@shared/domain/pane'
-import { AgentName } from '@shared/domain/project'
+import { AgentName } from '@dia-plugin/dia-workspace/workspace'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import { Effect, Option, Schema } from 'effect'
 import { useEffect, useRef, useState } from 'react'

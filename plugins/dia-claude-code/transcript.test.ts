@@ -1,14 +1,6 @@
 import type { SDKSessionInfo, SessionMessage } from '@anthropic-ai/claude-agent-sdk'
+import { AgentEvents, ContentAttachment, SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import { assert, describe, it } from '@effect/vitest'
-import {
-  MessageUpdated,
-  ReasoningUpdated,
-  TOOL_OUTPUT_LIMIT,
-  ToolCallCompleted,
-  ToolCallStarted
-} from '@shared/domain/agent-event'
-import { ContentAttachment } from '@shared/domain/attachment'
-import { SessionId } from '@shared/domain/pane'
 import { Effect, Option } from 'effect'
 import { beforeEach, vi } from 'vitest'
 import {
@@ -18,6 +10,9 @@ import {
   transcriptEntriesAfter,
   transcriptInfo
 } from './transcript'
+
+const { MessageUpdated, ReasoningUpdated, TOOL_OUTPUT_LIMIT, ToolCallCompleted, ToolCallStarted } =
+  AgentEvents
 
 const sdk = vi.hoisted(() => ({
   getSessionInfo: vi.fn<() => Promise<SDKSessionInfo | undefined>>(),

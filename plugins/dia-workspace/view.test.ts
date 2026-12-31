@@ -1,4 +1,3 @@
-import { AgentName, ProjectId, type Tab, type Workspace } from '@shared/domain/project'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vitest'
 import {
@@ -12,6 +11,7 @@ import {
   TabView,
   viewOf
 } from './view'
+import { AgentName, ProjectId, type Tab, type Workspace } from './workspace'
 
 const PROJECT = ProjectId.make('00000000-0000-4000-8000-000000000001')
 const PANE_A = '00000000-0000-4000-8000-00000000000a'

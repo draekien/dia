@@ -1,5 +1,5 @@
+import { PluginName } from '@dia/plugin'
 import { Schema } from 'effect'
-import { PluginName } from '../plugin/manifest'
 
 /**
  * A link a transcript notice carries (ADR-0071): a button labelled `label` that opens page `page`

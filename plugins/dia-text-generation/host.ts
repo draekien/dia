@@ -1,5 +1,6 @@
-import { type HostPluginContext, type PluginSetup, RunEventsKey } from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
 import { AgentAdaptersKey } from '@dia-plugin/dia-agent-adapters/registry'
+import { RunEventsKey } from '@dia-plugin/dia-run-events/run-events'
 import { WorkspaceKey, type WorkspaceService } from '@dia-plugin/dia-workspace/service'
 import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
 import * as NodeServices from '@effect/platform-node/NodeServices'

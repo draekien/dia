@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { PathAttachment } from '@shared/domain/attachment'
-import type { SlashCommandInfo } from '@shared/domain/slash-command'
+import type { SlashCommandInfo } from '@dia-plugin/dia-agent-adapters/session'
+import { PathAttachment } from '@dia-plugin/dia-agent-adapters/session'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useRef, useState } from 'react'

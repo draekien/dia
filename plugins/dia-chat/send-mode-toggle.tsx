@@ -1,5 +1,5 @@
-import type { SendMode } from '@dia/plugin'
 import { type ChoiceItem, ChoiceToggle } from '@dia/renderer-plugin'
+import type { SendMode } from '@dia-plugin/dia-agent-adapters/session'
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import { CornerDownRightIcon, ListEndIcon } from 'lucide-react'
 import { sendModeAtom } from './preferences'

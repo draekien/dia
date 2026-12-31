@@ -1,6 +1,6 @@
+import { ModelPreferences } from '@dia-plugin/dia-agent-adapters/models'
 import {
   Attachment,
-  ModelPreferences,
   Parking,
   PermissionMode,
   PermissionResponse,
@@ -8,7 +8,7 @@ import {
   SendMode,
   SlashCommandInfo,
   ThinkingLevel
-} from '@dia/plugin'
+} from '@dia-plugin/dia-agent-adapters/session'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 

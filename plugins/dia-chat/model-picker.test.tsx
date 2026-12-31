@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 
+import type { ModelOption } from '@dia-plugin/dia-agent-adapters/models'
+import {
+  EMPTY_MODEL_PREFERENCES,
+  type ModelPreferences
+} from '@dia-plugin/dia-agent-adapters/models'
 import { SettingsUiKey } from '@dia-plugin/dia-settings/ui'
-import type { ModelOption } from '@shared/domain/model'
-import { EMPTY_MODEL_PREFERENCES, type ModelPreferences } from '@shared/domain/model-preferences'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { DateTime } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -28,7 +31,7 @@ const { CLAUDE, OTHER, models, world } = vi.hoisted(() => {
       claude: [model('opus', 'Opus'), model('haiku', 'Haiku')] as const,
       other: [model('alpha', 'Alpha')] as const
     },
-    world: { preferences: { adapters: {}, defaults: {} } as ModelPreferences }
+    world: { preferences: { adapters: {}, defaults: {} } as ModelPreferences.ModelPreferences }
   }
 })
 

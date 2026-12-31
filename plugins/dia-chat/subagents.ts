@@ -1,11 +1,11 @@
-import { isSubagentCall } from '@dia/renderer-plugin'
 import type {
   MessagePart,
   PaneChatState,
   SubagentStep,
   SubagentToolCallPart,
   ToolCallPart
-} from '@shared/domain/pane-chat'
+} from '@dia-plugin/dia-run-events/chat'
+import { isSubagentCall } from '@dia-plugin/dia-run-events/chat'
 import { Duration } from 'effect'
 import { formatElapsed } from './elapsed'
 

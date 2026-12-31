@@ -1,6 +1,6 @@
 import { callHostWhenServed } from '@dia/renderer-plugin'
+import type { SlashCommandInfo } from '@dia-plugin/dia-agent-adapters/session'
 import { GetSlashCommands } from '@dia-plugin/dia-runs/calls'
-import type { SlashCommandInfo } from '@shared/domain/slash-command'
 import { useQuery } from '@tanstack/react-query'
 import { Duration, Effect } from 'effect'
 

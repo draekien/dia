@@ -1,10 +1,7 @@
-import {
-  type AppendEntry,
-  type PaneEvents,
-  type PathsMoved,
-  RunEventWriteError,
-  SessionId
-} from '@dia/plugin'
+import type { PathsMoved } from '@dia/plugin'
+import { SessionId } from '@dia-plugin/dia-agent-adapters/session'
+import type * as PaneEvents from '@dia-plugin/dia-run-events/events'
+import { type AppendEntry, RunEventWriteError } from '@dia-plugin/dia-run-events/run-events'
 import {
   type DiscoveredSession,
   type RunChange,

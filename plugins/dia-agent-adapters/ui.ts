@@ -1,14 +1,15 @@
-import {
-  type ModelCatalogState,
-  type ModelPreferences,
-  type PermissionMode,
-  ServiceKey
-} from '@dia/plugin'
+import { ServiceKey } from '@dia/plugin'
 import type { Effect } from 'effect'
 import { Atom } from 'effect/reactivity'
 import type { ComponentType } from 'react'
 import type { AdapterSummary } from './calls'
-import type { AdapterStatus, PermissionModeOption } from './models'
+import type {
+  AdapterStatus,
+  ModelCatalogState,
+  ModelPreferences,
+  PermissionModeOption
+} from './models'
+import type { PermissionMode } from './session'
 
 /**
  * A change to the model preferences: the defaults new agents start with, or one model of one

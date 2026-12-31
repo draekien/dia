@@ -1,5 +1,5 @@
 import { Schema } from 'effect'
-import { EffortLevel } from './pane'
+import { EffortLevel } from './conversation'
 
 /**
  * A model a new agent can use, as the agent reports it. Pass `value` unchanged as the `model` of

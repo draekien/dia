@@ -1,5 +1,5 @@
 import { useList } from '@dia/renderer-plugin'
-import type { ToolCallPart } from '@shared/domain/pane-chat'
+import type { ToolCallPart } from '@dia-plugin/dia-run-events/chat'
 import type { ComponentType } from 'react'
 import { useMemo } from 'react'
 import { ToolCallViewsSlot } from '../slots'

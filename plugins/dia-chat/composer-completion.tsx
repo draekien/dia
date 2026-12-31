@@ -1,6 +1,6 @@
 import type { InputGroupTextarea } from '@dia/renderer-plugin'
-import { PathAttachment } from '@shared/domain/attachment'
-import type { SlashCommandInfo } from '@shared/domain/slash-command'
+import type { SlashCommandInfo } from '@dia-plugin/dia-agent-adapters/session'
+import { PathAttachment } from '@dia-plugin/dia-agent-adapters/session'
 import { Effect } from 'effect'
 import {
   type ComponentProps,

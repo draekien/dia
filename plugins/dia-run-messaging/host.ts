@@ -1,5 +1,5 @@
 import type { HostPluginContext, PluginSetup } from '@dia/plugin'
-import { RunEventsKey } from '@dia/plugin'
+import { RunEventsKey } from '@dia-plugin/dia-run-events/run-events'
 import { RunsKey } from '@dia-plugin/dia-runs/runs'
 import { isRunScope } from '@dia-plugin/dia-tools/tool'
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'

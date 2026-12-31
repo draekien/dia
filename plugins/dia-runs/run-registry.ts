@@ -1,20 +1,22 @@
-import {
-  type Attachment,
-  Attention,
-  EMPTY_MESSAGE_QUEUE,
-  PaneEvents,
-  type Parking,
-  type PermissionMode,
-  type PermissionRules,
-  type RunEvents,
-  type SendMode,
-  type SessionId,
-  type SessionToolOptions,
-  type ThinkingLevel
-} from '@dia/plugin'
 import type { AgentBackend, SessionEnd } from '@dia-plugin/dia-agent-adapters/backend'
 import type { AgentAdapter } from '@dia-plugin/dia-agent-adapters/registry'
+import type {
+  Attachment,
+  PermissionMode,
+  SessionId,
+  ThinkingLevel
+} from '@dia-plugin/dia-agent-adapters/session'
+import {
+  Attention,
+  EMPTY_MESSAGE_QUEUE,
+  type Parking,
+  type PermissionRules,
+  type SendMode,
+  type SessionToolOptions
+} from '@dia-plugin/dia-agent-adapters/session'
 import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
+import * as PaneEvents from '@dia-plugin/dia-run-events/events'
+import type { RunEvents } from '@dia-plugin/dia-run-events/run-events'
 import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
 import {
   type WorktreeCreateError,
@@ -208,7 +210,7 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
   const endingRef = yield* Ref.make(HashSet.empty<string>())
   const isEnding = (runId: string) => Effect.map(Ref.get(endingRef), HashSet.has(runId))
 
-  const appendSignal = Effect.fnUntraced(function* (runId: string, event: PaneEvents.IpcEvent) {
+  const appendSignal = Effect.fnUntraced(function* (runId: string, event: PaneEvents.PaneEvent) {
     if (!isPaneSignal(event)) {
       return yield* Effect.logWarning('Dropped a run event that is not a pane signal', {
         runId,

@@ -1,15 +1,14 @@
+import { Uuid } from '@dia/plugin'
 import {
   AgentEvents,
   Attention,
   DEFAULT_PERMISSION_MODE,
   DEFAULT_THINKING_LEVEL,
-  PaneEvents,
-  type PaneId,
   type PermissionMode,
   type SessionId,
-  type ThinkingLevel,
-  Uuid
-} from '@dia/plugin'
+  type ThinkingLevel
+} from '@dia-plugin/dia-agent-adapters/session'
+import * as PaneEvents from '@dia-plugin/dia-run-events/events'
 import type {
   DiscoveredSession,
   RunChange,
@@ -50,6 +49,7 @@ import {
   EMPTY_WORKSPACE,
   generateAgentName,
   type ImportableSession,
+  type PaneId,
   type Project,
   type ProjectAlreadyRegisteredError,
   ProjectId,

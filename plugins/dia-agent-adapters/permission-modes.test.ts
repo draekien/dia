@@ -1,5 +1,5 @@
-import type { ModelOption } from '@dia/plugin'
 import { describe, expect, it } from 'vitest'
+import type { ModelOption } from './models'
 import {
   CREATE_PERMISSION_MODE_OPTIONS,
   disabledPermissionModesFor,

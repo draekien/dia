@@ -1,25 +1,10 @@
 import { Schema } from 'effect'
-import { AgentEvent, InputBytes } from '../domain/agent-event'
-import type { Attachment } from '../domain/attachment'
-import { AttentionState, PermissionUpdate, Question } from '../domain/attention'
 import type { ActivityInfo, ActivityNotFound } from '../domain/background-activity'
-import { BackgroundTask } from '../domain/background-task'
-import { CompactionFailure, ContextUsage, TokenUsage } from '../domain/context-usage'
-import { JsonRecord } from '../domain/json-record'
-import { MessageQueueSnapshot, OutgoingMessage, type SendMode } from '../domain/message-queue'
-import type { ModelCatalogSnapshot } from '../domain/model'
-import { NoticeLink } from '../domain/notice-link'
-import type { PaneChatSnapshot } from '../domain/pane-chat'
-import { RewindFailureCause } from '../domain/rewind'
-import { SlashCommandInfo } from '../domain/slash-command'
 import { StartupLog } from '../domain/startup'
-import { SetupStep } from '../domain/tab-setup'
 import { UpdateStatus } from '../domain/update'
-import { Uuid } from '../domain/uuid'
 import { type PluginInfo, PluginName, type PluginOverrideResult } from '../plugin/manifest'
 import type { PluginCallError, PluginSubscriptionEnd } from '../plugin/messages'
 import type { RendererBundle } from '../plugin/renderer-bundle'
-import type { PaneEventFrame } from './rpc'
 
 /**
  * Electron IPC channel names shared by main, preload, and renderer. Only window duties travel
@@ -70,276 +55,6 @@ export const TitleBarOverlayColors = Schema.Struct({
 export type TitleBarOverlayColors = typeof TitleBarOverlayColors.Type
 
 /**
- * Event pushed to the renderer with one stored event of pane `paneId`'s conversation: a message
- * or extended-thinking span created, grown or finalised (each update carries the whole text so
- * far, at most one per 50 ms while it streams), a tool call started or completed, or a lifecycle
- * event. Fold it into the pane's chat state by item id.
- */
-export const PaneAgentEvent = Schema.TaggedStruct('PaneAgentEvent', {
-  paneId: Uuid,
-  agentEvent: AgentEvent
-})
-export type PaneAgentEvent = typeof PaneAgentEvent.Type
-
-/**
- * Event pushed to the renderer with news about tool call `toolCallId` in pane
- * `paneId`: `input` once it has streamed in (before the call runs), `elapsedSeconds` while it runs, and `detail` for a line to show on
- * its row (a subagent's progress, or why it was denied or failed). `inputBytes`,
- * while the call's input is still streaming, is how many UTF-8 bytes of it have
- * arrived. An absent field leaves the row's value unchanged.
- */
-export const PaneToolCallUpdated = Schema.TaggedStruct('PaneToolCallUpdated', {
-  paneId: Uuid,
-  toolCallId: Schema.String,
-  input: Schema.optional(JsonRecord),
-  inputBytes: Schema.optional(InputBytes),
-  elapsedSeconds: Schema.optional(Schema.Number),
-  detail: Schema.optional(Schema.String)
-})
-export type PaneToolCallUpdated = typeof PaneToolCallUpdated.Type
-
-/**
- * Event pushed to the renderer when the current turn in pane `paneId` enters a
- * state its activity line should name (retrying the API, compacting, thinking),
- * with `label` as the text. `label` null ends the state, and arrives before the
- * turn's next output or its end.
- */
-export const PaneTurnStatusChanged = Schema.TaggedStruct('PaneTurnStatusChanged', {
-  paneId: Uuid,
-  label: Schema.NullOr(Schema.String)
-})
-export type PaneTurnStatusChanged = typeof PaneTurnStatusChanged.Type
-
-/**
- * Event pushed to the renderer with a one-line `text` the transcript of pane
- * `paneId` should record as a notice (a model fallback, a usage-limit warning,
- * a message from Claude Code itself).
- */
-export const PaneSessionNotice = Schema.TaggedStruct('PaneSessionNotice', {
-  paneId: Uuid,
-  text: Schema.String,
-  link: Schema.optional(NoticeLink)
-})
-export type PaneSessionNotice = typeof PaneSessionNotice.Type
-
-/**
- * Event pushed to the renderer while worktree tab `paneId` is being created or resumed, and when
- * one of its setup steps changes afterwards. `steps` is the whole list, in order; replace any
- * earlier list with it.
- */
-export const PaneSetupProgress = Schema.TaggedStruct('PaneSetupProgress', {
-  paneId: Uuid,
-  steps: Schema.Array(SetupStep)
-})
-export type PaneSetupProgress = typeof PaneSetupProgress.Type
-
-/**
- * Event pushed to the renderer when the set of work running outside the turns of pane `paneId`
- * changes. `tasks` is the full set, in the order the session reported it, and is empty when none
- * runs.
- */
-export const PaneBackgroundTasksChanged = Schema.TaggedStruct('PaneBackgroundTasksChanged', {
-  paneId: Uuid,
-  tasks: Schema.Array(BackgroundTask)
-})
-export type PaneBackgroundTasksChanged = typeof PaneBackgroundTasksChanged.Type
-
-/**
- * Event pushed to the renderer when the agent in pane `paneId` wants to run
- * tool `toolName` with the given `input` and is blocked awaiting approval.
- * `suggestions`, when present, are the SDK's offered "always allow" rules the
- * renderer may echo back. Renderer should prompt the user and reply with a
- * `ResolvePermission` call of `dia-runs` carrying the same `requestId`.
- */
-export const PanePermissionRequested = Schema.TaggedStruct('PanePermissionRequested', {
-  paneId: Uuid,
-  requestId: Schema.String,
-  toolName: Schema.String,
-  input: JsonRecord,
-  suggestions: Schema.optional(Schema.Array(PermissionUpdate))
-})
-export type PanePermissionRequested = typeof PanePermissionRequested.Type
-
-/**
- * Event pushed to the renderer when the agent in pane `paneId` calls
- * `AskUserQuestion` and is blocked awaiting the user's answers. Renderer should
- * show the clarifying-question card and reply with a `ResolveQuestion` call of `dia-runs`
- * carrying the same `requestId`.
- */
-export const PaneQuestionRequested = Schema.TaggedStruct('PaneQuestionRequested', {
-  paneId: Uuid,
-  requestId: Schema.String,
-  questions: Schema.Array(Question)
-})
-export type PaneQuestionRequested = typeof PaneQuestionRequested.Type
-
-/**
- * Event pushed to the renderer when the agent in pane `paneId` (running in
- * `plan` mode) calls `ExitPlanMode` to present its `plan` and is blocked
- * awaiting approval. Renderer should show the plan-review card and reply with a
- * `ResolvePlanReview` call of `dia-runs` carrying the same `requestId`.
- */
-export const PanePlanReviewRequested = Schema.TaggedStruct('PanePlanReviewRequested', {
-  paneId: Uuid,
-  requestId: Schema.String,
-  plan: Schema.String
-})
-export type PanePlanReviewRequested = typeof PanePlanReviewRequested.Type
-
-/**
- * Event pushed to the renderer when pane `paneId`'s slash-command warm-up
- * begins (`active` true) or fails without producing a list (`active` false),
- * so the renderer can show a "loading commands" indicator above the input while
- * the session's command set is being discovered. A successful warm-up ends the
- * warming state via {@link PaneSlashCommandsAvailable} rather than this event.
- */
-export const PaneSlashCommandsWarming = Schema.TaggedStruct('PaneSlashCommandsWarming', {
-  paneId: Uuid,
-  active: Schema.Boolean
-})
-export type PaneSlashCommandsWarming = typeof PaneSlashCommandsWarming.Type
-
-/**
- * Event pushed to the renderer with the slash commands available in pane
- * `paneId`'s live session, so the renderer can offer them in the `/` popover.
- * Sent when the session starts (names only, empty hints) and again whenever the
- * session's command set changes (enriched with descriptions and argument
- * hints). `commands` is the complete, replacement set — the renderer should
- * replace its held list rather than merge.
- */
-export const PaneSlashCommandsAvailable = Schema.TaggedStruct('PaneSlashCommandsAvailable', {
-  paneId: Uuid,
-  commands: Schema.Array(SlashCommandInfo)
-})
-export type PaneSlashCommandsAvailable = typeof PaneSlashCommandsAvailable.Type
-
-/**
- * Event pushed to the renderer when pane `paneId`'s conversation context was
- * compacted (e.g. the user ran `/compact`), so the renderer can mark the
- * boundary in the transcript. `preTokens`/`postTokens` bracket the compaction
- * and `trigger` distinguishes a manual `/compact` from an automatic one.
- */
-export const PaneConversationCompacted = Schema.TaggedStruct('PaneConversationCompacted', {
-  paneId: Uuid,
-  trigger: Schema.Literals(['manual', 'auto']),
-  preTokens: Schema.Number,
-  postTokens: Schema.optional(Schema.Number)
-})
-export type PaneConversationCompacted = typeof PaneConversationCompacted.Type
-
-/**
- * Event pushed to the renderer when pane `paneId`'s conversation was reset to
- * empty (e.g. the user ran `/clear`), so the renderer can clear the pane's
- * displayed transcript. The new underlying session id is persisted in the main
- * process and is not part of this renderer-facing event.
- */
-export const PaneConversationReset = Schema.TaggedStruct('PaneConversationReset', {
-  paneId: Uuid
-})
-export type PaneConversationReset = typeof PaneConversationReset.Type
-
-/**
- * Event pushed to the renderer after a `RewindToCheckpoint` call of `dia-runs` completes for
- * pane `paneId`, carrying the `messageUuid` that was rewound to. The renderer
- * should truncate the pane's displayed transcript at that turn (its files and
- * conversation are now branched there).
- */
-export const PaneRewoundToCheckpoint = Schema.TaggedStruct('PaneRewoundToCheckpoint', {
-  paneId: Uuid,
-  messageUuid: Schema.String
-})
-export type PaneRewoundToCheckpoint = typeof PaneRewoundToCheckpoint.Type
-
-/**
- * Event pushed to the renderer when a `RewindToCheckpoint` call of `dia-runs` for `messageUuid` in pane
- * `paneId` did not complete. The displayed transcript stays as it is; show `cause`, and `detail`
- * when present (the Agent SDK's own explanation), to the user.
- */
-export const PaneRewindFailed = Schema.TaggedStruct('PaneRewindFailed', {
-  paneId: Uuid,
-  messageUuid: Schema.String,
-  cause: RewindFailureCause,
-  detail: Schema.optional(Schema.String)
-})
-/** A {@link PaneRewindFailed} event value. */
-export type PaneRewindFailed = typeof PaneRewindFailed.Type
-
-/**
- * Event pushed to the renderer whenever the message queue of pane `paneId`
- * changes, carrying the whole queue in send order. Replaces the queue the
- * renderer shows.
- */
-export const PaneMessageQueueChanged = Schema.TaggedStruct('PaneMessageQueueChanged', {
-  paneId: Uuid,
-  ...MessageQueueSnapshot.fields
-})
-export type PaneMessageQueueChanged = typeof PaneMessageQueueChanged.Type
-
-/**
- * Event pushed to the renderer when pane `paneId` gives `messages` to the agent
- * as one turn, in order. The renderer adds each to the transcript as a user turn.
- */
-export const PaneUserMessagesSent = Schema.TaggedStruct('PaneUserMessagesSent', {
-  paneId: Uuid,
-  messages: Schema.Array(OutgoingMessage)
-})
-export type PaneUserMessagesSent = typeof PaneUserMessagesSent.Type
-
-/**
- * Event pushed to the renderer when pane `paneId`'s next turn is the first to use `model`, before
- * that turn's `PaneUserMessagesSent`. The renderer marks the switch in the transcript.
- */
-export const PaneModelChanged = Schema.TaggedStruct('PaneModelChanged', {
-  paneId: Uuid,
-  model: Schema.NonEmptyString
-})
-export type PaneModelChanged = typeof PaneModelChanged.Type
-
-/**
- * Event pushed to the renderer with a new reading of how full pane `paneId`'s context window is.
- * `usage` replaces the reading the renderer holds.
- */
-export const PaneContextUsageChanged = Schema.TaggedStruct('PaneContextUsageChanged', {
-  paneId: Uuid,
-  usage: ContextUsage
-})
-/** A {@link PaneContextUsageChanged} event. */
-export type PaneContextUsageChanged = typeof PaneContextUsageChanged.Type
-
-/**
- * Event pushed to the renderer with the tokens one turn of pane `paneId` used, when that turn
- * ends. Stored in the run's log, one per turn that used tokens.
- */
-export const PaneTurnUsageReported = Schema.TaggedStruct('PaneTurnUsageReported', {
-  paneId: Uuid,
-  usage: TokenUsage
-})
-/** A {@link PaneTurnUsageReported} event. */
-export type PaneTurnUsageReported = typeof PaneTurnUsageReported.Type
-
-/**
- * Event pushed to the renderer when a compaction requested in pane `paneId` did not run. `failure`
- * says why and carries the text to show.
- */
-export const PaneCompactionFailed = Schema.TaggedStruct('PaneCompactionFailed', {
-  paneId: Uuid,
-  failure: CompactionFailure
-})
-/** A {@link PaneCompactionFailed} event. */
-export type PaneCompactionFailed = typeof PaneCompactionFailed.Type
-
-/**
- * Event pushed to the renderer when the attention state of pane `paneId`
- * changes (e.g. the agent needs input or has finished working), so the
- * renderer can update attention indicators such as tab badges.
- */
-export const PaneAttentionChanged = Schema.TaggedStruct('PaneAttentionChanged', {
-  paneId: Uuid,
-  attention: AttentionState
-})
-export type PaneAttentionChanged = typeof PaneAttentionChanged.Type
-
-/**
  * Event pushed to the renderer whenever the app's background self-update
  * changes state (checking, downloading, ready to install, up to date, or
  * errored). `status` is the full current {@link UpdateStatus} and replaces the
@@ -378,50 +93,16 @@ export type PluginStatusChanged = typeof PluginStatusChanged.Type
 export const ActivitiesChanged = Schema.TaggedStruct('ActivitiesChanged', {})
 export type ActivitiesChanged = typeof ActivitiesChanged.Type
 
-// Additional events (PaneClosed) join this union in later bullets.
-/**
- * Every pane event other than {@link PaneAgentEvent}: the events that carry a `paneId` and
- * describe the pane's session rather than its conversation items. The Host stores each one in the
- * pane's event stream and sends it to the renderer unchanged.
- */
-export const PaneSignal = Schema.Union([
-  PaneToolCallUpdated,
-  PaneTurnStatusChanged,
-  PaneSessionNotice,
-  PaneSetupProgress,
-  PaneBackgroundTasksChanged,
-  PanePermissionRequested,
-  PaneQuestionRequested,
-  PanePlanReviewRequested,
-  PaneSlashCommandsWarming,
-  PaneSlashCommandsAvailable,
-  PaneConversationCompacted,
-  PaneConversationReset,
-  PaneRewoundToCheckpoint,
-  PaneRewindFailed,
-  PaneMessageQueueChanged,
-  PaneUserMessagesSent,
-  PaneModelChanged,
-  PaneContextUsageChanged,
-  PaneTurnUsageReported,
-  PaneCompactionFailed,
-  PaneAttentionChanged
-])
-export type PaneSignal = typeof PaneSignal.Type
+/** Every event the Host's event stream carries: the platform events of `SubscribeEvents`. */
+export const HostEvent = Schema.Union([PluginStatusChanged, ActivitiesChanged])
+export type HostEvent = typeof HostEvent.Type
 
 /**
  * Union of every event pushed to the renderer, by the Host's event stream or
  * by main for updater status. Renderer handlers should match on the `_tag` field to
  * dispatch.
  */
-export const IpcEvent = Schema.Union([
-  PaneAgentEvent,
-  ...PaneSignal.members,
-  PluginStatusChanged,
-  ActivitiesChanged,
-  UpdateStatusChanged,
-  StartupLogChanged
-])
+export const IpcEvent = Schema.Union([...HostEvent.members, UpdateStatusChanged, StartupLogChanged])
 export type IpcEvent = typeof IpcEvent.Type
 
 /**
@@ -500,26 +181,11 @@ export type PluginCallResultJson =
   | { readonly _tag: 'Success'; readonly value: unknown }
   | { readonly _tag: 'Failure'; readonly error: typeof PluginCallError.Encoded }
 
-/** A {@link ModelCatalogSnapshot} as plain data, with dates as ISO strings, as `window.dia.models` delivers it. */
-export type ModelCatalogSnapshotJson = typeof ModelCatalogSnapshot.Encoded
-
 /** An `ActivityInfo` as plain data, with dates as ISO strings, as `window.dia.activities` delivers it. */
 export type ActivityInfoJson = typeof ActivityInfo.Encoded
 
 /** An `ActivityNotFound` refusal as plain data, as `window.dia.activities.run` resolves it. */
 export type ActivityNotFoundJson = typeof ActivityNotFound.Encoded
-
-/** The model list calls of `window.dia.models`, served by the Host. `adapter` is an adapter id, the adapter plugin's name; an adapter that is not registered reads as unavailable. */
-export interface ModelApi {
-  /** The current model list of `adapter`. Keep it only if its `revision` is higher than the one you hold. */
-  get(adapter: string): Promise<ModelCatalogSnapshotJson>
-  /**
-   * Subscribes to model list changes of `adapter`, including the state read again after a
-   * reconnect. Subscribe before calling `get`, and keep the snapshot with the highest `revision`.
-   * Returns a function that stops listening.
-   */
-  onChanged(adapter: string, listener: (snapshot: ModelCatalogSnapshotJson) => void): () => void
-}
 
 /** The background activity calls of `window.dia.activities`, served by the Host. */
 export interface ActivityApi {
@@ -546,37 +212,11 @@ export interface ActivityApi {
  */
 export interface DiaApi {
   readonly plugins: PluginApi
-  readonly models: ModelApi
   readonly activities: ActivityApi
-  sendMessage(
-    paneId: string,
-    text: string,
-    mode: SendMode,
-    attachments?: ReadonlyArray<Attachment>
-  ): void
-  /** Replaces queued message `messageId`'s text, and its attachments when `attachments` is given. */
-  editQueuedMessage(
-    paneId: string,
-    messageId: string,
-    text: string,
-    attachments?: ReadonlyArray<Attachment>
-  ): void
   /** The absolute path of a `File` from a drop, paste or file input; empty for a file with no path, such as a pasted screenshot. */
   pathForFile(file: object): string
-  removeQueuedMessage(paneId: string, messageId: string): void
-  /** Sends queued message `messageId` now, steering the running turn; see the `SendQueuedMessageNow` call of `dia-runs`. */
-  sendQueuedMessageNow(paneId: string, messageId: string): void
-  interrupt(paneId: string): void
-  /** Resumes the parked agent in pane `paneId`; does nothing when it is not parked. */
-  resumeParkedAgent(paneId: string): void
-  rewindToCheckpoint(paneId: string, messageUuid: string, resumeAnchorUuid?: string): void
   /** Shows the file or directory at `path`, selected, in the system file manager; does nothing when it does not exist. */
   revealPath(path: string): Promise<void>
-  /**
-   * The Host's chat state for pane `paneId` and the sequence number of the last event in it.
-   * Fold only events from {@link DiaApi.onPaneEvent} with a higher `seq` onto it.
-   */
-  getPaneChat(paneId: string): Promise<PaneChatSnapshot>
   /**
    * Opens the native folder picker, in `startIn` when it is given and names an existing directory,
    * and resolves the chosen path, or `null` when the user cancels.
@@ -600,15 +240,4 @@ export interface DiaApi {
   getStartupLog(): Promise<StartupLog>
   /** Calls `listener` with the whole startup log each time main records a step; returns the unsubscribe function. */
   onStartupLogChanged(listener: (log: StartupLog) => void): () => void
-  /**
-   * Subscribes to the Host telling the renderer it no longer holds the events the renderer
-   * missed for `paneId` while disconnected. The listener should read the pane's state again with
-   * `getPaneChat` and replace the state it holds.
-   */
-  onHistoryReloadRequested(listener: (paneId: string) => void): () => void
-  /** Subscribes to every pane event with its pane's sequence number. */
-  onPaneEvent(listener: (frame: PaneEventFrame) => void): () => void
-  onAttentionChanged(listener: (event: PaneAttentionChanged) => void): () => void
-  onRewoundToCheckpoint(listener: (event: PaneRewoundToCheckpoint) => void): () => void
-  onRewindFailed(listener: (event: PaneRewindFailed) => void): () => void
 }

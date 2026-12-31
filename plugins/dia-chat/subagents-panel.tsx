@@ -5,7 +5,6 @@ import {
   EmptyHeader,
   EmptyTitle,
   Figure,
-  isSubagentCall,
   List,
   type ListInstance,
   ListRow,
@@ -21,9 +20,10 @@ import {
   useListRow,
   useServiceAtom
 } from '@dia/renderer-plugin'
+import type { SubagentStep, ToolCallPart } from '@dia-plugin/dia-run-events/chat'
+import { isSubagentCall } from '@dia-plugin/dia-run-events/chat'
 import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
 import { type PaneId, tabOf } from '@dia-plugin/dia-workspace/workspace'
-import type { SubagentStep, ToolCallPart } from '@shared/domain/pane-chat'
 import { cva } from 'class-variance-authority'
 import { Duration, Effect, Result } from 'effect'
 import { Check, ChevronLeft, Copy } from 'lucide-react'

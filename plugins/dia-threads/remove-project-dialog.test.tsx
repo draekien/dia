@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
 
+import { SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import type { ProjectEntry, RemovalProgress, Tab } from '@dia-plugin/dia-workspace/workspace'
 import {
   AgentItem,
+  AgentName,
+  ProjectId,
   ProjectRemoved,
   Removed,
   RemoveFailed,
   Removing,
   WorktreeItem
 } from '@dia-plugin/dia-workspace/workspace'
-import { SessionId } from '@shared/domain/pane'
-import { AgentName, ProjectId } from '@shared/domain/project'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bridgedActions, fakeWorkspaceUi, provideWorkspaceUi } from '../dia-workspace/ui.fake'

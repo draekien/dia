@@ -1,4 +1,4 @@
-import type { PermissionResponse } from '@dia/plugin'
+import type { PermissionResponse } from '@dia-plugin/dia-agent-adapters/session'
 import { assert, describe, it } from '@effect/vitest'
 import { Deferred, Effect } from 'effect'
 import { makePendingUserInput, type UserInputResolution } from './pending-user-input'

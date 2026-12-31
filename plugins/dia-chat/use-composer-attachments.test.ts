@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { ContentAttachment, PathAttachment } from '@shared/domain/attachment'
+import { ContentAttachment, PathAttachment } from '@dia-plugin/dia-agent-adapters/session'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useComposerAttachments } from './use-composer-attachments'

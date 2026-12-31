@@ -1,4 +1,3 @@
-import { type ModelCatalogSnapshot, ModelsLoading, type PermissionMode } from '@dia/plugin'
 import { Clock, Effect, Exit, Option, Predicate, Scope, Stream, SubscriptionRef } from 'effect'
 import {
   type AgentBackend,
@@ -6,7 +5,12 @@ import {
   isAgentBackend,
   unavailableBackend
 } from './backend'
-import { type AdapterStatusSnapshot, HealthNotChecked } from './models'
+import {
+  type AdapterStatusSnapshot,
+  HealthNotChecked,
+  type ModelCatalogSnapshot,
+  ModelsLoading
+} from './models'
 import { NoPlanLimits, type PlanUsage } from './plan-usage'
 import {
   type AgentAdapter,
@@ -14,6 +18,7 @@ import {
   notLoadedMessage,
   type TextGeneration
 } from './registry'
+import type { PermissionMode } from './session'
 
 interface Registration {
   readonly adapter: AgentAdapter

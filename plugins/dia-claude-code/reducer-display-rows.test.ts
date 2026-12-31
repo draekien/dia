@@ -1,5 +1,5 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
-import type { OutboundMessage } from '@dia/plugin'
+import type { OutboundMessage } from '@dia-plugin/dia-agent-adapters/session'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { makeSessionEventReducer } from './reducer'

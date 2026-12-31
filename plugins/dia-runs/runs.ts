@@ -1,20 +1,17 @@
+import { HookKey, ServiceKey } from '@dia/plugin'
+import type { ModelPreferences } from '@dia-plugin/dia-agent-adapters/models'
 import {
-  AgentName,
   type Attachment,
   type Attention,
-  HookKey,
-  type ModelPreferences,
-  type PaneConfig,
   PermissionMode,
   PermissionResponse,
   type PermissionRules,
   QuestionResponse,
   type SendMode,
-  ServiceKey,
   SessionId,
-  TabOwner,
   ThinkingLevel
-} from '@dia/plugin'
+} from '@dia-plugin/dia-agent-adapters/session'
+import { AgentName, type PaneConfig, TabOwner } from '@dia-plugin/dia-workspace/workspace'
 import {
   type WorktreeCreateError,
   WorktreeInfo,

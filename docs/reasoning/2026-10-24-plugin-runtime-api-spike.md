@@ -4,7 +4,7 @@
 
 ## Context
 
-The SDK message → protocol mapping moved into a built-in plugin (now `plugins/dia-claude-code/reducer.ts`). The reducer builds `SessionStarted.make(...)`, `TurnErrored.make(...)` and the other protocol messages, which are runtime schema values in `src/host/session/protocol.ts`. A plugin shipped under `plugins/` cannot import them: `electron-builder.yml` packages `out/**` and `plugins/**` only, and `@dia/plugin` resolved only through `tsconfig.base.json` `paths` (a type-only alias with no runtime alias in `electron.vite.config.ts` or `vitest.config.ts`). The options were `ctx.protocol`, a runtime `@dia/plugin`, or building built-in plugins into `out/`.
+The SDK message → protocol mapping moved into a built-in plugin (now `plugins/dia-claude-code/reducer.ts`). The reducer builds `SessionStarted.make(...)`, `TurnErrored.make(...)` and the other protocol messages, which were runtime schema values in `src/host/session/protocol.ts` (now `plugins/dia-agent-adapters/protocol.ts`). A plugin shipped under `plugins/` cannot import them: `electron-builder.yml` packages `out/**` and `plugins/**` only, and `@dia/plugin` resolved only through `tsconfig.base.json` `paths` (a type-only alias with no runtime alias in `electron.vite.config.ts` or `vitest.config.ts`). The options were `ctx.protocol`, a runtime `@dia/plugin`, or building built-in plugins into `out/`.
 
 ## Reasoning / Learning
 
@@ -22,7 +22,7 @@ if (specifier === '@dia/plugin' && pluginApiUrl !== undefined && parentRoot !== 
 input: { index: …, host: resolve('src/host/index.ts'), 'plugin-api': resolve('src/host/plugin-api.ts') }
 ```
 
-with `src/host/plugin-api.ts` containing `export * from './session/protocol'`.
+with `src/host/plugin-api.ts` containing `export * from './session/protocol'` (the protocol has since moved to `plugins/dia-agent-adapters/protocol.ts`).
 
 Results:
 

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { addEntry, declareList, type PaneMessage, type ToolCallPart } from '@dia/renderer-plugin'
+import { addEntry, declareList } from '@dia/renderer-plugin'
+import type { PaneMessage, ToolCallPart } from '@dia-plugin/dia-run-events/chat'
 import { PLUGIN_API_VERSION, type PluginManifest } from '@shared/plugin/manifest'
 import { makePluginRegistry } from '@shared/plugin/plugin-registry'
 import { act, cleanup, render, screen } from '@testing-library/react'

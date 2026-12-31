@@ -1,9 +1,10 @@
-import type { ModelCatalogState, ModelPreferences, PluginServices, PluginSetup } from '@dia/plugin'
+import type { PluginServices, PluginSetup } from '@dia/plugin'
 import type { AdapterSummary } from '@dia-plugin/dia-agent-adapters/calls'
 import { type AgentAdaptersUi, AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
 import { Effect } from 'effect'
 import { Atom } from 'effect/reactivity'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import type { ModelCatalogState, ModelPreferences } from './models'
 import { PermissionModeItems } from './permission-mode-items'
 
 /**

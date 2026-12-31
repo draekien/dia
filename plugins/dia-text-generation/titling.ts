@@ -1,4 +1,4 @@
-import type { PaneChat } from '@dia/plugin'
+import type * as PaneChat from '@dia-plugin/dia-run-events/chat'
 import type { AgentName, TabNotFoundError } from '@dia-plugin/dia-workspace/workspace'
 import type { Effect } from 'effect'
 import type { TitleWriter } from './writer'

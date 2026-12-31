@@ -1,16 +1,15 @@
-import { InputBytes } from '@shared/domain/agent-event'
-import { PaneError, PermissionUpdate, Question } from '@shared/domain/attention'
-import { BackgroundTask } from '@shared/domain/background-task'
-import { CompactionFailure, ContextUsage, TokenUsage } from '@shared/domain/context-usage'
-import { OutgoingMessage } from '@shared/domain/message-queue'
-import { NoticeLink } from '@shared/domain/notice-link'
-import { ConversationMessage, PermissionMode, SessionId } from '@shared/domain/pane'
-import { ParkCause } from '@shared/domain/parking'
-import { RewindFailureCause } from '@shared/domain/rewind'
-import { SlashCommandInfo } from '@shared/domain/slash-command'
 import { Schema } from 'effect'
-
-const JsonRecord = Schema.Record(Schema.String, Schema.Unknown)
+import { InputBytes } from './agent-event'
+import { PaneError, PermissionUpdate, Question } from './attention'
+import { BackgroundTask } from './background-task'
+import { CompactionFailure, ContextUsage, TokenUsage } from './context-usage'
+import { ConversationMessage, PermissionMode, SessionId } from './conversation'
+import { JsonRecord } from './json-record'
+import { OutgoingMessage } from './message-queue'
+import { NoticeLink } from './notice-link'
+import { ParkCause } from './parking'
+import { RewindFailureCause } from './rewind'
+import { SlashCommandInfo } from './slash-command'
 
 /** Emitted by a pane's agent session when the agent has produced a complete conversation message. `sourceId` is the id of the message in the provider's transcript that the text came from, when it has one. */
 export const AssistantMessageReceived = Schema.TaggedStruct('AssistantMessageReceived', {

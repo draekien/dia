@@ -1,10 +1,10 @@
+import { LEGACY_ADAPTER_ID } from '@dia-plugin/dia-agent-adapters/models'
 import {
-  LEGACY_ADAPTER_ID,
   PermissionMode,
   PermissionRules,
   SessionId,
   ThinkingLevel
-} from '@dia/plugin'
+} from '@dia-plugin/dia-agent-adapters/session'
 import { WorktreeInfo } from '@dia-plugin/dia-worktrees/worktrees'
 import { Clock, Effect, Option, Schema } from 'effect'
 import { SqlClient } from 'effect/sql'

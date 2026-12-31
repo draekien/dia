@@ -1,10 +1,6 @@
-import {
-  AgentEvents,
-  directoryKey,
-  type HostPluginContext,
-  type PluginSetup,
-  RunEventsKey
-} from '@dia/plugin'
+import { directoryKey, type HostPluginContext, type PluginSetup } from '@dia/plugin'
+import { AgentEvents } from '@dia-plugin/dia-agent-adapters/session'
+import { RunEventsKey } from '@dia-plugin/dia-run-events/run-events'
 import { RunDeleted, RunsKey } from '@dia-plugin/dia-runs/runs'
 import {
   TerminalOpenError,

@@ -1,4 +1,4 @@
-import { SessionId } from '@dia/plugin'
+import { SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import { Option, Result } from 'effect'
 import { describe, expect, it } from 'vitest'
 import {

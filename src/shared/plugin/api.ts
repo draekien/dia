@@ -7,7 +7,7 @@ import type {
   HtmlCaptureRequest
 } from '../domain/html-capture'
 import type { PluginNotification } from '../domain/notification'
-import type { EventFrame } from '../ipc/rpc'
+import type { HostEvent } from '../ipc/contract'
 import type { HookKey } from './hook-key'
 import type { PluginCallAttempt } from './messages'
 import type { PathsMoved } from './paths-moved'
@@ -228,7 +228,7 @@ export class HtmlCaptureError extends Data.TaggedError('HtmlCaptureError')<{
 
 /**
  * The context a plugin's `host` entry receives: {@link PluginServices} plus `events`, a fresh
- * stream of every renderer-facing event the Host publishes from now on (consume it in a fiber
+ * stream of every platform event the Host publishes from now on (consume it in a fiber
  * forked into the plugin's scope; the stream ends when that scope closes); `dataDir`, the
  * absolute path of a directory only this plugin uses, which exists before setup runs and is kept
  * across reloads, overrides and restarts; `activities`, where the plugin registers background
@@ -236,7 +236,7 @@ export class HtmlCaptureError extends Data.TaggedError('HtmlCaptureError')<{
  * and `window`, dia's window.
  */
 export interface HostPluginContext extends PluginServices {
-  readonly events: Stream.Stream<EventFrame>
+  readonly events: Stream.Stream<HostEvent>
   readonly window: PluginWindow
   readonly dataDir: string
   /**

@@ -12,6 +12,7 @@
     "plan-usage.ts",
     "slots.ts",
     "models.ts",
-    "ui.ts"
+    "ui.ts",
+    "session.ts"
   ]
 }

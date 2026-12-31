@@ -1,4 +1,4 @@
-import type { ModelCatalogState, ModelPreferences } from '@dia/plugin'
+import type { ModelCatalogState, ModelPreferences } from '@dia-plugin/dia-agent-adapters/models'
 import type { AgentAdapter } from '@dia-plugin/dia-agent-adapters/registry'
 import { Effect, Option, Stream } from 'effect'
 

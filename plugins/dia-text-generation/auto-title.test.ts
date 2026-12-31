@@ -1,8 +1,8 @@
-import type { CommittedEvent } from '@dia/plugin'
 import type { TextGenerationRequest } from '@dia-plugin/dia-agent-adapters/registry'
+import { AgentEvents } from '@dia-plugin/dia-agent-adapters/session'
+import type { CommittedEvent } from '@dia-plugin/dia-run-events/events'
 import { type AgentName, TabNotFoundError } from '@dia-plugin/dia-workspace/workspace'
 import { assert, describe, it } from '@effect/vitest'
-import { MessageUpdated } from '@shared/domain/agent-event'
 import { Effect, Queue, Stream } from 'effect'
 import { type AutoTitleDeps, startAutoTitle } from './auto-title'
 import {
@@ -15,6 +15,8 @@ import {
   workspaceWithTab
 } from './text-generation.fake'
 import { makeTitleWriter } from './writer'
+
+const { MessageUpdated } = AgentEvents
 
 const RUN = '11111111-1111-4111-8111-111111111111'
 const OTHER_RUN = '22222222-2222-4222-8222-222222222222'

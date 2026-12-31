@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { ParkCause } from '@dia-plugin/dia-agent-adapters/session'
 import {
   NoActivity,
   type RunSummary,
@@ -8,7 +9,6 @@ import {
 } from '@dia-plugin/dia-run-events/summaries'
 import { RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
 import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
-import type { ParkCause } from '@shared/domain/parking'
 import { cleanup, render, screen } from '@testing-library/react'
 import { Atom } from 'effect/reactivity'
 import { afterEach, describe, expect, it } from 'vitest'

@@ -1,5 +1,5 @@
 import type { Query } from '@anthropic-ai/claude-agent-sdk'
-import type { PermissionMode } from '@shared/domain/pane'
+import type { PermissionMode } from '@dia-plugin/dia-agent-adapters/session'
 import { Effect, Option, Ref } from 'effect'
 
 /**

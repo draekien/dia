@@ -1,4 +1,4 @@
-import type { PaneEvents } from '@dia/plugin'
+import type * as PaneEvents from '@dia-plugin/dia-run-events/events'
 import {
   type WorktreeInfo,
   WorktreeReleased,
@@ -28,7 +28,7 @@ const gitOps: Worktrees = {
 describe('setUpWorktreeTab', () => {
   it.effect('fails the session step when the session start dies', () =>
     Effect.gen(function* () {
-      const events: Array<PaneEvents.IpcEvent> = []
+      const events: Array<PaneEvents.PaneEvent> = []
       const setup = yield* setUpWorktreeTab({
         paneId,
         sourceRepo: '/a',

@@ -1,4 +1,5 @@
-import { Attention, PaneEvents, SignedOut } from '@dia/plugin'
+import { Attention, SignedOut } from '@dia-plugin/dia-agent-adapters/session'
+import * as PaneEvents from '@dia-plugin/dia-run-events/events'
 import { assert, describe, it } from '@effect/vitest'
 import { Option } from 'effect'
 import { Boundary, boundaryOf } from './boundaries'

@@ -1,14 +1,9 @@
-import {
-  ModelPreferences,
-  PluginName,
-  ProjectId,
-  StartupPermissionMode,
-  ThinkingLevel,
-  Uuid,
-  WorktreeStart
-} from '@dia/plugin'
+import { PluginName, Uuid } from '@dia/plugin'
+import { ModelPreferences } from '@dia-plugin/dia-agent-adapters/models'
+import { StartupPermissionMode, ThinkingLevel } from '@dia-plugin/dia-agent-adapters/session'
 import { Effect, Schema } from 'effect'
 import type { Workspace } from './workspace'
+import { ProjectId, WorktreeStart } from './workspace'
 
 /** A new thread that starts in project `projectId`. */
 export const ProjectTarget = Schema.TaggedStruct('ProjectTarget', { projectId: ProjectId })

@@ -1,11 +1,10 @@
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 import { ActivityId, ActivityInfo, ActivityNotFound } from '../domain/background-activity'
-import { PaneChatSnapshot } from '../domain/pane-chat'
 import { PluginInfo, PluginName, PluginOverrideResult } from '../plugin/manifest'
 import { PluginCallAttempt, PluginCallError } from '../plugin/messages'
 import { RendererBundle } from '../plugin/renderer-bundle'
-import { IpcEvent } from './contract'
+import { HostEvent } from './contract'
 
 /**
  * Version of the renderer-to-Host protocol, `MAJOR.MINOR.PATCH`. The renderer offers it as the
@@ -29,33 +28,6 @@ export const VERSION_SUBPROTOCOL_PREFIX = 'dia.protocol.'
 export const CLOSE_PROTOCOL_MISMATCH = 4001
 
 /**
- * Event stream item for an event that belongs to a pane. `seq` is the event's sequence number in
- * the Host's event store: it increases across a pane's events but is not contiguous, and survives a
- * Host restart. A resubscribing client names the last one it received as its cursor.
- */
-export const PaneEventFrame = Schema.TaggedStruct('PaneEvent', {
-  paneId: Schema.String,
-  seq: Schema.Finite,
-  event: IpcEvent
-})
-export type PaneEventFrame = typeof PaneEventFrame.Type
-
-/** Event stream item for an event with no pane (such as a workspace change). Never replayed. */
-export const GlobalEventFrame = Schema.TaggedStruct('GlobalEvent', { event: IpcEvent })
-export type GlobalEventFrame = typeof GlobalEventFrame.Type
-
-/**
- * Event stream item telling the client the Host no longer holds the events after its cursor for
- * `paneId`, so the client must reload that pane's history from the transcript.
- */
-export const ReloadHistoryFrame = Schema.TaggedStruct('ReloadHistory', { paneId: Schema.String })
-export type ReloadHistoryFrame = typeof ReloadHistoryFrame.Type
-
-/** One item of the Host's event stream: a {@link PaneEventFrame}, {@link GlobalEventFrame} or {@link ReloadHistoryFrame}. */
-export const EventFrame = Schema.Union([PaneEventFrame, GlobalEventFrame, ReloadHistoryFrame])
-export type EventFrame = typeof EventFrame.Type
-
-/**
  * The Host's RPC surface. Every command takes a `commandId`; the plugin calls (`LoadPlugin`
  * on a loaded plugin reloads it) and the activity calls (`ListActivities`, `RunActivity`) are safe
  * to repeat and take none; a `RunActivity` sent while that run is in progress waits for it instead
@@ -71,15 +43,10 @@ export type EventFrame = typeof EventFrame.Type
  * `SubscribePlugin` is not a query: it streams the encoded values of a streaming call that plugin
  * `plugin`'s `host` entry serves for `tag`, the preload subscribes again after a lost connection,
  * and its handler may run more than once;
- * `SubscribeEvents` takes the
- * last sequence number received per pane (`cursors`) and streams {@link EventFrame}s. Serve it
+ * `SubscribeEvents` streams the platform's {@link HostEvent}s and replays none. Serve it
  * with `RpcServer` in the Host and call it with `RpcClient` from the preload.
  */
 export const DiaRpcs = RpcGroup.make(
-  Rpc.make('GetPaneChat', {
-    payload: { paneId: Schema.String },
-    success: PaneChatSnapshot
-  }),
   Rpc.make('GetStoredSettings', { success: Schema.Record(Schema.String, Schema.Unknown) }),
   Rpc.make('ListPlugins', { success: Schema.Array(PluginInfo) }),
   Rpc.make('LoadPlugin', { payload: { name: PluginName }, success: PluginInfo }),
@@ -114,9 +81,5 @@ export const DiaRpcs = RpcGroup.make(
     error: PluginCallError,
     stream: true
   }),
-  Rpc.make('SubscribeEvents', {
-    payload: { cursors: Schema.Record(Schema.String, Schema.Finite) },
-    success: EventFrame,
-    stream: true
-  })
+  Rpc.make('SubscribeEvents', { success: HostEvent, stream: true })
 )

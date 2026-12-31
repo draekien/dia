@@ -1,6 +1,6 @@
-import type { PermissionMode } from '@dia/plugin'
 import { SelectItem } from '@dia/renderer-plugin'
 import type { PermissionModeOption } from './permission-modes'
+import type { PermissionMode } from './session'
 
 /**
  * The items of a permission-mode `Select`, one per option, each showing its label over its

@@ -6,13 +6,12 @@ import { applyOverride, PluginSources } from '../plugins/plugin-sources'
 import { RendererBundles } from '../plugins/renderer-bundles'
 import { BackgroundActivities } from '../services/background-activities'
 import { EventHub } from '../services/event-hub'
-import { RunEventLog } from '../services/run-event-log'
 import { SettingsStore } from '../services/settings-store'
 
 /**
  * Builds the implementation of {@link DiaRpcs} on top of the Host's services. Requires
  * `SettingsStore`, `EventHub`, `HostPlugins`, `PluginSources`,
- * `RendererBundles`, `BackgroundActivities` and `RunEventLog`. Use
+ * `RendererBundles` and `BackgroundActivities`. Use
  * {@link DiaRpcHandlersLive} to serve it; call this directly to invoke handlers without a transport.
  */
 export const makeDiaRpcHandlers = Effect.gen(function* () {
@@ -22,10 +21,8 @@ export const makeDiaRpcHandlers = Effect.gen(function* () {
   const pluginSources = yield* PluginSources
   const rendererBundles = yield* RendererBundles
   const activities = yield* BackgroundActivities
-  const paneChats = yield* RunEventLog
 
   return DiaRpcs.of({
-    GetPaneChat: ({ paneId }) => paneChats.snapshot(paneId),
     GetStoredSettings: () => settings.getStoredSettings(),
     ListPlugins: () => plugins.list(),
     LoadPlugin: ({ name }) => plugins.load(name),
@@ -37,7 +34,7 @@ export const makeDiaRpcHandlers = Effect.gen(function* () {
     RunActivity: ({ plugin, id }) => activities.runNow(plugin, id),
     CallPlugin: (request) => callPlugin(plugins, request),
     SubscribePlugin: (request) => Stream.unwrap(subscribePlugin(plugins, request)),
-    SubscribeEvents: ({ cursors }) => hub.subscribe(cursors)
+    SubscribeEvents: () => hub.events
   })
 })
 

@@ -1,5 +1,10 @@
 import type { Query } from '@anthropic-ai/claude-agent-sdk'
-import { type ModelCatalogState, ModelsLoading, ModelsReady, ModelsUnavailable } from '@dia/plugin'
+import {
+  type ModelCatalogState,
+  ModelsLoading,
+  ModelsReady,
+  ModelsUnavailable
+} from '@dia-plugin/dia-agent-adapters/models'
 import { assert, describe, it } from '@effect/vitest'
 import { DateTime, Effect, Fiber, Option, Stream } from 'effect'
 import { beforeEach, vi } from 'vitest'

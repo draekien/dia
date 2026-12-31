@@ -37,6 +37,7 @@ import {
 } from '@dia-plugin/dia-workspace/ui'
 import {
   type PaneId,
+  ProjectId,
   tabOf,
   userProjects,
   type Workspace
@@ -59,7 +60,6 @@ import {
   verticalListSortingStrategy
 } from '@dnd-kit/sortable'
 import { useAtomValue } from '@effect/atom-react'
-import { ProjectId } from '@shared/domain/project'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { Array as Arr, Effect, Option, Result, Schema } from 'effect'

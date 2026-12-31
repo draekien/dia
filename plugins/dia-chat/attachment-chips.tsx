@@ -14,7 +14,7 @@ import {
   DialogTrigger,
   useGalleryImage
 } from '@dia/renderer-plugin'
-import type { Attachment as SentAttachment } from '@shared/domain/attachment'
+import type { Attachment as SentAttachment } from '@dia-plugin/dia-agent-adapters/session'
 import { cva } from 'class-variance-authority'
 import { FileIcon, FolderIcon, XIcon } from 'lucide-react'
 import { useMemo } from 'react'

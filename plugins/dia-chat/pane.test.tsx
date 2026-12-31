@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { type PaneMessage, TooltipProvider } from '@dia/renderer-plugin'
+import { TooltipProvider } from '@dia/renderer-plugin'
+import type { PaneMessage } from '@dia-plugin/dia-run-events/chat'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeWorkspaceUi, provideWorkspaceUi } from '../dia-workspace/ui.fake'

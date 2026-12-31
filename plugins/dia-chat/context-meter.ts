@@ -1,4 +1,4 @@
-import type { ContextUsage } from '@shared/domain/context-usage'
+import type { ContextUsage } from '@dia-plugin/dia-agent-adapters/session'
 import { AMBER_FULL, fractionColor, RED, RED_WITHOUT_THRESHOLD } from './meter-color'
 import { approximateTokens, exactTokens } from './token-count'
 

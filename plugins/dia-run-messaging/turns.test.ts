@@ -1,4 +1,4 @@
-import { PaneChat } from '@dia/plugin'
+import * as PaneChat from '@dia-plugin/dia-run-events/chat'
 import { describe, expect, it } from 'vitest'
 import { replyOf } from './turns'
 

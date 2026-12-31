@@ -1,5 +1,5 @@
 import type { HostPluginContext, PluginServices } from '@dia/plugin'
-import { SessionId } from '@dia/plugin'
+import { SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import { assert, describe, it } from '@effect/vitest'
 import type { PluginRegistry } from '@shared/plugin/plugin-registry'
 import { fakeUse } from '@shared/plugin/plugin-registry.fake'

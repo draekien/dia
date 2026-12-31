@@ -1,5 +1,5 @@
 import { Button } from '@dia/renderer-plugin'
-import type { PlanReview } from '@shared/domain/attention'
+import type { PlanReview } from '@dia-plugin/dia-agent-adapters/session'
 import { Markdown } from './markdown'
 
 /**

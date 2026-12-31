@@ -3,18 +3,22 @@ import {
   getSessionMessages,
   type SessionMessage
 } from '@anthropic-ai/claude-agent-sdk'
-import { AgentEvents, ContentAttachment } from '@dia/plugin'
 import type {
   TranscriptEntry,
   TranscriptInfo,
   TranscriptTail
 } from '@dia-plugin/dia-agent-adapters/backend'
-import type { AgentEvent } from '@shared/domain/agent-event'
-import type { Attachment } from '@shared/domain/attachment'
-import type { ConversationMessage, SessionId } from '@shared/domain/pane'
+import type {
+  Attachment,
+  ConversationMessage,
+  SessionId
+} from '@dia-plugin/dia-agent-adapters/session'
+import { AgentEvents, ContentAttachment } from '@dia-plugin/dia-agent-adapters/session'
 import { Array as Arr, Data, Effect, Option, Schema } from 'effect'
 import { flattenToolResultContent } from './reducer'
 import { toolResultImagePaths } from './tool-result-images'
+
+type AgentEvent = AgentEvents.AgentEvent
 
 const TextBlock = Schema.Struct({
   type: Schema.Literal('text'),

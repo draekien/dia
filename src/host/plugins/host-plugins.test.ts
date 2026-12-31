@@ -7,8 +7,7 @@ import { Effect, Fiber, FileSystem, Layer, Path, Stream } from 'effect'
 import { AppWindow, makeAppWindowLive } from '../services/app-window'
 import { BackgroundActivitiesLive } from '../services/background-activities'
 import { makeHostDatabaseLive } from '../services/database'
-import { EventHub } from '../services/event-hub'
-import { EventHubTestLayer } from '../services/event-hub-test-layer'
+import { EventHub, EventHubLive } from '../services/event-hub'
 import { PathMovesLive } from '../services/path-moves'
 import { SettingsStore } from '../services/settings-store'
 import { HostPlugins, makeHostPluginsLive } from './host-plugins'
@@ -45,7 +44,7 @@ const hostPluginsFor = (
     makePluginSourcesLive(root),
     Layer.mergeAll(settings, NodeFileSystem.layer, NodePath.layer)
   )
-  const hub = EventHubTestLayer
+  const hub = EventHubLive
   const plugins = Layer.provide(
     makeHostPluginsLive('/not-used/plugin-api.js', root),
     Layer.mergeAll(
@@ -71,23 +70,22 @@ describe('HostPlugins', () => {
       yield* Effect.gen(function* () {
         const hub = yield* EventHub
         const plugins = yield* HostPlugins
-        const collecting = yield* hub
-          .subscribe({})
-          .pipe(Stream.take(4), Stream.runCollect, Effect.forkChild)
+        const collecting = yield* hub.events.pipe(
+          Stream.take(4),
+          Stream.runCollect,
+          Effect.forkChild
+        )
         yield* Effect.yieldNow
 
         yield* plugins.start()
         const frames = yield* Fiber.join(collecting)
 
-        assert.deepStrictEqual(
-          frames.map((frame) => frame._tag === 'GlobalEvent' && frame.event),
-          [
-            { _tag: 'PluginStatusChanged', name: 'core' },
-            { _tag: 'PluginStatusChanged', name: 'extra' },
-            { _tag: 'PluginStatusChanged', name: 'core' },
-            { _tag: 'PluginStatusChanged', name: 'extra' }
-          ]
-        )
+        assert.deepStrictEqual(frames, [
+          { _tag: 'PluginStatusChanged', name: 'core' },
+          { _tag: 'PluginStatusChanged', name: 'extra' },
+          { _tag: 'PluginStatusChanged', name: 'core' },
+          { _tag: 'PluginStatusChanged', name: 'extra' }
+        ])
         const infos = yield* plugins.list()
         assert.deepStrictEqual(
           infos.map((info) => [info.name, info.status._tag]),

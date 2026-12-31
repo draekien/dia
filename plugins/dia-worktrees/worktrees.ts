@@ -1,7 +1,17 @@
-import { ServiceKey, type WorktreeInfo } from '@dia/plugin'
+import { ServiceKey } from '@dia/plugin'
 import { Data, type Effect, type Option, Predicate, Schema } from 'effect'
 
-export { WorktreeInfo } from '@dia/plugin'
+/**
+ * Identifies the git worktree a pane is running in, when the pane was
+ * created against a worktree rather than the source repo directly.
+ * Attach to `PaneConfig.worktree` when a pane needs isolated working-tree state.
+ */
+export const WorktreeInfo = Schema.Struct({
+  path: Schema.String,
+  branch: Schema.String,
+  sourceRepo: Schema.String
+})
+export type WorktreeInfo = typeof WorktreeInfo.Type
 
 /**
  * Who a worktree serves: the pane whose session runs in it and the `label` Settings › Worktrees

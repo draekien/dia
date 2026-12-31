@@ -2,7 +2,6 @@
 // @effect-diagnostics newPromise:off globalTimers:off -- the test waits on the Promise-based window.dia bridge.
 import type { PluginServices, PluginSetup } from '@dia/plugin'
 import { atomRegistry } from '@dia/renderer-plugin'
-import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
 import { Effect, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
@@ -10,6 +9,7 @@ import { WorkspaceSnapshot, WorkspaceUpdate, WorkspaceUpdated } from './calls'
 import { emptyDraft, PluginThreadTarget, ProjectTarget } from './drafts'
 import renderer from './renderer'
 import { type WorkspaceUi, WorkspaceUiKey } from './ui'
+import { AgentName, ProjectId, type Workspace } from './workspace'
 
 const PROJECT = ProjectId.make('00000000-0000-4000-8000-000000000001')
 const PANE = '00000000-0000-4000-8000-00000000000b'

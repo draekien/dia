@@ -1,6 +1,17 @@
+import { AgentEvents, SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
-import {
+import { Context, Effect, Fiber, FileSystem, Layer, Option, type Scope, Stream } from 'effect'
+import { SqlClient } from 'effect/sql'
+import { TestClock } from 'effect/testing'
+import { openDatabase } from '../../src/host/services/database'
+import { emptyPaneChatState, paneChatStateFromItems, reducePaneChat } from './chat'
+import { PaneAgentEvent, PaneTurnStatusChanged, PaneTurnUsageReported } from './events'
+import { runEventsMigrations } from './migrations'
+import { TranscriptCursor } from './run-events'
+import { RunEventStore, RunEventStoreLive, TRANSCRIPT_BATCH_SIZE } from './store'
+
+const {
   AgentArchived,
   ConversationCleared,
   ConversationRewound,
@@ -14,21 +25,7 @@ import {
   ToolCallCompleted,
   ToolCallItem,
   ToolCallStarted
-} from '@shared/domain/agent-event'
-import { SessionId } from '@shared/domain/pane'
-import {
-  emptyPaneChatState,
-  paneChatStateFromItems,
-  reducePaneChat
-} from '@shared/domain/pane-chat'
-import { PaneAgentEvent, PaneTurnStatusChanged, PaneTurnUsageReported } from '@shared/ipc/contract'
-import { Context, Effect, Fiber, FileSystem, Layer, Option, type Scope, Stream } from 'effect'
-import { SqlClient } from 'effect/sql'
-import { TestClock } from 'effect/testing'
-import { openDatabase } from '../../src/host/services/database'
-import { ReloadRequired, Replay, TranscriptCursor } from '../../src/host/services/run-events-seam'
-import { runEventsMigrations } from './migrations'
-import { RunEventStore, RunEventStoreLive, TRANSCRIPT_BATCH_SIZE } from './store'
+} = AgentEvents
 
 const AGENT_A = '11111111-1111-4111-8111-111111111111'
 const AGENT_B = '22222222-2222-4222-8222-222222222222'
@@ -592,146 +589,6 @@ describe('RunEventStore projection of a cleared or rewound conversation', () => 
           items.map((item) => item.itemId),
           ['u1', 'a1']
         )
-      })
-    )
-  )
-})
-
-describe('RunEventStore.readAfter', () => {
-  const roomy = { maxEvents: 100, maxBytes: 1_000_000 }
-
-  it.effect('replays the events after the cursor in sequence order, signals included', () =>
-    withStore((store) =>
-      Effect.gen(function* () {
-        const [first] = sequencesOf(yield* store.append(AGENT_A, threeMessages.slice(0, 1)))
-        const later = sequencesOf(
-          yield* store.append(AGENT_A, [
-            { event: turnStatus('Thinking') },
-            { event: messageUpdated('m1', 'one', false) }
-          ])
-        )
-
-        const read = yield* store.readAfter(AGENT_A, first, roomy)
-
-        assert.deepStrictEqual(
-          read._tag === 'Replay'
-            ? read.events.map((event) => [event.sequence, event.event._tag])
-            : read,
-          [
-            [later[0], 'PaneTurnStatusChanged'],
-            [later[1], 'MessageUpdated']
-          ]
-        )
-      })
-    )
-  )
-
-  it.effect('reports the last sequence of the agent as the replay end', () =>
-    withStore((store) =>
-      Effect.gen(function* () {
-        const appended = sequencesOf(yield* store.append(AGENT_A, threeMessages))
-
-        const read = yield* store.readAfter(AGENT_A, appended.at(-1) ?? 0, roomy)
-
-        assert.deepStrictEqual(read, Replay.make({ events: [], through: appended.at(-1) ?? 0 }))
-      })
-    )
-  )
-
-  it.effect('leaves out the events of other agents', () =>
-    withStore((store) =>
-      Effect.gen(function* () {
-        yield* store.append(AGENT_B, threeMessages)
-        const mine = sequencesOf(yield* store.append(AGENT_A, threeMessages.slice(0, 1)))
-
-        const read = yield* store.readAfter(AGENT_A, 0, roomy)
-
-        assert.deepStrictEqual(
-          read._tag === 'Replay' ? read.events.map((event) => event.sequence) : read,
-          mine
-        )
-      })
-    )
-  )
-
-  it.effect('requires a reload for a cursor past the last event of the agent', () =>
-    withStore((store) =>
-      Effect.gen(function* () {
-        const appended = sequencesOf(yield* store.append(AGENT_A, threeMessages))
-
-        const read = yield* store.readAfter(AGENT_A, (appended.at(-1) ?? 0) + 1, roomy)
-
-        assert.deepStrictEqual(read, ReloadRequired.make({ reason: 'ahead' }))
-      })
-    )
-  )
-
-  it.effect('replays exactly as many events as the limit allows', () =>
-    withStore((store) =>
-      Effect.gen(function* () {
-        yield* store.append(AGENT_A, threeMessages)
-
-        const read = yield* store.readAfter(AGENT_A, 0, { maxEvents: 3, maxBytes: 1_000_000 })
-
-        assert.strictEqual(read._tag === 'Replay' ? read.events.length : read._tag, 3)
-      })
-    )
-  )
-
-  it.effect('requires a reload for one event more than the limit allows', () =>
-    withStore((store) =>
-      Effect.gen(function* () {
-        yield* store.append(AGENT_A, threeMessages)
-
-        const read = yield* store.readAfter(AGENT_A, 0, { maxEvents: 2, maxBytes: 1_000_000 })
-
-        assert.deepStrictEqual(read, ReloadRequired.make({ reason: 'tooLarge' }))
-      })
-    )
-  )
-
-  it.effect('measures the byte limit in UTF-8 bytes, not characters', () =>
-    withStore((store, sql) =>
-      Effect.gen(function* () {
-        yield* store.append(AGENT_A, [{ event: messageUpdated('m0', 'éééé', false) }])
-        const [row] = yield* sql<{ readonly payload_json: string }>`SELECT payload_json
-          FROM run_events`
-        const bytes = Buffer.byteLength(row.payload_json, 'utf8')
-        assert.isAbove(bytes, row.payload_json.length)
-
-        const atLimit = yield* store.readAfter(AGENT_A, 0, { maxEvents: 10, maxBytes: bytes })
-        const overLimit = yield* store.readAfter(AGENT_A, 0, {
-          maxEvents: 10,
-          maxBytes: bytes - 1
-        })
-
-        assert.strictEqual(atLimit._tag, 'Replay')
-        assert.deepStrictEqual(overLimit, ReloadRequired.make({ reason: 'tooLarge' }))
-      })
-    )
-  )
-
-  it.effect('requires a reload when an event after the cursor does not decode', () =>
-    withStore((store, sql) =>
-      Effect.gen(function* () {
-        yield* store.append(AGENT_A, threeMessages)
-        yield* sql`UPDATE run_events SET payload_json = 'not json' WHERE item_id = 'm1'`
-
-        const read = yield* store.readAfter(AGENT_A, 0, roomy)
-
-        assert.deepStrictEqual(read, ReloadRequired.make({ reason: 'undecodable' }))
-      })
-    )
-  )
-
-  it.effect('requires a reload when host.db cannot be read', () =>
-    withStore((store, sql) =>
-      Effect.gen(function* () {
-        yield* sql`DROP TABLE run_events`
-
-        const read = yield* store.readAfter(AGENT_A, 0, roomy)
-
-        assert.deepStrictEqual(read, ReloadRequired.make({ reason: 'readFailed' }))
       })
     )
   )

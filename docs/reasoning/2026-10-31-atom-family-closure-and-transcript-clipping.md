@@ -4,7 +4,7 @@
 
 ## Context
 
-`paneRewindAtom` (`src/renderer/src/lib/pane-chat-atoms.ts`) keeps its current `RewindProgress` and its timeout handle in variables declared in the `Atom.family` callback, because an atom's write function gets a `WriteContext` with no `self()` (`node_modules/effect/src/reactivity/Atom.ts`, `WriteContext`). Its tests, each with a new `AtomRegistry`, failed: a rewind started in one test was still `rewinding` in the next.
+`paneRewindAtom` (`plugins/dia-chat/pane-chat-atoms.ts`) keeps its current `RewindProgress` and its timeout handle in variables declared in the `Atom.family` callback, because an atom's write function gets a `WriteContext` with no `self()` (`node_modules/effect/src/reactivity/Atom.ts`, `WriteContext`). Its tests, each with a new `AtomRegistry`, failed: a rewind started in one test was still `rewinding` in the next.
 
 The rewind control under an agent turn (`plugins/dia-chat/rewind-action.tsx`) also showed its focus ring cut off on the bottom and left in the running app.
 

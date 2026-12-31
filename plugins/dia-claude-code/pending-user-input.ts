@@ -1,4 +1,8 @@
-import type { PermissionResponse, PlanReviewResponse, QuestionResponse } from '@dia/plugin'
+import type {
+  PermissionResponse,
+  PlanReviewResponse,
+  QuestionResponse
+} from '@dia-plugin/dia-agent-adapters/session'
 import { Deferred, Effect, Schema } from 'effect'
 
 /**

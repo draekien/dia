@@ -11,8 +11,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from '@dia/renderer-plugin'
-import type { Attachment } from '@shared/domain/attachment'
-import type { OutgoingMessage } from '@shared/domain/message-queue'
+import type { Attachment, OutgoingMessage } from '@dia-plugin/dia-agent-adapters/session'
 import { cva } from 'class-variance-authority'
 import { ArrowUpIcon, ListPlusIcon, PencilIcon, XIcon } from 'lucide-react'
 import { useRef, useState } from 'react'

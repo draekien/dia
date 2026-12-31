@@ -1,5 +1,5 @@
-import { SendMode } from '@dia/plugin'
 import { copyStoredSetting } from '@dia/renderer-plugin'
+import { SendMode } from '@dia-plugin/dia-agent-adapters/session'
 import { Option, Schema } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 

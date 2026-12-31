@@ -4,7 +4,7 @@ import {
   type SubagentStep,
   type SubagentToolCallPart,
   type ToolCallPart
-} from '@dia/renderer-plugin'
+} from '@dia-plugin/dia-run-events/chat'
 import { describe, expect, it } from 'vitest'
 import {
   anySubagentRunning,

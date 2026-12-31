@@ -1,3 +1,4 @@
+import { PermissionMode } from '@dia-plugin/dia-agent-adapters/session'
 import {
   idleSummary,
   NoActivity,
@@ -5,9 +6,13 @@ import {
   RunSummaryStatus,
   statusRank
 } from '@dia-plugin/dia-run-events/summaries'
-import { type PaneId, userProjects, type Workspace } from '@dia-plugin/dia-workspace/workspace'
-import { PermissionMode } from '@shared/domain/pane'
-import { Project, ProjectId } from '@shared/domain/project'
+import {
+  type PaneId,
+  Project,
+  ProjectId,
+  userProjects,
+  type Workspace
+} from '@dia-plugin/dia-workspace/workspace'
 import { Uuid } from '@shared/domain/uuid'
 import { Schema } from 'effect'
 

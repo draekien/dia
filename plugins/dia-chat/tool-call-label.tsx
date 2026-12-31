@@ -1,5 +1,5 @@
 import { cn } from '@dia/renderer-plugin'
-import type { ToolCallPart } from '@shared/domain/pane-chat'
+import type { ToolCallPart } from '@dia-plugin/dia-run-events/chat'
 import { formatByteSize } from '@shared/plugin/manifest'
 
 /**

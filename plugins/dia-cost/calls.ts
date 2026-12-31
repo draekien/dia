@@ -1,4 +1,4 @@
-import { TokenUsage } from '@dia/plugin'
+import { TokenUsage } from '@dia-plugin/dia-agent-adapters/session'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 

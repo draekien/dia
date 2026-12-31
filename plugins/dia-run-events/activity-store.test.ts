@@ -1,8 +1,8 @@
 import { assert, describe, it } from '@effect/vitest'
 import { Effect } from 'effect'
 import { SqlClient } from 'effect/sql'
-import { RunEventStoreTestLayer } from '../../src/host/services/event-hub-test-layer'
 import { ActivityStore, ActivityStoreLive } from './activity-store'
+import { RunEventStoreTestLayer } from './store.fake'
 import { type Activity, NoActivity, Todo } from './summaries'
 
 const PANE_A = '11111111-1111-4111-8111-111111111111'

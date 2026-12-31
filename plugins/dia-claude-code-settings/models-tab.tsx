@@ -1,6 +1,5 @@
 // @effect-diagnostics asyncFunction:off -- React callbacks await the Promise-based window.dia bridge; no Effect runtime exists in the renderer.
 
-import type { ModelCatalogState, ModelOption } from '@dia/plugin'
 import {
   Button,
   callHost,
@@ -21,28 +20,27 @@ import {
   useServiceAtom
 } from '@dia/renderer-plugin'
 import { RefreshModels } from '@dia-plugin/dia-agent-adapters/calls'
-import {
-  CREATE_PERMISSION_MODE_OPTIONS,
-  disabledPermissionModesFor,
-  fitThinkingLevel,
-  offeredPermissionModes,
-  permissionModeLabel,
-  thinkingLevelLabel,
-  thinkingLevelsFor
-} from '@dia-plugin/dia-agent-adapters/models'
-import { AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
+import type { ModelCatalogState, ModelOption } from '@dia-plugin/dia-agent-adapters/models'
 import {
   type AdapterPreferences,
   type AgentDefaults,
   adapterPreferencesOf,
+  CREATE_PERMISSION_MODE_OPTIONS,
+  disabledPermissionModesFor,
   EMPTY_MODEL_PREFERENCES,
+  fitThinkingLevel,
   keepsAModelVisible,
   LAST_VISIBLE_MODEL_MESSAGE,
   type ModelPreference,
   type ModelPreferences,
-  pickerModels
-} from '@shared/domain/model-preferences'
-import { DEFAULT_THINKING_LEVEL } from '@shared/domain/pane'
+  offeredPermissionModes,
+  permissionModeLabel,
+  pickerModels,
+  thinkingLevelLabel,
+  thinkingLevelsFor
+} from '@dia-plugin/dia-agent-adapters/models'
+import { DEFAULT_THINKING_LEVEL } from '@dia-plugin/dia-agent-adapters/session'
+import { AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
 import { DateTime, Effect } from 'effect'
 import { ChevronRightIcon, EyeOffIcon, RefreshCwIcon, StarIcon, XIcon } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
@@ -64,7 +62,7 @@ function DefaultsSection({
   preferences
 }: {
   readonly models: ReadonlyArray<ModelOption>
-  readonly preferences: ModelPreferences
+  readonly preferences: ModelPreferences.ModelPreferences
 }) {
   const { defaults } = preferences
   const { favourites, others } = pickerModels(models, adapterPreferencesOf(preferences, ADAPTER))

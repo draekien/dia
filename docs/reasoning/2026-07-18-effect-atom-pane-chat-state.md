@@ -27,9 +27,9 @@ streaming turn.
   registry remove.** An `Atom.family` memoises one atom per `paneId` in the
   registry, and the registry exposes no "evict this node" call. Bare, an atom is
   disposed the moment its subscriber count hits zero — which a remount briefly
-  causes, tearing down the IPC subscription we're trying to preserve.
+  causes, tearing down the subscription we're trying to preserve.
   `Atom.setIdleTTL(Duration.seconds(30))` bridges that zero-subscriber window: the
-  atom (and its forked fold fiber → IPC listeners) survives the remount and is
+  atom (and its forked fold fiber → Host subscription) survives the remount and is
   disposed only ~30s after the pane is truly gone. Bounded risk: reusing a
   `paneId` within the TTL could surface stale state, but only the last-pane-close
   reset reuses an id, behind a multi-second recreate flow. Revisit with explicit
@@ -56,16 +56,15 @@ streaming turn.
   a backstop: it appends the final text *only* when no deltas built the turn (i.e.
   not currently streaming an assistant message).
 
-- **The `Stream.callback` scoped subscribe/unsubscribe survived the rewrite; the
-  AG-UI translation did not.** The IPC fold reuses the exact
-  `Stream.callback((queue) => Effect.acquireRelease(subscribe, unsubscribe))`
-  pattern (originally written with `Stream.asyncPush`, which Effect v4 renamed) from the deleted adapter (a single `push` typed over the
-  `PaneStreamEvent` union, relying on parameter contravariance so one handler
-  satisfies every `on*` listener type). What's gone: `mapAccum` +
-  `StreamChunk` emission + `toAsyncIterable`. Instead the stream is run for its
-  effects — `Stream.runForEach` folding each event into the `SubscriptionRef` via
-  the pure `reducePaneChat` — forked with `Effect.forkScoped` so it lives for the
-  atom's scope.
+- **The pane atom follows one Host stream.** `paneChatAtom`
+  (`plugins/dia-chat/pane-chat-atoms.ts`) runs `followHost('dia-run-events', FollowRunChat)`
+  in a fiber forked into the atom's scope. A `RunChatSnapshot` replaces the state in the
+  `SubscriptionRef`; a `RunEventCommitted` with a higher sequence is folded with the pure
+  `reducePaneChat`. Every resubscription starts with a snapshot, so the renderer keeps no
+  cursor. `paneRewindAtom` receives its outcomes from the same subscription through a
+  per-registry listener set, and mounts the pane atom while a rewind is unresolved. A value
+  stream is not used for this, because an atom made from a stream keeps only the last element
+  of each chunk.
 
 ## Implication
 
@@ -75,7 +74,5 @@ streaming turn.
 - When modelling a streaming/append log, prefer deriving "what's open" from the
   already-public state over a private cursor field — it keeps the state fully
   view-meaningful and the reducer total.
-- The `Stream.callback` IPC-subscription pattern is the renderer's canonical way to turn
-  `window.dia.on*` callbacks into an Effect `Stream`; new pane-event consumers
-  should fold with a pure reducer into a `SubscriptionRef`, not translate to a
-  foreign protocol.
+- New run-event consumers in a renderer should follow `FollowRunChat` with `followHost`
+  and fold with a pure reducer into a `SubscriptionRef`, not translate to a foreign protocol.

@@ -1,5 +1,6 @@
-import { directoryKey, type Project, type ProjectId } from '@dia/plugin'
+import { directoryKey } from '@dia/plugin'
 import { Effect, FileSystem, Path } from 'effect'
+import type { Project, ProjectId } from './workspace'
 
 /**
  * The {@link Project} for `directory` as it is on disk now: its key, its base name as display

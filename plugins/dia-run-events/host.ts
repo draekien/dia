@@ -1,12 +1,6 @@
-import {
-  type HostPluginContext,
-  hostDatabaseOf,
-  ModelsLoading,
-  type PluginSetup,
-  type RunEvents,
-  RunEventsKey
-} from '@dia/plugin'
+import { type HostPluginContext, hostDatabaseOf, type PluginSetup } from '@dia/plugin'
 import type { AgentBackend } from '@dia-plugin/dia-agent-adapters/backend'
+import { ModelsLoading } from '@dia-plugin/dia-agent-adapters/models'
 import { type AgentAdapters, AgentAdaptersKey } from '@dia-plugin/dia-agent-adapters/registry'
 import { type Runs, RunsKey } from '@dia-plugin/dia-runs/runs'
 import { WorkspaceKey } from '@dia-plugin/dia-workspace/service'
@@ -44,6 +38,7 @@ import {
   RunWorkspace
 } from './projection'
 import { RunEventRecorder, RunEventRecorderLive, Transcripts } from './recorder'
+import { type RunEvents, RunEventsKey } from './run-events'
 import { RunSummariesLive, RunSummariesProjection } from './run-summaries'
 import { RunEventStore, RunEventStoreLive } from './store'
 import { type RunSummaries, RunSummariesKey, type RunSummary } from './summaries'
@@ -218,7 +213,6 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
       append: store.append,
       committed: store.committed,
       subscribe: store.subscribe,
-      readAfter: store.readAfter,
       readTagged: store.readTagged,
       highestSequence: store.highestSequence,
       startSequence,

@@ -1,14 +1,13 @@
+import { ServiceKey, Uuid } from '@dia/plugin'
 import {
   type AgentEvents,
   Attention,
   ContextUsage,
-  type PaneEvents,
-  ParkCause,
-  ServiceKey,
-  Uuid
-} from '@dia/plugin'
+  ParkCause
+} from '@dia-plugin/dia-agent-adapters/session'
 import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { Array as Arr, Predicate, Schema, Stream } from 'effect'
+import type * as PaneEvents from './events'
 
 /** Activity line from the agent's current `TodoWrite` item. */
 export const Todo = Schema.TaggedStruct('Todo', { text: Schema.String })
@@ -290,7 +289,7 @@ const foldToolActivity = (summary: RunSummary, event: AgentEvents.AgentEvent): R
  * The summary after one event. Events for other panes, and events that change neither status nor
  * activity, return `summary` unchanged.
  */
-export const foldSummary = (summary: RunSummary, event: PaneEvents.IpcEvent): RunSummary => {
+export const foldSummary = (summary: RunSummary, event: PaneEvents.PaneEvent): RunSummary => {
   if (!('paneId' in event) || event.paneId !== summary.paneId) return summary
   switch (event._tag) {
     case 'PaneTurnStatusChanged':

@@ -20,10 +20,9 @@ import {
   BackgroundActivities,
   BackgroundActivitiesLive
 } from './background-activities'
-import { EventHub } from './event-hub'
-import { EventHubTestLayer } from './event-hub-test-layer'
+import { EventHub, EventHubLive } from './event-hub'
 
-const layer = Layer.provideMerge(BackgroundActivitiesLive, EventHubTestLayer)
+const layer = Layer.provideMerge(BackgroundActivitiesLive, EventHubLive)
 
 const at = (duration: Duration.Input): DateTime.Utc =>
   DateTime.makeUnsafe(Duration.toMillis(Duration.fromInputUnsafe(duration)))
@@ -245,9 +244,7 @@ describe('BackgroundActivities', () => {
     Effect.gen(function* () {
       const hub = yield* EventHub
       const activities = yield* BackgroundActivities
-      const collecting = yield* hub
-        .subscribe({})
-        .pipe(Stream.take(4), Stream.runCollect, Effect.forkChild)
+      const collecting = yield* hub.events.pipe(Stream.take(4), Stream.runCollect, Effect.forkChild)
       yield* Effect.yieldNow
       const scope = yield* Scope.make()
 
@@ -257,7 +254,7 @@ describe('BackgroundActivities', () => {
       const frames = yield* Fiber.join(collecting)
 
       assert.deepStrictEqual(
-        frames.map((frame) => frame._tag === 'GlobalEvent' && frame.event._tag),
+        frames.map((event) => event._tag),
         ['ActivitiesChanged', 'ActivitiesChanged', 'ActivitiesChanged', 'ActivitiesChanged']
       )
     }).pipe(Effect.provide(layer))

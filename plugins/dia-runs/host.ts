@@ -2,9 +2,7 @@ import {
   type HostPluginContext,
   hostSettingsOf,
   type PluginCallAttempt,
-  type PluginSetup,
-  type RunEvents,
-  RunEventsKey
+  type PluginSetup
 } from '@dia/plugin'
 import { unavailableBackend } from '@dia-plugin/dia-agent-adapters/backend'
 import {
@@ -19,6 +17,7 @@ import {
   NO_SESSION_ADDITIONS,
   type SessionMetaRepo
 } from '@dia-plugin/dia-meta/contract'
+import { type RunEvents, RunEventsKey } from '@dia-plugin/dia-run-events/run-events'
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'
 import { type Worktrees, WorktreesKey } from '@dia-plugin/dia-worktrees/worktrees'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'

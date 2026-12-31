@@ -1,20 +1,21 @@
+import { type PathsMoved, relocatePath } from '@dia/plugin'
+import type { SessionId } from '@dia-plugin/dia-agent-adapters/session'
+import { Option, Result } from 'effect'
 import {
   type AgentName,
   type PaneConfig,
   type PaneId,
-  type PathsMoved,
   type Project,
   ProjectAlreadyRegisteredError,
   type ProjectEntry,
   type ProjectId,
-  relocatePath,
-  type SessionId,
+  ProjectNotFoundError,
   type Tab,
   TabNotFoundError,
-  type TabOwner
-} from '@dia/plugin'
-import { Option, Result } from 'effect'
-import { ProjectNotFoundError, tabOf, type Workspace } from './workspace'
+  type TabOwner,
+  tabOf,
+  type Workspace
+} from './workspace'
 
 const firstShowableTab = (entry: ProjectEntry | undefined): PaneId | null =>
   entry?.tabs.find((tab) => !tab.archived)?.config.paneId ?? null

@@ -1,13 +1,12 @@
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
+import type { TokenUsage } from '@dia-plugin/dia-agent-adapters/session'
+import type { CommittedEvent } from '@dia-plugin/dia-run-events/events'
+import * as PaneEvents from '@dia-plugin/dia-run-events/events'
 import {
-  type CommittedEvent,
-  type HostPluginContext,
-  PaneEvents,
-  type PluginSetup,
   RunEventReadError,
   type RunEvents,
-  RunEventsKey,
-  type TokenUsage
-} from '@dia/plugin'
+  RunEventsKey
+} from '@dia-plugin/dia-run-events/run-events'
 import { assert, describe, it } from '@effect/vitest'
 import { PLUGIN_API_VERSION, type PluginManifest } from '@shared/plugin/manifest'
 import { makePluginRegistry } from '@shared/plugin/plugin-registry'
@@ -43,7 +42,6 @@ const fakeRunEvents = (
   append: () => Effect.die('not used'),
   committed: Stream.fromPubSub(committed),
   subscribe: Effect.map(PubSub.subscribe(committed), Stream.fromSubscription),
-  readAfter: () => Effect.die('not used'),
   readTagged,
   highestSequence: Effect.succeed(0),
   startSequence: 0,

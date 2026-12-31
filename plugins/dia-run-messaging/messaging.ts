@@ -1,4 +1,4 @@
-import type { RunEvents } from '@dia/plugin'
+import type { RunEvents } from '@dia-plugin/dia-run-events/run-events'
 import type { RunInfo, Runs } from '@dia-plugin/dia-runs/runs'
 import {
   type DiaTool,

@@ -1,10 +1,16 @@
-import { MessageUpdated } from '@shared/domain/agent-event'
-import { emptyPaneChatState, reducePaneChat } from '@shared/domain/pane-chat'
-import { PaneAgentEvent, PaneTurnStatusChanged, PaneUserMessagesSent } from '@shared/ipc/contract'
+import { AgentEvents } from '@dia-plugin/dia-agent-adapters/session'
+import { emptyPaneChatState, reducePaneChat } from '@dia-plugin/dia-run-events/chat'
+import {
+  PaneAgentEvent,
+  PaneTurnStatusChanged,
+  PaneUserMessagesSent
+} from '@dia-plugin/dia-run-events/events'
 import { Duration } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { formatElapsed } from './elapsed'
 import { ELAPSED_DELAY, STALL_THRESHOLD, turnActivity, WORKING_VERBS } from './turn-activity'
+
+const { MessageUpdated } = AgentEvents
 
 const PANE = '00000000-0000-4000-8000-000000000000'
 

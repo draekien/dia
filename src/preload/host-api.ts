@@ -3,12 +3,11 @@ import {
   ActivitiesChanged,
   type ActivityNotFoundJson,
   type DiaApi,
-  type IpcEvent,
-  type ModelCatalogSnapshotJson,
+  type HostEvent,
   type PluginCallResultJson,
   type PluginSubscriptionEndJson
 } from '@shared/ipc/contract'
-import type { DiaRpcs, EventFrame, PaneEventFrame } from '@shared/ipc/rpc'
+import type { DiaRpcs } from '@shared/ipc/rpc'
 import {
   PluginCallError,
   PluginSubscriptionDone,
@@ -58,8 +57,6 @@ export interface HostApiDeps {
 /** How long a command or query keeps being resent while the Host connection is down. */
 export const RESEND_WINDOW = Duration.seconds(30)
 
-const RUNS_PLUGIN = 'dia-runs'
-const AGENT_ADAPTERS_PLUGIN = 'dia-agent-adapters'
 const RESEND_INTERVAL = Duration.millis(500)
 const RESUBSCRIBE_INTERVAL = Duration.seconds(1)
 
@@ -71,20 +68,14 @@ const resendSchedule = Schedule.spaced(RESEND_INTERVAL).pipe(
  * Builds the Host-backed half of `window.dia` over an RPC client and starts consuming the Host's
  * event stream in the background.
  *
- * Commands return immediately and are resent with the same `commandId` while the connection is
- * down, for up to {@link RESEND_WINDOW}; the Host applies each `commandId` once. A plugin call is
- * resent the same way under one call id, marked as a resend after its first attempt. The event
- * stream resumes after a dropped connection from the last sequence number received per pane;
- * when the Host cannot replay what was missed it asks the renderer to reload that pane's history
- * (`onHistoryReloadRequested`).
+ * A command or query is resent while the connection is down, for up to {@link RESEND_WINDOW}. A
+ * plugin call is resent under one call id, marked as a resend after its first attempt. The event
+ * stream carries platform events only and replays none; after a dropped connection it resubscribes
+ * and reports the background activities as changed, so they are read again.
  *
  * Values cross `contextBridge`, which drops prototypes, so every result is plain data: a typed
  * error resolves in its encoded form, and only a lost connection is retried. `plugins.stream` is
  * not retried at all: it rejects when the connection drops.
- *
- * The session and usage-limit members are calls to the `dia-runs` plugin, with the pane id as the
- * run id; the model list members are calls to the `dia-agent-adapters` plugin. A session command
- * keeps its call id across resends, so `dia-runs` applies it once.
  */
 const encodeActivities = Schema.encodeSync(Schema.Array(ActivityInfo))
 const encodeActivityNotFound = Schema.encodeSync(ActivityNotFound)
@@ -95,12 +86,9 @@ const untilServed = (error: unknown): boolean =>
   !isPluginCallError(error) || error._tag === 'PluginNotServing'
 
 export const makeHostApi = (deps: HostApiDeps): HostApi => {
-  const reloadListeners = new Set<(paneId: string) => void>()
-  const eventListeners = new Set<(event: IpcEvent) => void>()
-  const paneFrameListeners = new Set<(frame: PaneEventFrame) => void>()
-  const cursors = Ref.makeUnsafe<Record<string, number>>({})
+  const eventListeners = new Set<(event: HostEvent) => void>()
 
-  const dispatch = (event: IpcEvent): void => {
+  const dispatch = (event: HostEvent): void => {
     for (const listener of eventListeners) listener(event)
   }
 
@@ -112,23 +100,6 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
   const consume = Effect.gen(function* () {
     const connectedBefore = yield* Ref.make(false)
 
-    const handleFrame = (frame: EventFrame): Effect.Effect<void> =>
-      Effect.gen(function* () {
-        if (frame._tag === 'PaneEvent') {
-          yield* Ref.update(cursors, (current) => ({ ...current, [frame.paneId]: frame.seq }))
-          for (const listener of paneFrameListeners) listener(frame)
-          dispatch(frame.event)
-        } else if (frame._tag === 'GlobalEvent') {
-          dispatch(frame.event)
-        } else {
-          yield* Ref.update(cursors, (current) => {
-            const { [frame.paneId]: _dropped, ...rest } = current
-            return rest
-          })
-          for (const listener of reloadListeners) listener(frame.paneId)
-        }
-      })
-
     const refreshAfterReconnect = Effect.gen(function* () {
       const reconnecting = yield* Ref.getAndSet(connectedBefore, true)
       if (!reconnecting) return
@@ -138,8 +109,9 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
     const subscribeOnce = Effect.gen(function* () {
       const client = yield* deps.client
       yield* refreshAfterReconnect
-      const current = yield* Ref.get(cursors)
-      yield* client.SubscribeEvents({ cursors: current }).pipe(Stream.runForEach(handleFrame))
+      yield* client
+        .SubscribeEvents()
+        .pipe(Stream.runForEach((event) => Effect.sync(() => dispatch(event))))
     })
 
     yield* subscribeOnce.pipe(
@@ -242,55 +214,12 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
       )
     )
 
-  const callRuns = (tag: string, payload: unknown) => callIn(RUNS_PLUGIN, tag, payload)
-
-  const runCommand = (tag: string, payload: Record<string, unknown>): void => {
-    void Effect.runPromise(
-      callRuns(tag, payload).pipe(
-        Effect.catch((error) => Effect.sync(() => deps.warn(`Command ${tag} failed`, error)))
-      )
-    )
-  }
-
-  const queryIn = <A>(
-    plugin: string,
-    tag: string,
-    payload: Record<string, unknown> = {}
-  ): Promise<A> =>
-    Effect.runPromise(
-      callIn(plugin, tag, payload).pipe(
-        Effect.map((value) => value as A),
-        Effect.orDie
-      )
-    )
-
-  const followIn =
-    <A>(plugin: string, tag: string) =>
-    (listener: (value: A) => void, payload: Record<string, unknown> = {}): (() => void) => {
-      const follow = Effect.gen(function* () {
-        const client = yield* deps.client
-        yield* client
-          .SubscribePlugin({ plugin, tag, payload })
-          .pipe(Stream.runForEach((value) => Effect.sync(() => listener(value as A))))
-      }).pipe(
-        Effect.tapError((error) =>
-          Effect.sync(() => deps.warn(`Following ${tag} dropped; resubscribing`, error))
-        ),
-        Effect.retry({ schedule: Schedule.spaced(RESUBSCRIBE_INTERVAL), while: untilServed }),
-        Effect.catch((error) => Effect.sync(() => deps.warn(`Stopped following ${tag}`, error)))
-      )
-      const fiber = Effect.runFork(follow)
-      return () => void Effect.runFork(Fiber.interrupt(fiber))
-    }
-
-  const followAdapters = <A>(tag: string) => followIn<A>(AGENT_ADAPTERS_PLUGIN, tag)
-
-  const subscribeTo = <E extends IpcEvent['_tag']>(
+  const subscribeTo = <E extends HostEvent['_tag']>(
     tag: E,
-    listener: (event: Extract<IpcEvent, { _tag: E }>) => void
+    listener: (event: Extract<HostEvent, { _tag: E }>) => void
   ): (() => void) => {
-    const wrapped = (event: IpcEvent): void => {
-      if (event._tag === tag) listener(event as Extract<IpcEvent, { _tag: E }>)
+    const wrapped = (event: HostEvent): void => {
+      if (event._tag === tag) listener(event as Extract<HostEvent, { _tag: E }>)
     }
     eventListeners.add(wrapped)
     return () => eventListeners.delete(wrapped)
@@ -312,12 +241,6 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
       subscribe: subscribePlugin,
       stream: streamPlugin
     },
-    models: {
-      get: (adapter) =>
-        queryIn<ModelCatalogSnapshotJson>(AGENT_ADAPTERS_PLUGIN, 'GetModels', { adapter }),
-      onChanged: (adapter, listener) =>
-        followAdapters<ModelCatalogSnapshotJson>('FollowModels')(listener, { adapter })
-    },
     activities: {
       list: () => query((client) => client.ListActivities().pipe(Effect.map(encodeActivities))),
       run: (plugin, id) =>
@@ -331,58 +254,7 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
         ),
       onChanged: (listener) => subscribeTo('ActivitiesChanged', () => listener())
     },
-    sendMessage: (paneId, text, mode, attachments) =>
-      runCommand('SendMessage', {
-        runId: paneId,
-        text,
-        mode,
-        ...(attachments !== undefined && attachments.length > 0 ? { attachments } : {})
-      }),
-    editQueuedMessage: (paneId, messageId, text, attachments) =>
-      runCommand('EditQueuedMessage', {
-        runId: paneId,
-        messageId,
-        text,
-        ...(attachments !== undefined ? { attachments } : {})
-      }),
-    removeQueuedMessage: (paneId, messageId) =>
-      runCommand('RemoveQueuedMessage', { runId: paneId, messageId }),
-    sendQueuedMessageNow: (paneId, messageId) =>
-      runCommand('SendQueuedMessageNow', { runId: paneId, messageId }),
-    interrupt: (paneId) => runCommand('InterruptRun', { runId: paneId }),
-    resumeParkedAgent: (paneId) => runCommand('ResumeParkedRun', { runId: paneId }),
-    rewindToCheckpoint: (paneId, messageUuid, resumeAnchorUuid) =>
-      runCommand('RewindToCheckpoint', {
-        runId: paneId,
-        messageUuid,
-        ...(resumeAnchorUuid !== undefined ? { resumeAnchorUuid } : {})
-      }),
-    getPaneChat: (paneId) =>
-      query((client) =>
-        client
-          .GetPaneChat({ paneId })
-          .pipe(
-            Effect.tap((snapshot) =>
-              Ref.update(cursors, (current) =>
-                (current[paneId] ?? 0) >= snapshot.seq
-                  ? current
-                  : { ...current, [paneId]: snapshot.seq }
-              )
-            )
-          )
-      ),
     pickDirectory: (startIn) => deps.pickDirectory(startIn ?? null),
-    storedSettings: () => query((client) => client.GetStoredSettings()),
-    onHistoryReloadRequested: (listener) => {
-      reloadListeners.add(listener)
-      return () => reloadListeners.delete(listener)
-    },
-    onPaneEvent: (listener) => {
-      paneFrameListeners.add(listener)
-      return () => paneFrameListeners.delete(listener)
-    },
-    onAttentionChanged: (listener) => subscribeTo('PaneAttentionChanged', listener),
-    onRewoundToCheckpoint: (listener) => subscribeTo('PaneRewoundToCheckpoint', listener),
-    onRewindFailed: (listener) => subscribeTo('PaneRewindFailed', listener)
+    storedSettings: () => query((client) => client.GetStoredSettings())
   }
 }

@@ -1,6 +1,5 @@
-import type { AttentionState } from '@shared/domain/attention'
-import type { ParkCause } from '@shared/domain/parking'
-import type { IpcEvent } from '@shared/ipc/contract'
+import type { AttentionState, ParkCause } from '@dia-plugin/dia-agent-adapters/session'
+import type { PaneEvent } from '@dia-plugin/dia-run-events/events'
 import { describe, expect, it } from 'vitest'
 import {
   foldSummary,
@@ -28,13 +27,13 @@ const idle = idleSummary(paneId, NoActivity.make({}))
 const withStatus = (status: RunSummaryStatus): RunSummary => ({ ...idle, status })
 const withTodo = (text: string): RunSummary => ({ ...idle, activity: Todo.make({ text }) })
 
-const started = (toolName: string): IpcEvent => ({
+const started = (toolName: string): PaneEvent => ({
   _tag: 'PaneAgentEvent',
   paneId,
   agentEvent: { _tag: 'ToolCallStarted', toolCallId: 'call-1', toolName }
 })
 
-const completed = (toolName: string, input: Record<string, unknown>): IpcEvent => ({
+const completed = (toolName: string, input: Record<string, unknown>): PaneEvent => ({
   _tag: 'PaneAgentEvent',
   paneId,
   agentEvent: {
@@ -47,7 +46,7 @@ const completed = (toolName: string, input: Record<string, unknown>): IpcEvent =
   }
 })
 
-const attention = (state: AttentionState): IpcEvent => ({
+const attention = (state: AttentionState): PaneEvent => ({
   _tag: 'PaneAttentionChanged',
   paneId,
   attention: state
@@ -124,12 +123,12 @@ describe('foldSummary activity', () => {
   })
 
   it('ignores events for another pane', () => {
-    expect(foldSummary(idle, { ...started('Read'), paneId: otherPaneId } as IpcEvent)).toBe(idle)
+    expect(foldSummary(idle, { ...started('Read'), paneId: otherPaneId } as PaneEvent)).toBe(idle)
   })
 
   it('keeps the activity when a subagent starts a tool call', () => {
     const reading = foldSummary(idle, started('Read'))
-    const nested: IpcEvent = {
+    const nested: PaneEvent = {
       _tag: 'PaneAgentEvent',
       paneId,
       agentEvent: {
@@ -145,7 +144,7 @@ describe('foldSummary activity', () => {
 
   it('keeps the activity when a subagent completes a TodoWrite call', () => {
     const reading = foldSummary(idle, started('Read'))
-    const nested: IpcEvent = {
+    const nested: PaneEvent = {
       _tag: 'PaneAgentEvent',
       paneId,
       agentEvent: {
@@ -165,7 +164,7 @@ describe('foldSummary activity', () => {
 
 describe('foldSummary status', () => {
   it('becomes working when user messages are sent', () => {
-    const event: IpcEvent = { _tag: 'PaneUserMessagesSent', paneId, messages: [] }
+    const event: PaneEvent = { _tag: 'PaneUserMessagesSent', paneId, messages: [] }
 
     expect(foldSummary(withStatus(StatusFinished.make({})), event).status).toEqual(
       StatusWorking.make({})
@@ -320,7 +319,7 @@ describe('statusRank', () => {
 })
 
 describe('foldSummary — turn status', () => {
-  const turnStatus = (label: string | null): IpcEvent => ({
+  const turnStatus = (label: string | null): PaneEvent => ({
     _tag: 'PaneTurnStatusChanged',
     paneId,
     label
@@ -342,12 +341,12 @@ describe('foldSummary — turn status', () => {
   })
 
   it('drops the named state when the user sends the next messages', () => {
-    const event: IpcEvent = { _tag: 'PaneUserMessagesSent', paneId, messages: [] }
+    const event: PaneEvent = { _tag: 'PaneUserMessagesSent', paneId, messages: [] }
     expect(foldSummary(retrying, event).turnStatus).toBeUndefined()
   })
 
   it('ignores a turn status for another pane', () => {
-    const event: IpcEvent = { _tag: 'PaneTurnStatusChanged', paneId: otherPaneId, label: 'x' }
+    const event: PaneEvent = { _tag: 'PaneTurnStatusChanged', paneId: otherPaneId, label: 'x' }
     expect(foldSummary(idle, event)).toBe(idle)
   })
 })
@@ -357,7 +356,7 @@ describe('foldSummary — parked agents', () => {
   const parkedToResume = attention({ _tag: 'ParkedToResume', cause: limit, resumesAt: 6000 })
   const parkedUntilReset = attention({ _tag: 'ParkedUntilReset', cause: limit, resetsAt: 1000 })
   const parkedForUser = (cause: ParkCause) => attention({ _tag: 'ParkedForUser', cause })
-  const sent: IpcEvent = { _tag: 'PaneUserMessagesSent', paneId, messages: [] }
+  const sent: PaneEvent = { _tag: 'PaneUserMessagesSent', paneId, messages: [] }
 
   it('shows an agent dia resumes as parked until its resume time', () => {
     const folded = foldSummary(withStatus(StatusWorking.make({})), parkedToResume)
@@ -414,7 +413,7 @@ describe('foldSummary — parked agents', () => {
 })
 
 describe('foldSummary — subagents running after the turn', () => {
-  const agentStarted = (toolCallId: string, parentToolCallId?: string): IpcEvent => ({
+  const agentStarted = (toolCallId: string, parentToolCallId?: string): PaneEvent => ({
     _tag: 'PaneAgentEvent',
     paneId,
     agentEvent: {
@@ -424,7 +423,7 @@ describe('foldSummary — subagents running after the turn', () => {
       ...(parentToolCallId === undefined ? {} : { parentToolCallId })
     }
   })
-  const agentCompleted = (toolCallId: string): IpcEvent => ({
+  const agentCompleted = (toolCallId: string): PaneEvent => ({
     _tag: 'PaneAgentEvent',
     paneId,
     agentEvent: {
@@ -437,8 +436,8 @@ describe('foldSummary — subagents running after the turn', () => {
     }
   })
   const turnCompleted = attention({ _tag: 'Completed' })
-  const messagesSent: IpcEvent = { _tag: 'PaneUserMessagesSent', paneId, messages: [] }
-  const fold = (events: ReadonlyArray<IpcEvent>, from: RunSummary = idle): RunSummary =>
+  const messagesSent: PaneEvent = { _tag: 'PaneUserMessagesSent', paneId, messages: [] }
+  const fold = (events: ReadonlyArray<PaneEvent>, from: RunSummary = idle): RunSummary =>
     events.reduce(foldSummary, from)
 
   it('stays working with one subagent counted when the turn ends while it runs', () => {

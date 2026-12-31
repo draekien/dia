@@ -1,4 +1,4 @@
-import { type ModelCatalogState, ModelPreferences } from '@dia/plugin'
+import { type ModelCatalogState, ModelPreferences } from '@dia-plugin/dia-agent-adapters/models'
 import { Clock, Effect, Option, Semaphore, SubscriptionRef } from 'effect'
 import type { RunRows } from './run-rows'
 

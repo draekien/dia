@@ -1,12 +1,10 @@
 import {
   type PluginServices,
-  type ProjectId,
-  type RegisterProjectRefusal,
   ServiceKey,
-  type SessionId,
   type Uuid,
   type WhenProvidedRefusedError
 } from '@dia/plugin'
+import type { SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import { Effect, Predicate, type Scope } from 'effect'
 import type { NonEmptyReadonlyArray } from 'effect/Array'
 import type { Atom } from 'effect/reactivity'
@@ -19,6 +17,8 @@ import type {
   ImportResolution,
   PaneConfig,
   PaneId,
+  ProjectId,
+  RegisterProjectRefusal,
   RemovalProgress,
   UnreadableRow,
   Workspace,

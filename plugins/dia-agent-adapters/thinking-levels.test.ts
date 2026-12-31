@@ -1,5 +1,5 @@
-import type { ModelOption } from '@dia/plugin'
 import { describe, expect, it } from 'vitest'
+import type { ModelOption } from './models'
 import { fitThinkingLevel, thinkingLevelsFor } from './thinking-levels'
 
 const model = (fields: Pick<ModelOption, 'adaptiveThinking' | 'effortLevels'>): ModelOption => ({

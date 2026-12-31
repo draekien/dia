@@ -1,7 +1,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- the SDK types session UUIDs with Node's UUID template type.
 import type { UUID } from 'node:crypto'
 import type { SDKMessage, SlashCommand } from '@anthropic-ai/claude-agent-sdk'
-import type { OutboundMessage } from '@dia/plugin'
+import type { OutboundMessage } from '@dia-plugin/dia-agent-adapters/session'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { makeSessionEventReducer } from './reducer'

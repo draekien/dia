@@ -1,4 +1,3 @@
-import type { SetupStepState } from '@shared/domain/tab-setup'
 import { AlertTriangle, Check, X } from 'lucide-react'
 
 /**
@@ -6,7 +5,11 @@ import { AlertTriangle, Check, X } from 'lucide-react'
  * when done, an amber triangle for a warning and an `X` when failed. Decorative: put the state in
  * the row's text for screen readers.
  */
-export function StepStatusIcon({ status }: { status: SetupStepState }): React.JSX.Element {
+export function StepStatusIcon({
+  status
+}: {
+  status: 'pending' | 'running' | 'done' | 'warning' | 'failed'
+}): React.JSX.Element {
   switch (status) {
     case 'pending':
       return <span className="size-1.5 rounded-full border border-muted-foreground" />

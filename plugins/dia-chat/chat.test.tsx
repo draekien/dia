@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { addEntry, declareList, type PaneChatState, TooltipProvider } from '@dia/renderer-plugin'
+import { addEntry, declareList, TooltipProvider } from '@dia/renderer-plugin'
+import type { PaneChatState } from '@dia-plugin/dia-run-events/chat'
 import type { RunSummary } from '@dia-plugin/dia-run-events/summaries'
 import { RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
 import type { View } from '@dia-plugin/dia-workspace/ui'
 import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
-import { AgentName, ProjectId } from '@shared/domain/project'
+import { AgentName, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Effect } from 'effect'
@@ -38,9 +39,16 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
       Effect.sync(() => {
         state.reports.push({ target, tag: rpc._tag, payload })
       }),
-    useTabOpenedFromNewAgent: () => false,
+    useTabOpenedFromNewAgent: () => false
+  }
+})
+
+vi.mock('./pane-chat-atoms', async (importOriginal) => {
+  const { emptyPaneChatState } = await import('@dia-plugin/dia-run-events/chat')
+  return {
+    ...(await importOriginal<typeof import('./pane-chat-atoms')>()),
     paneChatAtom: () =>
-      Atom.make(AsyncResult.success({ ...original.emptyPaneChatState, messages: state.messages }))
+      Atom.make(AsyncResult.success({ ...emptyPaneChatState, messages: state.messages }))
   }
 })
 

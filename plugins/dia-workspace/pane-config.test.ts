@@ -1,24 +1,7 @@
+import type { WorktreeInfo } from '@dia-plugin/dia-worktrees/worktrees'
 import { Result, Schema } from 'effect'
 import { describe, expect, it } from 'vitest'
-import {
-  PaneConfig,
-  PaneRecord,
-  PermissionMode,
-  StartupPermissionMode,
-  type WorktreeInfo
-} from './pane'
-
-describe('bypassPermissions', () => {
-  it('is a permission mode a live pane can switch into', () => {
-    expect(Schema.decodeUnknownSync(PermissionMode)('bypassPermissions')).toBe('bypassPermissions')
-  })
-
-  it('is a permission mode a pane can be created in', () => {
-    expect(Schema.decodeUnknownSync(StartupPermissionMode)('bypassPermissions')).toBe(
-      'bypassPermissions'
-    )
-  })
-})
+import { PaneConfig } from './pane-config'
 
 describe('PaneConfig', () => {
   it('round-trips through encode/decode', () => {
@@ -133,40 +116,6 @@ describe('PaneConfig', () => {
       paneId: 'not-a-uuid',
       cwd: '/home/william',
       model: 'claude-sonnet-5'
-    })
-
-    expect(Result.isFailure(result)).toBe(true)
-  })
-})
-
-describe('PaneRecord', () => {
-  it('round-trips through encode/decode, including history', () => {
-    const value: PaneRecord = {
-      config: {
-        paneId: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
-        cwd: '/home/william/projects/dia',
-        model: 'claude-sonnet-5',
-        backend: 'dia-claude-code',
-        thinkingLevel: 'adaptive',
-        permissionMode: 'default'
-      },
-      history: [
-        { role: 'user', content: 'hello' },
-        { role: 'assistant', content: 'hi there' }
-      ],
-      attention: { _tag: 'Idle' }
-    }
-
-    const encoded = Schema.encodeSync(PaneRecord)(value)
-    const decoded = Schema.decodeUnknownSync(PaneRecord)(encoded)
-
-    expect(decoded).toEqual(value)
-  })
-
-  it('rejects a malformed value', () => {
-    const result = Schema.decodeUnknownResult(PaneRecord)({
-      config: { paneId: '3fa85f64-5717-4562-b3fc-2c963f66afa6', cwd: '/x', model: 'm' },
-      history: [{ role: 'not-a-role', content: 'oops' }]
     })
 
     expect(Result.isFailure(result)).toBe(true)

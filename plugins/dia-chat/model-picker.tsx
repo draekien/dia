@@ -1,4 +1,3 @@
-import type { ModelCatalogState } from '@dia/plugin'
 import {
   Select,
   SelectContent,
@@ -12,6 +11,13 @@ import {
   useServiceAtom
 } from '@dia/renderer-plugin'
 import type { AdapterSummary } from '@dia-plugin/dia-agent-adapters/calls'
+import type { ModelCatalogState } from '@dia-plugin/dia-agent-adapters/models'
+import {
+  adapterPreferencesOf,
+  EMPTY_MODEL_PREFERENCES,
+  type ModelSelection,
+  pickerModels
+} from '@dia-plugin/dia-agent-adapters/models'
 import {
   AgentAdaptersUiKey,
   modelCatalogsAtom,
@@ -19,12 +25,6 @@ import {
 } from '@dia-plugin/dia-agent-adapters/ui'
 import { CLAUDE_CODE_SETTINGS } from '@dia-plugin/dia-claude-code-settings/location'
 import { SettingsUiKey, settingsUiOrAbsent } from '@dia-plugin/dia-settings/ui'
-import {
-  adapterPreferencesOf,
-  EMPTY_MODEL_PREFERENCES,
-  type ModelSelection,
-  pickerModels
-} from '@shared/domain/model-preferences'
 import { composerSettingTrigger } from './composer-settings'
 
 const MANAGE_MODELS = 'dia:manage-models'

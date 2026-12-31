@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { TooltipProvider } from '@dia/renderer-plugin'
 import type { AdapterSummary } from '@dia-plugin/dia-agent-adapters/calls'
-import type { ModelCatalogSnapshot, ModelOption } from '@shared/domain/model'
+import type { ModelCatalogSnapshot, ModelOption } from '@dia-plugin/dia-agent-adapters/models'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { provideAgentAdaptersUi } from '../dia-agent-adapters/ui.fake'

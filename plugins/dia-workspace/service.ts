@@ -1,6 +1,6 @@
-import { type AgentName, type PaneId, ServiceKey, type TabNotFoundError } from '@dia/plugin'
+import { ServiceKey } from '@dia/plugin'
 import { type Effect, Predicate, Stream } from 'effect'
-import type { Workspace } from './workspace'
+import type { AgentName, PaneId, TabNotFoundError, Workspace } from './workspace'
 
 /** Projects and their tabs, as `dia-workspace` provides them under {@link WorkspaceKey}. */
 export interface WorkspaceService {

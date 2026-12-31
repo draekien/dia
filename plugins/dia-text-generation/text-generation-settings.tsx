@@ -1,4 +1,3 @@
-import type { EffortLevel, ModelCatalogState, ModelOption } from '@dia/plugin'
 import {
   callHost,
   followHost,
@@ -13,7 +12,9 @@ import {
   useServiceAtom
 } from '@dia/renderer-plugin'
 import type { AdapterSummary } from '@dia-plugin/dia-agent-adapters/calls'
+import type { ModelCatalogState, ModelOption } from '@dia-plugin/dia-agent-adapters/models'
 import { thinkingLevelLabel } from '@dia-plugin/dia-agent-adapters/models'
+import type { EffortLevel } from '@dia-plugin/dia-agent-adapters/session'
 import { AgentAdaptersUiKey, modelCatalogsAtom } from '@dia-plugin/dia-agent-adapters/ui'
 import { useAtomValue } from '@effect/atom-react'
 import { Effect, Option } from 'effect'

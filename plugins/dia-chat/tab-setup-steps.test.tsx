@@ -4,7 +4,7 @@ import {
   SessionSetupStep,
   type SetupFile,
   WorktreeSetupStep
-} from '@shared/domain/tab-setup'
+} from '@dia-plugin/dia-agent-adapters/session'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { showsSetup, TabSetupSteps } from './tab-setup-steps'

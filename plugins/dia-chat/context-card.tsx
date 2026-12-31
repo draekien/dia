@@ -2,18 +2,17 @@ import {
   Button,
   cn,
   FactLine,
-  lastUserText,
-  paneSendAtom,
   Spinner,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
   useServiceAtom
 } from '@dia/renderer-plugin'
+import type { CompactionFailure, ContextUsage } from '@dia-plugin/dia-agent-adapters/session'
+import { lastUserText } from '@dia-plugin/dia-run-events/chat'
 import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
 import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
-import type { CompactionFailure, ContextUsage } from '@shared/domain/context-usage'
 import { LayersMinusIcon } from 'lucide-react'
 import {
   contextColor,
@@ -21,6 +20,7 @@ import {
   contextTokensExact,
   contextTokensLine
 } from './context-meter'
+import { paneSendAtom } from './pane-chat-atoms'
 import { sendModeAtom } from './preferences'
 import { usePaneChat } from './use-pane-chat'
 

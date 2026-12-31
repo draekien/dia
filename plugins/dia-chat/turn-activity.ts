@@ -1,4 +1,4 @@
-import type { PaneChatState } from '@shared/domain/pane-chat'
+import type { PaneChatState } from '@dia-plugin/dia-run-events/chat'
 import { Duration } from 'effect'
 import { formatElapsed } from './elapsed'
 

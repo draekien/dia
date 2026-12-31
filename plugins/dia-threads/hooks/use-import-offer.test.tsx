@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
 import { Toaster } from '@dia/renderer-plugin'
+import { SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import { PROJECT_REGISTERED_EVENT, type ProjectRegistered } from '@dia-plugin/dia-workspace/ui'
 import type { ImportableSession } from '@dia-plugin/dia-workspace/workspace'
-import { SessionId } from '@shared/domain/pane'
-import { ProjectId } from '@shared/domain/project'
+import { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bridgedActions, fakeWorkspaceUi, provideWorkspaceUi } from '../../dia-workspace/ui.fake'

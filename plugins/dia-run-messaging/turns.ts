@@ -1,10 +1,7 @@
-import {
-  Attention,
-  type CommittedEvent,
-  PaneAgentEvent,
-  PaneChat,
-  type RunEvents
-} from '@dia/plugin'
+import { Attention } from '@dia-plugin/dia-agent-adapters/session'
+import * as PaneChat from '@dia-plugin/dia-run-events/chat'
+import { type CommittedEvent, PaneAgentEvent } from '@dia-plugin/dia-run-events/events'
+import type { RunEvents } from '@dia-plugin/dia-run-events/run-events'
 import { Clock, Effect, Option, type Scope, Stream } from 'effect'
 
 type ChatState = PaneChat.PaneChatState

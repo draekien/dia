@@ -1,11 +1,5 @@
-import { Effect, Schema } from 'effect'
+import { Schema } from 'effect'
 import { Attachment } from './attachment'
-import { AttentionState } from './attention'
-import { LEGACY_ADAPTER_ID } from './legacy-adapter'
-import { Uuid } from './uuid'
-
-/** Identifier for a pane: the `paneId` of its `PaneConfig`, unique across the workspace. */
-export type PaneId = string
 
 /**
  * Id of an agent conversation, as the agent backend reports it. Persist it to resume the
@@ -34,18 +28,6 @@ export const ConversationMessage = Schema.Struct({
   resumeAnchorUuid: Schema.optional(Schema.String)
 })
 export type ConversationMessage = typeof ConversationMessage.Type
-
-/**
- * Identifies the git worktree a pane is running in, when the pane was
- * created against a worktree rather than the source repo directly.
- * Attach to `PaneConfig.worktree` when a pane needs isolated working-tree state.
- */
-export const WorktreeInfo = Schema.Struct({
-  path: Schema.String,
-  branch: Schema.String,
-  sourceRepo: Schema.String
-})
-export type WorktreeInfo = typeof WorktreeInfo.Type
 
 /**
  * A reasoning effort the agent can cap adaptive thinking at, from least to most effort. A model
@@ -108,39 +90,3 @@ export type StartupPermissionMode = typeof StartupPermissionMode.Type
  * predates the field: `default`, the most conservative mode.
  */
 export const DEFAULT_PERMISSION_MODE: PermissionMode = 'default'
-
-/**
- * The configuration needed to start or restore a pane: its identity, working
- * directory, model, thinking level, permission mode, and optional worktree
- * binding. Pass this when creating a new pane or persisting/restoring one across
- * sessions. `thinkingLevel` and `permissionMode` default (to
- * {@link DEFAULT_THINKING_LEVEL} / {@link DEFAULT_PERMISSION_MODE}) when absent,
- * so records persisted before they existed still decode.
- */
-export const PaneConfig = Schema.Struct({
-  paneId: Uuid,
-  cwd: Schema.String,
-  model: Schema.String,
-  backend: Schema.NonEmptyString.pipe(
-    Schema.withDecodingDefaultType(Effect.succeed(LEGACY_ADAPTER_ID))
-  ),
-  thinkingLevel: ThinkingLevel.pipe(
-    Schema.withDecodingDefaultType(Effect.succeed(DEFAULT_THINKING_LEVEL))
-  ),
-  permissionMode: PermissionMode.pipe(
-    Schema.withDecodingDefaultType(Effect.succeed(DEFAULT_PERMISSION_MODE))
-  ),
-  worktree: Schema.optional(WorktreeInfo)
-})
-export type PaneConfig = typeof PaneConfig.Type
-
-/**
- * The full persisted state of a pane: its config, conversation history, and
- * current attention state. Use as the unit of storage/retrieval for a pane.
- */
-export const PaneRecord = Schema.Struct({
-  config: PaneConfig,
-  history: Schema.Array(ConversationMessage),
-  attention: AttentionState
-})
-export type PaneRecord = typeof PaneRecord.Type

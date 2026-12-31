@@ -8,9 +8,9 @@ import {
   ItemActions,
   ItemContent,
   ItemMedia,
-  ItemTitle,
-  type ToolCallPart
+  ItemTitle
 } from '@dia/renderer-plugin'
+import type { ToolCallPart } from '@dia-plugin/dia-run-events/chat'
 import { Option, Schema } from 'effect'
 import { Maximize2, PanelTop } from 'lucide-react'
 import { type RefObject, useMemo, useRef, useState } from 'react'

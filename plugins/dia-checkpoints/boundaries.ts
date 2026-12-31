@@ -1,4 +1,5 @@
-import { Attention, type StoredEvent } from '@dia/plugin'
+import { Attention } from '@dia-plugin/dia-agent-adapters/session'
+import type { StoredEvent } from '@dia-plugin/dia-run-events/events'
 import { Data, Option } from 'effect'
 
 const PROMPT_LIMIT = 120

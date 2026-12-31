@@ -1,4 +1,4 @@
-import type { TextPart, ThinkingPart, ToolCallPart } from '@shared/domain/pane-chat'
+import type { TextPart, ThinkingPart, ToolCallPart } from '@dia-plugin/dia-run-events/chat'
 import { describe, expect, it } from 'vitest'
 import { liveSection, sectionDurationMs, turnBlocks } from './turn-steps'
 

@@ -1,4 +1,6 @@
-import { errorMessage, PaneEvents, TabSetup } from '@dia/plugin'
+import { errorMessage } from '@dia/plugin'
+import { TabSetup } from '@dia-plugin/dia-agent-adapters/session'
+import * as PaneEvents from '@dia-plugin/dia-run-events/events'
 import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import type {
   IncludedFileFailure,
@@ -69,7 +71,7 @@ export interface WorktreeTabSetupOptions<E> {
   readonly reattach: boolean
   readonly gitOps: Worktrees
   readonly acquire: Effect.Effect<WorktreeInfo, E>
-  readonly emit: (event: PaneEvents.IpcEvent) => Effect.Effect<void>
+  readonly emit: (event: PaneEvents.PaneEvent) => Effect.Effect<void>
 }
 
 /**

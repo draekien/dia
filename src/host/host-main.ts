@@ -41,11 +41,6 @@ import { makeHostDatabaseLive } from './services/database'
 import { EventHubLive } from './services/event-hub'
 import { PathMovesLive } from './services/path-moves'
 import { recordProfileMove } from './services/profile-move'
-import {
-  RunEventLogConnectLive,
-  RunEventLogLive,
-  RunEventLogRegistryLive
-} from './services/run-event-log'
 import { makeSettingsStoreLive } from './services/settings-store'
 
 const encodeToMain = Schema.encodeSync(HostToMainMessage)
@@ -91,10 +86,7 @@ const handleMainMessage = Effect.fn('Host.handleMainMessage')(function* (
 const buildHostLayer = (init: HostInit, token: string) => {
   const settings = Layer.provide(makeSettingsStoreLive(init.userDataPath), NodeServices.layer)
   const hostDatabase = makeHostDatabaseLive(init.userDataPath)
-  const runEventRegistry = RunEventLogRegistryLive
-  const runEventLog = Layer.provide(RunEventLogLive, runEventRegistry)
   const pathMoves = Layer.provide(PathMovesLive, hostDatabase)
-  const eventHub = Layer.provide(EventHubLive, runEventLog)
   const appWindow = makeAppWindowLive(post)
   const pluginSources = Layer.provide(
     makePluginSourcesLive(init.pluginsRoot),
@@ -104,13 +96,13 @@ const buildHostLayer = (init: HostInit, token: string) => {
     makeRendererBundlesLive(init.pluginsRoot),
     Layer.merge(NodeFileSystem.layer, NodePath.layer)
   )
-  const backgroundActivities = Layer.provide(BackgroundActivitiesLive, eventHub)
+  const backgroundActivities = Layer.provide(BackgroundActivitiesLive, EventHubLive)
   const hostPlugins = Layer.provide(
     makeHostPluginsLive(init.pluginApiPath, init.userDataPath),
     Layer.mergeAll(
       pluginSources,
       rendererBundles,
-      eventHub,
+      EventHubLive,
       backgroundActivities,
       appWindow,
       pathMoves,
@@ -118,20 +110,14 @@ const buildHostLayer = (init: HostInit, token: string) => {
       NodePath.layer
     )
   )
-  const runEventConnect = Layer.provide(
-    RunEventLogConnectLive,
-    Layer.merge(runEventRegistry, hostPlugins)
-  )
   const profileMove = Layer.provide(
     Layer.effectDiscard(recordProfileMove(init.profileMove)),
     pathMoves
   )
   const state = Layer.mergeAll(
     profileMove,
-    runEventLog,
-    runEventConnect,
     settings,
-    eventHub,
+    EventHubLive,
     pluginSources,
     rendererBundles,
     hostPlugins,

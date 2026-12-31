@@ -2,9 +2,15 @@
 // @effect-diagnostics globalDate:off -- check ages are relative to the wall clock the page reads; no Effect runtime exists in the renderer.
 
 import { TooltipProvider } from '@dia/renderer-plugin'
-import type { AdapterStatusSnapshot } from '@dia-plugin/dia-agent-adapters/models'
-import type { ModelCatalogSnapshot, ModelOption } from '@shared/domain/model'
-import { EMPTY_MODEL_PREFERENCES, type ModelPreferences } from '@shared/domain/model-preferences'
+import type {
+  AdapterStatusSnapshot,
+  ModelCatalogSnapshot,
+  ModelOption
+} from '@dia-plugin/dia-agent-adapters/models'
+import {
+  EMPTY_MODEL_PREFERENCES,
+  type ModelPreferences
+} from '@dia-plugin/dia-agent-adapters/models'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -59,11 +65,14 @@ const ready = (checkedAt: string): (typeof AdapterStatusSnapshot.Encoded)['statu
 
 const onClaudeCode = (
   models: Readonly<Record<string, 'favourite' | 'hidden'>>
-): ModelPreferences => ({ adapters: { 'dia-claude-code': { models } }, defaults: {} })
+): ModelPreferences.ModelPreferences => ({
+  adapters: { 'dia-claude-code': { models } },
+  defaults: {}
+})
 
 interface BridgeOptions {
   readonly models?: ReadonlyArray<typeof OPUS>
-  readonly preferences?: ModelPreferences
+  readonly preferences?: ModelPreferences.ModelPreferences
   readonly status?: (typeof AdapterStatusSnapshot.Encoded)['status']
   readonly refusal?: string
   readonly pickedFile?: string | null

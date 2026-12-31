@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { PermissionMode } from '@dia/plugin'
+
 import { useServiceAtom } from '@dia/renderer-plugin'
 import { type AgentAdaptersUi, AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
@@ -7,6 +7,7 @@ import { Effect } from 'effect'
 import type { Atom } from 'effect/reactivity'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import type { PermissionMode } from './session'
 import { makeAgentAdaptersUi } from './ui-atoms'
 
 const listeners = new Map<string, (value: unknown) => void>()

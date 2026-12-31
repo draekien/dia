@@ -1,17 +1,6 @@
-import {
-  AgentEvents,
-  type AppendEntry,
-  CommittedEvent,
-  ReloadRequired,
-  Replay,
-  type ReplayLimits,
-  RunEventReadError,
-  RunEventWriteError,
-  type SessionId,
-  StoredEvent,
-  TranscriptCursor
-} from '@dia/plugin'
 import type { TranscriptEntry, TranscriptTail } from '@dia-plugin/dia-agent-adapters/backend'
+import type { SessionId } from '@dia-plugin/dia-agent-adapters/session'
+import { AgentEvents } from '@dia-plugin/dia-agent-adapters/session'
 import {
   Array as Arr,
   Clock,
@@ -27,6 +16,13 @@ import {
   Stream
 } from 'effect'
 import { SqlClient } from 'effect/sql'
+import { CommittedEvent, StoredEvent } from './events'
+import {
+  type AppendEntry,
+  RunEventReadError,
+  RunEventWriteError,
+  TranscriptCursor
+} from './run-events'
 
 /**
  * The least number of events one `appendTranscript` write commits together. A call that fails
@@ -46,7 +42,7 @@ export class RunEventStore extends Context.Service<
      * increase but are not contiguous. Every appended event is offered to `committed` once the
      * transaction commits. Appending an `AgentArchived` event also deletes, for good, the run's
      * `streaming` `MessageUpdated` and `ReasoningUpdated` events that a later event of the same
-     * item replaced; replay then skips their sequences. Fails with {@link RunEventWriteError},
+     * item replaced. Fails with {@link RunEventWriteError},
      * and then nothing from the batch is stored, deleted or offered.
      */
     readonly append: (
@@ -81,17 +77,6 @@ export class RunEventStore extends Context.Service<
      * after it: `committed` subscribes only when it is first pulled.
      */
     readonly subscribe: Effect.Effect<Stream.Stream<CommittedEvent>, never, Scope.Scope>
-    /**
-     * The events of run `runId` after sequence `afterSequence`, read in one transaction: a
-     * {@link Replay}, or {@link ReloadRequired} when they cannot be replayed within `limits` (the
-     * byte limit counts each event's stored JSON in UTF-8). Never fails; a failed read is logged
-     * and returned as `readFailed`.
-     */
-    readonly readAfter: (
-      runId: string,
-      afterSequence: number,
-      limits: ReplayLimits
-    ) => Effect.Effect<Replay | ReloadRequired>
     /**
      * All items of run `runId` in position order, and `through`: the run's highest sequence
      * (0 when it has none) when they were read, in one transaction. The items are the run's
@@ -522,62 +507,6 @@ const makeStore = Effect.gen(function* () {
     return events
   })
 
-  const readRange = (runId: string, afterSequence: number, limits: ReplayLimits) =>
-    sql.withTransaction(
-      Effect.gen(function* () {
-        const through = yield* maxSequenceOf(runId)
-        if (afterSequence > through) return ReloadRequired.make({ reason: 'ahead' })
-        const [counted] = yield* sql<{ readonly events: number }>`SELECT COUNT(*) AS events
-          FROM run_events WHERE run_id = ${runId}
-            AND sequence > ${afterSequence} AND sequence <= ${through}`
-        if ((counted?.events ?? 0) > limits.maxEvents) {
-          return ReloadRequired.make({ reason: 'tooLarge' })
-        }
-        const [sized] = yield* sql<{ readonly bytes: number }>`SELECT
-            COALESCE(SUM(LENGTH(CAST(payload_json AS BLOB))), 0) AS bytes
-          FROM run_events WHERE run_id = ${runId}
-            AND sequence > ${afterSequence} AND sequence <= ${through}`
-        if ((sized?.bytes ?? 0) > limits.maxBytes) {
-          return ReloadRequired.make({ reason: 'tooLarge' })
-        }
-        const rows = yield* sql<{
-          readonly sequence: number
-          readonly payload_json: string
-        }>`SELECT sequence, payload_json FROM run_events WHERE run_id = ${runId}
-          AND sequence > ${afterSequence} AND sequence <= ${through} ORDER BY sequence`
-        const events: Array<CommittedEvent> = []
-        for (const row of rows) {
-          const event = decodeEventJson(row.payload_json)
-          if (Result.isFailure(event)) {
-            yield* Effect.logWarning('A stored run event does not decode', {
-              runId,
-              sequence: row.sequence,
-              reason: event.failure.message
-            })
-            return ReloadRequired.make({ reason: 'undecodable' })
-          }
-          events.push(CommittedEvent.make({ runId, sequence: row.sequence, event: event.success }))
-        }
-        return Replay.make({ events, through })
-      })
-    )
-
-  const readAfter = Effect.fn('RunEventStore.readAfter')(function* (
-    runId: string,
-    afterSequence: number,
-    limits: ReplayLimits
-  ) {
-    return yield* readRange(runId, afterSequence, limits).pipe(
-      Effect.catch((cause) =>
-        Effect.logError('Could not read run events to replay', {
-          runId,
-          afterSequence,
-          cause
-        }).pipe(Effect.as(ReloadRequired.make({ reason: 'readFailed' })))
-      )
-    )
-  })
-
   const lastSequence = (runId: string) =>
     asRead('Could not read the last run event sequence', { runId })(maxSequenceOf(runId))
 
@@ -640,7 +569,6 @@ const makeStore = Effect.gen(function* () {
     appendTranscript,
     committed: Stream.fromPubSub(committedEvents),
     subscribe: Effect.map(PubSub.subscribe(committedEvents), Stream.fromSubscription),
-    readAfter,
     readTagged,
     readHistory,
     lastSequence,

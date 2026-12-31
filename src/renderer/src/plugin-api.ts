@@ -1,16 +1,3 @@
-export {
-  emptyPaneChatState,
-  isParkNotice,
-  isSubagentCall,
-  lastConversationMessage,
-  lastUserText,
-  type MessagePart,
-  type PaneChatState,
-  type PaneMessage,
-  type SubagentStep,
-  type SubagentToolCallPart,
-  type ToolCallPart
-} from '@shared/domain/pane-chat'
 export { formatResetTime } from '@shared/format-reset-time'
 export {
   isImagePath,
@@ -26,8 +13,7 @@ export { SingleSlot } from '@shared/plugin/single-slot'
 /**
  * Kernel UI, state, hooks and helpers a renderer plugin renders from, so that a plugin file imports
  * no `@renderer/*` path: status dots, shadcn primitives, `cn` to merge class
- * names, and the chat's atoms, hooks and helpers. Chat state lives in the kernel, so a pane's
- * transcript and pending requests survive the chat plugin being unloaded or reloaded.
+ * names, and hooks and helpers.
  */
 export * from './components/avatar'
 export * from './components/button'
@@ -103,23 +89,6 @@ export { formatWhen } from './lib/format-when'
 export { initials } from './lib/initials'
 export { addEntry, changeEntry, declareList, useList } from './lib/list-slots'
 export { findModelOption } from './lib/model-options'
-export {
-  paneChatAtom,
-  paneEditQueuedAtom,
-  paneInterruptAtom,
-  paneRemoveQueuedAtom,
-  paneRewindAtom,
-  paneSendAtom,
-  paneSendQueuedNowAtom
-} from './lib/pane-chat-atoms'
-export {
-  type RewindCommand,
-  type RewindProgress,
-  type RewindRowState,
-  type RewindTarget,
-  rewindRowState,
-  rewindTargets
-} from './lib/pane-rewind'
 export { callHost, callHostWhenServed, followHost, type PluginTarget } from './lib/plugin-messages'
 export { type SlotContribution, useSlotContributions } from './lib/slot-contributions'
 export {

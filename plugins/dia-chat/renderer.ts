@@ -1,5 +1,6 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { addEntry, declareList, fillSlot } from '@dia/renderer-plugin'
+import { addEntry, atomRegistry, declareList, fillSlot } from '@dia/renderer-plugin'
+import { AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
 import {
   BottomPanelsSlot,
   ComposerStatusSlot,
@@ -15,13 +16,15 @@ import {
 } from '@dia-plugin/dia-chat/slots'
 import { HeaderActionsSlot, ThreadSlot } from '@dia-plugin/dia-layout/slots'
 import { GeneralSettingsSlot, SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
-import { Effect } from 'effect'
+import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
+import { Effect, Option } from 'effect'
 import { MessagesSquareIcon } from 'lucide-react'
 import { BackgroundTasksRow } from './background-tasks'
 import { Chat } from './chat'
 import { CONTEXT_ROW_ID, ContextRow } from './context-card'
 import { HEADER_ACTIONS } from './header-actions'
 import { SUBAGENTS_PANEL } from './hooks/use-shown-subagent'
+import { agentAdaptersUiAtom, workspaceUiAtom } from './pane-chat-atoms'
 import { RequestCard } from './request-card'
 import { openRightPanel } from './right-panel-state'
 import { SendModeToggle } from './send-mode-toggle'
@@ -32,6 +35,22 @@ import { TranscriptWidthToggle } from './transcript-width-toggle'
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
+    yield* ctx.whenProvided([AgentAdaptersUiKey], (services) =>
+      Effect.acquireRelease(
+        Effect.sync(() =>
+          atomRegistry.set(agentAdaptersUiAtom, Option.some(services[AgentAdaptersUiKey.name]))
+        ),
+        () => Effect.sync(() => atomRegistry.set(agentAdaptersUiAtom, Option.none()))
+      )
+    )
+    yield* ctx.whenProvided([WorkspaceUiKey], (services) =>
+      Effect.acquireRelease(
+        Effect.sync(() =>
+          atomRegistry.set(workspaceUiAtom, Option.some(services[WorkspaceUiKey.name]))
+        ),
+        () => Effect.sync(() => atomRegistry.set(workspaceUiAtom, Option.none()))
+      )
+    )
     yield* declareList(ctx, RailRowsSlot)
     yield* declareList(ctx, ComposerStatusSlot)
     yield* declareList(ctx, ThreadsSettingsSectionsSlot)

@@ -116,3 +116,15 @@ describe('closePage', () => {
     expect(host.selected()).toEqual([])
   })
 })
+
+describe('resumeParkedAgent', () => {
+  it('asks the runs plugin to resume the run of that agent', async () => {
+    actions.resumeParkedAgent(PANE_A)
+
+    await vi.waitFor(() =>
+      expect(host.callWhenServed.mock.calls).toEqual([
+        ['dia-runs', 'ResumeParkedRun', { runId: PANE_A }]
+      ])
+    )
+  })
+})

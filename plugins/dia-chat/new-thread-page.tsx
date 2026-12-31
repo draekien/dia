@@ -1,4 +1,3 @@
-import type { ModelCatalogState, PermissionMode } from '@dia/plugin'
 import {
   Button,
   DropdownMenu,
@@ -12,7 +11,6 @@ import {
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
-  paneChatAtom,
   Spinner,
   Tooltip,
   TooltipContent,
@@ -23,13 +21,25 @@ import {
   useServiceAtom
 } from '@dia/renderer-plugin'
 import type { AdapterSummary } from '@dia-plugin/dia-agent-adapters/calls'
+import type { ModelCatalogState } from '@dia-plugin/dia-agent-adapters/models'
 import {
+  adapterPreferencesOf,
   CREATE_PERMISSION_MODE_OPTIONS,
   disabledPermissionModesFor,
+  EMPTY_MODEL_PREFERENCES,
   fitThinkingLevel,
   installProblem,
+  type ModelPreferences,
+  type ModelSelection,
+  pickerModels,
   thinkingLevelsFor
 } from '@dia-plugin/dia-agent-adapters/models'
+import type { PermissionMode } from '@dia-plugin/dia-agent-adapters/session'
+import {
+  DEFAULT_THINKING_LEVEL,
+  type StartupPermissionMode,
+  type ThinkingLevel
+} from '@dia-plugin/dia-agent-adapters/session'
 import {
   AgentAdaptersUiKey,
   modelCatalogsAtom,
@@ -64,18 +74,6 @@ import { DEFAULT_WORKSPACE_SETTINGS } from '@dia-plugin/dia-worktrees/calls'
 import { configuredBase, defaultWorktree } from '@dia-plugin/dia-worktrees/workspace-defaults'
 import { WorktreesKey } from '@dia-plugin/dia-worktrees/worktrees'
 import { useAtomValue } from '@effect/atom-react'
-import {
-  adapterPreferencesOf,
-  EMPTY_MODEL_PREFERENCES,
-  type ModelPreferences,
-  type ModelSelection,
-  pickerModels
-} from '@shared/domain/model-preferences'
-import {
-  DEFAULT_THINKING_LEVEL,
-  type StartupPermissionMode,
-  type ThinkingLevel
-} from '@shared/domain/pane'
 import { Uuid } from '@shared/domain/uuid'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import { Effect } from 'effect'
@@ -93,6 +91,7 @@ import { useWorkspaceSettings } from './hooks/use-workspace-settings'
 import { InstallNotice } from './install-notice'
 import { ModelPicker } from './model-picker'
 import { ComposerActionButton } from './pane'
+import { paneChatAtom } from './pane-chat-atoms'
 import { TabSetupSteps } from './tab-setup-steps'
 import { ThreadHeading } from './thread-heading'
 import { filesOf, useComposerAttachments } from './use-composer-attachments'
@@ -134,7 +133,7 @@ const resolveTarget = (
 export const startingSelection = (
   adapters: ReadonlyArray<{ readonly id: string }>,
   catalogs: ReadonlyMap<string, ModelCatalogState>,
-  preferences: ModelPreferences,
+  preferences: ModelPreferences.ModelPreferences,
   chosen: ModelSelection | null
 ): ModelSelection | undefined => {
   const offered = adapters.flatMap(({ id }) => {

@@ -1,13 +1,29 @@
+import { formatResetTime } from '@dia/plugin'
+import {
+  type AgentEvents,
+  Attachment,
+  Attention,
+  AttentionState,
+  BackgroundTask,
+  CompactionFailure,
+  type ConversationMessage,
+  InputBytes,
+  JsonRecord,
+  NoticeLink,
+  OutgoingMessage,
+  Parking,
+  SetupStep,
+  SlashCommandInfo
+} from '@dia-plugin/dia-agent-adapters/session'
 import { Schema } from 'effect'
-import { formatResetTime } from '../format-reset-time'
 import type {
-  IpcEvent,
   PaneAgentEvent,
   PaneAttentionChanged,
   PaneBackgroundTasksChanged,
   PaneCompactionFailed,
   PaneConversationCompacted,
   PaneConversationReset,
+  PaneEvent,
   PaneMessageQueueChanged,
   PaneModelChanged,
   PaneRewoundToCheckpoint,
@@ -18,28 +34,19 @@ import type {
   PaneToolCallUpdated,
   PaneTurnStatusChanged,
   PaneUserMessagesSent
-} from '../ipc/contract'
-import {
-  type AgentEvent,
-  type AgentItem,
-  InputBytes,
-  type MessageUpdated,
-  type PluginItem,
-  type ReasoningUpdated,
-  type ToolCallCompleted,
-  type ToolCallStarted
-} from './agent-event'
-import { Attachment } from './attachment'
-import { AttentionState, Idle, isParkedState, type PaneError, type ParkedState } from './attention'
-import { BackgroundTask } from './background-task'
-import { CompactionFailure } from './context-usage'
-import { JsonRecord } from './json-record'
-import { OutgoingMessage } from './message-queue'
-import { NoticeLink } from './notice-link'
-import type { ConversationMessage } from './pane'
-import { RESUME_TEXT } from './parking'
-import { SlashCommandInfo } from './slash-command'
-import { SetupStep } from './tab-setup'
+} from './events'
+
+const { Idle, isParkedState } = Attention
+const { RESUME_TEXT } = Parking
+type PaneError = Attention.PaneError
+type ParkedState = Attention.ParkedState
+type AgentEvent = AgentEvents.AgentEvent
+type AgentItem = AgentEvents.AgentItem
+type MessageUpdated = AgentEvents.MessageUpdated
+type PluginItem = AgentEvents.PluginItem
+type ReasoningUpdated = AgentEvents.ReasoningUpdated
+type ToolCallCompleted = AgentEvents.ToolCallCompleted
+type ToolCallStarted = AgentEvents.ToolCallStarted
 
 /**
  * A streamed span of assistant answer text within a turn. `itemId` names the stored conversation
@@ -144,7 +151,7 @@ export const isSubagentCall = (part: MessagePart): part is ToolCallPart =>
  * recoverable, `Crashed` is terminal), not of this row. `checkpointUuid`,
  * present only on user turns the
  * pane has confirmed as rewindable, is the Agent SDK message id to pass to
- * `window.dia.rewindToCheckpoint` to restore files and conversation to that
+ * `paneRewindAtom` to restore files and conversation to that
  * point (see ADR-0018). `attachments` are the files a user turn carried; absent means none.
  * `resumeAnchorUuid`, present alongside it when a prior
  * assistant turn exists, is the branch point that rewind resumes from; absent
@@ -207,7 +214,7 @@ export type PaneChatState = typeof PaneChatState.Type
 
 /**
  * A pane's chat state as the Host holds it: `state` after the pane's events numbered 1 to `seq`
- * (the `EventHub` sequence numbers), on top of the transcript the pane was seeded from. Fold only
+ * (the run event log's sequence numbers), on top of the transcript the pane was seeded from. Fold only
  * events with a higher `seq` onto it.
  */
 export const PaneChatSnapshot = Schema.Struct({
@@ -217,8 +224,8 @@ export const PaneChatSnapshot = Schema.Struct({
 export type PaneChatSnapshot = typeof PaneChatSnapshot.Type
 
 /**
- * The subset of `IpcEvent`s that drive a pane's conversation state. Feed each
- * to {@link reducePaneChat}; other IPC events (layout, permission, question)
+ * The subset of {@link PaneEvent}s that drive a pane's conversation state. Feed each
+ * to {@link reducePaneChat}; other pane events (permission, question)
  * are handled elsewhere.
  */
 export type PaneStreamEvent =
@@ -265,7 +272,7 @@ const STREAM_EVENT_TAGS: Readonly<Record<PaneStreamEvent['_tag'], true>> = {
 }
 
 /** Whether `event` is one {@link reducePaneChat} folds. */
-export const isPaneStreamEvent = (event: IpcEvent): event is PaneStreamEvent =>
+export const isPaneStreamEvent = (event: PaneEvent): event is PaneStreamEvent =>
   Object.hasOwn(STREAM_EVENT_TAGS, event._tag)
 
 /** The empty conversation state a pane starts from before history loads. */

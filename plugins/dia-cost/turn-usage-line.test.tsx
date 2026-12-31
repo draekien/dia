@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import type { TokenUsage } from '@dia/plugin'
 import { TooltipProvider } from '@dia/renderer-plugin'
+import type { TokenUsage } from '@dia-plugin/dia-agent-adapters/session'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { spokenUsage, TurnUsageLine, TurnUsageView } from './turn-usage-line'

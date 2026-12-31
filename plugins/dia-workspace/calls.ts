@@ -1,4 +1,5 @@
-import { PermissionMode, SessionId, ThinkingLevel, Uuid } from '@dia/plugin'
+import { Uuid } from '@dia/plugin'
+import { PermissionMode, SessionId, ThinkingLevel } from '@dia-plugin/dia-agent-adapters/session'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 import {

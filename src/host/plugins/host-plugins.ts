@@ -100,7 +100,7 @@ export const makeHostPluginsLive = (pluginApiPath: string, userDataPath: string)
             ),
             Effect.as({
               ...services,
-              events: hub.subscribe({}),
+              events: hub.events,
               window: {
                 attended: appWindow.attended,
                 notify: (notification) => appWindow.notify(services.name, notification),

@@ -1,4 +1,4 @@
-import { SessionId } from '@dia/plugin'
+import { SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import { Context, Effect, FileSystem, Layer, Option, Path, type Scope } from 'effect'

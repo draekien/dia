@@ -153,9 +153,10 @@ export default setup
 The header row is the row along the top of dia's content area. A plugin adds a button to its right end from the renderer entry with `addEntry` (see the "Renderer entry" section). This button copies the id of the thread in view:
 
 ```tsx
-import type { PaneId, PluginServices, PluginSetup } from '@dia/plugin'
+import type { PluginServices, PluginSetup } from '@dia/plugin'
 import { addEntry, Button } from '@dia/renderer-plugin'
 import { HeaderActionsSlot } from '@dia-plugin/dia-layout/slots'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 
 function CopyThreadId({ paneId }: { readonly paneId: PaneId | undefined }) {
   if (paneId === undefined) return null

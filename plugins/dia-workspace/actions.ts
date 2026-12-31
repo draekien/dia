@@ -1,11 +1,6 @@
-import {
-  type Project,
-  ProjectId,
-  type RegisterProjectRefusal,
-  type TabNotFoundError,
-  Uuid
-} from '@dia/plugin'
+import { Uuid } from '@dia/plugin'
 import { atomRegistry, callHostWhenServed } from '@dia/renderer-plugin'
+import { ResumeParkedRun } from '@dia-plugin/dia-runs/calls'
 import { Effect, Option, Result, Schema } from 'effect'
 import type { Rpc } from 'effect/rpc'
 import {
@@ -39,7 +34,17 @@ import {
 } from './drafts'
 import { PROJECT_REGISTERED_EVENT, type ProjectRegistered, type WorkspaceActions } from './ui'
 import { openNewThreadForm, type PageKey } from './view'
-import { type PaneId, RemovalProgress, tabOf, userProjects, type Workspace } from './workspace'
+import {
+  type PaneId,
+  type Project,
+  ProjectId,
+  type RegisterProjectRefusal,
+  RemovalProgress,
+  type TabNotFoundError,
+  tabOf,
+  userProjects,
+  type Workspace
+} from './workspace'
 import type { WorkspaceAtoms } from './workspace-atoms'
 
 const decodeRemovalProgress = Schema.decodeUnknownSync(Schema.toCodecJson(RemovalProgress))
@@ -292,7 +297,11 @@ export const makeWorkspaceActions = (plugin: string, atoms: WorkspaceAtoms): Wor
     },
     resumeParkedAgent: (paneId) => {
       log('Resuming a parked agent', { paneId })
-      window.dia.resumeParkedAgent(paneId)
+      Effect.runFork(
+        callHostWhenServed('dia-runs', ResumeParkedRun, { runId: paneId }).pipe(
+          Effect.catchCause((cause) => Effect.logWarning('Command ResumeParkedRun failed', cause))
+        )
+      )
     },
     removeProject: (projectId, force, onProgress) => {
       log('Removing a project', { projectId, force })

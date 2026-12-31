@@ -1,6 +1,6 @@
-import { type PaneId, PluginName, Uuid } from '@dia/plugin'
+import { PluginName, Uuid } from '@dia/plugin'
 import { Option, Schema } from 'effect'
-import type { Workspace } from './workspace'
+import type { PaneId, Workspace } from './workspace'
 
 /**
  * Names a page plugin `plugin` added to the layout plugin's `PagesSlot` and the page `id` it gave.

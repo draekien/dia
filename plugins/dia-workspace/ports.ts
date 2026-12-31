@@ -1,4 +1,5 @@
-import type { AppendEntry, PathsMoved, RunEventWriteError } from '@dia/plugin'
+import type { PathsMoved } from '@dia/plugin'
+import type { AppendEntry, RunEventWriteError } from '@dia-plugin/dia-run-events/run-events'
 import type { Worktrees as ProvidedWorktrees } from '@dia-plugin/dia-worktrees/worktrees'
 import {
   Context,

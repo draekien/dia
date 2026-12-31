@@ -1,5 +1,5 @@
-import { Parking } from '@dia/plugin'
 import { type ChoiceItem, ChoiceToggle, callHostWhenServed } from '@dia/renderer-plugin'
+import { Parking } from '@dia-plugin/dia-agent-adapters/session'
 import { GetUsageLimitResume, SetUsageLimitResume } from '@dia-plugin/dia-runs/calls'
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import { Effect } from 'effect'

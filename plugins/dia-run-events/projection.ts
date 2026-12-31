@@ -1,4 +1,4 @@
-import { type CommittedEvent, type ModelCatalogState, PaneAgentEvent, PaneChat } from '@dia/plugin'
+import type { ModelCatalogState } from '@dia-plugin/dia-agent-adapters/models'
 import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
 import {
   Clock,
@@ -11,6 +11,8 @@ import {
   Stream,
   SubscriptionRef
 } from 'effect'
+import * as PaneChat from './chat'
+import { type CommittedEvent, paneEventOf } from './events'
 import { RunEventRecorder } from './recorder'
 import { RunEventStore } from './store'
 
@@ -80,15 +82,6 @@ const findTab = (workspace: Workspace, runId: string): Tab | undefined =>
   workspace.projects
     .flatMap((entry) => entry.tabs)
     .find((candidate) => candidate.config.paneId === runId)
-
-/** A committed event as the pane event the renderer and `foldSummary` read, addressed by its run id. */
-export const ipcEventOf = (committed: CommittedEvent) =>
-  'paneId' in committed.event
-    ? committed.event
-    : PaneAgentEvent.make(
-        { paneId: committed.runId, agentEvent: committed.event },
-        { disableChecks: true }
-      )
 
 /**
  * Live {@link RunChatProjection}; follows the store's committed events and the workspace for the
@@ -214,7 +207,7 @@ export const RunChatProjectionLive = Layer.effect(
         Effect.gen(function* () {
           const entry = (yield* SubscriptionRef.get(entries)).get(committed.runId)
           if (entry === undefined || committed.sequence <= entry.seq) return
-          const event = ipcEventOf(committed)
+          const event = paneEventOf(committed.runId, committed.event)
           const state = PaneChat.isPaneStreamEvent(event)
             ? PaneChat.reducePaneChat(
                 entry.state,
