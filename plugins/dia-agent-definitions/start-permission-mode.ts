@@ -1,4 +1,4 @@
-import type { PermissionMode } from '@shared/domain/pane'
+import type { PermissionMode } from '@dia/plugin'
 
 /** A permission mode {@link startPermissionMode} can return. */
 export type HiredStartMode = Extract<PermissionMode, 'auto' | 'bypassPermissions' | 'default'>

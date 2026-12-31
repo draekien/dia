@@ -30,10 +30,6 @@ const handlersLayer = Layer.unwrap(
   Effect.gen(function* () {
     const hub = yield* EventHub
     return DiaRpcs.toLayer({
-      SendMessage: unused,
-      ResolvePermission: unused,
-      ResolveQuestion: unused,
-      ResolvePlanReview: unused,
       CreateTab: unused,
       MoveProject: unused,
       RenameTab: unused,
@@ -51,12 +47,6 @@ const handlersLayer = Layer.unwrap(
       SetAgentDefaults: unused,
       GetDisabledPermissionModes: unused,
       GetAttachmentTypes: unused,
-      InterruptPane: unused,
-      ResumeParkedAgent: unused,
-      RewindToCheckpoint: unused,
-      EditQueuedMessage: unused,
-      RemoveQueuedMessage: unused,
-      SendQueuedMessageNow: unused,
       GetSendMode: unused,
       SetSendMode: unused,
       GetProjectsFolder: unused,

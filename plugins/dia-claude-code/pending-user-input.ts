@@ -1,13 +1,9 @@
-import type {
-  PermissionResponse,
-  PlanReviewResponse,
-  QuestionResponse
-} from '@shared/domain/attention'
+import type { PermissionResponse, PlanReviewResponse, QuestionResponse } from '@dia/plugin'
 import { Deferred, Effect, Schema } from 'effect'
 
 /**
  * A pane-local marker that a pending request was abandoned because the user sent
- * a new message before answering. It is not a `@shared/domain/attention`
+ * a new message before answering. It is not a permission or question
  * response — it never leaves the Host — but resolving a `Deferred` with
  * it (rather than dropping it silently) lets the agent backend deny the stale
  * tool call and abort the superseded turn. Construct with `Superseded.make({})`.

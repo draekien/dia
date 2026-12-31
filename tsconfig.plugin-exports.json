@@ -29,6 +29,7 @@
     "plugins/dia-mcp/registry.ts",
     "plugins/dia-agent-definitions/registry.ts",
     "plugins/dia-agent-definitions/run-settings.ts",
+    "plugins/dia-agent-definitions/start-permission-mode.ts",
     "plugins/dia-checkpoints/boundaries.ts",
     "plugins/dia-mcp/picker.ts",
     "plugins/dia-skills/registry.ts",

@@ -15,10 +15,8 @@ import {
   ContextUsageChanged,
   MessageQueueChanged,
   ModelChanged,
-  makePendingUserInput,
   type OutboundMessage,
   PathAttachment,
-  type PendingUserInput,
   PermissionModeChanged,
   PermissionRequested,
   PlanReviewRequested,
@@ -31,7 +29,6 @@ import {
   SlashCommandsAvailable,
   SlashCommandsWarming,
   TurnCompleted,
-  type UserInputResolution,
   UserMessagesSent
 } from '@dia/plugin'
 import {
@@ -95,6 +92,11 @@ import {
   stopRequested,
   turnEnded
 } from './message-queue'
+import {
+  makePendingUserInput,
+  type PendingUserInput,
+  type UserInputResolution
+} from './pending-user-input'
 import {
   makePermissionModeController,
   type PermissionModeController

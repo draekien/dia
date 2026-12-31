@@ -167,11 +167,4 @@ export {
   toolImage,
   toolText
 } from './session/dia-tools'
-export {
-  makePendingUserInput,
-  type PendingUserInput,
-  Superseded,
-  type UserInputResolution
-} from './session/pending-user-input'
 export * from './session/protocol'
-export { type HiredStartMode, startPermissionMode } from './session/start-permission-mode'

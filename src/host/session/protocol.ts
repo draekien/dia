@@ -69,19 +69,19 @@ export const SessionNotice = Schema.TaggedStruct('SessionNotice', {
 export const BackgroundTasksChanged = Schema.TaggedStruct('BackgroundTasksChanged', {
   tasks: Schema.Array(BackgroundTask)
 })
-/** Emitted by a pane's agent session when the agent needs the user to approve or deny a tool call. `suggestions`, when present, are the SDK's offered "always allow" rules for this call. The renderer's reply should be with a `ResolvePermission` message carrying the same `requestId`. */
+/** Emitted by a pane's agent session when the agent needs the user to approve or deny a tool call. `suggestions`, when present, are the SDK's offered "always allow" rules for this call. The renderer's reply should be a `ResolvePermission` call of `dia-runs` carrying the same `requestId`. */
 export const PermissionRequested = Schema.TaggedStruct('PermissionRequested', {
   requestId: Schema.String,
   toolName: Schema.String,
   input: JsonRecord,
   suggestions: Schema.optional(Schema.Array(PermissionUpdate))
 })
-/** Emitted by a pane's agent session when the agent calls `AskUserQuestion` and needs the user to answer. The renderer's reply should be with a `ResolveQuestion` message carrying the same `requestId`. */
+/** Emitted by a pane's agent session when the agent calls `AskUserQuestion` and needs the user to answer. The renderer's reply should be a `ResolveQuestion` call of `dia-runs` carrying the same `requestId`. */
 export const QuestionRequested = Schema.TaggedStruct('QuestionRequested', {
   requestId: Schema.String,
   questions: Schema.Array(Question)
 })
-/** Emitted by a pane's agent session when the agent (in `plan` mode) calls `ExitPlanMode`, carrying the proposed `plan` text. The renderer's reply should be with a `ResolvePlanReview` message carrying the same `requestId`. */
+/** Emitted by a pane's agent session when the agent (in `plan` mode) calls `ExitPlanMode`, carrying the proposed `plan` text. The renderer's reply should be a `ResolvePlanReview` call of `dia-runs` carrying the same `requestId`. */
 export const PlanReviewRequested = Schema.TaggedStruct('PlanReviewRequested', {
   requestId: Schema.String,
   plan: Schema.String
@@ -125,11 +125,11 @@ export const CheckpointAvailable = Schema.TaggedStruct('CheckpointAvailable', {
   messageUuid: Schema.String,
   resumeAnchorUuid: Schema.optional(Schema.String)
 })
-/** Emitted by a pane's agent session after a `RewindToCheckpoint` completes successfully, carrying the `messageUuid` that was rewound to. The pane's files and conversation are now branched at that turn; the forked session's new id arrives separately via `SessionStarted`. The Host forwards this so the renderer can truncate the displayed transcript at that turn. */
+/** Emitted by a pane's agent session after a `RewindToCheckpoint` call of `dia-runs` completes successfully, carrying the `messageUuid` that was rewound to. The pane's files and conversation are now branched at that turn; the forked session's new id arrives separately via `SessionStarted`. The Host forwards this so the renderer can truncate the displayed transcript at that turn. */
 export const RewoundToCheckpoint = Schema.TaggedStruct('RewoundToCheckpoint', {
   messageUuid: Schema.String
 })
-/** Emitted by a pane's agent session when a `RewindToCheckpoint` for `messageUuid` did not complete. `cause` says how far it got; `detail`, when present, is the Agent SDK's own explanation. The Host forwards this so the renderer can show the failure where the rewind was started. */
+/** Emitted by a pane's agent session when a `RewindToCheckpoint` call of `dia-runs` for `messageUuid` did not complete. `cause` says how far it got; `detail`, when present, is the Agent SDK's own explanation. The Host forwards this so the renderer can show the failure where the rewind was started. */
 export const RewindFailed = Schema.TaggedStruct('RewindFailed', {
   messageUuid: Schema.String,
   cause: RewindFailureCause,

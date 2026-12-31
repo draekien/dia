@@ -2,19 +2,19 @@ import { Schema } from 'effect'
 import type { NonEmptyReadonlyArray } from 'effect/Array'
 import type { AdapterStatusSnapshot } from '../domain/adapter-status'
 import { AgentEvent, InputBytes } from '../domain/agent-event'
-import { Attachment, type AttachmentType } from '../domain/attachment'
+import type { Attachment, AttachmentType } from '../domain/attachment'
 import {
   AttentionState,
-  PermissionResponse,
+  type PermissionResponse,
   PermissionUpdate,
   Question,
-  QuestionResponse
+  type QuestionResponse
 } from '../domain/attention'
 import type { ActivityInfo, ActivityNotFound } from '../domain/background-activity'
 import { BackgroundTask } from '../domain/background-task'
 import { CompactionFailure, ContextUsage, TokenUsage } from '../domain/context-usage'
 import { JsonRecord } from '../domain/json-record'
-import { MessageQueueSnapshot, OutgoingMessage, SendMode } from '../domain/message-queue'
+import { MessageQueueSnapshot, OutgoingMessage, type SendMode } from '../domain/message-queue'
 import type { ModelCatalogSnapshot } from '../domain/model'
 import type {
   AgentDefaults,
@@ -93,82 +93,6 @@ export const TitleBarOverlayColors = Schema.Struct({
 export type TitleBarOverlayColors = typeof TitleBarOverlayColors.Type
 
 /**
- * Command sent by the renderer to submit a user prompt to the pane identified
- * by `paneId`. Consumed by the pane
- * supervisor to forward `text` into that pane's agent session. `mode` decides
- * what happens while a turn runs: `queue` holds the message until the turn
- * ends, `steer` interrupts the turn so the message runs next. `attachments`
- * travel with the text; absent means none.
- */
-export const SendMessage = Schema.TaggedStruct('SendMessage', {
-  paneId: Uuid,
-  text: Schema.String,
-  attachments: Schema.optional(Schema.Array(Attachment)),
-  mode: SendMode
-})
-export type SendMessage = typeof SendMessage.Type
-
-/**
- * Command sent by the renderer to replace the text of queued message
- * `messageId` in pane `paneId`, and its attachments when `attachments` is
- * present. A message already sent is left alone.
- */
-export const EditQueuedMessage = Schema.TaggedStruct('EditQueuedMessage', {
-  paneId: Uuid,
-  messageId: Schema.String,
-  text: Schema.String,
-  attachments: Schema.optional(Schema.Array(Attachment))
-})
-export type EditQueuedMessage = typeof EditQueuedMessage.Type
-
-/**
- * Command sent by the renderer to remove queued message `messageId` from pane
- * `paneId`, so the agent never receives it. A message already sent is left alone.
- */
-export const RemoveQueuedMessage = Schema.TaggedStruct('RemoveQueuedMessage', {
-  paneId: Uuid,
-  messageId: Schema.String
-})
-export type RemoveQueuedMessage = typeof RemoveQueuedMessage.Type
-
-/**
- * Command sent by the renderer to send queued message `messageId` in pane `paneId` now instead of
- * after the running turn: it interrupts the turn and runs next, and the rest of the queue keeps
- * waiting. With no turn running it is sent alone. A message already sent is left alone.
- */
-export const SendQueuedMessageNow = Schema.TaggedStruct('SendQueuedMessageNow', {
-  paneId: Uuid,
-  messageId: Schema.String
-})
-export type SendQueuedMessageNow = typeof SendQueuedMessageNow.Type
-
-/**
- * Command sent by the renderer to answer a pending tool-permission prompt
- * (identified by `requestId`) for the pane `paneId`. `response` carries the
- * user's decision: `Allow` (optionally with edited input and/or an "always
- * allow" rule) or `Deny` (with an explanation for the agent).
- */
-export const ResolvePermission = Schema.TaggedStruct('ResolvePermission', {
-  paneId: Uuid,
-  requestId: Schema.String,
-  response: PermissionResponse
-})
-export type ResolvePermission = typeof ResolvePermission.Type
-
-/**
- * Command sent by the renderer to answer a pending clarifying-question prompt
- * (identified by `requestId`) for the pane `paneId`. `response` carries the
- * user's `Answers` (per-question choices, including free text) or a
- * `FreeformResponse` typed instead of using the question card.
- */
-export const ResolveQuestion = Schema.TaggedStruct('ResolveQuestion', {
-  paneId: Uuid,
-  requestId: Schema.String,
-  response: QuestionResponse
-})
-export type ResolveQuestion = typeof ResolveQuestion.Type
-
-/**
  * Command sent by the renderer to start a new agent as a tab of a project; see
  * {@link CreateTabRequest}. The new tab becomes the visible tab. On failure the Host sends
  * {@link PaneCreateFailed} for `paneId`.
@@ -242,56 +166,6 @@ export const SetModel = Schema.TaggedStruct('SetModel', {
   model: Schema.NonEmptyString
 })
 export type SetModel = typeof SetModel.Type
-
-/**
- * Command sent by the renderer to answer a pending plan review (identified by
- * `requestId`) for the pane `paneId`, raised when the agent called
- * `ExitPlanMode`. `approved` true lets the agent proceed and restores the mode
- * the pane held before entering plan mode; false keeps the pane planning.
- */
-export const ResolvePlanReview = Schema.TaggedStruct('ResolvePlanReview', {
-  paneId: Uuid,
-  requestId: Schema.String,
-  approved: Schema.Boolean
-})
-export type ResolvePlanReview = typeof ResolvePlanReview.Type
-
-/**
- * Command sent by the renderer to interrupt the running turn of pane `paneId`.
- * The pane supersedes any pending permission/question/plan prompt and aborts
- * in-flight generation, so a turn that has stalled with no response can be
- * cancelled without sending a new message.
- */
-export const InterruptPane = Schema.TaggedStruct('InterruptPane', {
-  paneId: Uuid
-})
-export type InterruptPane = typeof InterruptPane.Type
-
-/**
- * Command sent by the renderer to resume the parked agent in pane `paneId`: the agent gets
- * `continue` ahead of any messages held while it was parked. A pane that is not parked ignores it.
- */
-export const ResumeParkedAgent = Schema.TaggedStruct('ResumeParkedAgent', {
-  paneId: Uuid
-})
-export type ResumeParkedAgent = typeof ResumeParkedAgent.Type
-
-/**
- * Command sent by the renderer to rewind pane `paneId` to a prior checkpoint:
- * `messageUuid` is a user turn's `checkpointUuid`, and `resumeAnchorUuid` (from the same turn)
- * is the preceding assistant turn the conversation branches at. The pane
- * restores the working tree to the user turn's pre-edit state and branches the
- * conversation just before it, so files and conversation are rewound together.
- * `resumeAnchorUuid` is absent when rewinding the first turn (the pane starts a
- * fresh conversation). This is destructive (that turn onward, and its file
- * edits, are discarded); the renderer should confirm with the user first.
- */
-export const RewindToCheckpoint = Schema.TaggedStruct('RewindToCheckpoint', {
-  paneId: Uuid,
-  messageUuid: Schema.String,
-  resumeAnchorUuid: Schema.optional(Schema.String)
-})
-export type RewindToCheckpoint = typeof RewindToCheckpoint.Type
 
 /**
  * Event pushed to the renderer with one stored event of pane `paneId`'s conversation: a message
@@ -373,7 +247,7 @@ export type PaneBackgroundTasksChanged = typeof PaneBackgroundTasksChanged.Type
  * tool `toolName` with the given `input` and is blocked awaiting approval.
  * `suggestions`, when present, are the SDK's offered "always allow" rules the
  * renderer may echo back. Renderer should prompt the user and reply with a
- * {@link ResolvePermission} command carrying the same `requestId`.
+ * `ResolvePermission` call of `dia-runs` carrying the same `requestId`.
  */
 export const PanePermissionRequested = Schema.TaggedStruct('PanePermissionRequested', {
   paneId: Uuid,
@@ -387,8 +261,8 @@ export type PanePermissionRequested = typeof PanePermissionRequested.Type
 /**
  * Event pushed to the renderer when the agent in pane `paneId` calls
  * `AskUserQuestion` and is blocked awaiting the user's answers. Renderer should
- * show the clarifying-question card and reply with a {@link ResolveQuestion}
- * command carrying the same `requestId`.
+ * show the clarifying-question card and reply with a `ResolveQuestion` call of `dia-runs`
+ * carrying the same `requestId`.
  */
 export const PaneQuestionRequested = Schema.TaggedStruct('PaneQuestionRequested', {
   paneId: Uuid,
@@ -401,7 +275,7 @@ export type PaneQuestionRequested = typeof PaneQuestionRequested.Type
  * Event pushed to the renderer when the agent in pane `paneId` (running in
  * `plan` mode) calls `ExitPlanMode` to present its `plan` and is blocked
  * awaiting approval. Renderer should show the plan-review card and reply with a
- * {@link ResolvePlanReview} command carrying the same `requestId`.
+ * `ResolvePlanReview` call of `dia-runs` carrying the same `requestId`.
  */
 export const PanePlanReviewRequested = Schema.TaggedStruct('PanePlanReviewRequested', {
   paneId: Uuid,
@@ -463,7 +337,7 @@ export const PaneConversationReset = Schema.TaggedStruct('PaneConversationReset'
 export type PaneConversationReset = typeof PaneConversationReset.Type
 
 /**
- * Event pushed to the renderer after a {@link RewindToCheckpoint} completes for
+ * Event pushed to the renderer after a `RewindToCheckpoint` call of `dia-runs` completes for
  * pane `paneId`, carrying the `messageUuid` that was rewound to. The renderer
  * should truncate the pane's displayed transcript at that turn (its files and
  * conversation are now branched there).
@@ -475,7 +349,7 @@ export const PaneRewoundToCheckpoint = Schema.TaggedStruct('PaneRewoundToCheckpo
 export type PaneRewoundToCheckpoint = typeof PaneRewoundToCheckpoint.Type
 
 /**
- * Event pushed to the renderer when a {@link RewindToCheckpoint} for `messageUuid` in pane
+ * Event pushed to the renderer when a `RewindToCheckpoint` call of `dia-runs` for `messageUuid` in pane
  * `paneId` did not complete. The displayed transcript stays as it is; show `cause`, and `detail`
  * when present (the Agent SDK's own explanation), to the user.
  */
@@ -901,7 +775,7 @@ export interface DiaApi {
   /** The absolute path of a `File` from a drop, paste or file input; empty for a file with no path, such as a pasted screenshot. */
   pathForFile(file: object): string
   removeQueuedMessage(paneId: string, messageId: string): void
-  /** Sends queued message `messageId` now, steering the running turn; see {@link SendQueuedMessageNow}. */
+  /** Sends queued message `messageId` now, steering the running turn; see the `SendQueuedMessageNow` call of `dia-runs`. */
   sendQueuedMessageNow(paneId: string, messageId: string): void
   resolvePermission(paneId: string, requestId: string, response: PermissionResponse): void
   resolveQuestion(paneId: string, requestId: string, response: QuestionResponse): void

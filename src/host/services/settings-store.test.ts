@@ -176,6 +176,29 @@ describe('SettingsStore', () => {
     })
   )
 
+  it.effect('setPluginOverride keeps every key the store does not own unchanged', () =>
+    Effect.gen(function* () {
+      const untouched = {
+        usageLimitResume: 'manual',
+        adapters: {
+          'dia-claude-code': { models: { opus: 'favourite' }, defaults: {}, extra: 1 }
+        },
+        fromANewerVersion: { nested: [1, null, 'two'] }
+      }
+      const { stored, testLayer, loggerLayer } = makeTestSetup(JSON.stringify(untouched))
+
+      yield* Effect.gen(function* () {
+        const store = yield* SettingsStore
+        yield* store.setPluginOverride('notes', '/src/notes')
+      }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
+
+      assert.deepStrictEqual(JSON.parse(stored() ?? '{}'), {
+        ...untouched,
+        pluginOverrides: { notes: '/src/notes' }
+      })
+    })
+  )
+
   it.effect('getTranscriptWidth returns None when no width was stored', () =>
     Effect.gen(function* () {
       const { testLayer, loggerLayer } = makeTestSetup(JSON.stringify({ theme: 'dark' }))
@@ -320,13 +343,12 @@ describe('SettingsStore plugin renames', () => {
       const store = yield* SettingsStore
       return {
         overrides: yield* store.getPluginOverrides(),
-        claudeCode: yield* store.getAdapterPreferences('dia-claude-code'),
+        adapters: JSON.parse(setup.stored() ?? '{}').adapters,
         writes: setup.writes.length
       }
     }).pipe(Effect.provide(setup.testLayer), Effect.provide(setup.loggerLayer))
   }
   const preferences = { models: { opus: 'favourite' as const }, defaults: {} }
-  const decoded = { adapters: { 'dia-claude-code': { models: preferences.models } }, defaults: {} }
 
   it.effect('renames override and adapter keys of first-party plugins to their dia- names', () =>
     Effect.gen(function* () {
@@ -338,8 +360,11 @@ describe('SettingsStore plugin renames', () => {
       )
 
       assert.deepStrictEqual(
-        [result.overrides, result.claudeCode],
-        [{ 'dia-worktrees': '/src/worktrees', notes: '/src/notes' }, decoded]
+        [result.overrides, result.adapters],
+        [
+          { 'dia-worktrees': '/src/worktrees', notes: '/src/notes' },
+          { 'dia-claude-code': preferences }
+        ]
       )
     })
   )

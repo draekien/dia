@@ -29,7 +29,7 @@ level — so it **cannot be imported in a test** (in a non-utility process
 `process.parentPort` is `undefined` and the listener wiring throws on load). Any
 per-session logic that needs a unit test therefore has to be extracted into a
 side-effect-free factory. That's the same reason `agent-session-reducer.ts` and
-`pending-user-input.ts` already exist. The mode logic became
+`plugins/dia-claude-code/pending-user-input.ts` already exist. The mode logic became
 `permission-mode-controller.ts` (`makePermissionModeController`), a factory of
 Refs exposing `attachQuery` / `seed` / `currentMode` / `applyMode` / `resolvePlan`,
 tested by supplying a fake `Pick<Query, 'setPermissionMode'>` that records calls.

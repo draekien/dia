@@ -147,8 +147,7 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
     selectTab: (paneId) => Effect.sync(() => void calls.push(`selectTab:${paneId ?? 'none'}`)),
     setThinkingLevel: () => Effect.void,
     setPermissionMode: () => Effect.void,
-    setModel: (paneId, model) => Effect.sync(() => void calls.push(`setModel:${paneId}:${model}`)),
-    resumePane: () => Effect.void
+    setModel: (paneId, model) => Effect.sync(() => void calls.push(`setModel:${paneId}:${model}`))
   })
 
   const summaries = Layer.succeed(RunSummaries, {
@@ -159,8 +158,6 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
 
   let projectsFolder = Option.none<string>()
   const settings = Layer.succeed(SettingsStore, {
-    getAdapterPreferences: () => Effect.succeed({ adapters: {}, defaults: {} }),
-    setAdapterPreferences: () => Effect.void,
     getTheme: () => Effect.succeed(Option.none()),
     setTheme: () => Effect.void,
     getSendMode: () => Effect.succeed(Option.fromNullishOr(options.storedSendMode)),
@@ -172,11 +169,6 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
     setTranscriptWidth: (width) =>
       Effect.sync(() => {
         calls.push(`setTranscriptWidth:${width}`)
-      }),
-    getUsageLimitResume: () => Effect.succeed(Option.none()),
-    setUsageLimitResume: (mode) =>
-      Effect.sync(() => {
-        calls.push(`settings.setUsageLimitResume:${mode}`)
       }),
     getProjectsFolder: () => Effect.sync(() => projectsFolder),
     setProjectsFolder: (folder) =>

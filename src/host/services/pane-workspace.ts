@@ -219,14 +219,6 @@ export class PaneWorkspace extends Context.Service<
     ) => Effect.Effect<void, TabNotFoundError>
     /** Stores a tab's model and, when its session runs, makes its next turn use it. */
     readonly setModel: (paneId: PaneId, model: string) => Effect.Effect<void, TabNotFoundError>
-    /**
-     * Resumes a cold tab's Agent SDK session, streaming its events through `onEvent`. A no-op
-     * when the session already runs, when the tab is unknown or its project is being removed, or
-     * when it has no recorded session. Handles its own failures -- a gone non-worktree working
-     * directory, or a spawn/reattach failure -- by logging and emitting an `Errored` attention
-     * event rather than failing the effect.
-     */
-    readonly resumePane: (paneId: PaneId, onEvent: OnEvent) => Effect.Effect<void>
   }
 >()('PaneWorkspace') {}
 
@@ -939,8 +931,7 @@ export const PaneWorkspaceLive = Layer.effect(
 
     const startPaneSession = Effect.fn('PaneWorkspace.startPaneSession')(function* (
       paneId: PaneId,
-      onEvent: OnEvent,
-      startFresh: boolean
+      onEvent: OnEvent
     ) {
       if (yield* runs.isLive(paneId)) return
 
@@ -959,14 +950,10 @@ export const PaneWorkspaceLive = Layer.effect(
         yield* Effect.logDebug('Did not start an archived tab', { paneId })
         return
       }
-      if (sessionId === undefined && !startFresh) {
-        yield* Effect.logDebug('resumePane skipped; tab has no session to resume', { paneId })
-        return
-      }
       if (config.worktree === undefined) {
         const exists = yield* fs.exists(config.cwd).pipe(Effect.orElseSucceed(() => false))
         if (!exists) {
-          yield* Effect.logWarning('resumePane: tab working directory no longer exists', {
+          yield* Effect.logWarning('Did not start a tab whose working directory no longer exists', {
             paneId,
             cwd: config.cwd
           })
@@ -995,9 +982,6 @@ export const PaneWorkspaceLive = Layer.effect(
       }
     })
 
-    const resumePane = (paneId: PaneId, onEvent: OnEvent) =>
-      sessionStartLock.withPermits(1)(startPaneSession(paneId, onEvent, false))
-
     const selectTab = Effect.fn('PaneWorkspace.selectTab')(function* (
       paneId: PaneId | null,
       onEvent: OnEvent
@@ -1007,7 +991,7 @@ export const PaneWorkspaceLive = Layer.effect(
       }
       yield* mutate('selectTab', (workspace) => WorkspaceOps.selectTab(workspace, paneId))
       if (paneId !== null) {
-        yield* sessionStartLock.withPermits(1)(startPaneSession(paneId, onEvent, true))
+        yield* sessionStartLock.withPermits(1)(startPaneSession(paneId, onEvent))
       }
     })
 
@@ -1095,8 +1079,7 @@ export const PaneWorkspaceLive = Layer.effect(
       selectTab,
       setThinkingLevel,
       setPermissionMode,
-      setModel,
-      resumePane
+      setModel
     }
   })
 )

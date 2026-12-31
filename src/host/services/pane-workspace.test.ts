@@ -1889,10 +1889,8 @@ describe('PaneWorkspace.archiveTab and deleteTab', () => {
           while (!harness.log.includes(`close ${PANE_A}`)) yield* Effect.yieldNow
           const selectError = yield* Effect.flip(service.selectTab(PANE_A, ignore))
           const deleteError = yield* Effect.flip(service.deleteTab(PANE_A))
-          const starting = yield* Effect.forkChild(service.resumePane(PANE_A, ignore))
           yield* Deferred.succeed(release, undefined)
           yield* Fiber.join(archiving)
-          yield* Fiber.join(starting)
           return [selectError, deleteError] as const
         })
       )
@@ -2181,7 +2179,7 @@ describe('PaneWorkspace sessions', () => {
     return { events, onEvent: (event: IpcEvent) => Effect.sync(() => void events.push(event)) }
   }
 
-  it.effect('resumePane opens the run on the backend recorded on the tab', () =>
+  it.effect('selectTab opens the run on the backend recorded on the tab', () =>
     Effect.gen(function* () {
       const harness = makeHarness({
         persisted: withSession('/repo', { backend: 'other' }),
@@ -2190,20 +2188,20 @@ describe('PaneWorkspace sessions', () => {
 
       yield* run(
         harness,
-        Effect.flatMap(PaneWorkspace, (s) => s.resumePane(PANE_A, ignore))
+        Effect.flatMap(PaneWorkspace, (s) => s.selectTab(PANE_A, ignore))
       )
 
       assert.strictEqual(harness.requests[0].backend, 'other')
     })
   )
 
-  it.effect('resumePane continues the recorded session in the tab directory', () =>
+  it.effect('selectTab continues the recorded session in the tab directory', () =>
     Effect.gen(function* () {
       const harness = makeHarness({ persisted: withSession(), directories: ['/repo'] })
 
       yield* run(
         harness,
-        Effect.flatMap(PaneWorkspace, (s) => s.resumePane(PANE_A, ignore))
+        Effect.flatMap(PaneWorkspace, (s) => s.selectTab(PANE_A, ignore))
       )
 
       assert.deepStrictEqual(harness.requests[0].resume, Option.some(SessionId.make('restored-1')))
@@ -2227,8 +2225,7 @@ describe('PaneWorkspace sessions', () => {
         harness,
         Effect.gen(function* () {
           const workspace = yield* PaneWorkspace
-          yield* workspace.resumePane(PANE_A, ignore)
-          yield* workspace.resumePane(PANE_A, ignore)
+          yield* workspace.selectTab(PANE_A, ignore)
           yield* workspace.selectTab(PANE_A, ignore)
           return (yield* current).projects[0].tabs[0]
         })
@@ -2247,7 +2244,7 @@ describe('PaneWorkspace sessions', () => {
     })
   )
 
-  it.effect('resumePane does nothing for a running tab', () =>
+  it.effect('selectTab does nothing for a running tab', () =>
     Effect.gen(function* () {
       const harness = makeHarness({
         persisted: withSession(),
@@ -2257,20 +2254,7 @@ describe('PaneWorkspace sessions', () => {
 
       yield* run(
         harness,
-        Effect.flatMap(PaneWorkspace, (s) => s.resumePane(PANE_A, ignore))
-      )
-
-      assert.strictEqual(harness.requests.length, 0)
-    })
-  )
-
-  it.effect('resumePane does nothing for a tab with no recorded session', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness({ persisted: withoutSession, directories: ['/repo'] })
-
-      yield* run(
-        harness,
-        Effect.flatMap(PaneWorkspace, (s) => s.resumePane(PANE_A, ignore))
+        Effect.flatMap(PaneWorkspace, (s) => s.selectTab(PANE_A, ignore))
       )
 
       assert.strictEqual(harness.requests.length, 0)
@@ -2305,14 +2289,14 @@ describe('PaneWorkspace sessions', () => {
     })
   )
 
-  it.effect('resumePane reports Errored without starting when the working directory is gone', () =>
+  it.effect('selectTab reports Errored without starting when the working directory is gone', () =>
     Effect.gen(function* () {
       const harness = makeHarness({ persisted: withSession() })
       const { events, onEvent } = recordEvents()
 
       yield* run(
         harness,
-        Effect.flatMap(PaneWorkspace, (s) => s.resumePane(PANE_A, onEvent))
+        Effect.flatMap(PaneWorkspace, (s) => s.selectTab(PANE_A, onEvent))
       )
 
       assert.strictEqual(harness.requests.length, 0)
@@ -2325,14 +2309,14 @@ describe('PaneWorkspace sessions', () => {
     })
   )
 
-  it.effect('resumePane reattaches a worktree tab without checking its working directory', () =>
+  it.effect('selectTab reattaches a worktree tab without checking its working directory', () =>
     Effect.gen(function* () {
       const worktree = { path: '/wt/x', branch: 'dia/silver-heron', sourceRepo: '/repo' }
       const harness = makeHarness({ persisted: withSession('/wt/x', { worktree }) })
 
       yield* run(
         harness,
-        Effect.flatMap(PaneWorkspace, (s) => s.resumePane(PANE_A, ignore))
+        Effect.flatMap(PaneWorkspace, (s) => s.selectTab(PANE_A, ignore))
       )
 
       assert.deepStrictEqual(harness.requests[0].worktree, { _tag: 'Reattach', info: worktree })
@@ -2340,7 +2324,7 @@ describe('PaneWorkspace sessions', () => {
     })
   )
 
-  it.effect('resumePane reports Errored when the agent fails to start', () =>
+  it.effect('selectTab reports Errored when the agent fails to start', () =>
     Effect.gen(function* () {
       const harness = makeHarness({
         persisted: withSession(),
@@ -2354,7 +2338,7 @@ describe('PaneWorkspace sessions', () => {
 
       const result = yield* run(
         harness,
-        Effect.flatMap(PaneWorkspace, (s) => s.resumePane(PANE_A, onEvent).pipe(Effect.result))
+        Effect.flatMap(PaneWorkspace, (s) => s.selectTab(PANE_A, onEvent).pipe(Effect.result))
       )
 
       assert.isTrue(Result.isSuccess(result))
