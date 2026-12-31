@@ -10,6 +10,7 @@ import {
   SubscriptionRef,
   SynchronizedRef
 } from 'effect'
+import type { NonEmptyReadonlyArray } from 'effect/Array'
 import {
   type LinkedPullRequest,
   PullRequestRead,
@@ -31,8 +32,14 @@ export interface PullRequests {
    * it; until that read ends the pull request is `Reading`.
    */
   readonly link: (runId: string, url: PullRequestUrl) => Effect.Effect<boolean>
-  /** Removes the link; the pull request on GitHub is not changed. */
-  readonly unlink: (runId: string, url: PullRequestUrl) => Effect.Effect<void>
+  /**
+   * Removes the links and publishes the run's remaining pull requests once; the pull requests on
+   * GitHub are not changed.
+   */
+  readonly unlink: (
+    runId: string,
+    urls: NonEmptyReadonlyArray<PullRequestUrl>
+  ) => Effect.Effect<void>
   /** Reads the pull request again and returns when the read ends. Does nothing for an unlinked URL. */
   readonly refresh: (runId: string, url: PullRequestUrl) => Effect.Effect<void>
   /**
@@ -160,14 +167,14 @@ export const makePullRequests = (store: LinkStore, gh: GitHubCli) =>
         return true
       })
 
-    const unlink = (runId: string, url: PullRequestUrl) =>
+    const unlink = (runId: string, urls: NonEmptyReadonlyArray<PullRequestUrl>) =>
       Effect.gen(function* () {
         const state = yield* runState(runId)
-        yield* store.unlink(runId, url)
+        yield* store.unlink(runId, urls)
         yield* SubscriptionRef.update(state.links, (links) =>
-          links.filter((entry) => entry.url !== url)
+          links.filter((entry) => !urls.includes(entry.url))
         )
-        yield* Effect.logDebug('Unlinked a pull request', { runId, url })
+        yield* Effect.logDebug('Unlinked pull requests', { runId, urls })
       })
 
     const refresh = (runId: string, url: PullRequestUrl) =>

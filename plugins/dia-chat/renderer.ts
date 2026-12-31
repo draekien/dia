@@ -5,6 +5,7 @@ import {
   BottomPanelsSlot,
   ComposerStatusSlot,
   PanelsSlot,
+  RailActionsSlot,
   RailRowsSlot,
   RequestCardKey,
   RightPanelKey,
@@ -52,6 +53,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       heldIn(workspaceUiAtom, workspaceUi)
     )
     yield* declareList(ctx, RailRowsSlot)
+    yield* declareList(ctx, RailActionsSlot)
     yield* declareList(ctx, ComposerStatusSlot)
     yield* declareList(ctx, ThreadsSettingsSectionsSlot)
     yield* declareList(ctx, PanelsSlot)

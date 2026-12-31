@@ -1,5 +1,7 @@
 # `dia-pull-requests` plugin
 
+> `unlink` takes several URLs, and the card has unlink actions: see "Card actions" in `docs/designs/session-rail-tray-cards.md`.
+
 > Superseded in part by `docs/designs/session-rail-tray-cards.md` and ADR-0109: `RailRowsSlot` replaces `RailCardsSlot`, and the rail draws one card per row category.
 
 > Superseded in part by PR `feat/hide-empty-rail-cards`: the Pull requests card is hidden while no pull request is linked, instead of showing `No pull requests` (row 12 and the `Empty:` line below).
@@ -185,9 +187,9 @@ export const FollowRunPullRequests = Rpc.make('FollowRunPullRequests', {
   stream: true
 })
 
-/** Removes the link; the pull request on GitHub is not changed. Unlinking an unlinked URL succeeds. */
+/** Removes the links; the pull requests on GitHub are not changed. Unlinking an unlinked URL succeeds. */
 export const UnlinkPullRequest = Rpc.make('UnlinkPullRequest', {
-  payload: { runId: Schema.String, url: PullRequestUrl }
+  payload: { runId: Schema.String, urls: Schema.NonEmptyArray(PullRequestUrl) }
 })
 
 /** Reads the linked pull request again, whatever its state, and returns when the read ends. */
@@ -270,7 +272,7 @@ export interface LinkStore {
   /** Adds the link; `false` when it already existed. */
   readonly link: (runId: string, url: PullRequestUrl) => Effect<boolean>
   /** Removes the link; succeeds when there was none. */
-  readonly unlink: (runId: string, url: PullRequestUrl) => Effect<void>
+  readonly unlink: (runId: string, urls: NonEmptyReadonlyArray<PullRequestUrl>) => Effect<void>
   /** The run's links, oldest first. */
   readonly list: (runId: string) => Effect<ReadonlyArray<PullRequestUrl>>
 }
@@ -296,7 +298,7 @@ export interface PullRequests {
    */
   readonly link: (runId: string, url: PullRequestUrl) => Effect<boolean>
   /** Removes the link. */
-  readonly unlink: (runId: string, url: PullRequestUrl) => Effect<void>
+  readonly unlink: (runId: string, urls: NonEmptyReadonlyArray<PullRequestUrl>) => Effect<void>
   /** Reads the pull request again and returns when the read ends. Does nothing for an unlinked URL. */
   readonly refresh: (runId: string, url: PullRequestUrl) => Effect<void>
   /**

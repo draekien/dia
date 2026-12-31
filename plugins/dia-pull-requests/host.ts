@@ -17,7 +17,7 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     const gh = yield* makeGitHubCli.pipe(Effect.provide(NodeServices.layer))
     const pullRequests = yield* makePullRequests(store, gh)
     yield* ctx.serve(FollowRunPullRequests, ({ runId }) => pullRequests.follow(runId))
-    yield* ctx.serve(UnlinkPullRequest, ({ runId, url }) => pullRequests.unlink(runId, url))
+    yield* ctx.serve(UnlinkPullRequest, ({ runId, urls }) => pullRequests.unlink(runId, urls))
     yield* ctx.serve(RefreshPullRequest, ({ runId, url }) => pullRequests.refresh(runId, url))
     yield* ctx.whenProvided([ToolsKey], ({ tools }) =>
       tools

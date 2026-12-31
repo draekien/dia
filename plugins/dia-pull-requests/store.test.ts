@@ -57,9 +57,23 @@ describe('LinkStore', () => {
       Effect.gen(function* () {
         yield* store.link(RUN, url(1))
         yield* store.link(RUN, url(2))
-        yield* store.unlink(RUN, url(1))
-        yield* store.unlink(RUN, url(1))
+        yield* store.unlink(RUN, [url(1)])
+        yield* store.unlink(RUN, [url(1)])
         assert.deepStrictEqual(yield* store.list(RUN), [url(2)])
+      })
+    )
+  )
+
+  it.effect('removes several links at once and keeps the same URL on another run', () =>
+    inMemory((store) =>
+      Effect.gen(function* () {
+        yield* store.link(RUN, url(1))
+        yield* store.link(RUN, url(2))
+        yield* store.link(RUN, url(3))
+        yield* store.link('other-run', url(1))
+        yield* store.unlink(RUN, [url(1), url(3)])
+        assert.deepStrictEqual(yield* store.list(RUN), [url(2)])
+        assert.deepStrictEqual(yield* store.list('other-run'), [url(1)])
       })
     )
   )

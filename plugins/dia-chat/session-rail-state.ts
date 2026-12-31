@@ -3,10 +3,13 @@ import { atomRegistry } from '@dia/renderer-plugin'
 import { Effect, Option, Schema } from 'effect'
 import type { NonEmptyReadonlyArray } from 'effect/Array'
 import { Atom } from 'effect/reactivity'
-import type { RailRow } from './slots'
+import type { RailAction, RailRow } from './slots'
 
 /** A row of the rail's list as the rail reads it, with its list key. */
 export type RailRowView = ListEntry<RailRow>
+
+/** An action of the rail's list as the rail reads it, with its list key. */
+export type RailActionView = ListEntry<RailAction>
 
 /**
  * One card of the session rail: `key` identifies the category, `title` is the card heading, and
@@ -49,6 +52,21 @@ export const groupRailRows = (rows: ReadonlyArray<RailRowView>): ReadonlyArray<R
 /** The rows of `rows` that {@link groupRailRows} leaves out because their category is blank. */
 export const unplacedRailRows = (rows: ReadonlyArray<RailRowView>): ReadonlyArray<RailRowView> =>
   rows.filter((row) => railCategoryKey(row.category) === '')
+
+/**
+ * The actions of `actions`, in order, that the card of `category` takes: those naming its
+ * category, except a plugin's whose rows on the card are all in `hiddenRows`.
+ */
+export const railCardActions = (
+  category: RailCategory,
+  actions: ReadonlyArray<RailActionView>,
+  hiddenRows: ReadonlyArray<string>
+): ReadonlyArray<RailActionView> =>
+  actions.filter((action) => {
+    if (railCategoryKey(action.category) !== category.key) return false
+    const own = category.rows.filter((row) => row.key.plugin === action.key.plugin)
+    return own.length === 0 || own.some((row) => !hiddenRows.includes(railRowKey(row)))
+  })
 
 const OPEN_KEY = 'dia.rail.open'
 const HIDDEN_KEY = 'dia.rail.hiddenParts'
@@ -101,6 +119,30 @@ export const hiddenRailAtom = Atom.writable(
 const railFitsAtom = Atom.make(false).pipe(Atom.keepAlive)
 /** Whether the cards are shown over the transcript because they do not fit beside it. */
 export const railPeekAtom = Atom.make(false).pipe(Atom.keepAlive)
+
+const railHoldsAtom = Atom.make(0).pipe(Atom.keepAlive)
+
+/** Whether a {@link holdRailPeek} is unreleased. */
+export const railPeekHeldAtom = Atom.make((get): boolean => get(railHoldsAtom) > 0).pipe(
+  Atom.keepAlive
+)
+
+/**
+ * Keeps the temporarily shown cards while focus or pointer presses land outside them, as in a
+ * card's menu or dialog. Returns the function that releases this hold; calling it again does
+ * nothing.
+ */
+export const holdRailPeek = (): (() => void) => {
+  atomRegistry.update(railHoldsAtom, (holds) => holds + 1)
+  log('Held the temporary session rail')
+  let held = true
+  return () => {
+    if (!held) return
+    held = false
+    atomRegistry.update(railHoldsAtom, (holds) => holds - 1)
+    log('Released the temporary session rail')
+  }
+}
 
 /** Whether the cards are on screen: the user's choice while they fit, else a temporary show. */
 export const railShownAtom = Atom.make((get): boolean =>
