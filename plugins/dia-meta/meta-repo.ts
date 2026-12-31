@@ -1,6 +1,6 @@
-import type { MetaRepo } from '@dia/plugin'
 import type { Git, GitError, GitStatusEntry } from '@dia-plugin/dia-git/git'
 import { Effect, FileSystem, Option, Path } from 'effect'
+import type { MetaRepo } from './contract'
 import { makeMetaPush } from './meta-push'
 
 const INSTRUCTIONS_FILE = 'instructions.md'

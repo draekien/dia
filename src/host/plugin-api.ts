@@ -44,15 +44,6 @@ export {
   SendMode
 } from '../shared/domain/message-queue'
 export {
-  MetaRepoFailed,
-  MetaRepoPushed,
-  MetaRepoPushRefused,
-  type MetaRepoPushResult,
-  MetaRepoState,
-  type MetaRepoStateResult,
-  SecretFinding
-} from '../shared/domain/meta-repo'
-export {
   ModelCatalogSnapshot,
   type ModelCatalogState,
   ModelOption,
@@ -110,13 +101,6 @@ export { errorMessage } from '../shared/plugin/plugin-registry'
 export * from '../shared/plugin/single-slot'
 export type { HostPluginContext, PluginControl } from './plugins/host-plugin-context'
 export { hostDatabaseOf, hostSettingsOf } from './plugins/plugin-paths'
-export {
-  type MetaRepo,
-  MetaRepoKey,
-  NO_SESSION_ADDITIONS,
-  type SessionAdditions,
-  type SessionMetaRepo
-} from './services/meta-repo-seam'
 export { directoryKey } from './services/project-directory'
 export {
   type AppendEntry,

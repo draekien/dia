@@ -16,7 +16,6 @@ import { RendererBundles } from '../plugins/renderer-bundles'
 import { BackgroundActivities } from '../services/background-activities'
 import { CommandDeduper } from '../services/command-deduper'
 import { EventHub } from '../services/event-hub'
-import { withMetaRepo } from '../services/meta-repo-seam'
 import { PaneWorkspace } from '../services/pane-workspace'
 import { RunEventLog } from '../services/run-event-log'
 import { RunSummaries } from '../services/run-summaries'
@@ -195,9 +194,6 @@ export const makeDiaRpcHandlers = Effect.gen(function* () {
     ReadRendererBundle: ({ name }) => rendererBundles.read(name).pipe(Effect.map(Option.getOrNull)),
     ListActivities: () => activities.list,
     RunActivity: ({ plugin, id }) => activities.runNow(plugin, id),
-    GetMetaRepo: () => withMetaRepo(plugins, (repo) => repo.state),
-    SetMetaRemote: ({ url }) => withMetaRepo(plugins, (repo) => repo.setRemote(url)),
-    PushMetaRepo: () => withMetaRepo(plugins, (repo) => repo.push),
     ListWorkspaceProblems: () => problems.list,
     DeleteUnreadableRow: (row) => problems.deleteUnreadable(row),
     ResolveImportConflict: ({ agentId, resolution }) =>

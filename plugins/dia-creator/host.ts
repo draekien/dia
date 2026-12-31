@@ -1,6 +1,5 @@
 import {
   type HostPluginContext,
-  MetaRepoKey,
   type PluginSetup,
   RunEventsKey,
   RunsKey,
@@ -11,6 +10,7 @@ import { AgentAdaptersKey } from '@dia-plugin/dia-agent-adapters/registry'
 import { AgentDefinitionRegistryKey } from '@dia-plugin/dia-agent-definitions/registry'
 import { RailCategoriesKey } from '@dia-plugin/dia-chat/rail-categories'
 import { GitKey } from '@dia-plugin/dia-git/git'
+import { MetaRepoKey } from '@dia-plugin/dia-meta/contract'
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import { Crypto, Effect, Stream } from 'effect'

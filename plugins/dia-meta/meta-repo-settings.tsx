@@ -1,5 +1,6 @@
 import {
   Button,
+  callHost,
   Input,
   List,
   type ListInstance,
@@ -14,16 +15,44 @@ import {
   useListKeyboard,
   useListRow
 } from '@dia/renderer-plugin'
-// @effect-diagnostics asyncFunction:off -- React callbacks await the Promise-based window.dia bridge; no Effect runtime exists in the renderer.
-import type {
-  MetaRepoPushResult,
-  MetaRepoStateResult,
-  SecretFinding
-} from '@shared/domain/meta-repo'
+// @effect-diagnostics asyncFunction:off -- React callbacks await the Promise each call runs to.
+import { Cause, Effect } from 'effect'
 import { ShieldAlertIcon, UploadIcon } from 'lucide-react'
 import { type FormEvent, useEffect, useId, useState } from 'react'
+import { GetMetaRepo, PushMetaRepo, SetMetaRemote } from './calls'
+import {
+  MetaRepoFailed,
+  type MetaRepoPushResult,
+  type MetaRepoStateResult,
+  type SecretFinding
+} from './contract'
 
+const PLUGIN = 'dia-meta'
 const SHORT_SHA_LENGTH = 7
+
+const failedCall = (cause: Cause.Cause<{ readonly _tag: string }>) => {
+  const notServing = cause.reasons.some(
+    (reason) => Cause.isFailReason(reason) && reason.error._tag === 'PluginNotServing'
+  )
+  return Effect.logWarning('A meta repo call failed', { cause }).pipe(
+    Effect.as(
+      MetaRepoFailed.make({
+        message: notServing
+          ? 'The meta plugin is not loaded.'
+          : 'The meta repo call failed unexpectedly.'
+      })
+    )
+  )
+}
+
+const readState = () =>
+  callHost(PLUGIN, GetMetaRepo, {}).pipe(Effect.catchCause(failedCall), Effect.runPromise)
+
+const saveRemote = (url: string) =>
+  callHost(PLUGIN, SetMetaRemote, { url }).pipe(Effect.catchCause(failedCall), Effect.runPromise)
+
+const pushRepo = () =>
+  callHost(PLUGIN, PushMetaRepo, {}).pipe(Effect.catchCause(failedCall), Effect.runPromise)
 
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`
 
@@ -129,7 +158,7 @@ function RemoteSection({
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setSaving(true)
-    const next = await window.dia.metaRepo.setRemote(url).finally(() => setSaving(false))
+    const next = await saveRemote(url).finally(() => setSaving(false))
     setError(next._tag === 'MetaRepoFailed' ? next.message : undefined)
     if (next._tag === 'MetaRepoFailed') return
     setUrl('')
@@ -194,7 +223,7 @@ function PushSection({ state }: { readonly state: MetaRepoStateResult | undefine
 
   const push = async () => {
     setPushing(true)
-    setResult(await window.dia.metaRepo.push().finally(() => setPushing(false)))
+    setResult(await pushRepo().finally(() => setPushing(false)))
   }
 
   return (
@@ -218,14 +247,14 @@ function PushSection({ state }: { readonly state: MetaRepoStateResult | undefine
  * The Meta repo settings page: the meta repo's remote and branch, a field that adds or changes
  * the remote, and a Push button that scans the unpushed commits for secrets and pushes the branch
  * when they hold none, showing each finding by rule, file, line and commit when it refuses. It
- * reads the state through `window.dia.metaRepo` on mount. Render it inside a scrolling container.
+ * reads the state from dia-meta's Host entry on mount. Render it inside a scrolling container.
  */
 export function MetaRepoSettings() {
   const [state, setState] = useState<MetaRepoStateResult | undefined>(undefined)
 
   useEffect(() => {
     let current = true
-    void window.dia.metaRepo.getState().then((next) => {
+    void readState().then((next) => {
       if (current) setState(next)
     })
     return () => {

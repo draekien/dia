@@ -1,5 +1,5 @@
 import type { Options } from '@anthropic-ai/claude-agent-sdk'
-import type { SessionAdditions } from '@dia/plugin'
+import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
 
 /**
  * The Agent SDK `plugins` option that loads one local plugin per entry of `pluginPaths`; empty

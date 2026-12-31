@@ -1,10 +1,11 @@
-import { type HostPluginContext, MetaRepoKey, type PluginSetup } from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
 import { CreatorThreadStarterKey } from '@dia-plugin/dia-creator/threads'
 import { type Git, GitKey } from '@dia-plugin/dia-git/git'
 import { directorySource } from '@dia-plugin/dia-skills/directory'
 import { SkillSourceRegistryKey } from '@dia-plugin/dia-skills/registry'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Effect, Option, Path, Ref } from 'effect'
+import { MetaRepoKey } from './contract'
 import {
   ensureMetaFiles,
   ensureMetaRepo,
@@ -13,6 +14,7 @@ import {
   metaPluginDirectory,
   metaSkillsDirectory
 } from './meta-repo'
+import { serveMetaRepoCalls } from './serve-calls'
 import { makeShippedSkills } from './shipped-skills'
 
 const setup: PluginSetup<HostPluginContext> = (ctx) =>
@@ -46,7 +48,9 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     yield* ctx.whenProvided([CreatorThreadStarterKey], ({ creatorThreadStarter }) =>
       shippedSkills.raiseConflicts(creatorThreadStarter)
     )
-    yield* ctx.provide(MetaRepoKey, yield* makeMetaRepo(directory, Ref.get(git)))
+    const metaRepo = yield* makeMetaRepo(directory, Ref.get(git))
+    yield* ctx.provide(MetaRepoKey, metaRepo)
+    yield* serveMetaRepoCalls(ctx, metaRepo)
     const skills = yield* directorySource('meta', {
       directory: metaSkillsDirectory(path, directory),
       group: 'Meta repo',

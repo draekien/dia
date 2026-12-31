@@ -2,7 +2,6 @@ import {
   Attention,
   BackgroundTasksChanged,
   type GitOps,
-  NO_SESSION_ADDITIONS,
   type OutboundMessage,
   PermissionAnswer,
   PermissionRequested,
@@ -11,7 +10,6 @@ import {
   type RunEvents,
   type RunLifecycleHook,
   type Runs,
-  type SessionAdditions,
   SessionId,
   SessionStarted,
   type SessionToolOptions,
@@ -28,6 +26,7 @@ import {
   unavailableBackend
 } from '@dia-plugin/dia-agent-adapters/backend'
 import { type AgentAdapter, notLoadedMessage } from '@dia-plugin/dia-agent-adapters/registry'
+import { NO_SESSION_ADDITIONS, type SessionAdditions } from '@dia-plugin/dia-meta/contract'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import type { IpcEvent } from '@shared/ipc/contract'

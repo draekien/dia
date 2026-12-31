@@ -147,9 +147,6 @@ const makeClient = (script: ClientScript = {}) => {
   const runActivity = vi.fn(
     (_payload: { plugin: string; id: string }) => script.runActivity ?? Effect.void
   )
-  const setMetaRemote = vi.fn((payload: { url: string }) =>
-    Effect.succeed({ _tag: 'MetaRepoState' as const, remoteUrl: payload.url, branch: 'main' })
-  )
   const setPluginOverride = vi.fn((_payload: { name: string; directory: string }) =>
     Effect.succeed({ _tag: 'Rejected' as const, message: 'no plugin.json' })
   )
@@ -169,8 +166,7 @@ const makeClient = (script: ClientScript = {}) => {
     GetRunSummaries: getRunSummaries,
     RegisterProject: registerProject,
     RemoveProject: removeProject,
-    RunActivity: runActivity,
-    SetMetaRemote: setMetaRemote
+    RunActivity: runActivity
   } as unknown as DiaRpcClient
   return {
     client,
@@ -184,7 +180,6 @@ const makeClient = (script: ClientScript = {}) => {
     loadPlugin,
     setPluginOverride,
     runActivity,
-    setMetaRemote,
     resolveImportConflict
   }
 }
@@ -545,22 +540,6 @@ describe('makeHostApi', () => {
       { plugin: 'claude-code', id: 'models' }
     ])
     expect(result).toBeNull()
-  })
-
-  it('sends the remote URL to SetMetaRemote unchanged and resolves its state', async () => {
-    const { client, setMetaRemote } = makeClient()
-    const { api } = makeApi(client)
-
-    const result = await api.metaRepo.setRemote('git@github.com:me/meta.git')
-
-    expect(setMetaRemote.mock.calls.map(([payload]) => payload)).toEqual([
-      { url: 'git@github.com:me/meta.git' }
-    ])
-    expect(result).toStrictEqual({
-      _tag: 'MetaRepoState',
-      remoteUrl: 'git@github.com:me/meta.git',
-      branch: 'main'
-    })
   })
 
   it('sends the agent id and resolution to ResolveImportConflict unchanged and resolves null', async () => {

@@ -15,7 +15,6 @@ import { BackgroundTask } from '../domain/background-task'
 import { CompactionFailure, ContextUsage, TokenUsage } from '../domain/context-usage'
 import { JsonRecord } from '../domain/json-record'
 import { MessageQueueSnapshot, OutgoingMessage, SendMode } from '../domain/message-queue'
-import type { MetaRepoPushResult, MetaRepoStateResult } from '../domain/meta-repo'
 import type { ModelCatalogSnapshot } from '../domain/model'
 import type {
   AgentDefaults,
@@ -856,16 +855,6 @@ export interface ActivityApi {
   onChanged(listener: () => void): () => void
 }
 
-/** The meta repo push calls of `window.dia.metaRepo`, served by the Host. None of them rejects except on a lost connection. */
-export interface MetaRepoApi {
-  /** The meta repo's remote and branch, or why they cannot be read. */
-  getState(): Promise<MetaRepoStateResult>
-  /** Sets the meta repo's remote to `url` and resolves the new state, or why it was not set. */
-  setRemote(url: string): Promise<MetaRepoStateResult>
-  /** Scans the commits the remote does not have and pushes the current branch when they hold no secret; resolves the outcome. */
-  push(): Promise<MetaRepoPushResult>
-}
-
 /**
  * The workspace problem calls of `window.dia.workspaceProblems`, served by the Host: stored rows
  * the Host could not load, and tabs the legacy workspace import skipped. They reject only on a
@@ -895,7 +884,6 @@ export interface DiaApi {
   readonly adapters: AdaptersApi
   readonly activities: ActivityApi
   readonly adapter: AdapterApi
-  readonly metaRepo: MetaRepoApi
   readonly workspaceProblems: WorkspaceProblemsApi
   sendMessage(
     paneId: string,

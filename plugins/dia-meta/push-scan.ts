@@ -1,4 +1,4 @@
-import { type SecretFinding, SecretFinding as SecretFindingSchema } from '@dia/plugin'
+import { type SecretFinding, SecretFinding as SecretFindingSchema } from './contract'
 import { findSecretRule } from './secret-rules'
 
 /**

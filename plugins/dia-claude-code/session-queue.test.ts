@@ -1,17 +1,13 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- the test yields to Node's event loop so the plugin's non-Effect callbacks run.
 import { setImmediate } from 'node:timers/promises'
 import type { Options, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
-import {
-  type OutboundMessage,
-  RewindFailed,
-  type SessionAdditions,
-  type SessionToolOptions
-} from '@dia/plugin'
+import { type OutboundMessage, RewindFailed, type SessionToolOptions } from '@dia/plugin'
 import {
   type AgentSessionOptions,
   SessionFailed,
   SessionNotFound
 } from '@dia-plugin/dia-agent-adapters/backend'
+import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
 import { assert, describe, it } from '@effect/vitest'
 import { ContentAttachment, PathAttachment } from '@shared/domain/attachment'
 import type { PaneConfig, SessionId } from '@shared/domain/pane'

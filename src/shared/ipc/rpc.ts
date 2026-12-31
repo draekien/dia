@@ -2,7 +2,6 @@ import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 import { ActivityId, ActivityInfo, ActivityNotFound } from '../domain/background-activity'
 import { SendMode } from '../domain/message-queue'
-import { MetaRepoPushResult, MetaRepoStateResult } from '../domain/meta-repo'
 import { SessionId } from '../domain/pane'
 import { PaneChatSnapshot } from '../domain/pane-chat'
 import {
@@ -107,8 +106,6 @@ export type EventFrame = typeof EventFrame.Type
  * to repeat and take none; a `RunActivity` sent while that run is in progress waits for it instead
  * of starting another. The session, model and adapter calls are `dia-runs` plugin calls, made
  * through `CallPlugin` and `SubscribePlugin`;
- * the meta repo calls (`GetMetaRepo`, `SetMetaRemote`, `PushMetaRepo`) take none and report every
- * failure in their result, never as an RPC error;
  * the workspace problem calls (`ListWorkspaceProblems`, `DeleteUnreadableRow`,
  * `ResolveImportConflict`) take none, are safe to repeat (a resolved problem is a no-op) and fail
  * with `WorkspaceProblemError`;
@@ -188,9 +185,6 @@ export const DiaRpcs = RpcGroup.make(
     payload: { plugin: PluginName, id: ActivityId },
     error: ActivityNotFound
   }),
-  Rpc.make('GetMetaRepo', { success: MetaRepoStateResult }),
-  Rpc.make('SetMetaRemote', { payload: { url: Schema.String }, success: MetaRepoStateResult }),
-  Rpc.make('PushMetaRepo', { success: MetaRepoPushResult }),
   Rpc.make('ListWorkspaceProblems', {
     success: Schema.Array(WorkspaceProblem),
     error: WorkspaceProblemError

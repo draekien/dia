@@ -16,12 +16,12 @@ import {
   type PermissionResponse,
   type QuestionResponse,
   type SendMode,
-  type SessionAdditions,
   SessionId,
   type SessionToolOptions,
   type SlashCommandInfo,
   type ThinkingLevel
 } from '@dia/plugin'
+import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
 import { DateTime, Effect, Option, Predicate, Schema, type Scope, Stream } from 'effect'
 import type { PlanUsageSource } from './plan-usage'
 

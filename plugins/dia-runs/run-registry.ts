@@ -24,7 +24,6 @@ import {
   type Runs,
   RunTabRequested,
   type SendMode,
-  type SessionAdditions,
   type SessionId,
   type SessionToolOptions,
   type StartRunOptions,
@@ -36,6 +35,7 @@ import {
 } from '@dia/plugin'
 import type { AgentBackend, SessionEnd } from '@dia-plugin/dia-agent-adapters/backend'
 import type { AgentAdapter } from '@dia-plugin/dia-agent-adapters/registry'
+import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
 import {
   Deferred,
   Duration,

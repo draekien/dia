@@ -2,8 +2,6 @@ import {
   type GitOps,
   type HostPluginContext,
   hostSettingsOf,
-  MetaRepoKey,
-  NO_SESSION_ADDITIONS,
   PermissionAnswer,
   PlanReviewAnswer,
   type PluginCallAttempt,
@@ -12,8 +10,6 @@ import {
   type RunEvents,
   RunEventsKey,
   RunsKey,
-  type SessionAdditions,
-  type SessionMetaRepo,
   WorktreesKey
 } from '@dia/plugin'
 import { unavailableBackend } from '@dia-plugin/dia-agent-adapters/backend'
@@ -24,6 +20,12 @@ import {
   notLoadedMessage
 } from '@dia-plugin/dia-agent-adapters/registry'
 import { type Git, GitKey } from '@dia-plugin/dia-git/git'
+import {
+  MetaRepoKey,
+  NO_SESSION_ADDITIONS,
+  type SessionAdditions,
+  type SessionMetaRepo
+} from '@dia-plugin/dia-meta/contract'
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
