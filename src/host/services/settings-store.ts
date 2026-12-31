@@ -1,6 +1,3 @@
-import { SendMode } from '@shared/domain/message-queue'
-import { ThemePreference } from '@shared/domain/theme'
-import { TranscriptWidth } from '@shared/domain/transcript-width'
 import {
   Context,
   Effect,
@@ -14,9 +11,6 @@ import {
 } from 'effect'
 
 const Settings = Schema.Struct({
-  theme: Schema.optional(ThemePreference),
-  sendMode: Schema.optional(SendMode),
-  transcriptWidth: Schema.optional(TranscriptWidth),
   projectsFolder: Schema.optional(Schema.String),
   pluginOverrides: Schema.optional(Schema.Record(Schema.String, Schema.String))
 })
@@ -72,19 +66,15 @@ const NO_SETTINGS: { readonly raw: RawSettings; readonly settings: typeof Settin
 
 /**
  * Effect Context.Service for the app's persisted settings store.
- * Depend on this to read or update the user's colour-theme choice, default send mode, transcript
- * width, the folder the Add project picker opens in (`None` when unset) and per-plugin source
- * overrides (plugin name to source directory). Provide it via {@link makeSettingsStoreLive}.
+ * Depend on this to read or update the folder the Add project picker opens in (`None` when unset)
+ * and per-plugin source overrides (plugin name to source directory), and to read every other key
+ * of the file except `pluginOverrides` with `getStoredSettings`, which answers an empty record
+ * when the file cannot be read. Provide it via {@link makeSettingsStoreLive}.
  */
 export class SettingsStore extends Context.Service<
   SettingsStore,
   {
-    readonly getTheme: () => Effect.Effect<Option.Option<ThemePreference>>
-    readonly setTheme: (theme: ThemePreference) => Effect.Effect<void>
-    readonly getSendMode: () => Effect.Effect<Option.Option<SendMode>>
-    readonly setSendMode: (mode: SendMode) => Effect.Effect<void>
-    readonly getTranscriptWidth: () => Effect.Effect<Option.Option<TranscriptWidth>>
-    readonly setTranscriptWidth: (width: TranscriptWidth) => Effect.Effect<void>
+    readonly getStoredSettings: () => Effect.Effect<Readonly<Record<string, unknown>>>
     readonly getProjectsFolder: () => Effect.Effect<Option.Option<string>>
     readonly setProjectsFolder: (folder: string) => Effect.Effect<void>
     readonly clearProjectsFolder: () => Effect.Effect<void>
@@ -151,23 +141,13 @@ export const makeSettingsStoreLive = (userDataPath: string) =>
         yield* write({ ...current.raw, ...change(current) })
       }, lock.withPermits(1))
 
-      const getTheme = () =>
-        readSettings().pipe(Effect.map((settings) => Option.fromNullishOr(settings.theme)))
-
-      const setTheme = (theme: ThemePreference) => update(() => ({ theme }))
-
-      const getSendMode = () =>
-        readSettings().pipe(Effect.map((settings) => Option.fromNullishOr(settings.sendMode)))
-
-      const setSendMode = (sendMode: SendMode) => update(() => ({ sendMode }))
-
-      const getTranscriptWidth = () =>
-        readSettings().pipe(
-          Effect.map((settings) => Option.fromNullishOr(settings.transcriptWidth))
+      const getStoredSettings = () =>
+        read().pipe(
+          Effect.map(({ raw }) => {
+            const { pluginOverrides: _overrides, ...stored } = raw
+            return stored
+          })
         )
-
-      const setTranscriptWidth = (transcriptWidth: TranscriptWidth) =>
-        update(() => ({ transcriptWidth }))
 
       const getProjectsFolder = () =>
         readSettings().pipe(
@@ -218,12 +198,7 @@ export const makeSettingsStoreLive = (userDataPath: string) =>
       }
 
       return {
-        getTheme,
-        setTheme,
-        getSendMode,
-        setSendMode,
-        getTranscriptWidth,
-        setTranscriptWidth,
+        getStoredSettings,
         getProjectsFolder,
         setProjectsFolder,
         clearProjectsFolder,

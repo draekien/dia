@@ -1,6 +1,5 @@
 import { NodePath } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
-import type { SendMode } from '@shared/domain/message-queue'
 import { SessionId } from '@shared/domain/pane'
 import { emptyPaneChatState } from '@shared/domain/pane-chat'
 import {
@@ -13,15 +12,13 @@ import {
   WorktreeNotRemovedError
 } from '@shared/domain/project'
 import { AgentItem, ProjectRemoved, Removed } from '@shared/domain/project-removal'
-import type { TranscriptWidth } from '@shared/domain/transcript-width'
 import {
   CreateTab,
   type IpcEvent,
   MoveProject,
   type PaneCreateFailed,
   RenameTab,
-  SelectTab,
-  SetTranscriptWidth
+  SelectTab
 } from '@shared/ipc/contract'
 import type { PluginServices } from '@shared/plugin/api'
 import type { PluginRegistry } from '@shared/plugin/plugin-registry'
@@ -67,8 +64,7 @@ interface Harness {
 
 interface HarnessOptions {
   readonly createTabFails?: boolean
-  readonly storedSendMode?: SendMode
-  readonly storedTranscriptWidth?: TranscriptWidth
+  readonly storedSettings?: Readonly<Record<string, unknown>>
   readonly pluginUse?: PluginRegistry['use']
 }
 
@@ -149,18 +145,7 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
 
   let projectsFolder = Option.none<string>()
   const settings = Layer.succeed(SettingsStore, {
-    getTheme: () => Effect.succeed(Option.none()),
-    setTheme: () => Effect.void,
-    getSendMode: () => Effect.succeed(Option.fromNullishOr(options.storedSendMode)),
-    setSendMode: (mode) =>
-      Effect.sync(() => {
-        calls.push(`setSendMode:${mode}`)
-      }),
-    getTranscriptWidth: () => Effect.succeed(Option.fromNullishOr(options.storedTranscriptWidth)),
-    setTranscriptWidth: (width) =>
-      Effect.sync(() => {
-        calls.push(`setTranscriptWidth:${width}`)
-      }),
+    getStoredSettings: () => Effect.succeed(options.storedSettings ?? {}),
     getProjectsFolder: () => Effect.sync(() => projectsFolder),
     setProjectsFolder: (folder) =>
       Effect.sync(() => {
@@ -410,30 +395,6 @@ describe('Dia RPC handlers', () => {
     })
   )
 
-  it.effect('stores the width of a SetTranscriptWidth once per commandId', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness()
-      const command = { ...SetTranscriptWidth.make({ width: 'wide' }), commandId: 'c-1' }
-
-      yield* withHandlers(harness, (handlers) =>
-        Effect.gen(function* () {
-          yield* handlers.SetTranscriptWidth(command)
-          yield* handlers.SetTranscriptWidth(command)
-        })
-      )
-
-      assert.deepStrictEqual(harness.calls, ['setTranscriptWidth:wide'])
-    })
-  )
-
-  it.effect('reports the default transcript width when none is stored', () =>
-    Effect.gen(function* () {
-      const width = yield* withHandlers(makeHarness(), (handlers) => handlers.GetTranscriptWidth())
-
-      assert.strictEqual(width, 'default')
-    })
-  )
-
   it.effect('returns the reason RegisterProject refused a directory as a typed error', () =>
     Effect.gen(function* () {
       const error = yield* withHandlers(makeHarness(), (handlers) =>
@@ -641,24 +602,13 @@ describe('Dia RPC handlers', () => {
     })
   )
 
-  it.effect('reports queue as the send mode when none is stored', () =>
+  it.effect('answers GetStoredSettings with what the settings store holds', () =>
     Effect.gen(function* () {
-      const mode = yield* withHandlers(makeHarness(), (handlers) => handlers.GetSendMode())
+      const harness = makeHarness({ storedSettings: { sendMode: 'steer' } })
 
-      assert.strictEqual(mode, 'queue')
-    })
-  )
+      const stored = yield* withHandlers(harness, (handlers) => handlers.GetStoredSettings())
 
-  it.effect('reports the stored send mode and stores a new one', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness({ storedSendMode: 'steer' })
-
-      const mode = yield* withHandlers(harness, (handlers) =>
-        handlers.GetSendMode().pipe(Effect.tap(handlers.SetSendMode({ mode: 'queue' })))
-      )
-
-      assert.strictEqual(mode, 'steer')
-      assert.deepStrictEqual(harness.calls, ['setSendMode:queue'])
+      assert.deepStrictEqual(stored, { sendMode: 'steer' })
     })
   )
 

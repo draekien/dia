@@ -1,11 +1,8 @@
-import { DEFAULT_SEND_MODE } from '@shared/domain/message-queue'
 import type {
   TabNotFoundError,
   WorktreeNotRemovedError,
   WorktreeNotRestoredError
 } from '@shared/domain/project'
-import { DEFAULT_THEME } from '@shared/domain/theme'
-import { DEFAULT_TRANSCRIPT_WIDTH } from '@shared/domain/transcript-width'
 import { type IpcEvent, PaneCreateFailed } from '@shared/ipc/contract'
 import { DiaRpcs } from '@shared/ipc/rpc'
 import { Effect, Option, Stream } from 'effect'
@@ -127,13 +124,6 @@ export const makeDiaRpcHandlers = Effect.gen(function* () {
           .selectTab(command.paneId, publish)
           .pipe(warnOnFailure('SelectTab', { paneId: command.paneId }))
       ),
-    SetTranscriptWidth: (command) =>
-      once(
-        'app',
-        command.commandId,
-        'SetTranscriptWidth',
-        settings.setTranscriptWidth(command.width)
-      ),
     SetThinkingLevel: (command) =>
       once(
         command.paneId,
@@ -170,16 +160,8 @@ export const makeDiaRpcHandlers = Effect.gen(function* () {
     DeleteTab: ({ paneId }) => workspace.deleteTab(paneId).pipe(treatGoneTabAsDone('DeleteTab')),
     UnarchiveTab: ({ paneId }) =>
       workspace.unarchiveTab(paneId).pipe(treatGoneTabAsDone('UnarchiveTab')),
-    GetTranscriptWidth: () =>
-      settings
-        .getTranscriptWidth()
-        .pipe(Effect.map(Option.getOrElse(() => DEFAULT_TRANSCRIPT_WIDTH))),
     GetPaneChat: ({ paneId }) => paneChats.snapshot(paneId),
-    GetTheme: () => settings.getTheme().pipe(Effect.map(Option.getOrElse(() => DEFAULT_THEME))),
-    SetTheme: ({ theme }) => settings.setTheme(theme),
-    GetSendMode: () =>
-      settings.getSendMode().pipe(Effect.map(Option.getOrElse(() => DEFAULT_SEND_MODE))),
-    SetSendMode: ({ mode }) => settings.setSendMode(mode),
+    GetStoredSettings: () => settings.getStoredSettings(),
     GetProjectsFolder: () => settings.getProjectsFolder().pipe(Effect.map(Option.getOrNull)),
     SetProjectsFolder: ({ folder }) => settings.setProjectsFolder(folder),
     ClearProjectsFolder: () => settings.clearProjectsFolder(),

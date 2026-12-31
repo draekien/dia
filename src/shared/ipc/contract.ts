@@ -12,7 +12,6 @@ import type { ModelCatalogSnapshot } from '../domain/model'
 import { NoticeLink } from '../domain/notice-link'
 import { PermissionMode, type SessionId, ThinkingLevel } from '../domain/pane'
 import type { PaneChatSnapshot } from '../domain/pane-chat'
-import type { UsageLimitResume } from '../domain/parking'
 import type { ImportableSession, RegisterProjectRefusal } from '../domain/project'
 import { AgentName, CreateTabRequest, ProjectId, Workspace } from '../domain/project'
 import type { RemovalProgress } from '../domain/project-removal'
@@ -20,8 +19,6 @@ import { RewindFailureCause } from '../domain/rewind'
 import { SlashCommandInfo } from '../domain/slash-command'
 import { StartupLog } from '../domain/startup'
 import { SetupStep } from '../domain/tab-setup'
-import type { ThemePreference } from '../domain/theme'
-import { TranscriptWidth } from '../domain/transcript-width'
 import { UpdateStatus } from '../domain/update'
 import { Uuid } from '../domain/uuid'
 import type { ImportResolution, UnreadableRow, WorkspaceProblem } from '../domain/workspace-problem'
@@ -112,12 +109,6 @@ export const SelectTab = Schema.TaggedStruct('SelectTab', {
   paneId: Schema.NullOr(Uuid)
 })
 export type SelectTab = typeof SelectTab.Type
-
-/** Command sent by the renderer to change the app-wide transcript width. */
-export const SetTranscriptWidth = Schema.TaggedStruct('SetTranscriptWidth', {
-  width: TranscriptWidth
-})
-export type SetTranscriptWidth = typeof SetTranscriptWidth.Type
 
 /**
  * Command sent by the renderer to change the thinking level of the live pane
@@ -752,8 +743,6 @@ export interface DiaApi {
    */
   unarchiveTab(paneId: string): Promise<string | null>
   selectTab(paneId: string | null): void
-  getTranscriptWidth(): Promise<TranscriptWidth>
-  setTranscriptWidth(width: TranscriptWidth): void
   /** Shows the file or directory at `path`, selected, in the system file manager; does nothing when it does not exist. */
   revealPath(path: string): Promise<void>
   /**
@@ -768,20 +757,17 @@ export interface DiaApi {
   pickDirectory(startIn?: string | null): Promise<string | null>
   /** Opens the native file picker and resolves the chosen path, or `null` when the user cancels. */
   pickFile(): Promise<string | null>
-  getTheme(): Promise<ThemePreference>
-  setTheme(theme: ThemePreference): Promise<void>
-  getSendMode(): Promise<SendMode>
-  setSendMode(mode: SendMode): Promise<void>
+  /**
+   * Every key of `settings.json` except `pluginOverrides`, as the file holds it; empty when the
+   * file cannot be read. Read a setting from it only to copy it to the store that now owns it.
+   */
+  storedSettings(): Promise<Readonly<Record<string, unknown>>>
   /** Resolves the folder the Add project picker opens in, or `null` when none is set. */
   getProjectsFolder(): Promise<string | null>
   /** Stores the folder the Add project picker opens in. */
   setProjectsFolder(folder: string): Promise<void>
   /** Removes the stored projects folder, so the Add project picker opens where the operating system chooses. */
   clearProjectsFolder(): Promise<void>
-  /** What dia does when a usage limit resets: `automatic` sends `continue` itself, `manual` waits for the user. */
-  getUsageLimitResume(): Promise<UsageLimitResume>
-  /** Stores what dia does when a usage limit resets and applies it to every parked agent. */
-  setUsageLimitResume(mode: UsageLimitResume): Promise<void>
   setTitleBarOverlay(colors: TitleBarOverlayColors): void
   getAppVersion(): Promise<string>
   getUpdateStatus(): Promise<UpdateStatus>

@@ -1,6 +1,5 @@
 import { scheduleTask } from '@effect/atom-react'
 import type { Workspace } from '@shared/domain/project'
-import { DEFAULT_TRANSCRIPT_WIDTH, type TranscriptWidth } from '@shared/domain/transcript-width'
 import { Uuid } from '@shared/domain/uuid'
 import { Effect, Option, Queue, Stream, SubscriptionRef } from 'effect'
 import { AsyncResult, Atom, AtomRegistry } from 'effect/reactivity'
@@ -112,28 +111,6 @@ const loadedWorkspaceAtom = Atom.subscriptionRef((get) =>
 export const workspaceAtom = Atom.make(
   (get): Option.Option<Workspace> =>
     AsyncResult.getOrElse(get(loadedWorkspaceAtom), () => Option.none<Workspace>())
-).pipe(Atom.keepAlive)
-
-const storedTranscriptWidthAtom = Atom.make(
-  Effect.promise(() => window.dia.getTranscriptWidth()).pipe(
-    Effect.tap((width) => Effect.logDebug('Loaded the transcript width', { width }))
-  )
-).pipe(Atom.keepAlive)
-
-const chosenTranscriptWidthAtom = Atom.make<TranscriptWidth | null>(null).pipe(Atom.keepAlive)
-
-/**
- * The app-wide maximum width of the transcript column. Reads `'default'` until the persisted
- * choice loads. Set it to change and persist the width.
- */
-export const transcriptWidthAtom = Atom.writable(
-  (get): TranscriptWidth =>
-    get(chosenTranscriptWidthAtom) ??
-    AsyncResult.getOrElse(get(storedTranscriptWidthAtom), () => DEFAULT_TRANSCRIPT_WIDTH),
-  (ctx, width: TranscriptWidth) => {
-    ctx.set(chosenTranscriptWidthAtom, width)
-    window.dia.setTranscriptWidth(width)
-  }
 ).pipe(Atom.keepAlive)
 
 /** What the content area shows; `undefined` until the workspace loads. See {@link viewOf}. */

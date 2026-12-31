@@ -19,15 +19,10 @@ import { makePluginSourcesLive } from './plugin-sources'
 import { makeRendererBundlesLive } from './renderer-bundles'
 
 const settings = Layer.succeed(SettingsStore)({
-  getTheme: () => Effect.succeed(Option.none()),
-  setTheme: () => Effect.void,
-  getSendMode: () => Effect.succeed(Option.none()),
-  setSendMode: () => Effect.void,
+  getStoredSettings: () => Effect.succeed({}),
   getPluginOverrides: () => Effect.succeed({}),
   setPluginOverride: () => Effect.void,
   clearPluginOverride: () => Effect.void,
-  getTranscriptWidth: () => Effect.succeed(Option.none()),
-  setTranscriptWidth: () => Effect.void,
   getProjectsFolder: () => Effect.succeed(Option.none()),
   setProjectsFolder: () => Effect.void,
   clearProjectsFolder: () => Effect.void

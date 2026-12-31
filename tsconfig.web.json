@@ -143,6 +143,7 @@
     "plugins/dia-chat/answer-requests.ts",
     "plugins/dia-threads/slots.ts",
     "plugins/dia-chat/composer-action.ts",
+    "plugins/dia-chat/preferences.ts",
     "plugins/dia-chat/attachment-draft.ts",
     "plugins/dia-chat/composer-settings.ts",
     "plugins/dia-chat/context-meter.ts",

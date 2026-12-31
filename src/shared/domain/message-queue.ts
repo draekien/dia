@@ -8,9 +8,6 @@ import { Attachment } from './attachment'
 export const SendMode = Schema.Literals(['queue', 'steer'])
 export type SendMode = typeof SendMode.Type
 
-/** The send mode used when none has been persisted yet. */
-export const DEFAULT_SEND_MODE: SendMode = 'queue'
-
 /**
  * A user message the agent session has accepted but not yet answered. `id` is unique within the
  * pane and stays the same from creation until the message is sent; `text` is what the agent

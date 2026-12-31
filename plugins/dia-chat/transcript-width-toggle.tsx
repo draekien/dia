@@ -1,6 +1,6 @@
-import { TRANSCRIPT_WIDTHS, type TranscriptWidth } from '@shared/domain/transcript-width'
-import { useTranscriptWidth } from '../plugin-api'
-import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
+import { ToggleGroup, ToggleGroupItem } from '@dia/renderer-plugin'
+import { useAtom } from '@effect/atom-react'
+import { TranscriptWidth, transcriptWidthAtom } from './preferences'
 
 const WIDTH_LABELS: Record<TranscriptWidth, string> = {
   narrow: 'Narrow',
@@ -13,7 +13,7 @@ const WIDTH_LABELS: Record<TranscriptWidth, string> = {
  * stores the one the user picks; place it wherever the setting is offered.
  */
 export function TranscriptWidthToggle() {
-  const [width, setWidth] = useTranscriptWidth()
+  const [width, setWidth] = useAtom(transcriptWidthAtom)
   return (
     <ToggleGroup
       variant="outline"
@@ -24,7 +24,7 @@ export function TranscriptWidthToggle() {
         if (value !== undefined) setWidth(value as TranscriptWidth)
       }}
     >
-      {TRANSCRIPT_WIDTHS.map((option) => (
+      {TranscriptWidth.literals.map((option) => (
         <ToggleGroupItem key={option} value={option} className="flex-1">
           {WIDTH_LABELS[option]}
         </ToggleGroupItem>

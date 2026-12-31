@@ -60,7 +60,7 @@ describe('SettingsStore', () => {
 
       yield* Effect.gen(function* () {
         const store = yield* SettingsStore
-        yield* store.setTheme('dark')
+        yield* store.setProjectsFolder('F:/Dev')
       }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
 
       assert.strictEqual(stored(), previous)
@@ -74,105 +74,63 @@ describe('SettingsStore', () => {
 
       yield* Effect.gen(function* () {
         const store = yield* SettingsStore
-        yield* Effect.all([store.setTheme('dark'), store.setTranscriptWidth('wide')], {
-          concurrency: 'unbounded'
-        })
+        yield* Effect.all(
+          [store.setProjectsFolder('F:/Dev'), store.setPluginOverride('notes', '/src/notes')],
+          { concurrency: 'unbounded' }
+        )
       }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
 
       assert.deepStrictEqual(JSON.parse(stored() ?? '{}'), {
-        theme: 'dark',
-        transcriptWidth: 'wide'
+        projectsFolder: 'F:/Dev',
+        pluginOverrides: { notes: '/src/notes' }
       })
     })
   )
 
-  it.effect('getTheme returns None and warns when the file is not valid JSON', () =>
+  it.effect('warns and reads nothing when the file is not valid JSON', () =>
     Effect.gen(function* () {
       const { capturedLogs, testLayer, loggerLayer } = makeTestSetup('not json')
 
       const result = yield* Effect.gen(function* () {
         const store = yield* SettingsStore
-        return yield* store.getTheme()
+        return yield* store.getStoredSettings()
       }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
 
-      assert.isTrue(Option.isNone(result))
+      assert.deepStrictEqual(result, {})
       assert.isTrue(
         capturedLogs.some((log) => String(log).includes('Ignoring unparseable settings file'))
       )
     })
   )
 
-  it.effect('getTheme returns None when no settings file exists', () =>
+  it.effect('reads nothing when no settings file exists', () =>
     Effect.gen(function* () {
       const { testLayer, loggerLayer } = makeTestSetup(undefined)
 
       const result = yield* Effect.gen(function* () {
         const store = yield* SettingsStore
-        return yield* store.getTheme()
+        return yield* store.getStoredSettings()
       }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
 
-      assert.isTrue(Option.isNone(result))
+      assert.deepStrictEqual(result, {})
     })
   )
 
-  it.effect('getTheme returns the stored theme when the file is valid', () =>
-    Effect.gen(function* () {
-      const { testLayer, loggerLayer } = makeTestSetup(JSON.stringify({ theme: 'light' }))
-
-      const result = yield* Effect.gen(function* () {
-        const store = yield* SettingsStore
-        return yield* store.getTheme()
-      }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
-
-      assert.deepStrictEqual(result, Option.some('light'))
-    })
-  )
-
-  it.effect('getTheme returns None and warns when the theme is not a known value', () =>
+  it.effect('warns and reads nothing when a key the store owns has the wrong type', () =>
     Effect.gen(function* () {
       const { capturedLogs, testLayer, loggerLayer } = makeTestSetup(
-        JSON.stringify({ theme: 'sepia' })
+        JSON.stringify({ projectsFolder: 3 })
       )
 
       const result = yield* Effect.gen(function* () {
         const store = yield* SettingsStore
-        return yield* store.getTheme()
+        return yield* store.getProjectsFolder()
       }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
 
       assert.isTrue(Option.isNone(result))
       assert.isTrue(
         capturedLogs.some((log) => String(log).includes('Ignoring malformed settings file'))
       )
-    })
-  )
-
-  it.effect('setTheme persists the choice, then getTheme reflects it', () =>
-    Effect.gen(function* () {
-      const { writes, testLayer, loggerLayer } = makeTestSetup(undefined)
-
-      const result = yield* Effect.gen(function* () {
-        const store = yield* SettingsStore
-        yield* store.setTheme('dark')
-        return yield* store.getTheme()
-      }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
-
-      assert.deepStrictEqual(result, Option.some('dark'))
-      assert.deepStrictEqual(JSON.parse(writes[0]), { theme: 'dark' })
-    })
-  )
-
-  it.effect('setTheme preserves an already-stored transcript width', () =>
-    Effect.gen(function* () {
-      const { writes, testLayer, loggerLayer } = makeTestSetup(
-        JSON.stringify({ transcriptWidth: 'wide' })
-      )
-
-      yield* Effect.gen(function* () {
-        const store = yield* SettingsStore
-        yield* store.setTheme('system')
-      }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
-
-      assert.deepStrictEqual(JSON.parse(writes[0]), { transcriptWidth: 'wide', theme: 'system' })
     })
   )
 
@@ -196,34 +154,6 @@ describe('SettingsStore', () => {
         ...untouched,
         pluginOverrides: { notes: '/src/notes' }
       })
-    })
-  )
-
-  it.effect('getTranscriptWidth returns None when no width was stored', () =>
-    Effect.gen(function* () {
-      const { testLayer, loggerLayer } = makeTestSetup(JSON.stringify({ theme: 'dark' }))
-
-      const result = yield* Effect.gen(function* () {
-        const store = yield* SettingsStore
-        return yield* store.getTranscriptWidth()
-      }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
-
-      assert.isTrue(Option.isNone(result))
-    })
-  )
-
-  it.effect('setTranscriptWidth persists the width beside other settings', () =>
-    Effect.gen(function* () {
-      const { writes, testLayer, loggerLayer } = makeTestSetup(JSON.stringify({ theme: 'dark' }))
-
-      const result = yield* Effect.gen(function* () {
-        const store = yield* SettingsStore
-        yield* store.setTranscriptWidth('narrow')
-        return yield* store.getTranscriptWidth()
-      }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
-
-      assert.deepStrictEqual(result, Option.some('narrow'))
-      assert.deepStrictEqual(JSON.parse(writes[0]), { theme: 'dark', transcriptWidth: 'narrow' })
     })
   )
 })
@@ -273,11 +203,11 @@ describe('SettingsStore plugin overrides', () => {
       const result = yield* run(stored, (store) =>
         Effect.gen(function* () {
           yield* store.clearPluginOverride('notes')
-          return [yield* store.getPluginOverrides(), yield* store.getTheme()] as const
+          return [yield* store.getPluginOverrides(), yield* store.getStoredSettings()] as const
         })
       )
 
-      assert.deepStrictEqual(result, [{ theme: '/b' }, Option.some('dark' as const)])
+      assert.deepStrictEqual(result, [{ theme: '/b' }, { theme: 'dark' }])
     })
   )
 })
@@ -328,10 +258,61 @@ describe('SettingsStore projects folder', () => {
     Effect.gen(function* () {
       const result = yield* withStore(
         makeTestSetup(JSON.stringify({ theme: 'dark', projectsFolder: '' })),
-        (store) => Effect.all([store.getProjectsFolder(), store.getTheme()])
+        (store) => Effect.all([store.getProjectsFolder(), store.getStoredSettings()])
       )
 
-      assert.deepStrictEqual(result, [Option.none(), Option.some('dark' as const)])
+      assert.deepStrictEqual(result, [Option.none(), { theme: 'dark', projectsFolder: '' }])
+    })
+  )
+})
+
+describe('SettingsStore stored settings', () => {
+  const profile = {
+    theme: 'light',
+    sendMode: 'steer',
+    transcriptWidth: 'wide',
+    projectsFolder: 'F:/Dev'
+  }
+  const withStore = <A>(
+    setup: ReturnType<typeof makeTestSetup>,
+    use: (store: SettingsStore['Service']) => Effect.Effect<A>
+  ) =>
+    Effect.gen(function* () {
+      return yield* use(yield* SettingsStore)
+    }).pipe(Effect.provide(setup.testLayer), Effect.provide(setup.loggerLayer))
+
+  it.effect('returns every key of the file except pluginOverrides', () =>
+    Effect.gen(function* () {
+      const setup = makeTestSetup(
+        JSON.stringify({ ...profile, pluginOverrides: { notes: '/src/notes' } })
+      )
+
+      const stored = yield* withStore(setup, (store) => store.getStoredSettings())
+
+      assert.deepStrictEqual(stored, profile)
+    })
+  )
+
+  it.effect('keeps the keys it does not own when an override is written', () =>
+    Effect.gen(function* () {
+      const setup = makeTestSetup(JSON.stringify(profile))
+
+      yield* withStore(setup, (store) => store.setPluginOverride('notes', '/src/notes'))
+
+      assert.deepStrictEqual(JSON.parse(setup.stored() ?? '{}'), {
+        ...profile,
+        pluginOverrides: { notes: '/src/notes' }
+      })
+    })
+  )
+
+  it.effect('returns nothing and writes nothing when the file is malformed', () =>
+    Effect.gen(function* () {
+      const setup = makeTestSetup('not json')
+
+      const stored = yield* withStore(setup, (store) => store.getStoredSettings())
+
+      assert.deepStrictEqual([stored, setup.writes.length], [{}, 0])
     })
   )
 })

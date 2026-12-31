@@ -1,6 +1,5 @@
-import { useAtomSet, useAtomValue } from '@effect/atom-react'
+import { useAtomValue } from '@effect/atom-react'
 import type { Workspace } from '@shared/domain/project'
-import type { TranscriptWidth } from '@shared/domain/transcript-width'
 import { Option } from 'effect'
 import {
   archiveTab,
@@ -31,7 +30,7 @@ import {
 } from './lib/actions'
 import { type Draft, draftsAtom } from './lib/drafts'
 import type { View } from './lib/view'
-import { transcriptWidthAtom, viewAtom, workspaceAtom } from './lib/workspace-atoms'
+import { viewAtom, workspaceAtom } from './lib/workspace-atoms'
 
 export { HookKey } from '@shared/plugin/hook-key'
 export { ListSlot } from '@shared/plugin/list-slot'
@@ -80,11 +79,6 @@ export function useDrafts(): ReadonlyArray<Draft> {
 /** What the content area shows; `undefined` until the workspace loads. */
 export function useView(): View | undefined {
   return useAtomValue(viewAtom)
-}
-
-/** The app-wide transcript width and a setter that changes and persists it. */
-export function useTranscriptWidth(): readonly [TranscriptWidth, (width: TranscriptWidth) => void] {
-  return [useAtomValue(transcriptWidthAtom), useAtomSet(transcriptWidthAtom)]
 }
 
 /**
@@ -149,6 +143,7 @@ export * from './components/button'
 export * from './components/card'
 export * from './components/checkbox'
 export * from './components/chip'
+export { type ChoiceItem, ChoiceToggle } from './components/choice-toggle'
 export * from './components/entity'
 export * from './components/figure'
 export {
@@ -174,7 +169,6 @@ export * from './components/table'
 export { useTheme } from './components/theme-provider'
 export * from './components/toast'
 export { Toaster, toast } from './components/toaster'
-export { TranscriptWidthToggle } from './components/transcript-width-toggle'
 export * from './components/ui/alert-dialog'
 export * from './components/ui/attachment'
 export * from './components/ui/bubble'
@@ -225,7 +219,6 @@ export {
   rewindTargets
 } from './lib/pane-rewind'
 export { projectsFolderAtom } from './lib/projects-folder-atom'
-export { sendModeAtom, sendModeForEnter } from './lib/send-mode-atom'
-export { usageLimitResumeAtom } from './lib/usage-limit-resume-atom'
+export { copyStoredSetting } from './lib/stored-setting'
 export { cn } from './lib/utils'
 export { PROJECT_REGISTERED_EVENT, type ProjectRegistered, REGISTER_PROJECT_REFUSAL_TEXT }

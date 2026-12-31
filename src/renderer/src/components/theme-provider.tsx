@@ -1,5 +1,7 @@
-import { DEFAULT_THEME, type ThemePreference } from '@shared/domain/theme'
+import { DEFAULT_THEME, ThemePreference } from '@shared/domain/theme'
+import { Effect, Option, Schema } from 'effect'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react'
+import { copyStoredSetting } from '../lib/stored-setting'
 
 interface ThemeContextValue {
   readonly theme: ThemePreference
@@ -9,6 +11,10 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
 const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)'
+const STORAGE_KEY = 'dia.theme'
+
+const readStoredTheme = (): ThemePreference | null =>
+  Option.getOrNull(Schema.decodeUnknownOption(ThemePreference)(localStorage.getItem(STORAGE_KEY)))
 
 function resolveIsDark(theme: ThemePreference): boolean {
   if (theme === 'system') return window.matchMedia(DARK_SCHEME_QUERY).matches
@@ -44,26 +50,39 @@ function pushTitleBarOverlay(): void {
   })
 }
 
-function applyTheme(theme: ThemePreference): void {
+function toggleDarkClass(theme: ThemePreference): void {
   document.documentElement.classList.toggle('dark', resolveIsDark(theme))
+}
+
+function applyTheme(theme: ThemePreference): void {
+  toggleDarkClass(theme)
   pushTitleBarOverlay()
 }
 
 /**
+ * Applies the theme stored in `localStorage` to the document root; does nothing when none is
+ * stored. Call it before the app first renders.
+ */
+export function applyStoredTheme(): void {
+  const stored = readStoredTheme()
+  if (stored !== null) toggleDarkClass(stored)
+}
+
+/**
  * Wraps the app to provide the current colour-theme preference and a setter via
- * {@link useTheme}. On mount it loads the persisted preference through the
- * `window.dia` bridge and applies it to the document root; while `system` is
- * active it tracks OS colour-scheme changes live. The document keeps whatever
- * class `index.html` pre-set until the stored preference resolves, so the theme
- * is applied exactly once rather than flipping through an interim value.
+ * {@link useTheme}. The preference is kept in `localStorage` and applied to the document root;
+ * while `system` is active it tracks OS colour-scheme changes live. While none is stored there,
+ * the document keeps the class `index.html` pre-set until the Host answers with the one stored
+ * before, so the theme is applied exactly once rather than flipping through an interim value.
  */
 export function ThemeProvider({ children }: { readonly children: ReactNode }) {
-  const [theme, setThemeState] = useState<ThemePreference | null>(null)
+  const [theme, setThemeState] = useState<ThemePreference | null>(readStoredTheme)
 
   useEffect(() => {
     let cancelled = false
-    window.dia.getTheme().then((stored) => {
-      if (!cancelled) setThemeState(stored)
+    Effect.runPromise(copyStoredSetting(STORAGE_KEY, 'theme', ThemePreference)).then((stored) => {
+      if (!cancelled)
+        setThemeState((chosen) => chosen ?? Option.getOrElse(stored, () => DEFAULT_THEME))
     })
     return () => {
       cancelled = true
@@ -83,7 +102,7 @@ export function ThemeProvider({ children }: { readonly children: ReactNode }) {
   const setTheme = useCallback((next: ThemePreference) => {
     setThemeState(next)
     applyTheme(next)
-    window.dia.setTheme(next)
+    localStorage.setItem(STORAGE_KEY, next)
   }, [])
 
   return (

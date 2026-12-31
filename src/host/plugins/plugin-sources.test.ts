@@ -8,12 +8,7 @@ import { makePluginSourcesLive, PluginSources } from './plugin-sources'
 const memorySettings = (initial: Record<string, string> = {}) => {
   let overrides: Record<string, string> = initial
   return Layer.succeed(SettingsStore)({
-    getTheme: () => Effect.succeed(Option.none()),
-    setTheme: () => Effect.void,
-    getSendMode: () => Effect.succeed(Option.none()),
-    setSendMode: () => Effect.void,
-    getTranscriptWidth: () => Effect.succeed(Option.none()),
-    setTranscriptWidth: () => Effect.void,
+    getStoredSettings: () => Effect.succeed({}),
     getProjectsFolder: () => Effect.succeed(Option.none()),
     setProjectsFolder: () => Effect.void,
     clearProjectsFolder: () => Effect.void,

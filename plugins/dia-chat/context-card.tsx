@@ -5,7 +5,6 @@ import {
   lastUserText,
   paneSendAtom,
   Spinner,
-  sendModeAtom,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -22,6 +21,7 @@ import {
   contextTokensExact,
   contextTokensLine
 } from './context-meter'
+import { sendModeAtom } from './preferences'
 import { usePaneChat } from './use-pane-chat'
 
 function CompactButton({

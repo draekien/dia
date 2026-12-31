@@ -14,7 +14,7 @@ import {
   TurnFootersSlot
 } from '@dia-plugin/dia-chat/slots'
 import { HeaderActionsSlot, ThreadSlot } from '@dia-plugin/dia-layout/slots'
-import { SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
+import { GeneralSettingsSlot, SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
 import { Effect } from 'effect'
 import { MessagesSquareIcon } from 'lucide-react'
 import { BackgroundTasksRow } from './background-tasks'
@@ -24,9 +24,11 @@ import { HEADER_ACTIONS } from './header-actions'
 import { SUBAGENTS_PANEL } from './hooks/use-shown-subagent'
 import { RequestCard } from './request-card'
 import { openRightPanel } from './right-panel-state'
+import { SendModeToggle } from './send-mode-toggle'
 import { SubagentsPanel } from './subagents-panel'
 import { TaskListRow } from './task-list-card'
 import { ThreadsSettingsPage } from './threads-settings'
+import { TranscriptWidthToggle } from './transcript-width-toggle'
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
@@ -75,6 +77,18 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       group: 'agents',
       icon: MessagesSquareIcon,
       component: ThreadsSettingsPage
+    })
+    yield* addEntry(ctx, GeneralSettingsSlot, {
+      id: 'send-mode',
+      order: 20,
+      label: 'Send mode',
+      component: SendModeToggle
+    })
+    yield* addEntry(ctx, GeneralSettingsSlot, {
+      id: 'transcript-width',
+      order: 40,
+      label: 'Transcript width',
+      component: TranscriptWidthToggle
     })
     yield* addEntry(ctx, PanelsSlot, {
       id: SUBAGENTS_PANEL.id,

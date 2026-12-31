@@ -14,7 +14,6 @@ import {
   SetModel,
   SetPermissionMode,
   SetThinkingLevel,
-  SetTranscriptWidth,
   WorkspaceChanged
 } from '@shared/ipc/contract'
 import type { DiaRpcs, EventFrame, PaneEventFrame } from '@shared/ipc/rpc'
@@ -273,9 +272,6 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
       )
     )
 
-  const runQuery = <A>(tag: string, payload: Record<string, unknown> = {}): Promise<A> =>
-    queryIn<A>(RUNS_PLUGIN, tag, payload)
-
   const followIn =
     <A>(plugin: string, tag: string) =>
     (listener: (value: A) => void, payload: Record<string, unknown> = {}): (() => void) => {
@@ -487,11 +483,6 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
           commandId
         })
       ),
-    getTranscriptWidth: () => query((client) => client.GetTranscriptWidth()),
-    setTranscriptWidth: (width) =>
-      command('SetTranscriptWidth', (client, commandId) =>
-        client.SetTranscriptWidth({ ...SetTranscriptWidth.make({ width }), commandId })
-      ),
     getPaneChat: (paneId) =>
       query((client) =>
         client
@@ -507,15 +498,10 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
           )
       ),
     pickDirectory: (startIn) => deps.pickDirectory(startIn ?? null),
-    getTheme: () => query((client) => client.GetTheme()),
-    setTheme: (theme) => query((client) => client.SetTheme({ theme })),
-    getSendMode: () => query((client) => client.GetSendMode()),
-    setSendMode: (mode) => query((client) => client.SetSendMode({ mode })),
+    storedSettings: () => query((client) => client.GetStoredSettings()),
     getProjectsFolder: () => query((client) => client.GetProjectsFolder()),
     setProjectsFolder: (folder) => query((client) => client.SetProjectsFolder({ folder })),
     clearProjectsFolder: () => query((client) => client.ClearProjectsFolder()),
-    getUsageLimitResume: () => runQuery('GetUsageLimitResume'),
-    setUsageLimitResume: (mode) => runQuery<void>('SetUsageLimitResume', { mode }),
     onHistoryReloadRequested: (listener) => {
       reloadListeners.add(listener)
       return () => reloadListeners.delete(listener)

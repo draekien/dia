@@ -35,7 +35,6 @@ const handlersLayer = Layer.unwrap(
       RenameTab: unused,
       SelectTab: unused,
       ResetAttachedSession: unused,
-      SetTranscriptWidth: unused,
       SetThinkingLevel: unused,
       SetPermissionMode: unused,
       SetModel: unused,
@@ -47,8 +46,6 @@ const handlersLayer = Layer.unwrap(
       SetAgentDefaults: unused,
       GetDisabledPermissionModes: unused,
       GetAttachmentTypes: unused,
-      GetSendMode: unused,
-      SetSendMode: unused,
       GetProjectsFolder: unused,
       SetProjectsFolder: unused,
       ClearProjectsFolder: unused,
@@ -63,10 +60,8 @@ const handlersLayer = Layer.unwrap(
       DeleteTab: unused,
       UnarchiveTab: unused,
       GetAttachedSessions: unused,
-      GetTranscriptWidth: unused,
       GetPaneChat: unused,
-      GetTheme: () => Effect.succeed('dark' as const),
-      SetTheme: unused,
+      GetStoredSettings: () => Effect.succeed({ theme: 'dark' }),
       ListPlugins: unused,
       LoadPlugin: unused,
       UnloadPlugin: unused,
@@ -127,9 +122,9 @@ describe('Host server', () => {
     Effect.gen(function* () {
       const client = yield* connect({})
 
-      const theme = yield* client.GetTheme()
+      const stored = yield* client.GetStoredSettings()
 
-      assert.strictEqual(theme, 'dark')
+      assert.deepStrictEqual(stored, { theme: 'dark' })
     }).pipe(Effect.scoped, Effect.provide(serverLayer))
   )
 
@@ -160,7 +155,7 @@ describe('Host server', () => {
     Effect.gen(function* () {
       const client = yield* connect({ token: 'b'.repeat(64) })
 
-      const result = yield* client.GetTheme().pipe(Effect.result)
+      const result = yield* client.GetStoredSettings().pipe(Effect.result)
 
       assert.isTrue(result._tag === 'Failure')
     }).pipe(Effect.scoped, Effect.provide(serverLayer))
@@ -170,7 +165,7 @@ describe('Host server', () => {
     Effect.gen(function* () {
       const client = yield* connect({ origin: 'http://evil.example' })
 
-      const result = yield* client.GetTheme().pipe(Effect.result)
+      const result = yield* client.GetStoredSettings().pipe(Effect.result)
 
       assert.isTrue(result._tag === 'Failure')
     }).pipe(Effect.scoped, Effect.provide(serverLayer))

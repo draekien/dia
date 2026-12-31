@@ -3,13 +3,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './app'
-import { ThemeProvider } from './components/theme-provider'
+import { applyStoredTheme, ThemeProvider } from './components/theme-provider'
 import { Toaster } from './components/toaster'
 import { TooltipProvider } from './components/ui/tooltip'
 import { setPluginRegistry } from './lib/slots'
 import { appRegistry } from './lib/workspace-atoms'
 import { startRendererPlugins } from './plugins/built-in-renderer-plugins'
 import './index.css'
+
+applyStoredTheme()
 
 const queryClient = new QueryClient()
 

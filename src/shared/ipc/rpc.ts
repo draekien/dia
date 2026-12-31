@@ -1,7 +1,6 @@
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 import { ActivityId, ActivityInfo, ActivityNotFound } from '../domain/background-activity'
-import { SendMode } from '../domain/message-queue'
 import { SessionId } from '../domain/pane'
 import { PaneChatSnapshot } from '../domain/pane-chat'
 import {
@@ -14,8 +13,6 @@ import {
   WorktreeNotRestoredError
 } from '../domain/project'
 import { RemovalProgress } from '../domain/project-removal'
-import { ThemePreference } from '../domain/theme'
-import { TranscriptWidth } from '../domain/transcript-width'
 import { Uuid } from '../domain/uuid'
 import {
   ImportResolution,
@@ -34,8 +31,7 @@ import {
   SelectTab,
   SetModel,
   SetPermissionMode,
-  SetThinkingLevel,
-  SetTranscriptWidth
+  SetThinkingLevel
 } from './contract'
 
 /**
@@ -126,7 +122,6 @@ export const DiaRpcs = RpcGroup.make(
   Rpc.make('MoveProject', { payload: withRequestId(MoveProject) }),
   Rpc.make('RenameTab', { payload: withRequestId(RenameTab) }),
   Rpc.make('SelectTab', { payload: withRequestId(SelectTab) }),
-  Rpc.make('SetTranscriptWidth', { payload: withRequestId(SetTranscriptWidth) }),
   Rpc.make('SetThinkingLevel', { payload: withRequestId(SetThinkingLevel) }),
   Rpc.make('SetPermissionMode', { payload: withRequestId(SetPermissionMode) }),
   Rpc.make('SetModel', { payload: withRequestId(SetModel) }),
@@ -154,15 +149,11 @@ export const DiaRpcs = RpcGroup.make(
   Rpc.make('ArchiveTab', { payload: { paneId: Uuid }, error: WorktreeNotRemovedError }),
   Rpc.make('DeleteTab', { payload: { paneId: Uuid }, error: WorktreeNotRemovedError }),
   Rpc.make('UnarchiveTab', { payload: { paneId: Uuid }, error: WorktreeNotRestoredError }),
-  Rpc.make('GetTranscriptWidth', { success: TranscriptWidth }),
   Rpc.make('GetPaneChat', {
     payload: { paneId: Schema.String },
     success: PaneChatSnapshot
   }),
-  Rpc.make('GetTheme', { success: ThemePreference }),
-  Rpc.make('SetTheme', { payload: { theme: ThemePreference } }),
-  Rpc.make('GetSendMode', { success: SendMode }),
-  Rpc.make('SetSendMode', { payload: { mode: SendMode } }),
+  Rpc.make('GetStoredSettings', { success: Schema.Record(Schema.String, Schema.Unknown) }),
   Rpc.make('GetProjectsFolder', { success: Schema.NullOr(Schema.String) }),
   Rpc.make('SetProjectsFolder', { payload: { folder: Schema.NonEmptyString } }),
   Rpc.make('ClearProjectsFolder'),

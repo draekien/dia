@@ -2,10 +2,14 @@ import type { PluginServices, PluginSetup } from '@dia/plugin'
 import { addEntry, declareList, fillSlot, PluginFailedActionsSlot } from '@dia/renderer-plugin'
 import { CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
 import { DialogsSlot, WindowStatusSlot } from '@dia-plugin/dia-layout/slots'
-import { PluginPageActionsSlot, SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
+import {
+  GeneralSettingsSlot,
+  PluginPageActionsSlot,
+  SettingsPagesSlot
+} from '@dia-plugin/dia-settings/slots'
 import { Effect } from 'effect'
 import { PuzzleIcon, SettingsIcon, SlidersHorizontalIcon } from 'lucide-react'
-import { GeneralSettings } from './general-settings'
+import { GeneralSettings, ThemeToggle } from './general-settings'
 import { OpenPluginsAction } from './open-plugins-action'
 import { pluginListAtom } from './plugin-list-atom'
 import { PluginLoadIndicator } from './plugin-load-indicator'
@@ -26,6 +30,13 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
     })
     yield* declareList(ctx, SettingsPagesSlot)
     yield* declareList(ctx, PluginPageActionsSlot)
+    yield* declareList(ctx, GeneralSettingsSlot)
+    yield* addEntry(ctx, GeneralSettingsSlot, {
+      id: 'theme',
+      order: 10,
+      label: 'Theme',
+      component: ThemeToggle
+    })
     yield* addEntry(ctx, DialogsSlot, { id: 'settings', order: 10, component: SettingsDialog })
     yield* addEntry(ctx, SettingsPagesSlot, {
       id: 'general',

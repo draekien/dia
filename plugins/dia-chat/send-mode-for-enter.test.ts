@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sendModeForEnter } from './send-mode-atom'
+import { sendModeForEnter } from './preferences'
 
 const plain = { metaKey: false, ctrlKey: false }
 const withCmd = { metaKey: true, ctrlKey: false }

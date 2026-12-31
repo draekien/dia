@@ -33,14 +33,11 @@ import {
   rewindRowState,
   rewindTargets,
   Spinner,
-  sendModeAtom,
-  sendModeForEnter,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
   useList,
-  useServiceAtom,
-  useTranscriptWidth
+  useServiceAtom
 } from '@dia/renderer-plugin'
 import {
   disabledPermissionModesFor,
@@ -106,6 +103,7 @@ import { PaneIdContext } from './pane-id'
 import { PermissionRequestCard } from './permission-request-card'
 import { PlanReviewCard } from './plan-review-card'
 import { PluginItemView } from './plugin-item-view'
+import { sendModeAtom, sendModeForEnter, transcriptWidthAtom } from './preferences'
 import { QueuedMessages } from './queued-messages'
 import { RewindAction, type RewindActionProps } from './rewind-action'
 import { RightPanel } from './right-panel'
@@ -1024,7 +1022,7 @@ function Pane({
   projectName,
   fixedSettings = false
 }: PaneProps) {
-  const [width] = useTranscriptWidth()
+  const width = useAtomValue(transcriptWidthAtom)
 
   const [level, setLevel] = useState<ThinkingLevel>(thinkingLevel ?? DEFAULT_THINKING_LEVEL)
   const [mode, setMode] = useState<PermissionMode>(permissionMode ?? DEFAULT_PERMISSION_MODE)

@@ -47,6 +47,7 @@
     "plugins/dia-threads/archive-failures.ts",
     "plugins/dia-threads/background-retirement.ts",
     "plugins/dia-chat/composer-action.ts",
+    "plugins/dia-chat/preferences.ts",
     "plugins/dia-chat/composer-settings.ts",
     "plugins/dia-chat/use-composer-attachments.ts",
     "plugins/dia-chat/use-pane-chat.ts",
