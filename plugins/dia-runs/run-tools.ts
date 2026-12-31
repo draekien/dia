@@ -1,4 +1,5 @@
-import { type DiaTool, isRunScope, type SessionToolOptions, type ToolScope } from '@dia/plugin'
+import type { SessionToolOptions } from '@dia/plugin'
+import { type DiaTool, isRunScope, type ToolScope } from '@dia-plugin/dia-tools/tool'
 import { DIA_SERVER_NAME, newToken, type Tools } from '@dia-plugin/dia-tools/tools'
 import { type Crypto, Effect, Option, Ref, type Scope } from 'effect'
 

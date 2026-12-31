@@ -2,7 +2,6 @@ import {
   AgentEvents,
   directoryKey,
   type HostPluginContext,
-  isRunScope,
   type PluginSetup,
   type Project,
   type ProjectId,
@@ -16,6 +15,7 @@ import {
   type Terminals,
   TerminalsKey
 } from '@dia-plugin/dia-terminals/terminals'
+import { isRunScope } from '@dia-plugin/dia-tools/tool'
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeServices from '@effect/platform-node/NodeServices'

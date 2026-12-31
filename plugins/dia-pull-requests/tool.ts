@@ -1,4 +1,4 @@
-import { diaTool, toolError, toolText } from '@dia/plugin'
+import { diaTool, toolError, toolText } from '@dia-plugin/dia-tools/tool'
 import { Effect, Result, Schema } from 'effect'
 import { PullRequestUrl, pullRequestLabel } from './pull-request-url'
 import type { PullRequests } from './pull-requests'

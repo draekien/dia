@@ -56,6 +56,7 @@ import { makeDefaultSelection } from './default-selection'
 import { makeFeeds } from './feeds'
 import { handOverSettings, storeUsageLimitResume, usageLimitResumeOf } from './handover'
 import { runsMigrations } from './migrations'
+import { makePluginTools } from './plugin-tools'
 import { appendedPrompt, makeRunRegistry } from './run-registry'
 import { makeRunRows, type RunRows } from './run-rows'
 import { makeRunTools } from './run-tools'
@@ -228,7 +229,10 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     const sessionCall = once(rows)
 
     yield* ctx.whenProvided([ToolsKey], ({ tools }) =>
-      runTools.follow(tools, ctx.pluginTools(runs.awaitIdle))
+      runTools.follow(
+        tools,
+        makePluginTools(ctx.plugins, { plugin: ctx.name, turnEnded: runs.awaitIdle })
+      )
     )
     yield* ctx.provide(RunsKey, runs)
 

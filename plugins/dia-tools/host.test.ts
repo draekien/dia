@@ -1,11 +1,4 @@
-import {
-  diaTool,
-  type HostPluginContext,
-  type PluginSetup,
-  type ToolScope,
-  toolError,
-  toolText
-} from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
@@ -19,6 +12,7 @@ import { Deferred, Duration, Effect, FileSystem, Option, Schema, Stream } from '
 import { servePluginCall, subscribePlugin } from '../../src/host/plugins/plugin-messages'
 import { PendingApproval } from './calls'
 import setup from './host'
+import { diaTool, type ToolScope, toolError, toolText } from './tool'
 import { newToken, type ToolCall, ToolCallHook, type Tools, ToolsKey } from './tools'
 
 const RUN: ToolScope = { runId: 'run-1', project: '/work/dia', labels: [], context: undefined }

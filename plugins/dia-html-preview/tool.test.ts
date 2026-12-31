@@ -1,10 +1,5 @@
-import {
-  type HtmlCapture,
-  HtmlCaptureError,
-  type HtmlCaptureRequest,
-  type ToolScope,
-  toolImage
-} from '@dia/plugin'
+import { type HtmlCapture, HtmlCaptureError, type HtmlCaptureRequest } from '@dia/plugin'
+import { type ToolScope, toolImage } from '@dia-plugin/dia-tools/tool'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Ref, Schema } from 'effect'
 import { previewDocument } from './document'

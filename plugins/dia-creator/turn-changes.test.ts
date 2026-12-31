@@ -35,6 +35,7 @@ const fakePlugins = (list: Array<PluginInfo>) => {
   const plugins: PluginControl = {
     list: Effect.sync(() => [...list]),
     inspect: () => Effect.die('not used'),
+    clearOverride: () => Effect.die('not used'),
     setOverride: (name, directory) =>
       Effect.sync(() => {
         overrides.push({ name, directory })

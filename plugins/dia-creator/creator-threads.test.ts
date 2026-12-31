@@ -67,6 +67,7 @@ const threadsWith = (options: Options = {}) => {
     list: Effect.succeed(options.plugins ?? []),
     inspect: () => Effect.die('not used'),
     setOverride: () => Effect.die('not used'),
+    clearOverride: () => Effect.die('not used'),
     reload: (name) =>
       Effect.sync(() => {
         reloaded.push(name)

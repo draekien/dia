@@ -151,20 +151,4 @@ export {
   WorktreeReattachError,
   WorktreesKey
 } from './services/worktrees-seam'
-export {
-  type DiaTool,
-  type DiaToolResult,
-  diaTool,
-  isRunScope,
-  type ToolContent,
-  type ToolImage,
-  type ToolImageType,
-  type ToolInput,
-  type ToolResourceLink,
-  ToolScope,
-  type ToolText,
-  toolError,
-  toolImage,
-  toolText
-} from './session/dia-tools'
 export * from './session/protocol'

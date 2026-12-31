@@ -1,4 +1,4 @@
-import { type DiaTool, diaTool, type ToolScope, toolText } from '@dia/plugin'
+import { type DiaTool, diaTool, type ToolScope, toolText } from '@dia-plugin/dia-tools/tool'
 import { hashToken, type Tools } from '@dia-plugin/dia-tools/tools'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import { assert, describe, it } from '@effect/vitest'

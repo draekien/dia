@@ -2,18 +2,20 @@ import {
   AgentEvents,
   Attention,
   type CommittedEvent,
-  type DiaTool,
-  type DiaToolResult,
   PaneChat,
   PaneEvents,
   type RunEvents,
   type RunInfo,
   type Runs,
   type StartRunOptions,
-  type StoredEvent,
+  type StoredEvent
+} from '@dia/plugin'
+import {
+  type DiaTool,
+  type DiaToolResult,
   type ToolScope,
   toolText
-} from '@dia/plugin'
+} from '@dia-plugin/dia-tools/tool'
 import { assert, describe, it } from '@effect/vitest'
 import { Duration, Effect, Fiber, Option, PubSub, Queue, Ref, Stream } from 'effect'
 import { TestClock } from 'effect/testing'

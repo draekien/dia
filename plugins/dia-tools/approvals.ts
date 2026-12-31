@@ -1,6 +1,6 @@
-import type { ToolScope } from '@dia/plugin'
 import { Crypto, Deferred, Effect, Schema, type Scope, Stream, SubscriptionRef } from 'effect'
 import { OutsideSource, type PendingApproval, RunSource } from './calls'
+import type { ToolScope } from './tool'
 import { type ApprovalAnswer, ApprovalRequest } from './tools'
 
 const validRequest = (request: ApprovalRequest) =>

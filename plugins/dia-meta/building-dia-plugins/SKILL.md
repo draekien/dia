@@ -62,7 +62,7 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
 export default setup
 ```
 
-- Import dia's types and values from `@dia/plugin` only. A plugin cannot import dia's `src/` files.
+- Import dia's types and values from `@dia/plugin` and the `@dia-plugin/<plugin>/<file>` exports of the plugins dia ships. A plugin cannot import dia's `src/` files.
 - Acquire every resource in the setup `Scope` (`Effect.acquireRelease`, `Effect.addFinalizer`, `Effect.forkScoped`), so closing the `Scope` releases it. A timer or listener created outside the `Scope` keeps running after a reload.
 - `ctx.dataDir` is a directory for the plugin's own files. It survives reloads and restarts.
 - `HostPluginContext` in `references/api.md` lists the rest of the context: `ctx.provide`, `ctx.inject`, `ctx.whenProvided`, `ctx.runHook`, `ctx.intercept`, `ctx.serve`, `ctx.events`, `ctx.activities`, `ctx.database` and others.
@@ -72,14 +72,8 @@ export default setup
 A plugin declares a hook with `HookKey.make` and runs an operation through it with `ctx.runHook`. Any other plugin of the same process changes that operation with `ctx.intercept`. dia ships one hook: `ToolCallHook` of `dia-tools`, around every call of a dia tool. A plugin in the override folder makes its own key with the same name and types:
 
 ```ts
-import {
-  type DiaToolResult,
-  HookKey,
-  type HostPluginContext,
-  type PluginSetup,
-  type ToolScope,
-  toolError
-} from '@dia/plugin'
+import { HookKey, type HostPluginContext, type PluginSetup } from '@dia/plugin'
+import { type DiaToolResult, type ToolScope, toolError } from '@dia-plugin/dia-tools/tool'
 import { Effect } from 'effect'
 
 interface ToolCall {

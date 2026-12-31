@@ -4,6 +4,7 @@ import {
   type PluginManifest,
   PluginManifestUnreadable,
   PluginNotFound,
+  PluginOverrideApplied,
   type PluginOverrideResult
 } from '@shared/plugin/manifest'
 import type { PluginLoadError } from '@shared/plugin/plugin-registry'
@@ -19,6 +20,7 @@ export interface PluginControlHost {
   readonly load: (name: string) => Effect.Effect<PluginInfo>
   readonly peek: (name: string, root: string) => Effect.Effect<PluginManifest, PluginLoadError>
   readonly setOverride: (name: string, directory: string) => Effect.Effect<PluginOverrideResult>
+  readonly clearOverride: (name: string) => Effect.Effect<void>
 }
 
 /** Builds the {@link PluginControl} a plugin's host context carries, over `host`. */
@@ -52,6 +54,13 @@ export const makePluginControl = (host: PluginControlHost): PluginControl => ({
         })
       )
     ),
+  clearOverride: (name) =>
+    host
+      .clearOverride(name)
+      .pipe(
+        Effect.tap(Effect.logInfo('Plugin override cleared by a plugin', { name })),
+        Effect.as(PluginOverrideApplied.make({}))
+      ),
   reload: (name) =>
     host.load(name).pipe(
       Effect.forkDetach,

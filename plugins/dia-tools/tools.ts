@@ -1,6 +1,7 @@
-import { type DiaTool, type DiaToolResult, HookKey, ServiceKey, type ToolScope } from '@dia/plugin'
+import { HookKey, ServiceKey } from '@dia/plugin'
 import { Crypto, Effect, Predicate, Result, Schema, type Scope } from 'effect'
 import { Hex } from 'effect/encoding'
+import type { DiaTool, DiaToolResult, ToolScope } from './tool'
 
 /** What a tool asks the user to approve: `title` names the change; `before` and `after` show it. */
 export const ApprovalRequest = Schema.Struct({

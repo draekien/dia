@@ -1,4 +1,4 @@
-import { type ToolScope, toolError, toolText } from '@dia/plugin'
+import { type ToolScope, toolError, toolText } from '@dia-plugin/dia-tools/tool'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Ref, Schema } from 'effect'
 import { PullRequestUrl } from './pull-request-url'

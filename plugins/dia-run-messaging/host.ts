@@ -1,5 +1,6 @@
 import type { HostPluginContext, PluginSetup } from '@dia/plugin'
-import { isRunScope, RunEventsKey, RunsKey } from '@dia/plugin'
+import { RunEventsKey, RunsKey } from '@dia/plugin'
+import { isRunScope } from '@dia-plugin/dia-tools/tool'
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'
 import { Effect } from 'effect'
 import { makeMessagingTools } from './messaging'

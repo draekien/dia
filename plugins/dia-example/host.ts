@@ -1,11 +1,6 @@
-import {
-  diaTool,
-  type HostPluginContext,
-  isRunScope,
-  type PluginSetup,
-  toolText
-} from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
 import { ReadGreeting } from '@dia-plugin/dia-example/messages'
+import { diaTool, isRunScope, toolText } from '@dia-plugin/dia-tools/tool'
 import { type Tools, ToolsKey } from '@dia-plugin/dia-tools/tools'
 import { Effect, Schema, Stream } from 'effect'
 

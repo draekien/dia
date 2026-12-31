@@ -14,7 +14,6 @@ import {
   SessionStarted,
   type SessionToolOptions,
   type TabPlacement,
-  type ToolScope,
   UserMessagesSent,
   type WorktreeInfo,
   WorktreeReleased
@@ -27,6 +26,7 @@ import {
 } from '@dia-plugin/dia-agent-adapters/backend'
 import { type AgentAdapter, notLoadedMessage } from '@dia-plugin/dia-agent-adapters/registry'
 import { NO_SESSION_ADDITIONS, type SessionAdditions } from '@dia-plugin/dia-meta/contract'
+import type { ToolScope } from '@dia-plugin/dia-tools/tool'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import type { IpcEvent } from '@shared/ipc/contract'

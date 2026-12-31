@@ -1,16 +1,8 @@
+import { type DiaToolResult, type ToolScope, toolError, toolText } from '@dia-plugin/dia-tools/tool'
 import type { PluginInfo, PluginOverrideResult } from '@shared/plugin/manifest'
 import { Deferred, Effect, Schema } from 'effect'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  type DiaToolResult,
-  makePluginTools,
-  PluginNameInput,
-  PluginOverrideInput,
-  type ToolScope,
-  toolError,
-  toolImage,
-  toolText
-} from './dia-tools'
+import { makePluginTools, PluginNameInput, PluginOverrideInput } from './plugin-tools'
 
 const info = (name: string, status: PluginInfo['status'] = { _tag: 'Loaded' }): PluginInfo => ({
   name,
@@ -45,7 +37,11 @@ const harness = (
           log.push(`setOverride:${name}:${directory}`)
           return script.overrideResult ?? { _tag: 'Applied' }
         }),
-      clearOverride: (name) => Effect.sync(() => void log.push(`clearOverride:${name}`))
+      clearOverride: (name) =>
+        Effect.sync(() => {
+          log.push(`clearOverride:${name}`)
+          return { _tag: 'Applied' as const }
+        })
     },
     { plugin: CALLER, turnEnded: () => script.turnEnded ?? Effect.void }
   )
@@ -185,16 +181,6 @@ describe('plugin tools', () => {
     it('rejects an empty override directory and accepts any non-empty one', () => {
       expect(Schema.is(PluginOverrideInput)({ name: 'chat', directory: '' })).toBe(false)
       expect(Schema.is(PluginOverrideInput)({ name: 'chat', directory: ' ' })).toBe(true)
-    })
-  })
-})
-
-describe('toolImage', () => {
-  it('holds the bytes as standard base64 with the given format', () => {
-    expect(toolImage(Uint8Array.of(1, 2, 3), 'image/jpeg')).toEqual({
-      type: 'image',
-      mimeType: 'image/jpeg',
-      data: 'AQID'
     })
   })
 })

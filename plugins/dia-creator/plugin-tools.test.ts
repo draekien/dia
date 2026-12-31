@@ -1,4 +1,5 @@
-import { type PluginControl, PluginNotFound, toolError, toolText } from '@dia/plugin'
+import { type PluginControl, PluginNotFound } from '@dia/plugin'
+import { toolError, toolText } from '@dia-plugin/dia-tools/tool'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Option } from 'effect'
 import type { RailCategoryReport } from '../dia-chat/rail-categories'
@@ -29,6 +30,7 @@ const plugins: PluginControl = {
   ]),
   inspect: (name) => Effect.fail(new PluginNotFound({ plugin: name })),
   setOverride: () => Effect.die('not used'),
+  clearOverride: () => Effect.die('not used'),
   reload: () => Effect.die('not used')
 }
 

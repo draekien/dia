@@ -1,10 +1,4 @@
-import {
-  type DiaTool,
-  type DiaToolResult,
-  type PluginServices,
-  type ToolScope,
-  toolError
-} from '@dia/plugin'
+import type { PluginServices } from '@dia/plugin'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
   CallToolRequestSchema,
@@ -14,6 +8,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js'
 import { type Context, Effect, Schema } from 'effect'
 import type { ToolRegistry } from './registry'
+import { type DiaTool, type DiaToolResult, type ToolScope, toolError } from './tool'
 import { DIA_SERVER_NAME, ToolCallHook } from './tools'
 
 const SERVER_VERSION = '1.0.0'
