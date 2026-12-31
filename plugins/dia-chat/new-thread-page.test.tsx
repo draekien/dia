@@ -97,7 +97,6 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
     useWorkspace: () => state.workspace,
     useDrafts: () => state.drafts,
     useList: () => state.entries,
-    useRunSummaries: () => new Map(),
     actions: {
       ...original.actions,
       defaultThreadTarget: () => null,

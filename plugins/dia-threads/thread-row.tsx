@@ -17,9 +17,9 @@ import {
   useSidebar
 } from '@dia/renderer-plugin'
 import { permissionModeLabel } from '@dia-plugin/dia-agent-adapters/models'
+import { type RunSummary, subagentsRunningAfterTurn } from '@dia-plugin/dia-run-events/summaries'
 import type { PermissionMode } from '@shared/domain/pane'
 import { AgentName } from '@shared/domain/project'
-import { type RunSummary, subagentsRunningAfterTurn } from '@shared/domain/run-summary'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import { Effect, Option, Schema } from 'effect'
 import { useEffect, useRef, useState } from 'react'

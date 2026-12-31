@@ -1,5 +1,3 @@
-import type { AgentNotification } from '@shared/domain/notification'
-import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
 import {
   NoActivity,
   RunSummary,
@@ -8,7 +6,9 @@ import {
   StatusFinished,
   StatusNeedsInput,
   StatusWorking
-} from '@shared/domain/run-summary'
+} from '@dia-plugin/dia-run-events/summaries'
+import type { AgentNotification } from '@shared/domain/notification'
+import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
 import { describe, expect, it } from 'vitest'
 import {
   attentionChanged,

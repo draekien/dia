@@ -1,4 +1,3 @@
-import type { ParkCause } from '@shared/domain/parking'
 import {
   awaitsUser,
   NoActivity,
@@ -6,7 +5,8 @@ import {
   StatusNeedsInput,
   StatusParked,
   StatusWorking
-} from '@shared/domain/run-summary'
+} from '@dia-plugin/dia-run-events/summaries'
+import type { ParkCause } from '@shared/domain/parking'
 import { describe, expect, it } from 'vitest'
 import { accountBannerOf } from './account-banner-state'
 

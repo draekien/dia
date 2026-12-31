@@ -14,7 +14,6 @@ import {
   WorktreeNotRestoredError
 } from '../domain/project'
 import { RemovalProgress } from '../domain/project-removal'
-import { RunSummary } from '../domain/run-summary'
 import { ThemePreference } from '../domain/theme'
 import { TranscriptWidth } from '../domain/transcript-width'
 import { Uuid } from '../domain/uuid'
@@ -155,7 +154,6 @@ export const DiaRpcs = RpcGroup.make(
   Rpc.make('ArchiveTab', { payload: { paneId: Uuid }, error: WorktreeNotRemovedError }),
   Rpc.make('DeleteTab', { payload: { paneId: Uuid }, error: WorktreeNotRemovedError }),
   Rpc.make('UnarchiveTab', { payload: { paneId: Uuid }, error: WorktreeNotRestoredError }),
-  Rpc.make('GetRunSummaries', { success: Schema.Array(RunSummary) }),
   Rpc.make('GetTranscriptWidth', { success: TranscriptWidth }),
   Rpc.make('GetPaneChat', {
     payload: { paneId: Schema.String },

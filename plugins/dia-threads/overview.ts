@@ -1,12 +1,12 @@
-import { type PaneId, PermissionMode } from '@shared/domain/pane'
-import { Project, ProjectId, type Workspace } from '@shared/domain/project'
 import {
   idleSummary,
   NoActivity,
   RunSummary,
   RunSummaryStatus,
   statusRank
-} from '@shared/domain/run-summary'
+} from '@dia-plugin/dia-run-events/summaries'
+import { type PaneId, PermissionMode } from '@shared/domain/pane'
+import { Project, ProjectId, type Workspace } from '@shared/domain/project'
 import { Uuid } from '@shared/domain/uuid'
 import { userProjects } from '@shared/domain/workspace'
 import { Schema } from 'effect'

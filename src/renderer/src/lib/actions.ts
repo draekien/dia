@@ -26,7 +26,13 @@ import {
   withoutDraft
 } from './drafts'
 import { openNewThreadForm, type PageKey } from './view'
-import { appRegistry, newThreadFormAtom, openPageAtom, workspaceAtom } from './workspace-atoms'
+import {
+  appRegistry,
+  newThreadFormAtom,
+  openPageAtom,
+  resumeVisibleTab,
+  workspaceAtom
+} from './workspace-atoms'
 
 const log = (message: string, annotations: Record<string, unknown>): void =>
   Effect.runSync(Effect.logDebug(message, annotations))
@@ -55,6 +61,14 @@ export const selectTab = (paneId: PaneId): void => {
   appRegistry.set(newThreadFormAtom, Option.none())
   appRegistry.set(openPageAtom, Option.none())
   window.dia.selectTab(paneId)
+}
+
+/**
+ * Selects the visible tab again, so the Host resumes its session. Call it when the Host may have
+ * restarted. Does nothing before the workspace loads or while no tab is visible.
+ */
+export const resumeSelectedTab = (): void => {
+  Effect.runSync(resumeVisibleTab(appRegistry.get(workspaceAtom)))
 }
 
 /** Shows the new-thread page for draft `draftId` in the content area, closing any open page. */

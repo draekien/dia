@@ -1,7 +1,7 @@
+import type { AttentionState } from '@shared/domain/attention'
+import type { ParkCause } from '@shared/domain/parking'
+import type { IpcEvent } from '@shared/ipc/contract'
 import { describe, expect, it } from 'vitest'
-import type { IpcEvent } from '../ipc/contract'
-import type { AttentionState } from './attention'
-import type { ParkCause } from './parking'
 import {
   foldSummary,
   idleSummary,
@@ -19,7 +19,7 @@ import {
   subagentsRunningAfterTurn,
   Todo,
   ToolUse
-} from './run-summary'
+} from './summaries'
 
 const paneId = '10000000-0000-4000-8000-000000000001'
 const otherPaneId = '10000000-0000-4000-8000-000000000002'

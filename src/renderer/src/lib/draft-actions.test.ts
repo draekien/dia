@@ -53,8 +53,7 @@ const showWorkspace = async (value: Workspace) => {
       onWorkspaceChanged: (listener: (event: { workspace: Workspace }) => void) => {
         pushWorkspace = (workspace) => listener({ workspace })
         return () => {}
-      },
-      onRunSummariesReplaced: () => () => {}
+      }
     }
   })
   await vi.waitFor(() => expect(Option.isSome(appRegistry.get(workspaceAtom))).toBe(true))

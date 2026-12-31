@@ -1,32 +1,42 @@
 import type { HostPluginContext, PluginSetup } from '@dia/plugin'
-import type { EventFrame } from '@shared/ipc/rpc'
-import { Effect, Result, Stream } from 'effect'
+import { RunSummariesKey } from '@dia-plugin/dia-run-events/summaries'
+import { Effect, Queue, Stream } from 'effect'
 import {
   attentionChanged,
   INITIAL_RULE_STATE,
   type RuleStep,
-  summaryChanged,
+  summariesChanged,
+  summariesFound,
   workspaceChanged
 } from './notification-rule'
 
-const summaryStepOf = (frame: EventFrame): Result.Result<RuleStep, void> =>
-  frame._tag !== 'ReloadHistory' && frame.event._tag === 'RunSummaryChanged'
-    ? Result.succeed(summaryChanged(frame.event.summary))
-    : Result.failVoid
-
-const ruleSteps = (ctx: HostPluginContext): Stream.Stream<RuleStep> =>
-  Stream.mergeAll(
-    [
-      Stream.map(ctx.workspace, workspaceChanged),
-      Stream.map(ctx.window.attended, attentionChanged),
-      Stream.filterMap(ctx.events, summaryStepOf)
-    ],
-    { concurrency: 'unbounded' }
+const followSummaries = (ctx: HostPluginContext, steps: Queue.Queue<RuleStep>) =>
+  ctx.whenProvided([RunSummariesKey], ({ runSummaries }) =>
+    runSummaries.changes.pipe(
+      Stream.mapAccum(
+        () => false,
+        (found, summaries) => [
+          true,
+          [found ? summariesChanged(summaries) : summariesFound(summaries)]
+        ]
+      ),
+      Stream.runForEach((step) => Queue.offer(steps, step)),
+      Effect.forkScoped
+    )
   )
 
 const setup: PluginSetup<HostPluginContext> = (ctx) =>
   Effect.gen(function* () {
-    yield* ruleSteps(ctx).pipe(
+    const summarySteps = yield* Queue.unbounded<RuleStep>()
+    yield* followSummaries(ctx, summarySteps)
+    yield* Stream.mergeAll(
+      [
+        Stream.map(ctx.workspace, workspaceChanged),
+        Stream.map(ctx.window.attended, attentionChanged),
+        Stream.fromQueue(summarySteps)
+      ],
+      { concurrency: 'unbounded' }
+    ).pipe(
       Stream.mapAccum(
         () => INITIAL_RULE_STATE,
         (state, step) => step(state)

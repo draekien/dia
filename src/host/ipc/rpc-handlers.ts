@@ -18,13 +18,12 @@ import { CommandDeduper } from '../services/command-deduper'
 import { EventHub } from '../services/event-hub'
 import { PaneWorkspace } from '../services/pane-workspace'
 import { RunEventLog } from '../services/run-event-log'
-import { RunSummaries } from '../services/run-summaries'
 import { SettingsStore } from '../services/settings-store'
 import { WorkspaceProblems } from '../services/workspace-problems'
 
 /**
  * Builds the implementation of {@link DiaRpcs} on top of the Host's services. Requires
- * `PaneWorkspace`, `RunSummaries`, `SettingsStore`, `EventHub`, `CommandDeduper`, `HostPlugins`,
+ * `PaneWorkspace`, `SettingsStore`, `EventHub`, `CommandDeduper`, `HostPlugins`,
  * `PluginSources`, `RendererBundles`, `BackgroundActivities`, `RunEventLog` and `WorkspaceProblems`. Use
  * {@link DiaRpcHandlersLive} to serve it; call this directly to invoke handlers without a transport.
  *
@@ -36,7 +35,6 @@ import { WorkspaceProblems } from '../services/workspace-problems'
  */
 export const makeDiaRpcHandlers = Effect.gen(function* () {
   const workspace = yield* PaneWorkspace
-  const summaries = yield* RunSummaries
   const settings = yield* SettingsStore
   const hub = yield* EventHub
   const deduper = yield* CommandDeduper
@@ -172,7 +170,6 @@ export const makeDiaRpcHandlers = Effect.gen(function* () {
     DeleteTab: ({ paneId }) => workspace.deleteTab(paneId).pipe(treatGoneTabAsDone('DeleteTab')),
     UnarchiveTab: ({ paneId }) =>
       workspace.unarchiveTab(paneId).pipe(treatGoneTabAsDone('UnarchiveTab')),
-    GetRunSummaries: () => summaries.getAll,
     GetTranscriptWidth: () =>
       settings
         .getTranscriptWidth()

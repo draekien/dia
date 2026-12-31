@@ -1,10 +1,14 @@
-import { Array as Arr, Schema } from 'effect'
-import type { IpcEvent } from '../ipc/contract'
-import type { AgentEvent } from './agent-event'
-import { type AttentionState, UserInputRequest } from './attention'
-import { ContextUsage } from './context-usage'
-import { ParkCause } from './parking'
-import { Uuid } from './uuid'
+import {
+  type AgentEvents,
+  Attention,
+  ContextUsage,
+  type PaneEvents,
+  type PaneId,
+  ParkCause,
+  ServiceKey,
+  Uuid
+} from '@dia/plugin'
+import { Array as Arr, Predicate, Schema, Stream } from 'effect'
 
 /** Activity line from the agent's current `TodoWrite` item. */
 export const Todo = Schema.TaggedStruct('Todo', { text: Schema.String })
@@ -31,7 +35,7 @@ export type Activity = typeof Activity.Type
  */
 export const StatusNeedsInput = Schema.TaggedStruct('StatusNeedsInput', {
   reason: Schema.String,
-  request: Schema.optional(UserInputRequest)
+  request: Schema.optional(Attention.UserInputRequest)
 })
 export type StatusNeedsInput = typeof StatusNeedsInput.Type
 
@@ -111,7 +115,7 @@ const toolTarget = (input: Readonly<Record<string, unknown>>): string | null =>
 
 const describeTarget = (target: string | null): string => (target === null ? '' : ` ${target}`)
 
-const needsInputReason = (request: UserInputRequest): string => {
+const needsInputReason = (request: Attention.UserInputRequest): string => {
   switch (request._tag) {
     case 'PermissionRequest':
       return `Allow ${request.toolName}${describeTarget(toolTarget(request.input))}?`
@@ -165,7 +169,7 @@ const PARKED_REASON: Record<ParkCause['_tag'], string> = {
   SignedOut: 'Claude Code is not signed in'
 }
 
-const foldAttention = (summary: RunSummary, attention: AttentionState): RunSummary => {
+const foldAttention = (summary: RunSummary, attention: Attention.AttentionState): RunSummary => {
   switch (attention._tag) {
     case 'ParkedToResume':
       return {
@@ -226,8 +230,8 @@ export const idleSummary = (paneId: string, activity: Activity): RunSummary =>
   RunSummary.make({ paneId, status: StatusIdle.make({}), activity })
 
 const isTopLevelAgentCall = (
-  event: AgentEvent
-): event is Extract<AgentEvent, { _tag: 'ToolCallStarted' | 'ToolCallCompleted' }> =>
+  event: AgentEvents.AgentEvent
+): event is Extract<AgentEvents.AgentEvent, { _tag: 'ToolCallStarted' | 'ToolCallCompleted' }> =>
   (event._tag === 'ToolCallStarted' || event._tag === 'ToolCallCompleted') &&
   event.toolName === 'Agent' &&
   event.parentToolCallId === undefined
@@ -257,14 +261,14 @@ const subagentCompleted = (summary: RunSummary, toolCallId: string): RunSummary 
     : settled
 }
 
-const foldSubagents = (summary: RunSummary, event: AgentEvent): RunSummary => {
+const foldSubagents = (summary: RunSummary, event: AgentEvents.AgentEvent): RunSummary => {
   if (!isTopLevelAgentCall(event)) return summary
   return event._tag === 'ToolCallStarted'
     ? subagentStarted(summary, event.toolCallId)
     : subagentCompleted(summary, event.toolCallId)
 }
 
-const foldToolActivity = (summary: RunSummary, event: AgentEvent): RunSummary => {
+const foldToolActivity = (summary: RunSummary, event: AgentEvents.AgentEvent): RunSummary => {
   switch (event._tag) {
     case 'ToolCallStarted':
       if (event.parentToolCallId !== undefined) return summary
@@ -286,7 +290,7 @@ const foldToolActivity = (summary: RunSummary, event: AgentEvent): RunSummary =>
  * The summary after one event. Events for other panes, and events that change neither status nor
  * activity, return `summary` unchanged.
  */
-export const foldSummary = (summary: RunSummary, event: IpcEvent): RunSummary => {
+export const foldSummary = (summary: RunSummary, event: PaneEvents.IpcEvent): RunSummary => {
   if (!('paneId' in event) || event.paneId !== summary.paneId) return summary
   switch (event._tag) {
     case 'PaneTurnStatusChanged':
@@ -348,3 +352,18 @@ const STATUS_RANK: Record<RunSummaryStatus['_tag'], number> = {
  * idle 5. A lower rank is more urgent.
  */
 export const statusRank = (status: RunSummaryStatus): number => STATUS_RANK[status._tag]
+
+/** The one-line status of every tab. */
+export interface RunSummaries {
+  /** Every summary by pane id, as it is now and again after each change. */
+  readonly changes: Stream.Stream<ReadonlyMap<PaneId, RunSummary>>
+}
+
+const isRunSummaries = (value: unknown): value is RunSummaries =>
+  Predicate.hasProperty(value, 'changes') && Stream.isStream(value.changes)
+
+/** The key `dia-run-events` provides {@link RunSummaries} under on the Host. Read it with `ctx.whenProvided`. */
+export const RunSummariesKey = ServiceKey.make<'runSummaries', RunSummaries>(
+  'runSummaries',
+  isRunSummaries
+)

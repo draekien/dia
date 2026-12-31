@@ -23,7 +23,6 @@ import type { ImportableSession, RegisterProjectRefusal } from '../domain/projec
 import { AgentName, CreateTabRequest, ProjectId, Workspace } from '../domain/project'
 import type { RemovalProgress } from '../domain/project-removal'
 import { RewindFailureCause } from '../domain/rewind'
-import { RunSummary } from '../domain/run-summary'
 import { SlashCommandInfo } from '../domain/slash-command'
 import { StartupLog } from '../domain/startup'
 import { SetupStep } from '../domain/tab-setup'
@@ -439,24 +438,6 @@ export const WorkspaceSaveStatusChanged = Schema.TaggedStruct('WorkspaceSaveStat
 export type WorkspaceSaveStatusChanged = typeof WorkspaceSaveStatusChanged.Type
 
 /**
- * Event pushed to the renderer when one tab's status or activity line changes. `summary`
- * replaces the renderer's summary for `summary.paneId`. Never replayed.
- */
-export const RunSummaryChanged = Schema.TaggedStruct('RunSummaryChanged', {
-  summary: RunSummary
-})
-export type RunSummaryChanged = typeof RunSummaryChanged.Type
-
-/**
- * Event the preload raises (the Host never sends it) after reconnecting, carrying every tab's
- * summary as the Host now holds it. Replaces all of the renderer's summaries.
- */
-export const RunSummariesReplaced = Schema.TaggedStruct('RunSummariesReplaced', {
-  summaries: Schema.Array(RunSummary)
-})
-export type RunSummariesReplaced = typeof RunSummariesReplaced.Type
-
-/**
  * Event pushed to the renderer when a {@link CreateTab} command for pane
  * `paneId` could not be completed, with `reason` describing what went wrong
  * so the renderer can surface it and roll back any optimistic UI state.
@@ -559,8 +540,6 @@ export const IpcEvent = Schema.Union([
   ...PaneSignal.members,
   WorkspaceChanged,
   WorkspaceSaveStatusChanged,
-  RunSummaryChanged,
-  RunSummariesReplaced,
   PluginStatusChanged,
   ActivitiesChanged,
   UpdateStatusChanged,
@@ -782,7 +761,6 @@ export interface DiaApi {
    */
   unarchiveTab(paneId: string): Promise<string | null>
   selectTab(paneId: string | null): void
-  getRunSummaries(): Promise<ReadonlyArray<RunSummary>>
   getTranscriptWidth(): Promise<TranscriptWidth>
   setTranscriptWidth(width: TranscriptWidth): void
   /** Shows the file or directory at `path`, selected, in the system file manager; does nothing when it does not exist. */
@@ -834,8 +812,6 @@ export interface DiaApi {
   onPaneEvent(listener: (frame: PaneEventFrame) => void): () => void
   onWorkspaceChanged(listener: (event: WorkspaceChanged) => void): () => void
   onWorkspaceSaveStatusChanged(listener: (event: WorkspaceSaveStatusChanged) => void): () => void
-  onRunSummaryChanged(listener: (event: RunSummaryChanged) => void): () => void
-  onRunSummariesReplaced(listener: (event: RunSummariesReplaced) => void): () => void
   onPaneCreateFailed(listener: (event: PaneCreateFailed) => void): () => void
   onAttentionChanged(listener: (event: PaneAttentionChanged) => void): () => void
   onRewoundToCheckpoint(listener: (event: PaneRewoundToCheckpoint) => void): () => void

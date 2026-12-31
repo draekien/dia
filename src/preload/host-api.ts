@@ -10,7 +10,6 @@ import {
   type PluginCallResultJson,
   type PluginSubscriptionEndJson,
   RenameTab,
-  RunSummariesReplaced,
   SelectTab,
   SetModel,
   SetPermissionMode,
@@ -86,9 +85,8 @@ const resendSchedule = Schedule.spaced(RESEND_INTERVAL).pipe(
  * resent the same way under one call id, marked as a resend after its first attempt. The event
  * stream resumes after a dropped connection from the last sequence number received per pane;
  * when the Host cannot replay what was missed it asks the renderer to reload that pane's history
- * (`onHistoryReloadRequested`). Workspace and run-summary changes are never replayed, so after
- * every reconnect the workspace and all summaries are read again and delivered as
- * `WorkspaceChanged` and `RunSummariesReplaced`.
+ * (`onHistoryReloadRequested`). Workspace changes are never replayed, so after every reconnect the
+ * workspace is read again and delivered as `WorkspaceChanged`.
  *
  * Values cross `contextBridge`, which drops prototypes, so every result is plain data: a typed
  * error (`registerProject`) resolves in its encoded form (`archiveTab`, `deleteTab` and `unarchiveTab` resolve its reason, `listImportableSessions` and `importSessions` resolve `null` for a gone project), and only a lost connection is retried. `removeProject` and `importSessions` are not retried: they reject when the connection drops.
@@ -157,12 +155,7 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
 
     const refreshWorkspace = Effect.gen(function* () {
       const client = yield* deps.client
-      const [workspace, summaries] = yield* Effect.all(
-        [client.GetWorkspace(), client.GetRunSummaries()],
-        { concurrency: 'unbounded' }
-      )
-      dispatch(WorkspaceChanged.make({ workspace }))
-      dispatch(RunSummariesReplaced.make({ summaries }))
+      dispatch(WorkspaceChanged.make({ workspace: yield* client.GetWorkspace() }))
     }).pipe(
       Effect.catch((error) => Effect.sync(() => deps.warn('Workspace refresh failed', error)))
     )
@@ -500,7 +493,6 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
           commandId
         })
       ),
-    getRunSummaries: () => query((client) => client.GetRunSummaries()),
     getTranscriptWidth: () => query((client) => client.GetTranscriptWidth()),
     setTranscriptWidth: (width) =>
       command('SetTranscriptWidth', (client, commandId) =>
@@ -540,8 +532,6 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
     },
     onWorkspaceChanged: (listener) => subscribeTo('WorkspaceChanged', listener),
     onWorkspaceSaveStatusChanged: (listener) => subscribeTo('WorkspaceSaveStatusChanged', listener),
-    onRunSummaryChanged: (listener) => subscribeTo('RunSummaryChanged', listener),
-    onRunSummariesReplaced: (listener) => subscribeTo('RunSummariesReplaced', listener),
     onPaneCreateFailed: (listener) => subscribeTo('PaneCreateFailed', listener),
     onAttentionChanged: (listener) => subscribeTo('PaneAttentionChanged', listener),
     onRewoundToCheckpoint: (listener) => subscribeTo('PaneRewoundToCheckpoint', listener),

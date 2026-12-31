@@ -23,12 +23,12 @@ type Workspace = Stream.Success<HostPluginContext['workspace']>
 type Tab = Workspace['projects'][number]['tabs'][number]
 
 /**
- * The workspace as `ctx.workspace` last reported it: the current value, and each change after it.
- * Provide it from the plugin's host entry once the first value arrived.
+ * The workspace as it was last reported: the current value, and each change after it. `none` until
+ * the first one arrives, which is not an empty workspace. Provide it from the plugin's host entry.
  */
 export class RunWorkspace extends Context.Service<
   RunWorkspace,
-  SubscriptionRef.SubscriptionRef<Workspace>
+  SubscriptionRef.SubscriptionRef<Option.Option<Workspace>>
 >()('RunWorkspace') {}
 
 /**
@@ -87,7 +87,8 @@ const findTab = (workspace: Workspace, runId: string): Tab | undefined =>
     .flatMap((entry) => entry.tabs)
     .find((candidate) => candidate.config.paneId === runId)
 
-const ipcEventOf = (committed: CommittedEvent) =>
+/** A committed event as the pane event the renderer and `foldSummary` read, addressed by its run id. */
+export const ipcEventOf = (committed: CommittedEvent) =>
   'paneId' in committed.event
     ? committed.event
     : PaneAgentEvent.make(
@@ -139,7 +140,13 @@ export const RunChatProjectionLive = Layer.effect(
       )
 
     const tabOf = (runId: string) =>
-      Effect.map(SubscriptionRef.get(workspaceRef), (workspace) => findTab(workspace, runId))
+      Effect.map(
+        SubscriptionRef.get(workspaceRef),
+        Option.match({
+          onNone: () => undefined,
+          onSome: (workspace) => findTab(workspace, runId)
+        })
+      )
 
     const seedFrom = Effect.fn('RunChatProjection.seed')(function* (
       runId: string,
@@ -267,7 +274,9 @@ export const RunChatProjectionLive = Layer.effect(
       Effect.forkScoped({ startImmediately: true })
     )
     yield* SubscriptionRef.changes(workspaceRef).pipe(
-      Stream.runForEach(applyWorkspace),
+      Stream.runForEach((workspace) =>
+        Option.isSome(workspace) ? applyWorkspace(workspace.value) : Effect.void
+      ),
       Effect.forkScoped({ startImmediately: true })
     )
     yield* Effect.logDebug('Following run events for chat state')

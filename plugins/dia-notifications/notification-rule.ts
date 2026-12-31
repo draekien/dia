@@ -1,6 +1,7 @@
+import type { PaneId } from '@dia/plugin'
+import type { RunSummary, RunSummaryStatus } from '@dia-plugin/dia-run-events/summaries'
 import type { AgentNotification } from '@shared/domain/notification'
 import type { Workspace } from '@shared/domain/project'
-import type { RunSummary, RunSummaryStatus } from '@shared/domain/run-summary'
 import { Equal } from 'effect'
 
 /**
@@ -75,4 +76,30 @@ export const summaryChanged =
     const title = state.workspace === null ? undefined : agentTitle(state.workspace, summary.paneId)
     if (title === undefined || isOnScreen(state, summary.paneId)) return [next, []]
     return [next, [{ paneId: summary.paneId, title, body: reason }]]
+  }
+
+/**
+ * The step for the summaries there when `dia-run-events` is first read, at startup or after it
+ * reloads. It records each status and shows nothing.
+ */
+export const summariesFound =
+  (summaries: ReadonlyMap<PaneId, RunSummary>): RuleStep =>
+  (state) => {
+    const statuses = new Map(state.statuses)
+    for (const summary of summaries.values()) statuses.set(summary.paneId, summary.status)
+    return [{ ...state, statuses }, []]
+  }
+
+/** The step for later summaries: {@link summaryChanged} for each of them. */
+export const summariesChanged =
+  (summaries: ReadonlyMap<PaneId, RunSummary>): RuleStep =>
+  (state) => {
+    let next = state
+    const notifications: Array<AgentNotification> = []
+    for (const summary of summaries.values()) {
+      const [after, shown] = summaryChanged(summary)(next)
+      next = after
+      notifications.push(...shown)
+    }
+    return [next, notifications]
   }

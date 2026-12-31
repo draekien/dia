@@ -19,7 +19,7 @@ export {
   QuestionResponse
 } from '../shared/domain/attention'
 export { ActivityId } from '../shared/domain/background-activity'
-export { TokenUsage } from '../shared/domain/context-usage'
+export { ContextUsage, TokenUsage } from '../shared/domain/context-usage'
 export {
   CapturedConsoleMessage,
   HtmlCapture,

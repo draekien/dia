@@ -2,7 +2,6 @@ import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import {
   AgentArchived,
-  AgentUnarchived,
   ConversationCleared,
   ConversationRewound,
   MessageItem,
@@ -1231,7 +1230,11 @@ describe('RunEventStore plugin items', () => {
 })
 
 describe('runEventsMigrations 3_run_items_plugin_kind', () => {
-  const { '3_run_items_plugin_kind': _added, ...beforePluginItems } = runEventsMigrations
+  const {
+    '3_run_items_plugin_kind': _added,
+    '4_create_activity_lines': _later,
+    ...beforePluginItems
+  } = runEventsMigrations
 
   it.effect(
     'keeps the items of a database created before plugin items, and stores plugin items in it',

@@ -2,6 +2,7 @@ import {
   type HostPluginContext,
   hostDatabaseOf,
   ModelsLoading,
+  type PaneId,
   type PluginSetup,
   type RunEvents,
   RunEventsKey,
@@ -12,9 +13,28 @@ import type { AgentBackend } from '@dia-plugin/dia-agent-adapters/backend'
 import { type AgentAdapters, AgentAdaptersKey } from '@dia-plugin/dia-agent-adapters/registry'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import { Context, Deferred, Effect, Layer, Option, Ref, Stream, SubscriptionRef } from 'effect'
+import {
+  Context,
+  Deferred,
+  Effect,
+  Equal,
+  Layer,
+  Option,
+  Ref,
+  Stream,
+  SubscriptionRef
+} from 'effect'
 import { SqlClient } from 'effect/sql'
-import { FollowRunChat, RunChatSnapshot, RunEventCommitted } from './calls'
+import { ActivityStoreLive, handOverActivity } from './activity-store'
+import {
+  FollowRunChat,
+  FollowRunSummaries,
+  RunChatSnapshot,
+  RunEventCommitted,
+  RunSummariesSnapshot,
+  type RunSummariesUpdate,
+  RunSummaryChanged
+} from './calls'
 import { handOverFromHostDatabase } from './handover'
 import { runEventsMigrations } from './migrations'
 import {
@@ -24,28 +44,29 @@ import {
   RunWorkspace
 } from './projection'
 import { RunEventRecorder, RunEventRecorderLive, Transcripts } from './recorder'
+import { RunSummariesLive, RunSummariesProjection } from './run-summaries'
 import { RunEventStore, RunEventStoreLive } from './store'
+import { type RunSummaries, RunSummariesKey, type RunSummary } from './summaries'
 
 type Workspace = Stream.Success<HostPluginContext['workspace']>
 
+const activityFileOf = (dataDir: string): string => `${dataDir}/../../activity.json`
+
 const followWorkspace = (ctx: HostPluginContext) =>
   Effect.gen(function* () {
-    const first = yield* Deferred.make<SubscriptionRef.SubscriptionRef<Workspace>>()
+    const workspace = yield* SubscriptionRef.make(Option.none<Workspace>())
+    const filled = yield* Deferred.make<void>()
     yield* ctx.workspace.pipe(
-      Stream.runForEach((workspace) =>
-        Deferred.isDone(first).pipe(
-          Effect.flatMap((ready) =>
-            ready
-              ? Effect.flatMap(Deferred.await(first), (ref) => SubscriptionRef.set(ref, workspace))
-              : Effect.flatMap(SubscriptionRef.make(workspace), (ref) =>
-                  Deferred.succeed(first, ref)
-                )
-          )
+      Stream.runForEach((next) =>
+        SubscriptionRef.set(workspace, Option.some(next)).pipe(
+          Effect.andThen(Deferred.succeed(filled, undefined))
         )
       ),
+      Effect.ensuring(Deferred.succeed(filled, undefined)),
       Effect.forkScoped
     )
-    return yield* Deferred.await(first)
+    yield* Deferred.await(filled)
+    return workspace
   })
 
 const followBackend = (ctx: HostPluginContext) =>
@@ -138,6 +159,26 @@ const followRunChat = (
     })
   )
 
+const updatesSince = (
+  previous: Option.Option<ReadonlyMap<PaneId, RunSummary>>,
+  next: ReadonlyMap<PaneId, RunSummary>
+): ReadonlyArray<RunSummariesUpdate> =>
+  Option.match(previous, {
+    onNone: () => [RunSummariesSnapshot.make({ summaries: [...next.values()] })],
+    onSome: (seen) =>
+      [...next.values()]
+        .filter((summary) => !Equal.equals(seen.get(summary.paneId), summary))
+        .map((summary) => RunSummaryChanged.make({ summary }))
+  })
+
+const followRunSummaries = (summaries: RunSummaries) =>
+  summaries.changes.pipe(
+    Stream.mapAccum(
+      () => Option.none<ReadonlyMap<PaneId, RunSummary>>(),
+      (previous, next) => [Option.some(next), updatesSince(previous, next)] as const
+    )
+  )
+
 const setup: PluginSetup<HostPluginContext> = (ctx) =>
   Effect.gen(function* () {
     const sql = yield* ctx.database(runEventsMigrations)
@@ -145,10 +186,15 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
       Effect.provideService(SqlClient.SqlClient, sql),
       Effect.provide(NodeFileSystem.layer)
     )
+    yield* handOverActivity(activityFileOf(ctx.dataDir)).pipe(
+      Effect.provideService(SqlClient.SqlClient, sql),
+      Effect.provide(NodeFileSystem.layer)
+    )
     const workspace = yield* followWorkspace(ctx)
     const { transcripts, catalog } = yield* followBackend(ctx)
     const context = yield* Layer.build(
-      RunChatProjectionLive.pipe(
+      Layer.mergeAll(RunChatProjectionLive, RunSummariesLive).pipe(
+        Layer.provide(ActivityStoreLive),
         Layer.provideMerge(RunEventRecorderLive),
         Layer.provideMerge(RunEventStoreLive),
         Layer.provide(
@@ -180,6 +226,9 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
       release: projection.release
     }
     yield* ctx.provide(RunEventsKey, runEvents)
+    const summaries = Context.get(context, RunSummariesProjection)
+    yield* ctx.provide(RunSummariesKey, summaries)
+    yield* ctx.serve(FollowRunSummaries, () => followRunSummaries(summaries))
     yield* ctx.serve(FollowRunChat, ({ runId }) => followRunChat(store, projection, runId))
     yield* Effect.logInfo('Run event log provided', { plugin: ctx.name, startSequence })
   })

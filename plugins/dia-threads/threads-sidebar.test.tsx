@@ -2,7 +2,6 @@
 // @effect-diagnostics newPromise:off -- the test holds an archive or delete call open with a manually resolved Promise.
 
 import { actions, SidebarProvider, TooltipProvider, wrapSlot } from '@dia/renderer-plugin'
-import { AgentName, ProjectId, type Tab, type Workspace } from '@shared/domain/project'
 import {
   NoActivity,
   type RunSummary,
@@ -10,7 +9,8 @@ import {
   StatusNeedsInput,
   StatusWorking,
   ToolUse
-} from '@shared/domain/run-summary'
+} from '@dia-plugin/dia-run-events/summaries'
+import { AgentName, ProjectId, type Tab, type Workspace } from '@shared/domain/project'
 import { HotkeyManager, HotkeysProvider } from '@tanstack/react-hotkeys'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Effect } from 'effect'
@@ -40,7 +40,7 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
     },
     useList: (slot: { readonly name: string }) => state.lists.get(slot.name) ?? [],
     useWorkspace: () => state.workspace,
-    useRunSummaries: () => state.summaries
+    useServiceAtom: () => state.summaries
   }
 })
 

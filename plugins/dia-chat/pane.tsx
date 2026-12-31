@@ -1,6 +1,5 @@
 import {
   actions,
-  awaitsUser,
   Bubble,
   BubbleContent,
   Button,
@@ -40,7 +39,6 @@ import {
   TooltipContent,
   TooltipTrigger,
   useList,
-  useRunSummaries,
   useServiceAtom,
   useTranscriptWidth,
   WorktreeChip
@@ -58,6 +56,8 @@ import {
   type TurnFooter,
   TurnFootersSlot
 } from '@dia-plugin/dia-chat/slots'
+import { awaitsUser, type RunSummary } from '@dia-plugin/dia-run-events/summaries'
+import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
 import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
 import type {
   PermissionResponse,
@@ -72,7 +72,6 @@ import {
   type ThinkingLevel,
   type WorktreeInfo
 } from '@shared/domain/pane'
-import type { RunSummary } from '@shared/domain/run-summary'
 import { useForm, useStore } from '@tanstack/react-form'
 import { cva } from 'class-variance-authority'
 import { AsyncResult } from 'effect/reactivity'
@@ -579,7 +578,7 @@ function PaneChat({
     if (focusComposer) textareaRef.current?.focus()
   }, [])
 
-  const summary = useRunSummaries().get(paneId)
+  const summary = useServiceAtom(RunSummariesUiKey, (ui) => ui.summaries, NO_SUMMARIES).get(paneId)
   const [answeredRequestId, setAnsweredRequestId] = useState<string | null>(null)
   const pendingRequest = unansweredRequest(summary, answeredRequestId)
   const pendingPermission = pendingRequest?._tag === 'PermissionRequest' ? pendingRequest : null

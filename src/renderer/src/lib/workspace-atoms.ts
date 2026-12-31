@@ -1,7 +1,5 @@
 import { scheduleTask } from '@effect/atom-react'
-import type { PaneId } from '@shared/domain/pane'
 import type { Workspace } from '@shared/domain/project'
-import type { RunSummary } from '@shared/domain/run-summary'
 import { DEFAULT_TRANSCRIPT_WIDTH, type TranscriptWidth } from '@shared/domain/transcript-width'
 import { Uuid } from '@shared/domain/uuid'
 import { Effect, Option, Queue, Stream, SubscriptionRef } from 'effect'
@@ -51,7 +49,8 @@ export const FALLBACK_DRAFT_ID = Uuid.make(crypto.randomUUID())
  */
 export const openPageAtom = Atom.make<Option.Option<OpenPage>>(Option.none()).pipe(Atom.keepAlive)
 
-const resumeVisibleTab = (workspace: Option.Option<Workspace>) =>
+/** Selects `workspace`'s visible tab again, so the Host resumes its session; nothing without one. */
+export const resumeVisibleTab = (workspace: Option.Option<Workspace>) =>
   Effect.gen(function* () {
     if (Option.isNone(workspace) || workspace.value.visibleTab === null) return
     const paneId = workspace.value.visibleTab
@@ -96,10 +95,6 @@ const loadedWorkspaceAtom = Atom.subscriptionRef((get) =>
       ),
       Effect.forkScoped
     )
-    yield* fromListener<void>((push) => window.dia.onRunSummariesReplaced(() => push())).pipe(
-      Stream.runForEach(() => SubscriptionRef.get(ref).pipe(Effect.flatMap(resumeVisibleTab))),
-      Effect.forkScoped
-    )
     const fetched = yield* Effect.promise(() => window.dia.getWorkspace())
     const current = yield* SubscriptionRef.updateAndGet(ref, (existing) =>
       Option.isSome(existing) ? existing : Option.some(fetched)
@@ -117,47 +112,6 @@ const loadedWorkspaceAtom = Atom.subscriptionRef((get) =>
 export const workspaceAtom = Atom.make(
   (get): Option.Option<Workspace> =>
     AsyncResult.getOrElse(get(loadedWorkspaceAtom), () => Option.none<Workspace>())
-).pipe(Atom.keepAlive)
-
-const loadedSummariesAtom = Atom.subscriptionRef(
-  Effect.gen(function* () {
-    const ref = yield* SubscriptionRef.make<ReadonlyMap<PaneId, RunSummary>>(new Map())
-    yield* fromListener<RunSummary>((push) =>
-      window.dia.onRunSummaryChanged((event) => push(event.summary))
-    ).pipe(
-      Stream.runForEach((summary) =>
-        SubscriptionRef.update(ref, (summaries) => new Map(summaries).set(summary.paneId, summary))
-      ),
-      Effect.forkScoped
-    )
-    yield* fromListener<ReadonlyArray<RunSummary>>((push) =>
-      window.dia.onRunSummariesReplaced((event) => push(event.summaries))
-    ).pipe(
-      Stream.runForEach((summaries) =>
-        SubscriptionRef.set(ref, new Map(summaries.map((summary) => [summary.paneId, summary])))
-      ),
-      Effect.forkScoped
-    )
-    const fetched = yield* Effect.promise(() => window.dia.getRunSummaries())
-    yield* SubscriptionRef.update(ref, (summaries) => {
-      const merged = new Map(summaries)
-      for (const summary of fetched) {
-        if (!merged.has(summary.paneId)) merged.set(summary.paneId, summary)
-      }
-      return merged
-    })
-    yield* Effect.logDebug('Loaded agent summaries', { count: fetched.length })
-    return ref
-  })
-).pipe(Atom.keepAlive)
-
-/**
- * The current {@link RunSummary} of every tab, keyed by pane id; empty until it first loads.
- * Read with `useAtomValue(runSummariesAtom)`.
- */
-export const runSummariesAtom = Atom.make(
-  (get): ReadonlyMap<PaneId, RunSummary> =>
-    AsyncResult.getOrElse(get(loadedSummariesAtom), () => new Map<PaneId, RunSummary>())
 ).pipe(Atom.keepAlive)
 
 const storedTranscriptWidthAtom = Atom.make(

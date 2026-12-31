@@ -1,4 +1,5 @@
-import { actions, Button, cn, formatResetTime, useNow, useRunSummaries } from '@dia/renderer-plugin'
+import { actions, Button, cn, formatResetTime, useNow, useServiceAtom } from '@dia/renderer-plugin'
+import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
 import { Duration } from 'effect'
 import { useRef } from 'react'
 import { accountBannerOf, type AccountBanner as Banner } from './account-banner-state'
@@ -69,7 +70,7 @@ function BannerContent({
  * content area.
  */
 export function AccountBanner(): React.JSX.Element {
-  const summaries = useRunSummaries()
+  const summaries = useServiceAtom(RunSummariesUiKey, (ui) => ui.summaries, NO_SUMMARIES)
   const regionRef = useRef<HTMLDivElement>(null)
   const banner = accountBannerOf(summaries.values())
   const resume = (paneIds: ReadonlyArray<string>) => {

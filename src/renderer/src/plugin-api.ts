@@ -1,7 +1,5 @@
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
-import type { PaneId } from '@shared/domain/pane'
 import type { Workspace } from '@shared/domain/project'
-import type { RunSummary } from '@shared/domain/run-summary'
 import type { TranscriptWidth } from '@shared/domain/transcript-width'
 import { Option } from 'effect'
 import {
@@ -25,6 +23,7 @@ import {
   removeProject,
   renameTab,
   resumeParkedAgent,
+  resumeSelectedTab,
   revealPath,
   revealProject,
   saveDraft,
@@ -33,12 +32,7 @@ import {
 } from './lib/actions'
 import { type Draft, draftsAtom } from './lib/drafts'
 import type { View } from './lib/view'
-import {
-  runSummariesAtom,
-  transcriptWidthAtom,
-  viewAtom,
-  workspaceAtom
-} from './lib/workspace-atoms'
+import { transcriptWidthAtom, viewAtom, workspaceAtom } from './lib/workspace-atoms'
 
 export { HookKey } from '@shared/plugin/hook-key'
 export { ListSlot } from '@shared/plugin/list-slot'
@@ -80,11 +74,6 @@ export function useWorkspace(): Workspace | undefined {
   return Option.getOrUndefined(useAtomValue(workspaceAtom))
 }
 
-/** The current summary of every tab, keyed by pane id. */
-export function useRunSummaries(): ReadonlyMap<PaneId, RunSummary> {
-  return useAtomValue(runSummariesAtom)
-}
-
 /** Every saved draft, oldest first. */
 export function useDrafts(): ReadonlyArray<Draft> {
   return useAtomValue(draftsAtom)
@@ -102,7 +91,7 @@ export function useTranscriptWidth(): readonly [TranscriptWidth, (width: Transcr
 
 /**
  * What a renderer plugin can ask the app to do. Each sends its request to the Host, which answers
- * through the workspace and summaries the hooks above read.
+ * through the workspace the hooks above read.
  */
 export const actions = {
   selectTab,
@@ -123,6 +112,7 @@ export const actions = {
   deleteTab,
   unarchiveTab,
   resumeParkedAgent,
+  resumeSelectedTab,
   removeProject,
   revealPath,
   revealProject,
@@ -142,7 +132,6 @@ export {
   type SubagentToolCallPart,
   type ToolCallPart
 } from '@shared/domain/pane-chat'
-export { awaitsUser, statusRank } from '@shared/domain/run-summary'
 export { tabOf, userProjects } from '@shared/domain/workspace'
 export { formatResetTime } from '@shared/format-reset-time'
 export {

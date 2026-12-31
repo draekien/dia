@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
 
-import { RegistryContext } from '@effect/atom-react'
-import { runSummariesAtom } from '@renderer/lib/workspace-atoms'
-import type { PaneId } from '@shared/domain/pane'
-import type { ParkCause } from '@shared/domain/parking'
 import {
   NoActivity,
   type RunSummary,
   StatusNeedsInput,
   StatusParked
-} from '@shared/domain/run-summary'
+} from '@dia-plugin/dia-run-events/summaries'
+import { RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
+import type { PaneId } from '@shared/domain/pane'
+import type { ParkCause } from '@shared/domain/parking'
 import { cleanup, render, screen } from '@testing-library/react'
-import { AtomRegistry } from 'effect/reactivity'
+import { Atom } from 'effect/reactivity'
 import { afterEach, describe, expect, it } from 'vitest'
+import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
 import { AccountBanner } from './account-banner'
 
 afterEach(cleanup)
@@ -28,23 +28,20 @@ const summary = (paneId: string, fields: Partial<RunSummary>): RunSummary => ({
   ...fields
 })
 
-const showBanner = (summaries: ReadonlyArray<RunSummary>) => {
-  const registry = AtomRegistry.make({
-    initialValues: [
-      [runSummariesAtom, new Map(summaries.map((one) => [one.paneId as PaneId, one] as const))]
-    ]
-  })
-  render(
-    <RegistryContext.Provider value={registry}>
-      <AccountBanner />
-    </RegistryContext.Provider>
+const showBanner = async (summaries: ReadonlyArray<RunSummary>) => {
+  const atom = Atom.make<ReadonlyMap<PaneId, RunSummary>>(
+    new Map(summaries.map((one) => [one.paneId as PaneId, one] as const))
   )
+  await startRendererRegistry({
+    'dia-run-events': (ctx) => ctx.provide(RunSummariesUiKey, { summaries: atom })
+  })
+  render(<AccountBanner />)
   return screen.getByRole('status').textContent
 }
 
 describe('AccountBanner', () => {
-  it('joins a reset limit and the waiting agents with a comma', () => {
-    const text = showBanner([
+  it('joins a reset limit and the waiting agents with a comma', async () => {
+    const text = await showBanner([
       summary('a', { parked: limit(RESET_AT) }),
       summary('b', { parked: limit(RESET_AT) })
     ])
@@ -52,8 +49,8 @@ describe('AccountBanner', () => {
     expect(text).toBe('Usage limit has reset, 2 agents waitingResume all')
   })
 
-  it('says in a second sentence when the user can resume the agents', () => {
-    const text = showBanner([
+  it('says in a second sentence when the user can resume the agents', async () => {
+    const text = await showBanner([
       summary('a', {
         status: StatusParked.make({ until: RESET_AT, resumedBy: 'user' }),
         parked: limit(RESET_AT)
@@ -63,8 +60,8 @@ describe('AccountBanner', () => {
     expect(text).toMatch(/^Usage limit reached\. You can resume 1 agent at \S/)
   })
 
-  it('says in a second sentence when dia resumes the agents', () => {
-    const text = showBanner([
+  it('says in a second sentence when dia resumes the agents', async () => {
+    const text = await showBanner([
       summary('a', {
         status: StatusParked.make({ until: RESET_AT, resumedBy: 'dia' }),
         parked: limit(RESET_AT)

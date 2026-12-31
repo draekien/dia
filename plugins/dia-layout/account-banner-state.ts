@@ -1,4 +1,4 @@
-import { awaitsUser, type RunSummary } from '@shared/domain/run-summary'
+import { awaitsUser, type RunSummary } from '@dia-plugin/dia-run-events/summaries'
 import { Schema } from 'effect'
 
 const PaneIds = Schema.Array(Schema.String)

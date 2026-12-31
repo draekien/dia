@@ -1,11 +1,18 @@
-import type { HostPluginContext } from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
+import {
+  NoActivity,
+  RunSummariesKey,
+  RunSummary,
+  StatusFailed,
+  StatusIdle,
+  StatusNeedsInput
+} from '@dia-plugin/dia-run-events/summaries'
 import { assert, describe, it } from '@effect/vitest'
 import type { AgentNotification } from '@shared/domain/notification'
 import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
-import { NoActivity, RunSummary, StatusFailed, StatusNeedsInput } from '@shared/domain/run-summary'
-import { RunSummaryChanged } from '@shared/ipc/contract'
-import { GlobalEventFrame } from '@shared/ipc/rpc'
-import { Effect, Queue, Stream, SubscriptionRef } from 'effect'
+import { PLUGIN_API_VERSION, type PluginManifest } from '@shared/plugin/manifest'
+import { makePluginRegistry } from '@shared/plugin/plugin-registry'
+import { Effect, Option, Queue, Ref, Stream, SubscriptionRef } from 'effect'
 import setup from './host'
 
 const BACKGROUND = '00000000-0000-4000-8000-000000000001'
@@ -40,59 +47,142 @@ const WORKSPACE: Workspace = {
   visibleTab: VISIBLE
 }
 
-const summaryFrame = (paneId: string, status: RunSummary['status']) =>
-  GlobalEventFrame.make({
-    event: RunSummaryChanged.make({
-      summary: RunSummary.make({ paneId, status, activity: NoActivity.make({}) })
-    })
-  })
+const summary = (paneId: string, status: RunSummary['status']) =>
+  RunSummary.make({ paneId, status, activity: NoActivity.make({}) })
 
-const harness = Effect.fnUntraced(function* (attendedAtStart: boolean) {
-  const events = yield* Queue.unbounded<GlobalEventFrame>()
+const summariesOf = (...summaries: ReadonlyArray<RunSummary>) =>
+  new Map(summaries.map((one) => [one.paneId, one] as const))
+
+const NOTIFICATIONS = 'dia-notifications'
+const RUN_EVENTS = 'dia-run-events'
+
+const manifestOf = (name: string): PluginManifest => ({
+  name,
+  api: PLUGIN_API_VERSION,
+  category: 'feature',
+  host: 'host.ts'
+})
+
+const settle = Effect.gen(function* () {
+  for (let i = 0; i < 100; i++) yield* Effect.yieldNow
+})
+
+const harness = Effect.fnUntraced(function* (
+  attendedAtStart: boolean,
+  initial: ReadonlyMap<string, RunSummary> = new Map()
+) {
   const attended = yield* SubscriptionRef.make(attendedAtStart)
   const notified = yield* Queue.unbounded<AgentNotification>()
-  const ctx = {
-    name: 'notifications',
-    events: Stream.fromQueue(events),
-    workspace: Stream.make(WORKSPACE),
-    window: {
-      attended: SubscriptionRef.changes(attended),
-      notify: (notification: AgentNotification) => Queue.offer(notified, notification)
-    }
-  } as unknown as HostPluginContext
-  yield* setup(ctx)
-  return { events, notified }
+  const starting = yield* Ref.make(initial)
+  const current = yield* Ref.make(yield* SubscriptionRef.make(initial))
+  const runEvents: PluginSetup<HostPluginContext> = (ctx) =>
+    Effect.gen(function* () {
+      const summaries = yield* SubscriptionRef.make(yield* Ref.get(starting))
+      yield* Ref.set(current, summaries)
+      yield* ctx.provide(RunSummariesKey, { changes: SubscriptionRef.changes(summaries) })
+    })
+  const setups: Record<string, PluginSetup<HostPluginContext>> = {
+    [NOTIFICATIONS]: setup,
+    [RUN_EVENTS]: runEvents
+  }
+  const registry = yield* makePluginRegistry<HostPluginContext>({
+    catalog: {
+      names: () => Effect.succeed(Object.keys(setups)),
+      resolve: (name) => Effect.succeed(Option.some({ root: name, origin: 'default' as const }))
+    },
+    loader: {
+      peek: (name) => Effect.succeed(manifestOf(name)),
+      load: (name, _root, use) =>
+        use({
+          manifest: manifestOf(name),
+          resolveSetup: Effect.succeed(Option.fromNullishOr(setups[name])),
+          importers: []
+        })
+    },
+    extend: (services) =>
+      Effect.succeed({
+        ...services,
+        workspace: Stream.make(WORKSPACE),
+        window: {
+          attended: SubscriptionRef.changes(attended),
+          notify: (notification: AgentNotification) => Queue.offer(notified, notification)
+        }
+      } as unknown as HostPluginContext)
+  })
+  yield* registry.load(NOTIFICATIONS)
+  yield* registry.load(RUN_EVENTS)
+  yield* settle
+
+  const publish = (...summaries: ReadonlyArray<RunSummary>) =>
+    Effect.flatMap(Ref.get(current), (ref) =>
+      SubscriptionRef.set(ref, summariesOf(...summaries))
+    ).pipe(Effect.andThen(settle))
+  const reloadRunEvents = (next: ReadonlyMap<string, RunSummary>) =>
+    Ref.set(starting, next).pipe(Effect.andThen(registry.load(RUN_EVENTS)), Effect.andThen(settle))
+  const bodies = Effect.map(Queue.clear(notified), (shown) =>
+    shown.map((notification) => `${notification.paneId}: ${notification.body}`)
+  )
+
+  return { publish, reloadRunEvents, notified, bodies }
 })
+
+const needsInput = StatusNeedsInput.make({ reason: 'Allow Bash npm test?' })
+const failed = StatusFailed.make({ reason: 'boom' })
 
 describe('notifications plugin', () => {
   it.effect('shows one notification per status change, through ctx.window.notify', () =>
     Effect.gen(function* () {
-      const { events, notified } = yield* harness(true)
-      const request = StatusNeedsInput.make({ reason: 'Allow Bash npm test?' })
+      const { publish, notified, bodies } = yield* harness(true)
 
-      yield* Queue.offer(events, summaryFrame(BACKGROUND, request))
-      yield* Queue.offer(events, summaryFrame(BACKGROUND, request))
-      yield* Queue.offer(events, summaryFrame(BACKGROUND, StatusFailed.make({ reason: 'boom' })))
+      yield* publish(summary(BACKGROUND, needsInput))
       const first = yield* Queue.take(notified)
-      const second = yield* Queue.take(notified)
+      yield* publish(summary(BACKGROUND, needsInput), summary(VISIBLE, StatusIdle.make({})))
+      yield* publish(summary(BACKGROUND, failed))
 
       assert.deepStrictEqual(first, {
         paneId: BACKGROUND,
         title: 'brave-otter in dia',
         body: 'Needs input: Allow Bash npm test?'
       })
-      assert.strictEqual(second.body, 'Failed: boom')
+      assert.deepStrictEqual(yield* bodies, [`${BACKGROUND}: Failed: boom`])
     }).pipe(Effect.scoped)
   )
 
   it.effect('notifies for the visible agent while the window is not attended', () =>
     Effect.gen(function* () {
-      const { events, notified } = yield* harness(false)
+      const { publish, bodies } = yield* harness(false)
 
-      yield* Queue.offer(events, summaryFrame(VISIBLE, StatusFailed.make({ reason: 'boom' })))
-      const shown = yield* Queue.take(notified)
+      yield* publish(summary(VISIBLE, failed))
 
-      assert.strictEqual(shown.paneId, VISIBLE)
+      assert.deepStrictEqual(yield* bodies, [`${VISIBLE}: Failed: boom`])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect('shows nothing for a status that was there when it subscribed', () =>
+    Effect.gen(function* () {
+      const { publish, bodies } = yield* harness(true, summariesOf(summary(BACKGROUND, needsInput)))
+
+      yield* publish(summary(BACKGROUND, needsInput), summary(VISIBLE, StatusIdle.make({})))
+      const atStart = yield* bodies
+      yield* publish(summary(BACKGROUND, failed))
+
+      assert.deepStrictEqual(atStart, [])
+      assert.deepStrictEqual(yield* bodies, [`${BACKGROUND}: Failed: boom`])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect('shows nothing again for a status that is there when dia-run-events reloads', () =>
+    Effect.gen(function* () {
+      const { publish, reloadRunEvents, bodies } = yield* harness(true)
+      yield* publish(summary(BACKGROUND, needsInput))
+      yield* bodies
+
+      yield* reloadRunEvents(summariesOf(summary(BACKGROUND, needsInput)))
+      const afterReload = yield* bodies
+      yield* publish(summary(BACKGROUND, failed))
+
+      assert.deepStrictEqual(afterReload, [])
+      assert.deepStrictEqual(yield* bodies, [`${BACKGROUND}: Failed: boom`])
     }).pipe(Effect.scoped)
   )
 })

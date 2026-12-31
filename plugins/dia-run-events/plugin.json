@@ -3,6 +3,7 @@
   "api": "0.3.0",
   "category": "feature",
   "host": "host.ts",
+  "renderer": "renderer.ts",
   "load": "eager",
-  "exports": ["calls.ts"]
+  "exports": ["calls.ts", "summaries.ts", "ui.ts"]
 }

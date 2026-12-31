@@ -15,13 +15,11 @@ import {
   Removed,
   Removing
 } from '@shared/domain/project-removal'
-import { NoActivity, type RunSummary, StatusIdle } from '@shared/domain/run-summary'
 import { WorkspaceProblemError } from '@shared/domain/workspace-problem'
 import {
   type IpcEvent,
   type ModelCatalogSnapshotJson,
   PaneTurnStatusChanged,
-  type RunSummariesReplaced,
   type WorkspaceChanged
 } from '@shared/ipc/contract'
 import type { EventFrame } from '@shared/ipc/rpc'
@@ -32,12 +30,6 @@ import { type DiaRpcClient, makeHostApi } from './host-api'
 
 const PANE = '00000000-0000-4000-8000-00000000000a'
 const PROJECT = ProjectId.make('00000000-0000-4000-8000-000000000001')
-const SUMMARY: RunSummary = {
-  paneId: PANE,
-  status: StatusIdle.make({}),
-  activity: NoActivity.make({})
-}
-
 const statusEvent = (label: string): IpcEvent => PaneTurnStatusChanged.make({ paneId: PANE, label })
 const paneFrame = (seq: number, text: string): EventFrame => ({
   _tag: 'PaneEvent',
@@ -118,7 +110,6 @@ const makeClient = (script: ClientScript = {}) => {
           : (script.callPluginResult ?? Effect.succeed('done'))
   )
   const getWorkspace = vi.fn(() => Effect.succeed(EMPTY_WORKSPACE))
-  const getRunSummaries = vi.fn(() => Effect.succeed([SUMMARY]))
   const registerProject = vi.fn(
     (_payload: { projectId: string; directory: string }) => script.registerProject ?? Effect.void
   )
@@ -154,7 +145,6 @@ const makeClient = (script: ClientScript = {}) => {
     SubscribePlugin: subscribePlugin,
     CallPlugin: callPlugin,
     GetWorkspace: getWorkspace,
-    GetRunSummaries: getRunSummaries,
     RegisterProject: registerProject,
     RemoveProject: removeProject,
     RunActivity: runActivity
@@ -165,7 +155,6 @@ const makeClient = (script: ClientScript = {}) => {
     subscribePlugin,
     callPlugin,
     getWorkspace,
-    getRunSummaries,
     registerProject,
     removeProject,
     loadPlugin,
@@ -459,13 +448,11 @@ describe('makeHostApi', () => {
     expect(subscribeEvents.mock.calls[1][0].cursors).toEqual({})
   })
 
-  it('re-reads the workspace and every agent summary after a reconnect but not on the first connection', async () => {
+  it('re-reads the workspace after a reconnect but not on the first connection', async () => {
     const { client, getWorkspace } = makeClient({ subscriptions: [dropped] })
     const { api } = makeApi(client)
     const workspaces: Array<WorkspaceChanged> = []
-    const replaced: Array<RunSummariesReplaced> = []
     api.onWorkspaceChanged((event) => workspaces.push(event))
-    api.onRunSummariesReplaced((event) => replaced.push(event))
 
     await advance(10)
     expect(getWorkspace).not.toHaveBeenCalled()
@@ -473,7 +460,6 @@ describe('makeHostApi', () => {
     await advance(1500)
 
     expect(workspaces.map((event) => event.workspace)).toEqual([EMPTY_WORKSPACE])
-    expect(replaced.map((event) => event.summaries)).toEqual([[SUMMARY]])
   })
 
   it('re-reads the activities after a reconnect', async () => {

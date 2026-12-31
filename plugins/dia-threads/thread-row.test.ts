@@ -1,5 +1,4 @@
 import { formatResetTime } from '@dia/renderer-plugin'
-import { PermissionMode } from '@shared/domain/pane'
 import {
   type Activity,
   NoActivity,
@@ -10,7 +9,8 @@ import {
   StatusWorking,
   Todo,
   ToolUse
-} from '@shared/domain/run-summary'
+} from '@dia-plugin/dia-run-events/summaries'
+import { PermissionMode } from '@shared/domain/pane'
 import { describe, expect, it } from 'vitest'
 import { modeMarker, secondLine } from './thread-row'
 

@@ -9,8 +9,9 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  useRunSummaries
+  useServiceAtom
 } from '@dia/renderer-plugin'
+import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import type { CompactionFailure, ContextUsage } from '@shared/domain/context-usage'
 import type { PaneId } from '@shared/domain/pane'
@@ -140,7 +141,9 @@ export function ContextUsageView({
  */
 export function ContextRow({ paneId }: { readonly paneId: PaneId }): React.JSX.Element | null {
   const chat = usePaneChat(paneId)
-  const usage = useRunSummaries().get(paneId)?.contextUsage ?? null
+  const usage =
+    useServiceAtom(RunSummariesUiKey, (ui) => ui.summaries, NO_SUMMARIES).get(paneId)
+      ?.contextUsage ?? null
   const sendMessage = useAtomSet(paneSendAtom(paneId))
   const sendMode = useAtomValue(sendModeAtom)
   const compacting = chat.isLoading && lastUserText(chat)?.trim().split(/\s/)[0] === COMPACT_COMMAND

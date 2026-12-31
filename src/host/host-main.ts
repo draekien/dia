@@ -42,14 +42,12 @@ import { makeHostDatabaseLive } from './services/database'
 import { EventHub, EventHubLive } from './services/event-hub'
 import { PaneWorkspace, PaneWorkspaceLive } from './services/pane-workspace'
 import { PathMovesLive } from './services/path-moves'
-import { makePersistenceServiceLive } from './services/persistence'
 import { recordProfileMove } from './services/profile-move'
 import {
   RunEventLogConnectLive,
   RunEventLogLive,
   RunEventLogRegistryLive
 } from './services/run-event-log'
-import { RunSummariesLive } from './services/run-summaries'
 import { RunsClientLive } from './services/runs-client'
 import { makeSettingsStoreLive } from './services/settings-store'
 import { TabRenamerLive } from './services/tab-renamer'
@@ -142,10 +140,6 @@ const buildHostLayer = (init: HostInit, token: string) => {
       NodePath.layer
     )
   )
-  const persistence = Layer.provide(
-    makePersistenceServiceLive(init.userDataPath),
-    NodeServices.layer
-  )
   const workspaceStore = Layer.provide(
     makeWorkspaceStoreLive(init.userDataPath),
     Layer.merge(hostDatabase, NodeServices.layer)
@@ -173,10 +167,6 @@ const buildHostLayer = (init: HostInit, token: string) => {
     makeWorkspaceProblemsLive(init.userDataPath),
     Layer.mergeAll(workspace, workspaceStore, NodeServices.layer)
   )
-  const summaries = Layer.provide(
-    RunSummariesLive,
-    Layer.mergeAll(workspace, persistence, eventHub)
-  )
   const profileMove = Layer.provide(
     Layer.effectDiscard(recordProfileMove(init.profileMove)),
     pathMoves
@@ -187,7 +177,6 @@ const buildHostLayer = (init: HostInit, token: string) => {
     runEventLog,
     runEventConnect,
     workspaceProblems,
-    summaries,
     settings,
     eventHub,
     pluginSources,

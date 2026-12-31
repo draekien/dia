@@ -31,7 +31,6 @@ const installHost = (items: ReadonlyArray<InboxItem>) => {
       plugins: { call, subscribe, onStatusChanged: () => () => {} },
       getWorkspace: async () => ({ projects: [], visibleTab: null }),
       onWorkspaceChanged: () => () => {},
-      onRunSummariesReplaced: () => () => {},
       selectTab: () => {}
     }
   })

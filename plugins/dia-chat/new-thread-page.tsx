@@ -28,7 +28,6 @@ import {
   TooltipTrigger,
   useDrafts,
   useList,
-  useRunSummaries,
   userProjects,
   useServiceAtom,
   useWorkspace
@@ -51,7 +50,7 @@ import {
   ThreadTargetsSlot,
   targetEntryOf
 } from '@dia-plugin/dia-chat/slots'
-
+import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
 import { PluginListKey } from '@dia-plugin/dia-settings/ui'
 import { DEFAULT_WORKSPACE_SETTINGS } from '@dia-plugin/dia-worktrees/calls'
 import { configuredBase, defaultWorktree } from '@dia-plugin/dia-worktrees/workspace-defaults'
@@ -288,7 +287,7 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
   const drafts = useDrafts()
   const workspace = useWorkspace()
   const entries = useList(ThreadTargetsSlot)
-  const summaries = useRunSummaries()
+  const summaries = useServiceAtom(RunSummariesUiKey, (ui) => ui.summaries, NO_SUMMARIES)
   const adapters = useServiceAtom(AgentAdaptersUiKey, (ui) => ui.adapters, NO_ADAPTERS)
   const adapterIds = adapters.map(({ id }) => id)
   const catalogs = useServiceAtom(

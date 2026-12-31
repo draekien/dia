@@ -25,12 +25,14 @@ import {
   TooltipContent,
   TooltipTrigger,
   useList,
-  useRunSummaries,
+  useServiceAtom,
   useSidebar,
   useView,
   useWorkspace
 } from '@dia/renderer-plugin'
 import { type Page, PagesSlot, SidebarSectionsSlot } from '@dia-plugin/dia-layout/slots'
+import type { RunSummary } from '@dia-plugin/dia-run-events/summaries'
+import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
 import {
   type Announcements,
   closestCenter,
@@ -139,7 +141,7 @@ const NO_COLLAPSED: ReadonlySet<ProjectId> = new Set()
 const focusNav = (container: HTMLElement, key: string): void =>
   container.querySelector<HTMLElement>(`[data-nav="${key}"]`)?.focus()
 
-const statusCounts = (workspace: Workspace, summaries: ReturnType<typeof useRunSummaries>) => {
+const statusCounts = (workspace: Workspace, summaries: ReadonlyMap<PaneId, RunSummary>) => {
   const counts = Object.fromEntries(STATUS_TAGS.map((tag) => [tag, 0])) as Record<StatusTag, number>
   const count = (paneId: PaneId) => {
     counts[summaries.get(paneId)?.status._tag ?? 'StatusIdle'] += 1
@@ -277,7 +279,9 @@ type PageListEntry = ReturnType<typeof useList<Page>>[number]
 function PageEntry({ page }: { readonly page: PageListEntry }) {
   const tab = useAtomValue(page.tab ?? NO_TAB)
   const view = useView()
-  const summary = useRunSummaries().get(tab ?? '')
+  const summary = useServiceAtom(RunSummariesUiKey, (ui) => ui.summaries, NO_SUMMARIES).get(
+    tab ?? ''
+  )
   const Icon = page.icon
   const active =
     tab === null
@@ -421,7 +425,7 @@ function NoMatches({
  */
 export function ThreadsSidebar() {
   const workspace = useWorkspace()
-  const summaries = useRunSummaries()
+  const summaries = useServiceAtom(RunSummariesUiKey, (ui) => ui.summaries, NO_SUMMARIES)
   const { state, setOpen } = useSidebar()
   const iconMode = state === 'collapsed'
   const [filters, setFilters] = useState<OverviewFilters>(NO_FILTERS)

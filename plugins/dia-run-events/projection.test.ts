@@ -102,7 +102,7 @@ const makeSetup = ({
     })
   )
   const models = Layer.succeed(RunModelCatalog, { current: () => Effect.as(catalogReady, CATALOG) })
-  const workspace = Layer.effect(RunWorkspace, SubscriptionRef.make(workspaceOf([])))
+  const workspace = Layer.effect(RunWorkspace, SubscriptionRef.make(Option.some(workspaceOf([]))))
   const layer = Layer.provideMerge(
     RunChatProjectionLive,
     Layer.mergeAll(workspace, models, recorder).pipe(Layer.provideMerge(RunEventStoreTestLayer))
@@ -139,7 +139,7 @@ const lastSequence = (paneId: string) =>
 
 const setWorkspace = (workspace: Workspace) =>
   Effect.gen(function* () {
-    yield* SubscriptionRef.set(yield* RunWorkspace, workspace)
+    yield* SubscriptionRef.set(yield* RunWorkspace, Option.some(workspace))
     yield* settle
   })
 
