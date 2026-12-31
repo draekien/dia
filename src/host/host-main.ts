@@ -44,7 +44,6 @@ import { PaneWorkspace, PaneWorkspaceLive } from './services/pane-workspace'
 import { PathMovesLive } from './services/path-moves'
 import { makePersistenceServiceLive } from './services/persistence'
 import { recordProfileMove } from './services/profile-move'
-import { ProjectEntriesLive } from './services/project-entries'
 import {
   RunEventLogConnectLive,
   RunEventLogLive,
@@ -197,7 +196,6 @@ const buildHostLayer = (init: HostInit, token: string) => {
     backgroundActivities,
     appWindow,
     makeCommandDeduperLive(),
-    Layer.provide(ProjectEntriesLive, Layer.mergeAll(hostPlugins, NodeServices.layer)),
     hostDatabase,
     NodeFileSystem.layer,
     NodePath.layer

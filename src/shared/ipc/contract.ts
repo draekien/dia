@@ -2,7 +2,7 @@ import { Schema } from 'effect'
 import type { NonEmptyReadonlyArray } from 'effect/Array'
 import type { AdapterStatusSnapshot } from '../domain/adapter-status'
 import { AgentEvent, InputBytes } from '../domain/agent-event'
-import { Attachment, type AttachmentType, type ProjectEntry } from '../domain/attachment'
+import { Attachment, type AttachmentType } from '../domain/attachment'
 import {
   AttentionState,
   PermissionResponse,
@@ -910,8 +910,6 @@ export interface DiaApi {
     text: string,
     attachments?: ReadonlyArray<Attachment>
   ): void
-  /** The files and directories under `cwd` the `@` path menu offers; empty when they cannot be read. */
-  listProjectEntries(cwd: string): Promise<ReadonlyArray<ProjectEntry>>
   /** The absolute path of a `File` from a drop, paste or file input; empty for a file with no path, such as a pasted screenshot. */
   pathForFile(file: object): string
   removeQueuedMessage(paneId: string, messageId: string): void

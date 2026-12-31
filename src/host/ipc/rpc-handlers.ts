@@ -18,7 +18,6 @@ import { CommandDeduper } from '../services/command-deduper'
 import { EventHub } from '../services/event-hub'
 import { withMetaRepo } from '../services/meta-repo-seam'
 import { PaneWorkspace } from '../services/pane-workspace'
-import { ProjectEntries } from '../services/project-entries'
 import { RunEventLog } from '../services/run-event-log'
 import { RunSummaries } from '../services/run-summaries'
 import { SettingsStore } from '../services/settings-store'
@@ -41,7 +40,6 @@ export const makeDiaRpcHandlers = Effect.gen(function* () {
   const summaries = yield* RunSummaries
   const settings = yield* SettingsStore
   const hub = yield* EventHub
-  const projectEntries = yield* ProjectEntries
   const deduper = yield* CommandDeduper
   const plugins = yield* HostPlugins
   const pluginSources = yield* PluginSources
@@ -195,7 +193,6 @@ export const makeDiaRpcHandlers = Effect.gen(function* () {
     SetPluginOverride: ({ name, directory }) => applyOverride(pluginSources, name, directory),
     ClearPluginOverride: ({ name }) => pluginSources.clearOverride(name),
     ReadRendererBundle: ({ name }) => rendererBundles.read(name).pipe(Effect.map(Option.getOrNull)),
-    ListProjectEntries: ({ cwd }) => projectEntries.list(cwd),
     ListActivities: () => activities.list,
     RunActivity: ({ plugin, id }) => activities.runNow(plugin, id),
     GetMetaRepo: () => withMetaRepo(plugins, (repo) => repo.state),

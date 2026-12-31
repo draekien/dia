@@ -176,7 +176,7 @@ beforeEach(() => {
         return () => {}
       },
       pathForFile: () => '',
-      listProjectEntries: () => Promise.resolve([])
+      plugins: { call: () => Promise.resolve({ _tag: 'Success', value: [] }) }
     }
   })
 })

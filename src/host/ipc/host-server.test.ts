@@ -51,7 +51,6 @@ const handlersLayer = Layer.unwrap(
       SetAgentDefaults: unused,
       GetDisabledPermissionModes: unused,
       GetAttachmentTypes: unused,
-      ListProjectEntries: unused,
       InterruptPane: unused,
       ResumeParkedAgent: unused,
       RewindToCheckpoint: unused,

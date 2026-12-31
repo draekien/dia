@@ -41,10 +41,3 @@ export const AttachmentType = Schema.Struct({
   maxBytes: Schema.Int
 })
 export type AttachmentType = typeof AttachmentType.Type
-
-/**
- * A file or directory under a session's working directory, offered by the `@` path menu. `path`
- * is relative to that directory and `/`-separated.
- */
-export const ProjectEntry = Schema.Struct({ path: Schema.String, kind: PathKind })
-export type ProjectEntry = typeof ProjectEntry.Type

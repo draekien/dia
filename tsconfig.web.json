@@ -114,6 +114,7 @@
     "plugins/dia-thread-scripts/report.ts",
     "plugins/dia-pull-requests/calls.ts",
     "plugins/dia-chat/rail-categories.ts",
+    "plugins/dia-chat/calls.ts",
     "plugins/dia-pull-requests/pull-request-url.ts",
     "plugins/dia-pull-requests/summary.ts",
     "plugins/dia-threads/archive-failures.ts",

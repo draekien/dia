@@ -1,9 +1,5 @@
-import {
-  type Attachment,
-  type AttachmentType,
-  PathAttachment,
-  type ProjectEntry
-} from '@shared/domain/attachment'
+import { type Attachment, type AttachmentType, PathAttachment } from '@shared/domain/attachment'
+import type { ProjectEntry } from './calls'
 import { activeTriggerToken, type TriggerToken } from './slash-command-filter'
 
 /**

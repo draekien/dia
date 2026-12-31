@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 
-import { PathAttachment, type ProjectEntry } from '@shared/domain/attachment'
+import { PathAttachment } from '@shared/domain/attachment'
 import type { SlashCommandInfo } from '@shared/domain/slash-command'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ProjectEntry } from './calls'
 import { useComposerCompletion } from './composer-completion'
 
 const commands: ReadonlyArray<SlashCommandInfo> = [
@@ -17,12 +18,12 @@ const entries: ReadonlyArray<ProjectEntry> = [
   { path: 'readme.md', kind: 'file' }
 ]
 
-const listProjectEntries = vi.fn()
+const callPlugin = vi.fn()
 
 beforeEach(() => {
-  listProjectEntries.mockReset()
-  listProjectEntries.mockResolvedValue(entries)
-  vi.stubGlobal('dia', { listProjectEntries })
+  callPlugin.mockReset()
+  callPlugin.mockResolvedValue({ _tag: 'Success', value: entries })
+  vi.stubGlobal('dia', { plugins: { call: callPlugin } })
   Element.prototype.scrollIntoView = vi.fn()
 })
 afterEach(() => {
@@ -137,6 +138,6 @@ describe('useComposerCompletion', () => {
     mount('@', null)
 
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
-    expect(listProjectEntries).not.toHaveBeenCalled()
+    expect(callPlugin).not.toHaveBeenCalled()
   })
 })

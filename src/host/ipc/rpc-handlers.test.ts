@@ -37,7 +37,6 @@ import { BackgroundActivities } from '../services/background-activities'
 import { type CommandDeduper, makeCommandDeduperLive } from '../services/command-deduper'
 import { EventHub } from '../services/event-hub'
 import { PaneWorkspace } from '../services/pane-workspace'
-import { ProjectEntries } from '../services/project-entries'
 import { RunEventLog } from '../services/run-event-log'
 import { RunSummaries } from '../services/run-summaries'
 import { SettingsStore } from '../services/settings-store'
@@ -301,15 +300,7 @@ const withHandlers = <A, E>(
   Effect.gen(function* () {
     const handlers = yield* makeDiaRpcHandlers
     return yield* use(handlers)
-  }).pipe(
-    Effect.provide(
-      Layer.mergeAll(
-        harness.layer,
-        NodePath.layer,
-        Layer.succeed(ProjectEntries, { list: () => Effect.succeed([]) })
-      )
-    )
-  )
+  }).pipe(Effect.provide(Layer.mergeAll(harness.layer, NodePath.layer)))
 
 describe('Dia RPC handlers', () => {
   it.effect('delivers the pane id and model of a SetModel unchanged, once per commandId', () =>

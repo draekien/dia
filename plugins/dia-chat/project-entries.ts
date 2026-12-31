@@ -1,9 +1,8 @@
-import type { ProjectEntry } from '@shared/domain/attachment'
-import { Context, Effect, FileSystem, Layer, Option, Path } from 'effect'
-import { HostPlugins } from '../plugins/host-plugins'
-import { GitKey } from './git-seam'
+import type { Git } from '@dia/plugin'
+import { Effect, FileSystem, Option, Path } from 'effect'
+import type { ProjectEntry } from './calls'
 
-/** The most entries {@link ProjectEntries.list} returns for one directory. */
+/** The most entries `list` of {@link makeProjectEntries} returns for one directory. */
 export const PROJECT_ENTRY_LIMIT = 20_000
 
 const SKIPPED_SEGMENTS = new Set(['.git', 'node_modules'])
@@ -31,30 +30,23 @@ export const entriesFromFiles = (
 }
 
 /**
- * Lists the files and directories under a session's working directory for the `@` path menu.
- * `list(cwd)` reads a git repository through the `Git` that `dia-git` provides, so `.gitignore`
- * applies; any other directory, and every directory while `dia-git` is not loaded or is reloading,
- * is walked one directory at a time, skipping `.git`, `node_modules` and any entry it cannot read. It returns at most
- * {@link PROJECT_ENTRY_LIMIT} entries, and an empty list when `cwd` cannot be read. Each call
+ * Builds the reader of the files and directories under a session's working directory for the `@`
+ * path menu; requires the file system and path services. `git` is read on each call. `list(cwd)`
+ * reads a git repository through it, so `.gitignore` applies; any other directory, and every
+ * directory while `git` is `None` (`dia-git` is not loaded or is reloading), is walked one
+ * directory at a time, skipping `.git`, `node_modules` and any entry it cannot read. It returns at
+ * most {@link PROJECT_ENTRY_LIMIT} entries, and an empty list when `cwd` cannot be read. Each call
  * reads the directory again.
  */
-export class ProjectEntries extends Context.Service<
-  ProjectEntries,
-  { readonly list: (cwd: string) => Effect.Effect<ReadonlyArray<ProjectEntry>> }
->()('ProjectEntries') {}
-
-/** Builds the live {@link ProjectEntries}; requires `HostPlugins` and the file system and path services. */
-export const ProjectEntriesLive = Layer.effect(
-  ProjectEntries,
+export const makeProjectEntries = (git: Effect.Effect<Option.Option<Git>>) =>
   Effect.gen(function* () {
-    const plugins = yield* HostPlugins
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
 
-    const gitFiles = (cwd: string) =>
-      plugins
-        .use(GitKey, (git) => git.listFiles(cwd))
-        .pipe(Effect.map(Option.getOrElse((): ReadonlyArray<string> => [])))
+    const gitFiles = Effect.fnUntraced(function* (cwd: string) {
+      const provided = yield* git
+      return Option.isSome(provided) ? yield* provided.value.listFiles(cwd) : []
+    })
 
     const entryAt = (cwd: string, relative: string) =>
       fs.stat(path.join(cwd, relative)).pipe(
@@ -112,4 +104,3 @@ export const ProjectEntriesLive = Layer.effect(
 
     return { list }
   })
-)

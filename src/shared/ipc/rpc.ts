@@ -1,6 +1,5 @@
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
-import { ProjectEntry } from '../domain/attachment'
 import { ActivityId, ActivityInfo, ActivityNotFound } from '../domain/background-activity'
 import { SendMode } from '../domain/message-queue'
 import { MetaRepoPushResult, MetaRepoStateResult } from '../domain/meta-repo'
@@ -47,7 +46,7 @@ import {
  * {@link CLOSE_PROTOCOL_MISMATCH} unless the client offers exactly this version. Bump it whenever
  * {@link DiaRpcs} changes shape; while dia is in development, increment the patch version.
  */
-export const PROTOCOL_VERSION = '0.0.45'
+export const PROTOCOL_VERSION = '0.0.46'
 
 /** Prefix of the WebSocket subprotocol that carries the Host's token: `dia.token.<hex>`. */
 export const TOKEN_SUBPROTOCOL_PREFIX = 'dia.token.'
@@ -183,10 +182,6 @@ export const DiaRpcs = RpcGroup.make(
   Rpc.make('ReadRendererBundle', {
     payload: { name: PluginName },
     success: Schema.NullOr(RendererBundle)
-  }),
-  Rpc.make('ListProjectEntries', {
-    payload: { cwd: Schema.String },
-    success: Schema.Array(ProjectEntry)
   }),
   Rpc.make('ListActivities', { success: Schema.Array(ActivityInfo) }),
   Rpc.make('RunActivity', {

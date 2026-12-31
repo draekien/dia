@@ -1,7 +1,7 @@
 import { cn, ScrollArea } from '@dia/renderer-plugin'
-import type { ProjectEntry } from '@shared/domain/attachment'
 import { FileIcon, FolderIcon } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import type { ProjectEntry } from './calls'
 
 /** The DOM id of a pane's `@` path listbox, for the input's `aria-controls`. Stable per `paneId`. */
 export const pathMenuListboxId = (paneId: string): string => `${paneId}-path-menu`

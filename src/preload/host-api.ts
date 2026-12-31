@@ -433,7 +433,6 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
         text,
         ...(attachments !== undefined ? { attachments } : {})
       }),
-    listProjectEntries: (cwd) => query((client) => client.ListProjectEntries({ cwd })),
     removeQueuedMessage: (paneId, messageId) =>
       runCommand('RemoveQueuedMessage', { runId: paneId, messageId }),
     sendQueuedMessageNow: (paneId, messageId) =>
