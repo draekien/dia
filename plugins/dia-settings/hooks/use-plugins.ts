@@ -1,7 +1,8 @@
 // @effect-diagnostics asyncFunction:off -- React callbacks await the Promise-based window.dia bridge; no Effect runtime exists in the renderer.
+import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import type { PluginInfo } from '@shared/plugin/manifest'
 import { useRef, useState } from 'react'
-import { usePluginList } from './use-plugin-list'
+import { pluginListAtom } from '../plugin-list-atom'
 
 /** An override the Host refused, kept until the user acts on that plugin again. */
 export interface OverrideRejection {
@@ -29,13 +30,14 @@ export interface PluginsController {
 
 /**
  * Drives the plugin management page through `window.dia.plugins`. The list follows the Host's
- * state changes (see {@link usePluginList}) and is read again after every action, because
+ * state changes (see {@link pluginListAtom}) and is read again after every action, because
  * unloading or reloading one plugin can change the state of the plugins that depend on it.
  * Actions on one plugin never overlap; a second request for a plugin with an action in flight is
  * ignored.
  */
 export function usePlugins(): PluginsController {
-  const { plugins, refresh } = usePluginList()
+  const plugins = useAtomValue(pluginListAtom)
+  const refresh = useAtomRefresh(pluginListAtom)
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set())
   const [rejection, setRejection] = useState<OverrideRejection | undefined>(undefined)
   const inFlight = useRef(new Set<string>())
@@ -52,7 +54,7 @@ export function usePlugins(): PluginsController {
     } finally {
       inFlight.current.delete(name)
       setPending(new Set(inFlight.current))
-      await refresh().catch(() => undefined)
+      refresh()
     }
   }
 

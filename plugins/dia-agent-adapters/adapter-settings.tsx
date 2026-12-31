@@ -5,7 +5,6 @@ import {
   openSettings,
   PluginBoundary,
   PluginFailed,
-  pluginStatusLabel,
   Select,
   SelectContent,
   SelectGroup,
@@ -18,10 +17,11 @@ import {
   TabsList,
   TabsTrigger,
   useList,
-  usePluginList
+  useServiceAtom
 } from '@dia/renderer-plugin'
 import { type AdapterPanel, AdapterPanelsSlot } from '@dia-plugin/dia-agent-adapters/slots'
 import type { SettingsPageProps } from '@dia-plugin/dia-settings/slots'
+import { PluginListKey, pluginStatusLabel } from '@dia-plugin/dia-settings/ui'
 import { useEffect } from 'react'
 
 type Panel = ListEntry<AdapterPanel>
@@ -85,7 +85,7 @@ export function AdapterSettings({
   lastSection,
   onSectionShown
 }: SettingsPageProps) {
-  const { plugins } = usePluginList()
+  const plugins = useServiceAtom(PluginListKey, (list) => list.plugins, undefined)
   const panels = useList(AdapterPanelsSlot)
   const adapters = plugins?.filter((plugin) => plugin.category === 'adapter')
   const names = adapters?.map((plugin) => plugin.name) ?? []

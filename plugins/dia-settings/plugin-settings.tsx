@@ -18,9 +18,7 @@ import {
   ListRowMedia,
   ListRowName,
   ListRowSubject,
-  type OverrideRejection,
   PluginBoundary,
-  pluginStatusLabel,
   Skeleton,
   type SlotContribution,
   Status,
@@ -29,11 +27,9 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  useActivities,
   useList,
   useListKeyboard,
   useListRow,
-  usePlugins,
   useSlotContributions
 } from '@dia/renderer-plugin'
 import type { ActivityInfoJson } from '@shared/ipc/contract'
@@ -46,7 +42,10 @@ import {
 import { ByteSize, Effect } from 'effect'
 import { ChevronRightIcon, EllipsisIcon, PlayIcon, RefreshCwIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { useActivities } from './hooks/use-activities'
+import { type OverrideRejection, usePlugins } from './hooks/use-plugins'
 import { PluginPageActionsSlot } from './slots'
+import { pluginStatusLabel } from './ui'
 
 const limitBytes = ByteSize.toNumberUnsafe(PLUGIN_MEMORY_LIMIT)
 

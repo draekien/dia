@@ -93,7 +93,8 @@ export {
   type PluginInfo,
   PluginManifestUnreadable,
   PluginNotFound,
-  type PluginOverrideResult
+  type PluginOverrideResult,
+  type PluginStatus
 } from '../shared/plugin/manifest'
 export { PluginCallAttempt, PluginCallInvalid, PluginNotServing } from '../shared/plugin/messages'
 export * from '../shared/plugin/paths-moved'

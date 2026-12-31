@@ -1,16 +1,33 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { addEntry, declareList, openSettings } from '@dia/renderer-plugin'
+import {
+  addEntry,
+  declareList,
+  fillSlot,
+  openSettings,
+  PluginFailedActionsSlot
+} from '@dia/renderer-plugin'
 import { CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
-import { DialogsSlot } from '@dia-plugin/dia-layout/slots'
+import { DialogsSlot, WindowStatusSlot } from '@dia-plugin/dia-layout/slots'
 import { PluginPageActionsSlot, SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
 import { Effect } from 'effect'
 import { PuzzleIcon, SettingsIcon, SlidersHorizontalIcon } from 'lucide-react'
 import { GeneralSettings } from './general-settings'
+import { OpenPluginsAction } from './open-plugins-action'
+import { pluginListAtom } from './plugin-list-atom'
+import { PluginLoadIndicator } from './plugin-load-indicator'
 import { PluginSettings } from './plugin-settings'
 import { SettingsDialog } from './settings-dialog'
+import { PluginListKey } from './ui'
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
+    yield* ctx.provide(PluginListKey, { plugins: pluginListAtom })
+    yield* fillSlot(ctx, PluginFailedActionsSlot, OpenPluginsAction)
+    yield* addEntry(ctx, WindowStatusSlot, {
+      id: 'plugin-load',
+      order: 0,
+      component: PluginLoadIndicator
+    })
     yield* declareList(ctx, SettingsPagesSlot)
     yield* declareList(ctx, PluginPageActionsSlot)
     yield* addEntry(ctx, DialogsSlot, { id: 'settings', order: 10, component: SettingsDialog })
@@ -58,6 +75,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       searchOnly: true,
       run: () => openSettings({ plugin: 'dia-settings', id: 'plugins' })
     })
+    yield* Effect.logInfo('Settings entries added', { plugin: ctx.name })
   })
 
 export default setup

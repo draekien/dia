@@ -96,9 +96,8 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
     useModelCatalogs: () => new Map([[CLAUDE, ready([model(SONNET)])]]),
     useModelPreferences: () => state.preferences,
     useAdapterStatus: () => undefined,
-    usePluginList: () => ({
-      plugins: git.worktreesLoaded ? [{ name: 'dia-worktrees', provides: [WorktreesKey.name] }] : []
-    }),
+    useServiceAtom: () =>
+      git.worktreesLoaded ? [{ name: 'dia-worktrees', provides: [WorktreesKey.name] }] : [],
     useDisabledPermissionModes: () => [],
     actions: {
       ...original.actions,

@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
+
+import { RegistryProvider } from '@effect/atom-react'
 import type { PluginInfo } from '@shared/plugin/manifest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render as renderWithoutAtoms, screen, waitFor } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PluginLoadIndicator } from './plugin-load-indicator'
+
+const render = (ui: ReactElement) => renderWithoutAtoms(ui, { wrapper: RegistryProvider })
 
 const info = (name: string, status: PluginInfo['status']): PluginInfo => ({
   name,

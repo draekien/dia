@@ -40,9 +40,9 @@ import {
   useList,
   useModelCatalogs,
   useModelPreferences,
-  usePluginList,
   useRunSummaries,
   userProjects,
+  useServiceAtom,
   useWorkspace
 } from '@dia/renderer-plugin'
 import {
@@ -50,6 +50,8 @@ import {
   ThreadTargetsSlot,
   targetEntryOf
 } from '@dia-plugin/dia-chat/slots'
+
+import { PluginListKey } from '@dia-plugin/dia-settings/ui'
 import { DEFAULT_WORKSPACE_SETTINGS } from '@dia-plugin/dia-worktrees/calls'
 import { configuredBase, defaultWorktree } from '@dia-plugin/dia-worktrees/workspace-defaults'
 import { useAtomValue } from '@effect/atom-react'
@@ -285,8 +287,9 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
   const adapters = useAdapters()
   const catalogs = useModelCatalogs(adapters)
   const preferences = useModelPreferences()
+  const plugins = useServiceAtom(PluginListKey, (list) => list.plugins, undefined)
   const worktreesAvailable =
-    usePluginList().plugins?.some((plugin) => plugin.provides.includes(WorktreesKey.name)) ?? false
+    plugins?.some((plugin) => plugin.provides.includes(WorktreesKey.name)) ?? false
   const [state, setState] = useState<SendState>({ step: 'editing' })
   const [dragging, setDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)

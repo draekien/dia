@@ -4,8 +4,9 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  usePluginList
+  useServiceAtom
 } from '@dia/renderer-plugin'
+import { PluginListKey } from '@dia-plugin/dia-settings/ui'
 import { Effect } from 'effect'
 import { CircleAlertIcon } from 'lucide-react'
 import { useEffect } from 'react'
@@ -20,7 +21,7 @@ const log = (message: string, annotations?: Record<string, unknown>) =>
  * it renders nothing. Add it to `StatusBarItemsSlot`; it takes no props.
  */
 export function PluginLoadEntry() {
-  const { plugins } = usePluginList()
+  const plugins = useServiceAtom(PluginListKey, (list) => list.plugins, undefined)
   const failed = (plugins ?? []).filter((plugin) => plugin.status._tag === 'Failed')
   const failedNames = failed.map((plugin) => plugin.name).join(', ')
   useEffect(() => {

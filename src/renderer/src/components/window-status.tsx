@@ -2,7 +2,6 @@ import { useFormatForDisplay } from '@tanstack/react-hotkeys'
 import type { ReactNode } from 'react'
 import { Button } from './button'
 import { COMMAND_PALETTE_HOTKEY, openCommandPalette } from './open-command-palette'
-import { PluginLoadIndicator } from './plugin-load-indicator'
 
 function CommandPaletteHint() {
   const format = useFormatForDisplay()
@@ -24,14 +23,12 @@ function CommandPaletteHint() {
 }
 
 /**
- * The window-wide status items: plugin loading progress, then `children`, then a hint that opens
- * the command palette. Render it at the right end of a `titlebar-drag` header row; its buttons
+ * The window-wide status items: `children`, then a hint that opens the command palette. Render it at the right end of a `titlebar-drag` header row; its buttons
  * are excluded from the drag region.
  */
 export function WindowStatus({ children }: { readonly children?: ReactNode }) {
   return (
     <div className="flex items-center gap-2">
-      <PluginLoadIndicator />
       {children}
       <CommandPaletteHint />
     </div>

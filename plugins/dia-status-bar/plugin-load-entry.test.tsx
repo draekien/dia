@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 
 import { OPEN_SETTINGS_EVENT, type SettingsLocation, TooltipProvider } from '@dia/renderer-plugin'
+import { PluginListKey } from '@dia-plugin/dia-settings/ui'
 import {
   PluginFailed,
   type PluginInfo,
   PluginLoaded,
   type PluginStatus
 } from '@shared/plugin/manifest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { Atom } from 'effect/reactivity'
+import { afterEach, describe, expect, it } from 'vitest'
+import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
 import { PluginLoadEntry } from './plugin-load-entry'
 
 const plugin = (name: string, status: PluginStatus): PluginInfo => ({
@@ -25,24 +28,18 @@ const failed = (name: string) => plugin(name, PluginFailed.make({ message: 'boom
 const loaded = (name: string) => plugin(name, PluginLoaded.make({}))
 
 const showWith = async (plugins: ReadonlyArray<PluginInfo>) => {
-  vi.stubGlobal('dia', {
-    plugins: {
-      list: () => Promise.resolve(plugins),
-      onStatusChanged: () => () => {}
-    }
+  await startRendererRegistry({
+    'dia-settings': (ctx) => ctx.provide(PluginListKey, { plugins: Atom.make(plugins) })
   })
-  const view = render(
+  return render(
     <TooltipProvider>
       <PluginLoadEntry />
     </TooltipProvider>
   )
-  await act(async () => {})
-  return view
 }
 
 afterEach(() => {
   cleanup()
-  vi.unstubAllGlobals()
 })
 
 describe('PluginLoadEntry', () => {
@@ -94,5 +91,13 @@ describe('PluginLoadEntry', () => {
     }
 
     expect(opened).toEqual([{ plugin: 'dia-settings', id: 'plugins' }])
+  })
+
+  it('renders nothing while dia-settings is not loaded', async () => {
+    await startRendererRegistry({})
+
+    const { container } = render(<PluginLoadEntry />)
+
+    expect(container.textContent).toBe('')
   })
 })

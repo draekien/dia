@@ -38,6 +38,7 @@
     "plugins/**/renderer.ts",
     "plugins/**/hooks/**",
     "plugins/dia-pull-requests/atoms.ts",
+    "plugins/dia-settings/plugin-list-atom.ts",
     "plugins/dia-thread-scripts/report.ts",
     "plugins/dia-threads/archive-failures.ts",
     "plugins/dia-threads/background-retirement.ts",

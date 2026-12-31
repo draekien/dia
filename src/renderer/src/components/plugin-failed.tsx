@@ -1,6 +1,7 @@
+import { SingleSlot } from '@shared/plugin/single-slot'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { TriangleAlertIcon } from 'lucide-react'
-import { openPluginsPage } from '../lib/actions'
+import { Slot } from '../lib/slots'
 import { Button } from './button'
 import {
   Empty,
@@ -10,6 +11,9 @@ import {
   EmptyMedia,
   EmptyTitle
 } from './ui/empty'
+
+/** The buttons beside Try again on a {@link PluginFailed} that is not a `card`. Fill it with `fillSlot`. */
+export const PluginFailedActionsSlot = SingleSlot.make('plugin-failed.actions')
 
 const pluginFailedVariants = cva('', {
   variants: {
@@ -32,7 +36,8 @@ type PluginFailedProps = VariantProps<typeof pluginFailedVariants> & {
 
 /**
  * Shown in place of a component `plugin` supplied that threw while rendering: names the plugin
- * (omit `plugin` when it is not known which one supplied it), shows the thrown `error`, and offers `onRetry` and the Plugins page. Return it from a
+ * (omit `plugin` when it is not known which one supplied it), shows the thrown `error`, and offers
+ * `onRetry` and, except as a `card`, {@link PluginFailedActionsSlot}. Return it from a
  * `PluginBoundary` fallback. `size` is `area` (the default) where the component filled a region
  * of the window, and `card` inside a session rail card.
  */
@@ -74,9 +79,7 @@ export function PluginFailed({ plugin, error, onRetry, size }: PluginFailedProps
         <Button variant="outline" onClick={onRetry}>
           Try again
         </Button>
-        <Button variant="ghost" onClick={openPluginsPage}>
-          Open Plugins
-        </Button>
+        <Slot of={PluginFailedActionsSlot}>{null}</Slot>
       </EmptyContent>
     </Empty>
   )

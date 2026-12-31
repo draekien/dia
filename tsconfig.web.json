@@ -127,6 +127,8 @@
     "plugins/dia-command-palette/slots.ts",
     "plugins/dia-layout/slots.ts",
     "plugins/dia-settings/slots.ts",
+    "plugins/dia-settings/ui.ts",
+    "plugins/dia-settings/plugin-list-atom.ts",
     "plugins/dia-threads/slots.ts",
     "plugins/dia-chat/composer-action.ts",
     "plugins/dia-chat/attachment-draft.ts",
