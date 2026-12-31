@@ -184,7 +184,7 @@ const withPermissions = (
 }
 
 /** The parts in order, separated by a blank line; an empty or absent part is left out. */
-export const appendedPrompt = (...parts: ReadonlyArray<string | undefined>): string =>
+const appendedPrompt = (...parts: ReadonlyArray<string | undefined>): string =>
   parts.filter(Boolean).join('\n\n')
 
 /**

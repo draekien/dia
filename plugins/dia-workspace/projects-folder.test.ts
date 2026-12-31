@@ -21,7 +21,7 @@ const withProfile = <A, E>(
     return yield* body({
       writeSettings: (text) => Effect.orDie(fs.writeFileString(path, text)),
       readSettings: Effect.orDie(fs.readFileString(path)),
-      start: openProjectsFolder(dir)
+      start: openProjectsFolder(`${dir}/settings.json`)
     }).pipe(Effect.provideService(SqlClient.SqlClient, sql))
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
 

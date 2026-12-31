@@ -160,11 +160,13 @@ export const FollowWorkspace = Rpc.make('FollowWorkspace', {
   stream: true
 })
 
-/** Follows the open workspace problems, the current list first. */
+/**
+ * Follows the open workspace problems, the current list first. While the problems cannot be read it
+ * sends nothing, and it sends the list again after the next change that can be read.
+ */
 export const FollowWorkspaceProblems = Rpc.make('FollowWorkspaceProblems', {
   payload: {},
   success: Schema.Array(WorkspaceProblem),
-  error: WorkspaceProblemError,
   stream: true
 })
 

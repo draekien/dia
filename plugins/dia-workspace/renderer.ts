@@ -1,7 +1,7 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
 import { atomRegistry, callHostWhenServed, followHost } from '@dia/renderer-plugin'
 import { Effect, Option, Stream } from 'effect'
-import { makeWorkspaceActions, sendCommand } from './actions'
+import { sendCommand, workspaceUiOf } from './actions'
 import {
   FollowSaveStatus,
   FollowWorkspace,
@@ -100,15 +100,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
     yield* followProblems(ctx, atoms).pipe(Effect.forkScoped)
     yield* followSaveStatus(ctx, atoms).pipe(Effect.forkScoped)
     yield* loadProjectsFolder(ctx, atoms).pipe(Effect.forkScoped)
-    yield* ctx.provide(WorkspaceUiKey, {
-      workspace: atoms.workspace,
-      view: atoms.view,
-      drafts: atoms.drafts,
-      problems: atoms.problems,
-      saveProblem: atoms.saveProblem,
-      projectsFolder: atoms.projectsFolder,
-      actions: makeWorkspaceActions(ctx.name, atoms)
-    })
+    yield* ctx.provide(WorkspaceUiKey, workspaceUiOf(ctx.name, atoms))
     yield* Effect.logInfo('Workspace state provided', { plugin: ctx.name })
   })
 

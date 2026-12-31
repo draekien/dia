@@ -7,7 +7,7 @@ import {
 } from '@dia-plugin/dia-run-events/chat'
 
 /** A thinking or tool-call part of an assistant turn: one step the agent took. */
-export type StepPart = ThinkingPart | ToolCallPart
+type StepPart = ThinkingPart | ToolCallPart
 
 /**
  * A run of consecutive steps in a turn, collapsed behind one summary line. `parts` holds them in
@@ -24,7 +24,7 @@ export interface StepsSection {
  * One block of an assistant turn as the transcript lays it out: visible text, a section, a call
  * that started a subagent, or a call that `standsAlone`.
  */
-export type TurnBlock = TextPart | StepsSection | ToolCallPart
+type TurnBlock = TextPart | StepsSection | ToolCallPart
 
 const isStep = (
   part: MessagePart,

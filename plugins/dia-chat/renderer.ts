@@ -17,7 +17,8 @@ import {
 import { HeaderActionsSlot, ThreadSlot } from '@dia-plugin/dia-layout/slots'
 import { GeneralSettingsSlot, SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
 import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
-import { Effect, Option } from 'effect'
+import { Effect, Option, type Scope } from 'effect'
+import type { Atom } from 'effect/reactivity'
 import { MessagesSquareIcon } from 'lucide-react'
 import { BackgroundTasksRow } from './background-tasks'
 import { Chat } from './chat'
@@ -33,23 +34,22 @@ import { TaskListRow } from './task-list-card'
 import { ThreadsSettingsPage } from './threads-settings'
 import { TranscriptWidthToggle } from './transcript-width-toggle'
 
+const heldIn = <A>(
+  atom: Atom.Writable<Option.Option<A>>,
+  service: A
+): Effect.Effect<void, never, Scope.Scope> =>
+  Effect.acquireRelease(
+    Effect.sync(() => atomRegistry.set(atom, Option.some(service))),
+    () => Effect.sync(() => atomRegistry.set(atom, Option.none()))
+  )
+
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
-    yield* ctx.whenProvided([AgentAdaptersUiKey], (services) =>
-      Effect.acquireRelease(
-        Effect.sync(() =>
-          atomRegistry.set(agentAdaptersUiAtom, Option.some(services[AgentAdaptersUiKey.name]))
-        ),
-        () => Effect.sync(() => atomRegistry.set(agentAdaptersUiAtom, Option.none()))
-      )
+    yield* ctx.whenProvided([AgentAdaptersUiKey], ({ agentAdaptersUi }) =>
+      heldIn(agentAdaptersUiAtom, agentAdaptersUi)
     )
-    yield* ctx.whenProvided([WorkspaceUiKey], (services) =>
-      Effect.acquireRelease(
-        Effect.sync(() =>
-          atomRegistry.set(workspaceUiAtom, Option.some(services[WorkspaceUiKey.name]))
-        ),
-        () => Effect.sync(() => atomRegistry.set(workspaceUiAtom, Option.none()))
-      )
+    yield* ctx.whenProvided([WorkspaceUiKey], ({ workspaceUi }) =>
+      heldIn(workspaceUiAtom, workspaceUi)
     )
     yield* declareList(ctx, RailRowsSlot)
     yield* declareList(ctx, ComposerStatusSlot)

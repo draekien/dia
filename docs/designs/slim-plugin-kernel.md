@@ -241,7 +241,7 @@ The theme provider reads `localStorage` before the first paint. The control stay
 
 ## Commit order
 
-488, 206, 483, 477, 478, 476, 475, 486, 485, 481, 480, 487, 484, 493, 482, 479, 489, 490, 491, 492. #479's commit moves theme, send mode, transcript width and the usage limit row; the projects folder follows in a second commit after #490, because it moves to `dia-workspace`. Each commit passes `pnpm typecheck`, `pnpm lint` and `pnpm test`, so a type leaves `src/` in the commit that removes its last importer in `src/`, whichever issue names it: the session vocabulary moves in #492's commit with the protocol, and `project.ts` and `model-preferences.ts` in #491's commit with `runs-seam.ts`.
+488, 206, 483, 477, 478, 476, 475, 486, 485, 481, 480, 487, 484, 493, 482, 479, 489, 491, 490, 492. #479's commit moves theme, send mode, transcript width and the usage limit row; the projects folder follows in a second commit after #490, because it moves to `dia-workspace`. Each commit passes `pnpm typecheck`, `pnpm lint` and `pnpm test`, so a type leaves `src/` in the commit that removes its last importer in `src/`, whichever issue names it: the session vocabulary moves in #492's commit with the protocol, and `project.ts` and `model-preferences.ts` in #491's commit with `runs-seam.ts`.
 
 #493 comes before #489 and holds every change to the notification messages: `Notify { plugin, notification }`, `NotificationClicked { plugin, id }` and `notificationClicked`. #489's commit then makes `dia-notifications` select the tab of a clicked notification.
 

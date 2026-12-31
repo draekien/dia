@@ -32,7 +32,12 @@ import {
   withDraft,
   withoutDraft
 } from './drafts'
-import { PROJECT_REGISTERED_EVENT, type ProjectRegistered, type WorkspaceActions } from './ui'
+import {
+  PROJECT_REGISTERED_EVENT,
+  type ProjectRegistered,
+  type WorkspaceActions,
+  type WorkspaceUi
+} from './ui'
 import { openNewThreadForm, type PageKey } from './view'
 import {
   type PaneId,
@@ -48,6 +53,8 @@ import {
 import type { WorkspaceAtoms } from './workspace-atoms'
 
 const decodeRemovalProgress = Schema.decodeUnknownSync(Schema.toCodecJson(RemovalProgress))
+
+const CREATE_TAB_UNANSWERED = "The workspace plugin did not start the thread. See dia's log."
 
 const log = (message: string, annotations: Record<string, unknown>): void =>
   Effect.runSync(Effect.logDebug(message, annotations))
@@ -76,7 +83,7 @@ export const sendCommand = <R extends Rpc.AnyWithProps>(
  * Creates the actions of the workspace over `atoms`, sending each request to the `host` entry of
  * `plugin`. Call once per load of the plugin.
  */
-export const makeWorkspaceActions = (plugin: string, atoms: WorkspaceAtoms): WorkspaceActions => {
+const makeWorkspaceActions = (plugin: string, atoms: WorkspaceAtoms): WorkspaceActions => {
   const createTabFailedListeners = new Set<
     (failed: { readonly paneId: string; readonly reason: string }) => void
   >()
@@ -322,15 +329,20 @@ export const makeWorkspaceActions = (plugin: string, atoms: WorkspaceAtoms): Wor
       )
     },
     createTab: (request) => {
+      const reportFailure = (reason: string) =>
+        Effect.sync(() => {
+          for (const listener of createTabFailedListeners) {
+            listener({ paneId: request.paneId, reason })
+          }
+        })
       Effect.runFork(
         callHostWhenServed(plugin, CreateTab, request).pipe(
-          Effect.catchTag('CreateTabFailed', (refused) =>
-            Effect.sync(() => {
-              for (const listener of createTabFailedListeners) listener(refused)
-            })
-          ),
+          Effect.catchTag('CreateTabFailed', (refused) => reportFailure(refused.reason)),
           Effect.catchCause((cause) =>
-            Effect.logWarning('A workspace command failed', { command: CreateTab._tag, cause })
+            Effect.logWarning('A workspace command failed', {
+              command: CreateTab._tag,
+              cause
+            }).pipe(Effect.andThen(reportFailure(CREATE_TAB_UNANSWERED)))
           )
         )
       )
@@ -358,3 +370,14 @@ export const makeWorkspaceActions = (plugin: string, atoms: WorkspaceAtoms): Wor
       )
   }
 }
+
+/** The `WorkspaceUi` over `atoms` whose actions call plugin `plugin`'s Host entry. */
+export const workspaceUiOf = (plugin: string, atoms: WorkspaceAtoms): WorkspaceUi => ({
+  workspace: atoms.workspace,
+  view: atoms.view,
+  drafts: atoms.drafts,
+  problems: atoms.problems,
+  saveProblem: atoms.saveProblem,
+  projectsFolder: atoms.projectsFolder,
+  actions: makeWorkspaceActions(plugin, atoms)
+})

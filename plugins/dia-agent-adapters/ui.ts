@@ -76,6 +76,15 @@ export const AgentAdaptersUiKey = ServiceKey.make(
     typeof value === 'object' && value !== null && 'adapters' in value && 'setPreferences' in value
 )
 
+/** What a reader shows as {@link AgentAdaptersUi.adapters} while the plugin is not loaded. */
+export const NO_ADAPTERS: ReadonlyArray<AdapterSummary> = []
+
+/** What a reader shows as the model catalogs while the plugin is not loaded. */
+export const NO_CATALOGS: ReadonlyMap<string, ModelCatalogState> = new Map()
+
+/** What a reader uses as the disabled permission modes while the plugin is not loaded. */
+export const NO_PERMISSION_MODES: ReadonlyArray<PermissionMode> = []
+
 const memoized = <A>(
   make: (ui: AgentAdaptersUi, ids: ReadonlyArray<string>) => Atom.Atom<A>
 ): ((ui: AgentAdaptersUi, ids: ReadonlyArray<string>) => Atom.Atom<A>) => {

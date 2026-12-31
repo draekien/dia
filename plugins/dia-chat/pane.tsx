@@ -3,7 +3,6 @@ import {
   BubbleContent,
   Button,
   cn,
-  findModelOption,
   formatResetTime,
   ImageAttribution,
   ImageGallery,
@@ -27,6 +26,7 @@ import {
 } from '@dia/renderer-plugin'
 import {
   disabledPermissionModesFor,
+  findModelOption,
   fitThinkingLevel,
   thinkingLevelsFor
 } from '@dia-plugin/dia-agent-adapters/models'
@@ -42,7 +42,7 @@ import {
   type PermissionMode,
   type ThinkingLevel
 } from '@dia-plugin/dia-agent-adapters/session'
-import { AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
+import { AgentAdaptersUiKey, NO_PERMISSION_MODES } from '@dia-plugin/dia-agent-adapters/ui'
 import {
   BottomPanelsSlot,
   PanelsSlot,
@@ -144,7 +144,19 @@ interface PaneProps {
 }
 
 const CONTEXT_ROW_KEY = `dia-chat.${CONTEXT_ROW_ID}`
-const NO_PERMISSION_MODES: ReadonlyArray<PermissionMode> = []
+
+function NoticeLinkButton({ link }: { readonly link: NonNullable<PaneMessage['link']> }) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
+  return (
+    <Button
+      variant="inline"
+      className="px-1"
+      onClick={() => actions.openPage({ plugin: link.plugin, id: link.page, target: link.target })}
+    >
+      {link.label}
+    </Button>
+  )
+}
 
 /** The classes of the centred transcript column, capped at the app-wide transcript `width`. */
 export const transcriptColumn = cva('mx-auto w-full', {
@@ -297,7 +309,6 @@ export function MessageView({
   cwd?: string
   paneId?: string
 }): React.ReactNode {
-  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   if (message.role === 'plugin') {
     return paneId === undefined ||
       message.plugin === undefined ||
@@ -327,17 +338,7 @@ export function MessageView({
       <Marker variant="separator" className="py-1 text-xs">
         <MarkerContent>
           {text}
-          {link !== undefined && (
-            <Button
-              variant="inline"
-              className="px-1"
-              onClick={() =>
-                actions.openPage({ plugin: link.plugin, id: link.page, target: link.target })
-              }
-            >
-              {link.label}
-            </Button>
-          )}
+          {link !== undefined && <NoticeLinkButton link={link} />}
           {compaction?.postTokens !== undefined && (
             <>
               {' — '}

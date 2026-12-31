@@ -1,6 +1,5 @@
-import { Button, PluginBoundary, useList } from '@dia/renderer-plugin'
+import { PluginBoundary, PluginFailed, useList } from '@dia/renderer-plugin'
 import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
-import { TriangleAlertIcon } from 'lucide-react'
 import { useMemo } from 'react'
 import { type ComposerStatusEntry, ComposerStatusSlot } from './slots'
 
@@ -19,22 +18,9 @@ function ComposerStatus({
       plugin={plugin}
       at={ComposerStatusSlot.name}
       resetKey={resetKey}
-      fallback={(_error, retry) => {
-        const message = `The ${plugin} plugin failed to show this. Try again`
-        return (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label={message}
-            title={message}
-            onClick={retry}
-          >
-            <TriangleAlertIcon data-icon="inline-start" aria-hidden className="text-destructive" />
-            <span className="font-mono font-normal">{plugin}</span>
-          </Button>
-        )
-      }}
+      fallback={(error, retry) => (
+        <PluginFailed plugin={plugin} error={error} onRetry={retry} size="line" />
+      )}
     >
       <Status paneId={paneId} />
     </PluginBoundary>

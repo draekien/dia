@@ -1,5 +1,5 @@
 import type { HostPluginContext, PluginCallAttempt } from '@dia/plugin'
-import { Effect, Equal, Fiber, Stream, SubscriptionRef } from 'effect'
+import { Effect, Equal, Fiber, Option, Predicate, Stream, SubscriptionRef } from 'effect'
 import {
   ArchiveTab,
   CreateTab,
@@ -33,6 +33,9 @@ import type { WorkspaceProblems } from './workspace-problems'
 
 const REMEMBERED_CALLS = 256
 
+const tabIdsOf = (workspace: Workspace): string =>
+  workspace.projects.flatMap(({ tabs }) => tabs.map((tab) => tab.config.paneId)).join()
+
 const makeOncePerCall = Effect.gen(function* () {
   const scope = yield* Effect.scope
   const calls = new Map<string, Fiber.Fiber<unknown, unknown>>()
@@ -65,11 +68,7 @@ const treatGoneTabAsDone =
   <E>(effect: Effect.Effect<void, TabNotFoundError | E>) =>
     effect.pipe(
       Effect.catchIf(
-        (error): error is TabNotFoundError =>
-          typeof error === 'object' &&
-          error !== null &&
-          '_tag' in error &&
-          error._tag === 'TabNotFoundError',
+        (error): error is TabNotFoundError => Predicate.isTagged(error, 'TabNotFoundError'),
         (error) => Effect.logInfo(`${command} found no tab to change`, { paneId: error.paneId })
       )
     )
@@ -180,8 +179,13 @@ export const serveWorkspaceCalls = Effect.fnUntraced(function* (
 
   yield* ctx.serve(FollowWorkspace, () => workspaceUpdates(workspace.changes))
   yield* ctx.serve(FollowWorkspaceProblems, () =>
-    Stream.merge(SubscriptionRef.changes(revision), workspace.changes).pipe(
-      Stream.mapEffect(() => problems.list),
+    Stream.merge(
+      SubscriptionRef.changes(revision),
+      workspace.changes.pipe(Stream.map(tabIdsOf), Stream.changes)
+    ).pipe(
+      Stream.mapEffect(() => Effect.option(problems.list)),
+      Stream.filter(Option.isSome),
+      Stream.map((listed) => listed.value),
       Stream.changesWith((previous, next) => Equal.equals(previous, next))
     )
   )

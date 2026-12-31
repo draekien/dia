@@ -5,6 +5,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
   PluginBoundary,
+  PluginFailed,
   useList,
   useServiceAtom
 } from '@dia/renderer-plugin'
@@ -12,7 +13,6 @@ import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
 import { type PaneId, type Project, tabOf } from '@dia-plugin/dia-workspace/workspace'
 import { Result } from 'effect'
 import { type ComponentType, useMemo } from 'react'
-import { FailedEntry } from './failed-entry'
 import { BreadcrumbsSlot, HeaderActionsSlot, WindowStatusSlot } from './slots'
 
 function Crumbs({ project, page }: { readonly project?: Project; readonly page: string }) {
@@ -52,7 +52,9 @@ function PaneEntry<P extends PaneId | undefined>({
       plugin={plugin}
       at={at}
       resetKey={resetKey}
-      fallback={(_error, retry) => <FailedEntry plugin={plugin} onRetry={retry} />}
+      fallback={(error, retry) => (
+        <PluginFailed plugin={plugin} error={error} onRetry={retry} size="line" />
+      )}
     >
       <Entry paneId={paneId} />
     </PluginBoundary>
@@ -78,7 +80,9 @@ function WindowStatusEntries() {
       plugin={entry.key.plugin}
       at={WindowStatusSlot.name}
       resetKey={entry.component}
-      fallback={(_error, retry) => <FailedEntry plugin={entry.key.plugin} onRetry={retry} />}
+      fallback={(error, retry) => (
+        <PluginFailed plugin={entry.key.plugin} error={error} onRetry={retry} size="line" />
+      )}
     >
       <entry.component />
     </PluginBoundary>

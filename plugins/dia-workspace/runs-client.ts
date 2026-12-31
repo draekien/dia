@@ -1,3 +1,4 @@
+import type { PermissionMode } from '@dia-plugin/dia-agent-adapters/session'
 import {
   type RunChange,
   type RunEndingError,
@@ -31,7 +32,8 @@ export class ProvidedRuns extends Context.Service<
  * The part of {@link Runs} the tabs use, delegating to the run service `dia-runs` provides at the
  * time of each call. `changes` follows the provider across reloads: each time it subscribes to a
  * provider it emits the runs that provider lists, then each of its changes. With no provider, `open` fails with {@link RunsNotLoadedError}, `isLive` is false,
- * `discoverSessions` is empty, and every other member logs and does nothing. Provide it with
+ * `discoverSessions` is empty, `setPermissionMode` keeps the mode and sets it on the next provider
+ * before its runs are listed, and every other member logs and does nothing. Provide it with
  * {@link RunsClientLive}.
  */
 export class RunsClient extends Context.Service<
@@ -76,9 +78,24 @@ export const RunsClientLive = Layer.effect(
         })
       )
 
+    const unsentModes = new Map<string, PermissionMode>()
+
+    const keepMode = (runId: string, mode: PermissionMode) =>
+      Effect.sync(() => unsentModes.set(runId, mode)).pipe(
+        Effect.andThen(Effect.logInfo(`${NOT_LOADED}; kept a permission mode`, { runId, mode }))
+      )
+
+    const sendMode = (runs: Runs, runId: string, mode: PermissionMode) =>
+      Effect.sync(() => unsentModes.delete(runId)).pipe(
+        Effect.andThen(runs.setPermissionMode(runId, mode))
+      )
+
     const following = (runs: Runs) =>
       Stream.unwrap(
         Effect.gen(function* () {
+          yield* Effect.forEach([...unsentModes], ([runId, mode]) => sendMode(runs, runId, mode), {
+            discard: true
+          })
           const queue = yield* Queue.unbounded<RunChange>()
           yield* runs.changes.pipe(
             Stream.runForEach((change) => Queue.offer(queue, change)),
@@ -119,7 +136,13 @@ export const RunsClientLive = Layer.effect(
       setThinkingLevel: (runId, level) =>
         withRuns('setThinkingLevel', undefined, (runs) => runs.setThinkingLevel(runId, level)),
       setPermissionMode: (runId, mode) =>
-        withRuns('setPermissionMode', undefined, (runs) => runs.setPermissionMode(runId, mode)),
+        Effect.flatMap(
+          current,
+          Option.match({
+            onSome: (runs) => sendMode(runs, runId, mode),
+            onNone: () => keepMode(runId, mode)
+          })
+        ),
       setModel: (runId, model) =>
         withRuns('setModel', undefined, (runs) => runs.setModel(runId, model)),
       send: (runId, text, mode, attachments) =>

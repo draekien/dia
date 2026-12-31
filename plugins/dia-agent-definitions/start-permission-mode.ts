@@ -1,7 +1,7 @@
 import type { PermissionMode } from '@dia-plugin/dia-agent-adapters/session'
 
 /** A permission mode {@link startPermissionMode} can return. */
-export type HiredStartMode = Extract<PermissionMode, 'auto' | 'bypassPermissions' | 'default'>
+type HiredStartMode = Extract<PermissionMode, 'auto' | 'bypassPermissions' | 'default'>
 
 /**
  * The permission mode a hired agent session starts in, by ADR-0054's "Mode at session start"

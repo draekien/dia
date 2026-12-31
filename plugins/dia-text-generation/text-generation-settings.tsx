@@ -11,11 +11,15 @@ import {
   Skeleton,
   useServiceAtom
 } from '@dia/renderer-plugin'
-import type { AdapterSummary } from '@dia-plugin/dia-agent-adapters/calls'
 import type { ModelCatalogState, ModelOption } from '@dia-plugin/dia-agent-adapters/models'
 import { thinkingLevelLabel } from '@dia-plugin/dia-agent-adapters/models'
 import type { EffortLevel } from '@dia-plugin/dia-agent-adapters/session'
-import { AgentAdaptersUiKey, modelCatalogsAtom } from '@dia-plugin/dia-agent-adapters/ui'
+import {
+  AgentAdaptersUiKey,
+  modelCatalogsAtom,
+  NO_ADAPTERS,
+  NO_CATALOGS
+} from '@dia-plugin/dia-agent-adapters/ui'
 import { useAtomValue } from '@effect/atom-react'
 import { Effect, Option } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
@@ -26,9 +30,6 @@ import {
   TEXT_GENERATION_PLUGIN,
   type TextGenerationSettings
 } from './calls'
-
-const NO_ADAPTERS: ReadonlyArray<AdapterSummary> = []
-const NO_CATALOGS: ReadonlyMap<string, ModelCatalogState> = new Map()
 
 const modelsOf = (state: ModelCatalogState | undefined) =>
   state?._tag === 'Ready' ? state.models : []

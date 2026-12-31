@@ -88,7 +88,6 @@ export { appRegistry as atomRegistry } from './lib/app-registry'
 export { formatWhen } from './lib/format-when'
 export { initials } from './lib/initials'
 export { addEntry, changeEntry, declareList, useList } from './lib/list-slots'
-export { findModelOption } from './lib/model-options'
 export { callHost, callHostWhenServed, followHost, type PluginTarget } from './lib/plugin-messages'
 export { type SlotContribution, useSlotContributions } from './lib/slot-contributions'
 export {

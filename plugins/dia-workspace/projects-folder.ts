@@ -26,11 +26,11 @@ const folderInSettings = Effect.fnUntraced(function* (path: string) {
 })
 
 /**
- * Opens the {@link ProjectsFolder} of the profile at `userData`. While the database holds no choice
- * yet, it first copies the folder stored in `<userData>/settings.json`, which is only read; a file
+ * Opens the {@link ProjectsFolder}. While the database holds no choice yet, it first copies the
+ * folder stored in the Host's settings file `settingsPath`, which is only read; a file
  * that is missing or cannot be read copies nothing. Call it after `workspaceMigrations`.
  */
-export const openProjectsFolder = Effect.fnUntraced(function* (userData: string) {
+export const openProjectsFolder = Effect.fnUntraced(function* (settingsPath: string) {
   const sql = yield* SqlClient.SqlClient
   const row = sql<{ readonly folder: string | null }>`SELECT folder FROM projects_folder`
 
@@ -39,7 +39,7 @@ export const openProjectsFolder = Effect.fnUntraced(function* (userData: string)
       ON CONFLICT (id) DO UPDATE SET folder = excluded.folder`)
 
   if ((yield* row).length === 0) {
-    const copied = yield* folderInSettings(`${userData}/settings.json`).pipe(
+    const copied = yield* folderInSettings(settingsPath).pipe(
       Effect.catch((cause) =>
         Effect.logWarning('Could not read the projects folder of settings.json', { cause }).pipe(
           Effect.as(Option.none<string>())

@@ -28,7 +28,6 @@ import { useHotkey } from '@tanstack/react-hotkeys'
 import { Effect } from 'effect'
 import { useEffect, useState } from 'react'
 import { AccountBanner } from './account-banner'
-import { FailedEntry } from './failed-entry'
 import { TabContent } from './tab-content'
 import { TabHeader } from './tab-header'
 import { WorkspaceProblemsBanner } from './workspace-problems'
@@ -207,7 +206,9 @@ function statusBarEntry(item: ListEntry<StatusBarItem>) {
       plugin={item.key.plugin}
       at={StatusBarItemsSlot.name}
       resetKey={item.component}
-      fallback={(_error, retry) => <FailedEntry plugin={item.key.plugin} onRetry={retry} />}
+      fallback={(error, retry) => (
+        <PluginFailed plugin={item.key.plugin} error={error} onRetry={retry} size="line" />
+      )}
     >
       <item.component />
     </PluginBoundary>

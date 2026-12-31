@@ -22,6 +22,7 @@ import {
   Removed,
   TabNotFoundError,
   type Workspace,
+  WorkspaceProblemError,
   WorktreeNotRemovedError
 } from './workspace'
 
@@ -46,6 +47,7 @@ const createTabPayload = {
 
 const serve = Effect.fnUntraced(function* (options: { readonly createTabFails?: boolean } = {}) {
   const calls: Array<string> = []
+  const problemReads = { count: 0, fail: false }
   const workspaceRef = yield* SubscriptionRef.make<Workspace>(EMPTY_WORKSPACE)
 
   const retire = (operation: string, paneId: string) =>
@@ -118,7 +120,12 @@ const serve = Effect.fnUntraced(function* (options: { readonly createTabFails?: 
   yield* serveWorkspaceCalls(ctx, {
     workspace,
     problems: {
-      list: Effect.succeed([]),
+      list: Effect.suspend(() => {
+        problemReads.count += 1
+        return problemReads.fail
+          ? Effect.fail(new WorkspaceProblemError({ reason: 'locked' }))
+          : Effect.succeed([])
+      }),
       deleteUnreadable: (row) =>
         Effect.sync(() => void calls.push(`deleteUnreadable:${row.kind}:${row.id}`)),
       resolveImportConflict: (agentId, resolution) =>
@@ -137,7 +144,7 @@ const serve = Effect.fnUntraced(function* (options: { readonly createTabFails?: 
   const follow = (tag: string, payload: unknown = {}) =>
     subscribePlugin(registry, { plugin: PLUGIN, tag, payload })
 
-  return { calls, call, follow, workspaceRef }
+  return { calls, call, follow, workspaceRef, problemReads }
 })
 
 const failureOf = <A, E>(effect: Effect.Effect<A, E>) =>
@@ -348,6 +355,62 @@ describe('dia-workspace calls', () => {
         { _tag: 'Removed', item: { _tag: 'AgentItem', paneId: PANE_ID, name: 'forced' } },
         { _tag: 'ProjectRemoved' }
       ])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect('reads the problems again when a tab closes, and not when another tab is shown', () =>
+    Effect.gen(function* () {
+      const { follow, workspaceRef, problemReads } = yield* serve()
+      const project = {
+        project: {
+          projectId: PROJECT_ID,
+          directory: '/repo',
+          displayName: 'repo',
+          isGitRepo: true
+        },
+        tabs: [{ name: 'heron', config: { paneId: PANE_ID } }]
+      } as unknown as Workspace['projects'][number]
+      yield* SubscriptionRef.set(workspaceRef, { projects: [project], visibleTab: null })
+      yield* (yield* follow('FollowWorkspaceProblems')).pipe(
+        Stream.runDrain,
+        Effect.forkScoped({ startImmediately: true })
+      )
+      const settle = Effect.repeat(Effect.yieldNow, { times: 20 })
+      const readsAfter = (workspace: Workspace) =>
+        Effect.gen(function* () {
+          yield* settle
+          const before = problemReads.count
+          yield* SubscriptionRef.set(workspaceRef, workspace)
+          yield* settle
+          return problemReads.count - before
+        })
+
+      const shown = yield* readsAfter({ projects: [project], visibleTab: PANE_ID })
+      const closed = yield* readsAfter({
+        projects: [{ ...project, tabs: [] }],
+        visibleTab: null
+      })
+
+      assert.deepStrictEqual({ shown, closed }, { shown: 0, closed: 1 })
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect('keeps following the problems after a read of them fails', () =>
+    Effect.gen(function* () {
+      const { call, follow, problemReads } = yield* serve()
+      problemReads.fail = true
+      const listed = yield* (yield* follow('FollowWorkspaceProblems')).pipe(
+        Stream.runHead,
+        Effect.forkScoped({ startImmediately: true })
+      )
+      yield* Effect.repeat(Effect.yieldNow, { times: 20 })
+      const failedReads = problemReads.count
+      problemReads.fail = false
+
+      yield* call('ResolveImportConflict', { agentId: PANE_ID, resolution: 'discard' })
+
+      assert.isAbove(failedReads, 0)
+      assert.deepStrictEqual(yield* Fiber.join(listed), Option.some([]))
     }).pipe(Effect.scoped)
   )
 

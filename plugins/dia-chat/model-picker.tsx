@@ -10,8 +10,6 @@ import {
   useProvided,
   useServiceAtom
 } from '@dia/renderer-plugin'
-import type { AdapterSummary } from '@dia-plugin/dia-agent-adapters/calls'
-import type { ModelCatalogState } from '@dia-plugin/dia-agent-adapters/models'
 import {
   adapterPreferencesOf,
   EMPTY_MODEL_PREFERENCES,
@@ -21,15 +19,15 @@ import {
 import {
   AgentAdaptersUiKey,
   modelCatalogsAtom,
-  modelPreferencesAtom
+  modelPreferencesAtom,
+  NO_ADAPTERS,
+  NO_CATALOGS
 } from '@dia-plugin/dia-agent-adapters/ui'
 import { CLAUDE_CODE_SETTINGS } from '@dia-plugin/dia-claude-code-settings/location'
 import { SettingsUiKey, settingsUiOrAbsent } from '@dia-plugin/dia-settings/ui'
 import { composerSettingTrigger } from './composer-settings'
 
 const MANAGE_MODELS = 'dia:manage-models'
-const NO_ADAPTERS: ReadonlyArray<AdapterSummary> = []
-const NO_CATALOGS: ReadonlyMap<string, ModelCatalogState> = new Map()
 
 const keyOf = (selection: ModelSelection): string =>
   JSON.stringify([selection.backend, selection.model])

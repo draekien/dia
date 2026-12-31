@@ -15,11 +15,7 @@ const useThreadTab = (paneId: PaneId) => {
  * A label naming a thread's worktree `branch`, with the worktree `path` as its tooltip. It is cut
  * off with an ellipsis when its container is too narrow.
  */
-export function WorktreeChip({
-  worktree
-}: {
-  readonly worktree: Pick<WorktreeInfo, 'path' | 'branch'>
-}) {
+function WorktreeChip({ worktree }: { readonly worktree: Pick<WorktreeInfo, 'path' | 'branch'> }) {
   return (
     <span
       title={worktree.path}

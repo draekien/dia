@@ -1,4 +1,9 @@
-import { type HostPluginContext, hostDatabaseOf, type PluginSetup } from '@dia/plugin'
+import {
+  type HostPluginContext,
+  hostDatabaseOf,
+  hostSettingsOf,
+  type PluginSetup
+} from '@dia/plugin'
 import {
   type RunEvents,
   RunEventsKey,
@@ -71,7 +76,7 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     const runLog = yield* followRunEvents(ctx)
     const worktrees = yield* followWorktrees(ctx)
     const userData = userDataOf(ctx.dataDir)
-    const projectsFolder = yield* openProjectsFolder(userData).pipe(
+    const projectsFolder = yield* openProjectsFolder(hostSettingsOf(ctx.dataDir)).pipe(
       Effect.provideService(SqlClient.SqlClient, sql),
       Effect.provide(NodeFileSystem.layer)
     )

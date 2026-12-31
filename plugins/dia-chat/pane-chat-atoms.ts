@@ -1,5 +1,5 @@
-import { findModelOption, followHost } from '@dia/renderer-plugin'
-import { LEGACY_ADAPTER_ID } from '@dia-plugin/dia-agent-adapters/models'
+import { followHost } from '@dia/renderer-plugin'
+import { findModelOption, LEGACY_ADAPTER_ID } from '@dia-plugin/dia-agent-adapters/models'
 import type { Attachment, SendMode } from '@dia-plugin/dia-agent-adapters/session'
 import type { AgentAdaptersUi } from '@dia-plugin/dia-agent-adapters/ui'
 import { FollowRunChat } from '@dia-plugin/dia-run-events/calls'

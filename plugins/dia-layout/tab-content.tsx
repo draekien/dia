@@ -23,6 +23,12 @@ function NoChatPlugin() {
   )
 }
 
+function WorkspacePending() {
+  const health = usePluginHealth('dia-workspace')
+  if (health.state !== 'failed') return <StartupStream />
+  return <PluginFailed plugin="dia-workspace" error={health.message} onRetry={health.retry} />
+}
+
 /**
  * The layout plugin's own content for `MainSlot`, by the current view: `ThreadSlot` for the visible
  * thread and for the new-thread page (or a notice that no chat plugin is loaded), nothing for a
@@ -33,14 +39,7 @@ export function TabContent() {
   const view = useServiceAtom(WorkspaceUiKey, (ui) => ui.view, undefined)
   const workspace = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)
   const previousView = usePrevious(view)
-  const health = usePluginHealth('dia-workspace')
-  if (view === undefined || workspace === undefined) {
-    return health.state === 'failed' ? (
-      <PluginFailed plugin="dia-workspace" error={health.message} onRetry={health.retry} />
-    ) : (
-      <StartupStream />
-    )
-  }
+  if (view === undefined || workspace === undefined) return <WorkspacePending />
   if (view._tag === 'PageView') return null
   const openedFromNewThread = view._tag === 'TabView' && previousView?._tag === 'NewThreadView'
   return (

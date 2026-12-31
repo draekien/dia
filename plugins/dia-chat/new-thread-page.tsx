@@ -6,7 +6,6 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  findModelOption,
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
@@ -20,13 +19,13 @@ import {
   useProvided,
   useServiceAtom
 } from '@dia/renderer-plugin'
-import type { AdapterSummary } from '@dia-plugin/dia-agent-adapters/calls'
 import type { ModelCatalogState } from '@dia-plugin/dia-agent-adapters/models'
 import {
   adapterPreferencesOf,
   CREATE_PERMISSION_MODE_OPTIONS,
   disabledPermissionModesFor,
   EMPTY_MODEL_PREFERENCES,
+  findModelOption,
   fitThinkingLevel,
   installProblem,
   type ModelPreferences,
@@ -34,7 +33,6 @@ import {
   pickerModels,
   thinkingLevelsFor
 } from '@dia-plugin/dia-agent-adapters/models'
-import type { PermissionMode } from '@dia-plugin/dia-agent-adapters/session'
 import {
   DEFAULT_THINKING_LEVEL,
   type StartupPermissionMode,
@@ -43,7 +41,10 @@ import {
 import {
   AgentAdaptersUiKey,
   modelCatalogsAtom,
-  modelPreferencesAtom
+  modelPreferencesAtom,
+  NO_ADAPTERS,
+  NO_CATALOGS,
+  NO_PERMISSION_MODES
 } from '@dia-plugin/dia-agent-adapters/ui'
 import {
   type ThreadTargetEntry,
@@ -72,7 +73,6 @@ import {
 } from '@dia-plugin/dia-workspace/workspace'
 import { DEFAULT_WORKSPACE_SETTINGS } from '@dia-plugin/dia-worktrees/calls'
 import { configuredBase, defaultWorktree } from '@dia-plugin/dia-worktrees/workspace-defaults'
-import { WorktreesKey } from '@dia-plugin/dia-worktrees/worktrees'
 import { useAtomValue } from '@effect/atom-react'
 import { Uuid } from '@shared/domain/uuid'
 import type { ListEntry } from '@shared/plugin/list-slot'
@@ -154,9 +154,6 @@ export const startingSelection = (
 }
 
 const UNREGISTERED_ADAPTER = 'dia-no-adapter'
-const NO_ADAPTERS: ReadonlyArray<AdapterSummary> = []
-const NO_CATALOGS: ReadonlyMap<string, ModelCatalogState> = new Map()
-const NO_PERMISSION_MODES: ReadonlyArray<PermissionMode> = []
 
 /** The name of a thread working in `directory`'s checkout itself (not a worktree), or null. */
 const busyThreadIn = (

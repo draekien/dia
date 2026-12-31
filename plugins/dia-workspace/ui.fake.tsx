@@ -10,7 +10,7 @@ import {
 import type { Workspace, WorkspaceProblem } from '@dia-plugin/dia-workspace/workspace'
 import { Atom } from 'effect/reactivity'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
-import { makeWorkspaceActions } from './actions'
+import { workspaceUiOf } from './actions'
 import { makeWorkspaceAtoms } from './workspace-atoms'
 
 /**
@@ -58,16 +58,7 @@ export const provideWorkspaceUi = (
  */
 export const createWorkspaceUi = () => {
   const atoms = makeWorkspaceAtoms()
-  const ui: WorkspaceUi = {
-    workspace: atoms.workspace,
-    view: atoms.view,
-    drafts: atoms.drafts,
-    problems: atoms.problems,
-    saveProblem: atoms.saveProblem,
-    projectsFolder: atoms.projectsFolder,
-    actions: makeWorkspaceActions('dia-workspace', atoms)
-  }
-  return { atoms, ui }
+  return { atoms, ui: workspaceUiOf('dia-workspace', atoms) }
 }
 
 /**

@@ -3,7 +3,6 @@ import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import { Context, Effect, Fiber, FileSystem, Layer, Option, type Scope, Stream } from 'effect'
 import { SqlClient } from 'effect/sql'
-import { TestClock } from 'effect/testing'
 import { openDatabase } from '../../src/host/services/database'
 import { emptyPaneChatState, paneChatStateFromItems, reducePaneChat } from './chat'
 import { PaneAgentEvent, PaneTurnStatusChanged, PaneTurnUsageReported } from './events'
@@ -433,7 +432,7 @@ describe('RunEventStore compaction on AgentArchived', () => {
   )
 
   it.effect('leaves the history read from the items unchanged', () =>
-    withStore((store, sql) =>
+    withStore((store) =>
       Effect.gen(function* () {
         yield* store.append(AGENT_A, conversation)
         const before = (yield* store.readHistory(AGENT_A)).items

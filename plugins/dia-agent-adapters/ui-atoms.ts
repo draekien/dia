@@ -1,5 +1,5 @@
 import { callHostWhenServed, followHost } from '@dia/renderer-plugin'
-import type { AgentAdaptersUi } from '@dia-plugin/dia-agent-adapters/ui'
+import { type AgentAdaptersUi, NO_ADAPTERS } from '@dia-plugin/dia-agent-adapters/ui'
 import {
   FollowModelPreferences,
   SetAgentDefaults,
@@ -9,7 +9,6 @@ import { Effect, Option, Stream } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import type { Rpc } from 'effect/rpc'
 import {
-  type AdapterSummary,
   FollowAdapterStatus,
   FollowAdapters,
   FollowModels,
@@ -19,7 +18,6 @@ import { PermissionModeItems } from './permission-mode-items'
 
 const PLUGIN = 'dia-agent-adapters'
 const RUNS_PLUGIN = 'dia-runs'
-const NO_ADAPTERS: ReadonlyArray<AdapterSummary> = []
 
 const followed = <R extends Rpc.AnyWithProps>(
   plugin: string,
