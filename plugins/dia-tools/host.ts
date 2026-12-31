@@ -85,6 +85,7 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     const stored = yield* readPort(endpointFile)
     const endpoint = yield* serveMcp(
       registry,
+      ctx.runHook,
       Option.getOrElse(stored, () => 0)
     )
     if (!Option.contains(stored, endpoint.port)) yield* writePort(endpointFile, endpoint.port)
@@ -103,7 +104,8 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
       grant: registry.grant,
       revoke,
       url: `http://${MCP_HOST}:${endpoint.port}${MCP_PATH}`,
-      mcpServer: (scope) => Effect.sync(() => makeMcpServer(registry, scope, services)),
+      mcpServer: (scope) =>
+        Effect.sync(() => makeMcpServer(registry, ctx.runHook, scope, services)),
       requestApproval: approvals.request
     }
     yield* ctx.provide(ToolsKey, tools)

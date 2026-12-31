@@ -42,7 +42,7 @@ const setUp = Effect.gen(function* () {
   const path = yield* Path.Path
   const registry = yield* makeToolRegistry
   yield* registry.register(pingTool, { when: () => true })
-  const endpoint = yield* serveMcp(registry, 0)
+  const endpoint = yield* serveMcp(registry, (_key, _input, operation) => operation, 0)
   const endpointFile = path.join(yield* fs.makeTempDirectoryScoped(), ENDPOINT_FILE)
   yield* writePort(endpointFile, endpoint.port)
   const { token, hash } = yield* newToken

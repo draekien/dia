@@ -15,7 +15,9 @@ const services = (name: string): PluginServices => ({
   name,
   inject: () => Effect.die(new Error('not used')),
   whenProvided: () => Effect.die(new Error('not used')),
-  provide: () => Effect.die(new Error('not used'))
+  provide: () => Effect.die(new Error('not used')),
+  runHook: (_key, _input, operation) => operation,
+  intercept: () => Effect.die(new Error('not used'))
 })
 
 const opened: Array<Scope.Closeable> = []

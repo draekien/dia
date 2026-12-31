@@ -13,6 +13,7 @@ import {
 import { TestClock } from 'effect/testing'
 import type { PluginStartupEvent } from '../domain/startup'
 import { type PluginServices, type PluginSetup, ServiceKey } from './api'
+import { HookKey } from './hook-key'
 import { PLUGIN_API_VERSION, type PluginInfo, type PluginManifest } from './manifest'
 import {
   type LoadedPlugin,
@@ -2602,6 +2603,54 @@ describe('typed service keys', () => {
         'child:close',
         'provider:close'
       ])
+    }).pipe(Effect.scoped)
+  )
+})
+
+describe('hooks between plugins', () => {
+  const DeployHook = HookKey.make<string, string>('deployer.deploy')
+  type Deploy = (target: string) => Effect.Effect<string>
+  const DeployService = ServiceKey.make('deploy', (value): value is Deploy =>
+    Predicate.isFunction(value)
+  )
+
+  it.effect('stops an operation of another plugin until the intercepting plugin unloads', () =>
+    Effect.gen(function* () {
+      const deployed: Array<string> = []
+      const registry = yield* makeRegistry({
+        deployer: plugin(manifest('deployer'), (ctx) =>
+          ctx.provide(DeployService, (target) =>
+            ctx.runHook(
+              DeployHook,
+              target,
+              Effect.sync(() => {
+                deployed.push(target)
+                return `deployed ${target}`
+              })
+            )
+          )
+        ),
+        policy: plugin(manifest('policy'), (ctx) =>
+          ctx.intercept(DeployHook, (target, next) =>
+            target === 'production' ? Effect.succeed('blocked by policy') : next
+          )
+        )
+      })
+      yield* registry.load('deployer')
+      yield* registry.load('policy')
+      const deploy = (target: string) => registry.use(DeployService, (run) => run(target))
+
+      const blocked = yield* deploy('production')
+      const allowed = yield* deploy('staging')
+      yield* registry.unload('policy')
+      const afterUnload = yield* deploy('production')
+
+      assert.deepStrictEqual([blocked, allowed, afterUnload].map(Option.getOrThrow), [
+        'blocked by policy',
+        'deployed staging',
+        'deployed production'
+      ])
+      assert.deepStrictEqual(deployed, ['staging', 'production'])
     }).pipe(Effect.scoped)
   )
 })

@@ -95,6 +95,7 @@ export { PaneAgentEvent } from '../shared/ipc/contract'
 export { isAbsolutePath, isImagePath, isVideoPath } from '../shared/local-media'
 export * from '../shared/plugin/api'
 export type { EntryLabel } from '../shared/plugin/entry-label'
+export * from '../shared/plugin/hook-key'
 export * from '../shared/plugin/list-slot'
 export {
   PluginDescription,

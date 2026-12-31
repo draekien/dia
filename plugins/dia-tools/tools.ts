@@ -1,4 +1,4 @@
-import { type DiaTool, ServiceKey, type ToolScope } from '@dia/plugin'
+import { type DiaTool, type DiaToolResult, HookKey, ServiceKey, type ToolScope } from '@dia/plugin'
 import { Crypto, Effect, Predicate, Result, Schema, type Scope } from 'effect'
 import { Hex } from 'effect/encoding'
 
@@ -81,6 +81,25 @@ const isTools = (value: unknown): value is Tools =>
 
 /** The key `dia-tools` provides its {@link Tools} under: `tools`. */
 export const ToolsKey = ServiceKey.make('tools', isTools)
+
+/**
+ * A call of a dia tool, as an interceptor of {@link ToolCallHook} sees it: the name of the tool, the
+ * JSON arguments the agent sent, and the scope of the caller. Each read of `args` returns a new copy:
+ * changing one changes neither the call nor what another interceptor sees.
+ */
+export interface ToolCall {
+  readonly tool: string
+  readonly args: unknown
+  readonly scope: ToolScope
+}
+
+/**
+ * The hook around every call of a dia tool: `tools.call`. It runs for a tool the caller has, called
+ * with arguments the tool accepts. `ctx.intercept(ToolCallHook, handler)` observes a call, stops it
+ * by returning `toolError(reason)` without running `next`, or changes its result. When the handler
+ * dies, the agent gets a tool failure.
+ */
+export const ToolCallHook = HookKey.make<ToolCall, DiaToolResult>('tools.call')
 
 /** The name agents see dia's MCP server under; tool names read `mcp__dia__<tool>`. */
 export const DIA_SERVER_NAME = 'dia'

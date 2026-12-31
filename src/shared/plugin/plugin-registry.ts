@@ -38,6 +38,7 @@ import {
   type PluginRestartReason,
   type PluginStatus
 } from './manifest'
+import { makePluginHooks } from './plugin-hooks'
 import { nameOf, passes } from './service-key'
 
 /** A plugin's code location: `root` is what the {@link PluginLoader} receives, `origin` is shown in the plugin list. */
@@ -322,6 +323,7 @@ export const makePluginRegistry = <Context extends PluginServices>(deps: {
     const entries = new Map<string, Entry<Context>>()
     const slots = new Map<string, { readonly owner: string; readonly value: unknown }>()
     const watchers = new Set<Watcher>()
+    const hooks = makePluginHooks(SERVICE_USE_TIME_LIMIT)
     const providedKeys = yield* PubSub.unbounded<string>()
 
     const memoryOf = (name: string): Effect.Effect<number> =>
@@ -476,6 +478,8 @@ export const makePluginRegistry = <Context extends PluginServices>(deps: {
 
     const servicesFor = (name: string, entry: Entry<Context>): PluginServices => ({
       name,
+      runHook: hooks.runHook,
+      intercept: hooks.interceptAs(name),
       provide: (typedKey: AnyServiceKey, value: unknown) =>
         Effect.gen(function* () {
           const key = nameOf(typedKey)

@@ -40,6 +40,7 @@ import {
   workspaceAtom
 } from './lib/workspace-atoms'
 
+export { HookKey } from '@shared/plugin/hook-key'
 export { ListSlot } from '@shared/plugin/list-slot'
 export { PluginCallInvalid, PluginNotServing } from '@shared/plugin/messages'
 export { SingleSlot } from '@shared/plugin/single-slot'

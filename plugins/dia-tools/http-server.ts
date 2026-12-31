@@ -16,7 +16,7 @@ import {
   Stream,
   SubscriptionRef
 } from 'effect'
-import { makeMcpServer } from './mcp-server'
+import { makeMcpServer, type RunHook } from './mcp-server'
 import type { ToolRegistry } from './registry'
 import { hashToken } from './tools'
 
@@ -108,11 +108,12 @@ const listen = (server: Server, port: number) =>
  * `/sse` and `/messages`, until the calling scope closes. Every request needs
  * `Authorization: Bearer <token>` for a token `registry` holds a grant for (else `401`) and no
  * `Origin` header (else `403`). An MCP session serves the scope of the token that opened it and
- * refuses any other token. Every session is told when the registered tools change. Listens on
+ * refuses any other token. Tool calls run through `runHook`. Every session is told when the registered tools change. Listens on
  * `port`, or on a free port when `port` is 0 or taken.
  */
 export const serveMcp = Effect.fn('DiaTools.serveMcp')(function* (
   registry: ToolRegistry,
+  runHook: RunHook,
   port: number
 ): Effect.fn.Return<McpEndpoint, McpListenError, Scope.Scope | Crypto.Crypto> {
   const services = yield* Effect.context<Crypto.Crypto>()
@@ -163,7 +164,7 @@ export const serveMcp = Effect.fn('DiaTools.serveMcp')(function* (
   ) =>
     Effect.gen(function* () {
       const calls = yield* makeCallTracker
-      const server = makeMcpServer(registry, scope, services, calls.track)
+      const server = makeMcpServer(registry, runHook, scope, services, calls.track)
       yield* Effect.promise(() => server.connect(transport))
       return { tokenHash: hash, server, transport, callsReturned: calls.returned } satisfies Session
     })
