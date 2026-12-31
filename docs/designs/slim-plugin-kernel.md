@@ -229,7 +229,7 @@ The theme provider reads `localStorage` before the first paint. The control stay
 
 `dia-chat` holds the pane atoms. Each follows `FollowRunChat`: a `RunChatSnapshot` replaces the state, a `RunEventCommitted` with a higher sequence is folded with `reducePaneChat`. An `AgentEvent` is wrapped as `PaneAgentEvent`; `PaneModelChanged` gets its display name from `AgentAdaptersUiKey`. The rewind atom reads its outcome and the agent's attention from the same stream. Pending requests are part of the snapshot, so a reload of `dia-chat` shows them again. A `RunChatSnapshot` after the first ends a running rewind as `idle`, as a history reload does today.
 
-`SubscribeEvents` carries platform events only (`PluginStatusChanged`, `ActivitiesChanged`, `PluginBundlesChanged`), and takes no cursors.
+`SubscribeEvents` carries platform events only (`PluginStatusChanged`, `ActivitiesChanged`), and takes no cursors.
 
 ## Build fault
 
