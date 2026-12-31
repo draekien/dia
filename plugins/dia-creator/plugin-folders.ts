@@ -1,4 +1,5 @@
-import type { GitFileChange, PluginControl, PluginInfo } from '@dia/plugin'
+import type { PluginControl, PluginInfo } from '@dia/plugin'
+import type { GitFileChange } from '@dia-plugin/dia-git/git'
 import { Effect, Option } from 'effect'
 
 const normalise = (path: string) => path.replaceAll('\\', '/').replace(/\/+$/, '')

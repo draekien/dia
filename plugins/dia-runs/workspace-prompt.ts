@@ -1,4 +1,4 @@
-import type { Git } from '@dia/plugin'
+import type { Git } from '@dia-plugin/dia-git/git'
 import { Effect, Option } from 'effect'
 
 /**

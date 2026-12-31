@@ -1,4 +1,5 @@
-import type { Git, Project, ProjectId } from '@dia/plugin'
+import type { Project, ProjectId } from '@dia/plugin'
+import type { Git } from '@dia-plugin/dia-git/git'
 import { Clock, Duration, Effect, Schedule, Stream, SubscriptionRef } from 'effect'
 import type { SyncOutcome, SyncRecord, SyncSchedule } from './calls'
 import type { SyncSettings } from './settings'

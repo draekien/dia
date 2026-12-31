@@ -1,8 +1,6 @@
 import {
   Attention,
   type CommittedEvent,
-  type Git,
-  GitKey,
   type HostPluginContext,
   PaneEvents,
   type PluginSetup,
@@ -15,7 +13,7 @@ import {
   RunsKey,
   type StoredEvent
 } from '@dia/plugin'
-import { makeGit } from '@dia-plugin/dia-git/git'
+import { type Git, GitKey, makeGit } from '@dia-plugin/dia-git/git'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
 import { ConversationCleared } from '@shared/domain/agent-event'

@@ -1,6 +1,4 @@
 import {
-  type Git,
-  GitKey,
   type GitOps,
   type HostPluginContext,
   hostSettingsOf,
@@ -25,6 +23,7 @@ import {
   AgentAdaptersKey,
   notLoadedMessage
 } from '@dia-plugin/dia-agent-adapters/registry'
+import { type Git, GitKey } from '@dia-plugin/dia-git/git'
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'

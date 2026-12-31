@@ -111,25 +111,6 @@ export * from '../shared/plugin/single-slot'
 export type { HostPluginContext, PluginControl } from './plugins/host-plugin-context'
 export { hostDatabaseOf, hostSettingsOf } from './plugins/plugin-paths'
 export {
-  type Git,
-  type GitAuthor,
-  type GitCheckout,
-  GitError,
-  GitFileChange,
-  GitKey,
-  type GitRef,
-  type GitStatusEntry,
-  MergeConflict,
-  Merged,
-  MergeResult,
-  RevertConflict,
-  Reverted,
-  RevertResult,
-  TextMerge,
-  TextMergeClean,
-  TextMergeConflicted
-} from './services/git-seam'
-export {
   type MetaRepo,
   MetaRepoKey,
   NO_SESSION_ADDITIONS,

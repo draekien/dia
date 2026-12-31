@@ -1,4 +1,5 @@
-import { type Git, GitKey, type HostPluginContext, type PluginSetup } from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
+import { type Git, GitKey } from '@dia-plugin/dia-git/git'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Effect, Option, Ref } from 'effect'
 import { ListProjectEntries } from './calls'

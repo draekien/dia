@@ -1,4 +1,5 @@
-import type { Git, WorktreeInfo } from '@dia/plugin'
+import type { WorktreeInfo } from '@dia/plugin'
+import type { Git } from '@dia-plugin/dia-git/git'
 import { Effect, FileSystem, Path, Result } from 'effect'
 
 /**

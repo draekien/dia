@@ -1,6 +1,5 @@
 import {
   directoryKey,
-  GitKey,
   type HostPluginContext,
   type PluginSetup,
   type Project,
@@ -9,6 +8,7 @@ import {
   RunsKey,
   userProjects
 } from '@dia/plugin'
+import { GitKey } from '@dia-plugin/dia-git/git'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Deferred, Effect, Option, Path, Stream, SubscriptionRef } from 'effect'
 import {

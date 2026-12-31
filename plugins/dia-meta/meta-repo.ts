@@ -1,4 +1,5 @@
-import type { Git, GitError, GitStatusEntry, MetaRepo } from '@dia/plugin'
+import type { MetaRepo } from '@dia/plugin'
+import type { Git, GitError, GitStatusEntry } from '@dia-plugin/dia-git/git'
 import { Effect, FileSystem, Option, Path } from 'effect'
 import { makeMetaPush } from './meta-push'
 

@@ -1,13 +1,7 @@
-import {
-  AgentName,
-  type Git,
-  type GitOps,
-  type PluginControl,
-  type RunEvents,
-  type Runs
-} from '@dia/plugin'
+import { AgentName, type GitOps, type PluginControl, type RunEvents, type Runs } from '@dia/plugin'
 import type { AgentDefinitionRegistry } from '@dia-plugin/dia-agent-definitions/registry'
 import { type RunChoices, runSettings } from '@dia-plugin/dia-agent-definitions/run-settings'
+import type { Git } from '@dia-plugin/dia-git/git'
 import { Effect, Option } from 'effect'
 import { CreatorUnavailable } from './calls'
 import { CREATOR_DEFINITION, CREATOR_LABEL } from './creator-definition'

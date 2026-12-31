@@ -1,5 +1,5 @@
-import type { Git } from '@dia/plugin'
 import { type CreatorThreadStarter, CreatorUnavailable } from '@dia-plugin/dia-creator/threads'
+import type { Git } from '@dia-plugin/dia-git/git'
 import { makeGit } from '@dia-plugin/dia-git/git'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'

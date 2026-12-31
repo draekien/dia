@@ -1,14 +1,7 @@
-import type {
-  CommittedEvent,
-  Git,
-  GitError,
-  GitOps,
-  PluginControl,
-  RunEvents,
-  StoredEvent
-} from '@dia/plugin'
+import type { CommittedEvent, GitOps, PluginControl, RunEvents, StoredEvent } from '@dia/plugin'
 import { WorktreeInfo } from '@dia/plugin'
 import { boundaryOf } from '@dia-plugin/dia-checkpoints/boundaries'
+import type { Git, GitError } from '@dia-plugin/dia-git/git'
 import { Data, Effect, Option, PubSub, Ref, Schema, type Scope, Semaphore, Stream } from 'effect'
 import type { SqlClient, SqlError } from 'effect/sql'
 import {

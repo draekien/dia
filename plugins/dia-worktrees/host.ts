@@ -1,11 +1,5 @@
-import {
-  GitKey,
-  type GitOps,
-  type HostPluginContext,
-  type PluginSetup,
-  WorktreesKey
-} from '@dia/plugin'
-import { makeGit } from '@dia-plugin/dia-git/git'
+import { type GitOps, type HostPluginContext, type PluginSetup, WorktreesKey } from '@dia/plugin'
+import { GitKey, makeGit } from '@dia-plugin/dia-git/git'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Config, Effect, Path } from 'effect'
 import {

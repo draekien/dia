@@ -1,4 +1,5 @@
-import { type Git, GitKey, type HostPluginContext } from '@dia/plugin'
+import type { HostPluginContext } from '@dia/plugin'
+import { type Git, GitKey } from '@dia-plugin/dia-git/git'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Exit, FileSystem, Option, Path, Scope } from 'effect'

@@ -1,4 +1,4 @@
-import type { Git } from '@dia/plugin'
+import type { Git } from '@dia-plugin/dia-git/git'
 import { makeGit } from '@dia-plugin/dia-git/git'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'

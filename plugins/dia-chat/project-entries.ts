@@ -1,4 +1,4 @@
-import type { Git } from '@dia/plugin'
+import type { Git } from '@dia-plugin/dia-git/git'
 import { Effect, FileSystem, Option, Path } from 'effect'
 import type { ProjectEntry } from './calls'
 

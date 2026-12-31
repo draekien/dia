@@ -1,11 +1,6 @@
-import {
-  type Git,
-  GitKey,
-  type HostPluginContext,
-  MetaRepoKey,
-  type PluginSetup
-} from '@dia/plugin'
+import { type HostPluginContext, MetaRepoKey, type PluginSetup } from '@dia/plugin'
 import { CreatorThreadStarterKey } from '@dia-plugin/dia-creator/threads'
+import { type Git, GitKey } from '@dia-plugin/dia-git/git'
 import { directorySource } from '@dia-plugin/dia-skills/directory'
 import { SkillSourceRegistryKey } from '@dia-plugin/dia-skills/registry'
 import * as NodeServices from '@effect/platform-node/NodeServices'

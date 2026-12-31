@@ -1,5 +1,5 @@
-import type { Git, GitError, GitStatusEntry } from '@dia/plugin'
 import type { CreatorThreadStarter } from '@dia-plugin/dia-creator/threads'
+import type { Git, GitError, GitStatusEntry } from '@dia-plugin/dia-git/git'
 import {
   Effect,
   FileSystem,

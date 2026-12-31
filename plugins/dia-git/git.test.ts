@@ -1,9 +1,8 @@
-import { GitError, TextMergeClean } from '@dia/plugin'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, FileSystem, Option, Path, Result, type Scope } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
-import { makeGit, redactUrlCredentials } from './git'
+import { GitError, makeGit, redactUrlCredentials, TextMergeClean } from './git'
 
 const TOKEN = ['ghp', 'Zq8Xw2Lm4Np6Rt0Vb3Hk7Jd9Sf1Gc5TyAbCd'].join('_')
 

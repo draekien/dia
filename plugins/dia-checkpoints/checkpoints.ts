@@ -1,4 +1,4 @@
-import type { Git, GitError, GitFileChange, GitRef } from '@dia/plugin'
+import type { Git, GitError, GitFileChange, GitRef } from '@dia-plugin/dia-git/git'
 import { Array as Arr, Effect, Option } from 'effect'
 import {
   ChangesUnavailable,

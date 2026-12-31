@@ -1,4 +1,3 @@
-import type { Git, GitError, GitRef } from '@dia/plugin'
 import { Effect, Option } from 'effect'
 import {
   type Branch,
@@ -8,6 +7,7 @@ import {
   OnBranch,
   UncommittedChanges
 } from './calls'
+import type { Git, GitError, GitRef } from './git'
 
 const LOCAL_PREFIX = 'refs/heads/'
 const REMOTE_PREFIX = 'refs/remotes/'

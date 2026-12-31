@@ -1,5 +1,4 @@
 import {
-  type Git,
   type GitOps,
   type IncludedFileFailure,
   type ReleaseOutcome,
@@ -9,6 +8,7 @@ import {
   WorktreeReattachError,
   WorktreeReleased
 } from '@dia/plugin'
+import type { Git } from '@dia-plugin/dia-git/git'
 import type { PaneId, WorktreeInfo, WorktreeOwner } from '@shared/domain/pane'
 import {
   Data,

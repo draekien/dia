@@ -1,4 +1,4 @@
-import type { Git, GitError } from '@dia/plugin'
+import type { Git, GitError } from '@dia-plugin/dia-git/git'
 import { Duration, Effect, Option, Result } from 'effect'
 import {
   Failed,

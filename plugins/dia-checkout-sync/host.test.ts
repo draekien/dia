@@ -1,7 +1,5 @@
 import {
   directoryKey,
-  type Git,
-  GitKey,
   type HostPluginContext,
   type PluginSetup,
   ProjectId,
@@ -9,7 +7,7 @@ import {
   type Runs,
   RunsKey
 } from '@dia/plugin'
-import { makeGit } from '@dia-plugin/dia-git/git'
+import { type Git, GitKey, makeGit } from '@dia-plugin/dia-git/git'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
 import type { Workspace } from '@shared/domain/project'
