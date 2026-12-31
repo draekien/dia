@@ -59,10 +59,18 @@ const workspaceTables = runEach([
   )`
 ])
 
+const projectsFolderTable = runEach([
+  `CREATE TABLE projects_folder (
+    id     INTEGER PRIMARY KEY CHECK (id = 1),
+    folder TEXT
+  )`
+])
+
 /**
  * The migrations of the plugin's `data.db`, keyed `<id>_<name>`; pass them to `ctx.database`. Add
  * a migration as a new key; never change an applied one.
  */
 export const workspaceMigrations = {
-  '1_tables': workspaceTables
+  '1_tables': workspaceTables,
+  '2_projects_folder': projectsFolderTable
 }

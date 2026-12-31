@@ -71,6 +71,8 @@ export interface WorkspaceActions {
    * opened. Does nothing when another page, or no page, is open.
    */
   readonly closePage: (key: PageKey) => void
+  /** Stores `folder` as the folder the Add project picker opens in, or removes it when `null`. */
+  readonly setProjectsFolder: (folder: string | null) => void
   /**
    * Opens the directory picker in the projects folder, when one is set, and registers the chosen
    * directory as a project. Resolves `undefined` when the user cancels the picker, `null` once the
@@ -166,6 +168,11 @@ export interface WorkspaceUi {
   readonly problems: Atom.Atom<ReadonlyArray<WorkspaceProblem>>
   /** What the last save left out, as text to show the user, or `null` when it saved everything. */
   readonly saveProblem: Atom.Atom<string | null>
+  /**
+   * The folder the Add project picker opens in, or `null` when none is set or it has not loaded.
+   * Change it with `actions.setProjectsFolder`.
+   */
+  readonly projectsFolder: Atom.Atom<string | null>
   readonly actions: WorkspaceActions
 }
 
@@ -205,6 +212,7 @@ const ABSENT: WorkspaceActions = {
   defaultThreadTarget: () => null,
   openPage: () => ignored('No page can open while the workspace is not provided'),
   closePage: () => ignored('No page can close while the workspace is not provided'),
+  setProjectsFolder: () => ignored('No folder can be stored while the workspace is not provided'),
   registerProject: () => Promise.resolve(undefined),
   listImportableSessions: () => Promise.resolve(null),
   importSessions: () => Promise.resolve(null),

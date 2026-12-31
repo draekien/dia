@@ -24,6 +24,7 @@ export const fakeWorkspaceUi = (
     readonly drafts?: () => ReadonlyArray<Draft>
     readonly problems?: () => ReadonlyArray<WorkspaceProblem>
     readonly saveProblem?: () => string | null
+    readonly projectsFolder?: () => string | null
   },
   actions: Partial<WorkspaceActions> = {}
 ): WorkspaceUi => ({
@@ -32,6 +33,7 @@ export const fakeWorkspaceUi = (
   drafts: Atom.make(() => state.drafts?.() ?? []),
   problems: Atom.make(() => state.problems?.() ?? []),
   saveProblem: Atom.make(() => state.saveProblem?.() ?? null),
+  projectsFolder: Atom.make(() => state.projectsFolder?.() ?? null),
   actions: { ...workspaceActionsOrAbsent(undefined), ...actions }
 })
 
@@ -62,6 +64,7 @@ export const createWorkspaceUi = () => {
     drafts: atoms.drafts,
     problems: atoms.problems,
     saveProblem: atoms.saveProblem,
+    projectsFolder: atoms.projectsFolder,
     actions: makeWorkspaceActions('dia-workspace', atoms)
   }
   return { atoms, ui }

@@ -9,9 +9,6 @@ const memorySettings = (initial: Record<string, string> = {}) => {
   let overrides: Record<string, string> = initial
   return Layer.succeed(SettingsStore)({
     getStoredSettings: () => Effect.succeed({}),
-    getProjectsFolder: () => Effect.succeed(Option.none()),
-    setProjectsFolder: () => Effect.void,
-    clearProjectsFolder: () => Effect.void,
     getPluginOverrides: () => Effect.sync(() => overrides),
     setPluginOverride: (name, path) =>
       Effect.sync(() => {

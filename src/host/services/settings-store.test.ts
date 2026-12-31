@@ -1,5 +1,5 @@
 import { assert, describe, it } from '@effect/vitest'
-import { Effect, FileSystem, Layer, Logger, Option, PlatformError } from 'effect'
+import { Effect, FileSystem, Layer, Logger, PlatformError } from 'effect'
 import { makeSettingsStoreLive, SettingsStore } from './settings-store'
 
 function makeTestSetup(
@@ -60,7 +60,7 @@ describe('SettingsStore', () => {
 
       yield* Effect.gen(function* () {
         const store = yield* SettingsStore
-        yield* store.setProjectsFolder('F:/Dev')
+        yield* store.setPluginOverride('notes', '/src/notes')
       }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
 
       assert.strictEqual(stored(), previous)
@@ -75,14 +75,16 @@ describe('SettingsStore', () => {
       yield* Effect.gen(function* () {
         const store = yield* SettingsStore
         yield* Effect.all(
-          [store.setProjectsFolder('F:/Dev'), store.setPluginOverride('notes', '/src/notes')],
+          [
+            store.setPluginOverride('files', '/src/files'),
+            store.setPluginOverride('notes', '/src/notes')
+          ],
           { concurrency: 'unbounded' }
         )
       }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
 
       assert.deepStrictEqual(JSON.parse(stored() ?? '{}'), {
-        projectsFolder: 'F:/Dev',
-        pluginOverrides: { notes: '/src/notes' }
+        pluginOverrides: { files: '/src/files', notes: '/src/notes' }
       })
     })
   )
@@ -119,18 +121,33 @@ describe('SettingsStore', () => {
   it.effect('warns and reads nothing when a key the store owns has the wrong type', () =>
     Effect.gen(function* () {
       const { capturedLogs, testLayer, loggerLayer } = makeTestSetup(
-        JSON.stringify({ projectsFolder: 3 })
+        JSON.stringify({ pluginOverrides: 3 })
       )
 
       const result = yield* Effect.gen(function* () {
         const store = yield* SettingsStore
-        return yield* store.getProjectsFolder()
+        return yield* store.getPluginOverrides()
       }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
 
-      assert.isTrue(Option.isNone(result))
+      assert.deepStrictEqual(result, {})
       assert.isTrue(
         capturedLogs.some((log) => String(log).includes('Ignoring malformed settings file'))
       )
+    })
+  )
+
+  it.effect('reads the overrides of a file whose other keys it cannot decode', () =>
+    Effect.gen(function* () {
+      const { testLayer, loggerLayer } = makeTestSetup(
+        JSON.stringify({ projectsFolder: 3, pluginOverrides: { notes: '/src/notes' } })
+      )
+
+      const overrides = yield* Effect.gen(function* () {
+        const store = yield* SettingsStore
+        return yield* store.getPluginOverrides()
+      }).pipe(Effect.provide(testLayer), Effect.provide(loggerLayer))
+
+      assert.deepStrictEqual(overrides, { notes: '/src/notes' })
     })
   )
 
@@ -208,60 +225,6 @@ describe('SettingsStore plugin overrides', () => {
       )
 
       assert.deepStrictEqual(result, [{ theme: '/b' }, { theme: 'dark' }])
-    })
-  )
-})
-
-describe('SettingsStore projects folder', () => {
-  const withStore = <A>(
-    setup: ReturnType<typeof makeTestSetup>,
-    use: (store: SettingsStore['Service']) => Effect.Effect<A>
-  ) =>
-    Effect.gen(function* () {
-      return yield* use(yield* SettingsStore)
-    }).pipe(Effect.provide(setup.testLayer), Effect.provide(setup.loggerLayer))
-
-  it.effect('returns None when no projects folder was stored', () =>
-    Effect.gen(function* () {
-      const folder = yield* withStore(makeTestSetup(undefined), (store) =>
-        store.getProjectsFolder()
-      )
-
-      assert.deepStrictEqual(folder, Option.none())
-    })
-  )
-
-  it.effect('returns the stored projects folder from a store opened on the same file', () =>
-    Effect.gen(function* () {
-      const first = makeTestSetup(JSON.stringify({ theme: 'dark' }))
-      yield* withStore(first, (store) => store.setProjectsFolder('F:/Dev'))
-
-      const folder = yield* withStore(makeTestSetup(first.stored()), (store) =>
-        store.getProjectsFolder()
-      )
-
-      assert.deepStrictEqual(folder, Option.some('F:/Dev'))
-    })
-  )
-
-  it.effect('removes the projects folder key and keeps the other settings', () =>
-    Effect.gen(function* () {
-      const setup = makeTestSetup(JSON.stringify({ theme: 'dark', projectsFolder: 'F:/Dev' }))
-
-      yield* withStore(setup, (store) => store.clearProjectsFolder())
-
-      assert.deepStrictEqual(JSON.parse(setup.stored() ?? '{}'), { theme: 'dark' })
-    })
-  )
-
-  it.effect('reads an empty stored projects folder as None and keeps the other settings', () =>
-    Effect.gen(function* () {
-      const result = yield* withStore(
-        makeTestSetup(JSON.stringify({ theme: 'dark', projectsFolder: '' })),
-        (store) => Effect.all([store.getProjectsFolder(), store.getStoredSettings()])
-      )
-
-      assert.deepStrictEqual(result, [Option.none(), { theme: 'dark', projectsFolder: '' }])
     })
   )
 })

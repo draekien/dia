@@ -27,9 +27,6 @@ export const makeDiaRpcHandlers = Effect.gen(function* () {
   return DiaRpcs.of({
     GetPaneChat: ({ paneId }) => paneChats.snapshot(paneId),
     GetStoredSettings: () => settings.getStoredSettings(),
-    GetProjectsFolder: () => settings.getProjectsFolder().pipe(Effect.map(Option.getOrNull)),
-    SetProjectsFolder: ({ folder }) => settings.setProjectsFolder(folder),
-    ClearProjectsFolder: () => settings.clearProjectsFolder(),
     ListPlugins: () => plugins.list(),
     LoadPlugin: ({ name }) => plugins.load(name),
     UnloadPlugin: ({ name }) => plugins.unload(name),

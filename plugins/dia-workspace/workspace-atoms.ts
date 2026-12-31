@@ -36,12 +36,14 @@ const sessionAtom = <A, I>(key: string, schema: Schema.Codec<A, I>) => {
  * Creates the renderer state of the workspace. `workspace` and `view` are `undefined` until the
  * first workspace arrives; set `workspace` with what the Host sends. `newThreadForm` and `openPage`
  * are kept in `sessionStorage`, so atoms created again read what was open. `problems` and
- * `saveProblem` hold what the Host reports. Call once per load of the plugin.
+ * `saveProblem` hold what the Host reports. `projectsFolder` is `null` until
+ * `chosenProjectsFolder` holds a folder. Call once per load of the plugin.
  */
 export const makeWorkspaceAtoms = () => {
   const workspace = Atom.make<Workspace | undefined>(undefined).pipe(Atom.keepAlive)
   const newThreadForm = sessionAtom(NEW_THREAD_KEY, NewThreadForm)
   const openPage = sessionAtom(OPEN_PAGE_KEY, OpenPage)
+  const chosenProjectsFolder = Atom.make(Option.none<string | null>()).pipe(Atom.keepAlive)
   return {
     ...makeDraftAtoms(),
     workspace,
@@ -54,6 +56,10 @@ export const makeWorkspaceAtoms = () => {
         get(openPage),
         FALLBACK_DRAFT_ID
       )
+    ).pipe(Atom.keepAlive),
+    chosenProjectsFolder,
+    projectsFolder: Atom.make((get): string | null =>
+      Option.getOrNull(get(chosenProjectsFolder))
     ).pipe(Atom.keepAlive),
     problems: Atom.make<ReadonlyArray<WorkspaceProblem>>([]).pipe(Atom.keepAlive),
     saveProblem: Atom.make<string | null>(null).pipe(Atom.keepAlive)

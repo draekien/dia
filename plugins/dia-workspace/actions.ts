@@ -10,9 +10,11 @@ import { Effect, Option, Result, Schema } from 'effect'
 import type { Rpc } from 'effect/rpc'
 import {
   ArchiveTab,
+  ClearProjectsFolder,
   CreateTab,
   DeleteTab,
   DeleteUnreadableRow,
+  GetProjectsFolder,
   ImportSessions,
   ListImportableSessions,
   MoveProject,
@@ -23,6 +25,7 @@ import {
   SelectTab,
   SetModel,
   SetPermissionMode,
+  SetProjectsFolder,
   SetThinkingLevel,
   UnarchiveTab
 } from './calls'
@@ -200,13 +203,20 @@ export const makeWorkspaceActions = (plugin: string, atoms: WorkspaceAtoms): Wor
       atomRegistry.set(atoms.openPage, Option.none())
       if (open.value.shownBefore !== null) command(SelectTab, { paneId: open.value.shownBefore })
     },
+    setProjectsFolder: (folder) => {
+      log('Storing the projects folder', { folder })
+      atomRegistry.set(atoms.chosenProjectsFolder, Option.some(folder))
+      if (folder === null) command(ClearProjectsFolder, {})
+      else command(SetProjectsFolder, { folder })
+    },
     registerProject: () =>
-      window.dia
-        .getProjectsFolder()
-        .catch((cause: unknown) => {
-          log('Could not read the projects folder', { cause })
-          return null
-        })
+      Effect.runPromise(
+        callHostWhenServed(plugin, GetProjectsFolder, {}).pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning('Could not read the projects folder', { cause }).pipe(Effect.as(null))
+          )
+        )
+      )
         .then((projectsFolder) => {
           log('Opening the Add project picker', { projectsFolder })
           return window.dia.pickDirectory(projectsFolder)

@@ -40,18 +40,8 @@ interface HarnessOptions {
 const makeHarness = (options: HarnessOptions = {}): Harness => {
   const calls: Array<string> = []
 
-  let projectsFolder = Option.none<string>()
   const settings = Layer.succeed(SettingsStore, {
     getStoredSettings: () => Effect.succeed(options.storedSettings ?? {}),
-    getProjectsFolder: () => Effect.sync(() => projectsFolder),
-    setProjectsFolder: (folder) =>
-      Effect.sync(() => {
-        projectsFolder = Option.some(folder)
-      }),
-    clearProjectsFolder: () =>
-      Effect.sync(() => {
-        projectsFolder = Option.none()
-      }),
     getPluginOverrides: () => Effect.succeed({}),
     setPluginOverride: () => Effect.void,
     clearPluginOverride: () => Effect.void
@@ -240,41 +230,6 @@ describe('Dia RPC handlers', () => {
       const stored = yield* withHandlers(harness, (handlers) => handlers.GetStoredSettings())
 
       assert.deepStrictEqual(stored, { sendMode: 'steer' })
-    })
-  )
-
-  it.effect('reports no projects folder when none is stored', () =>
-    Effect.gen(function* () {
-      const folder = yield* withHandlers(makeHarness(), (handlers) => handlers.GetProjectsFolder())
-
-      assert.strictEqual(folder, null)
-    })
-  )
-
-  it.effect('reports the projects folder a SetProjectsFolder stored', () =>
-    Effect.gen(function* () {
-      const folder = yield* withHandlers(makeHarness(), (handlers) =>
-        handlers
-          .SetProjectsFolder({ folder: 'F:/Dev' })
-          .pipe(Effect.andThen(handlers.GetProjectsFolder()))
-      )
-
-      assert.strictEqual(folder, 'F:/Dev')
-    })
-  )
-
-  it.effect('reports no projects folder after ClearProjectsFolder', () =>
-    Effect.gen(function* () {
-      const folder = yield* withHandlers(makeHarness(), (handlers) =>
-        handlers
-          .SetProjectsFolder({ folder: 'F:/Dev' })
-          .pipe(
-            Effect.andThen(handlers.ClearProjectsFolder()),
-            Effect.andThen(handlers.GetProjectsFolder())
-          )
-      )
-
-      assert.strictEqual(folder, null)
     })
   )
 

@@ -59,6 +59,20 @@ export const SetModel = Rpc.make('SetModel', {
 /** The workspace as it is now. */
 export const GetWorkspace = Rpc.make('GetWorkspace', { payload: {}, success: Workspace })
 
+/** The folder the Add project picker opens in, or `null` when none is set. */
+export const GetProjectsFolder = Rpc.make('GetProjectsFolder', {
+  payload: {},
+  success: Schema.NullOr(Schema.String)
+})
+
+/** Stores the folder the Add project picker opens in. */
+export const SetProjectsFolder = Rpc.make('SetProjectsFolder', {
+  payload: { folder: Schema.NonEmptyString }
+})
+
+/** Removes the stored folder of the Add project picker. */
+export const ClearProjectsFolder = Rpc.make('ClearProjectsFolder', { payload: {} })
+
 /** Registers `directory` as project `projectId`; registering the same id twice does nothing. */
 export const RegisterProject = Rpc.make('RegisterProject', {
   payload: { projectId: ProjectId, directory: Schema.String },

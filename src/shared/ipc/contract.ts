@@ -589,12 +589,6 @@ export interface DiaApi {
    * file cannot be read. Read a setting from it only to copy it to the store that now owns it.
    */
   storedSettings(): Promise<Readonly<Record<string, unknown>>>
-  /** Resolves the folder the Add project picker opens in, or `null` when none is set. */
-  getProjectsFolder(): Promise<string | null>
-  /** Stores the folder the Add project picker opens in. */
-  setProjectsFolder(folder: string): Promise<void>
-  /** Removes the stored projects folder, so the Add project picker opens where the operating system chooses. */
-  clearProjectsFolder(): Promise<void>
   setTitleBarOverlay(colors: TitleBarOverlayColors): void
   getAppVersion(): Promise<string>
   getUpdateStatus(): Promise<UpdateStatus>

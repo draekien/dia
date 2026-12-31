@@ -1,17 +1,6 @@
-import {
-  Context,
-  Effect,
-  FileSystem,
-  Layer,
-  Option,
-  Predicate,
-  Result,
-  Schema,
-  Semaphore
-} from 'effect'
+import { Context, Effect, FileSystem, Layer, Predicate, Result, Schema, Semaphore } from 'effect'
 
 const Settings = Schema.Struct({
-  projectsFolder: Schema.optional(Schema.String),
   pluginOverrides: Schema.optional(Schema.Record(Schema.String, Schema.String))
 })
 const RawSettings = Schema.Record(Schema.String, Schema.Unknown)
@@ -66,8 +55,8 @@ const NO_SETTINGS: { readonly raw: RawSettings; readonly settings: typeof Settin
 
 /**
  * Effect Context.Service for the app's persisted settings store.
- * Depend on this to read or update the folder the Add project picker opens in (`None` when unset)
- * and per-plugin source overrides (plugin name to source directory), and to read every other key
+ * Depend on this to read or update per-plugin source overrides (plugin name to source directory),
+ * and to read every other key
  * of the file except `pluginOverrides` with `getStoredSettings`, which answers an empty record
  * when the file cannot be read. Provide it via {@link makeSettingsStoreLive}.
  */
@@ -75,9 +64,6 @@ export class SettingsStore extends Context.Service<
   SettingsStore,
   {
     readonly getStoredSettings: () => Effect.Effect<Readonly<Record<string, unknown>>>
-    readonly getProjectsFolder: () => Effect.Effect<Option.Option<string>>
-    readonly setProjectsFolder: (folder: string) => Effect.Effect<void>
-    readonly clearProjectsFolder: () => Effect.Effect<void>
     readonly getPluginOverrides: () => Effect.Effect<Readonly<Record<string, string>>>
     readonly setPluginOverride: (name: string, path: string) => Effect.Effect<void>
     readonly clearPluginOverride: (name: string) => Effect.Effect<void>
@@ -149,23 +135,6 @@ export const makeSettingsStoreLive = (userDataPath: string) =>
           })
         )
 
-      const getProjectsFolder = () =>
-        readSettings().pipe(
-          Effect.map((settings) =>
-            Option.filter(Option.fromNullishOr(settings.projectsFolder), (folder) => folder !== '')
-          )
-        )
-
-      const setProjectsFolder = (projectsFolder: string) =>
-        update(() => ({ projectsFolder })).pipe(
-          Effect.tap(Effect.logInfo('Stored the projects folder', { folder: projectsFolder }))
-        )
-
-      const clearProjectsFolder = () =>
-        update(() => ({ projectsFolder: undefined })).pipe(
-          Effect.tap(Effect.logInfo('Cleared the projects folder'))
-        )
-
       const getPluginOverrides = () =>
         readSettings().pipe(Effect.map((settings) => settings.pluginOverrides ?? {}))
 
@@ -199,9 +168,6 @@ export const makeSettingsStoreLive = (userDataPath: string) =>
 
       return {
         getStoredSettings,
-        getProjectsFolder,
-        setProjectsFolder,
-        clearProjectsFolder,
         getPluginOverrides,
         setPluginOverride,
         clearPluginOverride

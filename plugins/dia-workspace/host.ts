@@ -16,6 +16,7 @@ import { handOverFromHostDatabase } from './handover'
 import { workspaceMigrations } from './migrations'
 import { type OnEvent, PaneWorkspace, PaneWorkspaceLive } from './pane-workspace'
 import { PathOwner, RunLog, SaveStatusFeed, SaveStatusFeedLive, Worktrees } from './ports'
+import { openProjectsFolder, serveProjectsFolder } from './projects-folder'
 import { makeProvidedWorktrees } from './provided-worktrees'
 import { ProvidedRuns, RunsClientLive } from './runs-client'
 import { serveWorkspaceCalls } from './serve-calls'
@@ -72,6 +73,10 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     const runLog = yield* followRunEvents(ctx)
     const worktrees = yield* followWorktrees(ctx)
     const userData = userDataOf(ctx.dataDir)
+    const projectsFolder = yield* openProjectsFolder(userData).pipe(
+      Effect.provideService(SqlClient.SqlClient, sql),
+      Effect.provide(NodeFileSystem.layer)
+    )
     const context = yield* Layer.build(
       makeWorkspaceProblemsLive(userData).pipe(
         Layer.provideMerge(PaneWorkspaceLive),
@@ -121,6 +126,7 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
       saveStatus: Context.get(context, SaveStatusFeed),
       onEvent
     })
+    yield* serveProjectsFolder(ctx, projectsFolder)
     yield* Effect.logInfo('Workspace provided', { plugin: ctx.name })
   })
 

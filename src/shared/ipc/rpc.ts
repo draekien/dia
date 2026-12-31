@@ -81,9 +81,6 @@ export const DiaRpcs = RpcGroup.make(
     success: PaneChatSnapshot
   }),
   Rpc.make('GetStoredSettings', { success: Schema.Record(Schema.String, Schema.Unknown) }),
-  Rpc.make('GetProjectsFolder', { success: Schema.NullOr(Schema.String) }),
-  Rpc.make('SetProjectsFolder', { payload: { folder: Schema.NonEmptyString } }),
-  Rpc.make('ClearProjectsFolder'),
   Rpc.make('ListPlugins', { success: Schema.Array(PluginInfo) }),
   Rpc.make('LoadPlugin', { payload: { name: PluginName }, success: PluginInfo }),
   Rpc.make('UnloadPlugin', { payload: { name: PluginName }, success: PluginInfo }),

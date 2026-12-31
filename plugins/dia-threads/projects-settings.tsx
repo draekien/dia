@@ -20,7 +20,6 @@ import {
   ListRowSubject,
   PluginBoundary,
   PluginFailed,
-  projectsFolderAtom,
   SettingsSectionHeading,
   useList,
   useListKeyboard,
@@ -40,7 +39,6 @@ import {
   type ProjectId,
   userProjects
 } from '@dia-plugin/dia-workspace/workspace'
-import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import { Effect } from 'effect'
 import { ChevronLeftIcon, EllipsisIcon, FolderPlusIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -73,8 +71,8 @@ function NoProjects() {
 }
 
 function ProjectsFolder() {
-  const projectsFolder = useAtomValue(projectsFolderAtom)
-  const setProjectsFolder = useAtomSet(projectsFolderAtom)
+  const projectsFolder = useServiceAtom(WorkspaceUiKey, (ui) => ui.projectsFolder, null)
+  const { setProjectsFolder } = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const choose = () =>
     void window.dia
       .pickDirectory(projectsFolder)

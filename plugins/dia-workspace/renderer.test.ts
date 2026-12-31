@@ -53,6 +53,7 @@ const updated = (value: Workspace) => WorkspaceUpdated.make({ workspace: value }
 const stubHost = () => {
   const followers = new Map<string, (value: unknown) => void>()
   const selected: Array<unknown> = []
+  const sent: Array<[string, unknown]> = []
   Object.assign(window, {
     dia: {
       plugins: {
@@ -67,7 +68,8 @@ const stubHost = () => {
         },
         callWhenServed: async (_plugin: string, tag: string, payload: { paneId: unknown }) => {
           if (tag === 'SelectTab') selected.push(payload.paneId)
-          return { _tag: 'Success', value: null }
+          sent.push([tag, payload])
+          return { _tag: 'Success', value: tag === 'GetProjectsFolder' ? 'F:/Dev' : null }
         },
         onStatusChanged: () => () => {}
       }
@@ -77,7 +79,7 @@ const stubHost = () => {
     await vi.waitFor(() => expect(followers.has('FollowWorkspace')).toBe(true))
     followers.get('FollowWorkspace')?.(encodeUpdate(update))
   }
-  return { selected, push }
+  return { selected, sent, push }
 }
 
 const load = async (): Promise<WorkspaceUi> => {
@@ -176,6 +178,24 @@ describe('the workspace plugin in the renderer', () => {
 
     await vi.waitFor(() =>
       expect(atomRegistry.get(after.view)).toMatchObject({ _tag: 'PageView', ...PAGE })
+    )
+  })
+
+  it('reads the stored projects folder, and stores or clears the one chosen', async () => {
+    const ui = await load()
+    await vi.waitFor(() => expect(atomRegistry.get(ui.projectsFolder)).toBe('F:/Dev'))
+
+    ui.actions.setProjectsFolder('F:/Other')
+    const chosen = atomRegistry.get(ui.projectsFolder)
+    ui.actions.setProjectsFolder(null)
+
+    expect([chosen, atomRegistry.get(ui.projectsFolder)]).toEqual(['F:/Other', null])
+    await vi.waitFor(() =>
+      expect(host.sent.filter(([tag]) => tag.endsWith('ProjectsFolder'))).toEqual([
+        ['GetProjectsFolder', {}],
+        ['SetProjectsFolder', { folder: 'F:/Other' }],
+        ['ClearProjectsFolder', {}]
+      ])
     )
   })
 })

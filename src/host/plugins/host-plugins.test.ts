@@ -3,7 +3,7 @@ import { assert, describe, it } from '@effect/vitest'
 import type { HostToMainMessage } from '@shared/ipc/host-process'
 import type { HostPluginContext } from '@shared/plugin/api'
 import { PLUGIN_API_VERSION } from '@shared/plugin/manifest'
-import { Effect, Fiber, FileSystem, Layer, Option, Path, Stream } from 'effect'
+import { Effect, Fiber, FileSystem, Layer, Path, Stream } from 'effect'
 import { AppWindow, makeAppWindowLive } from '../services/app-window'
 import { BackgroundActivitiesLive } from '../services/background-activities'
 import { makeHostDatabaseLive } from '../services/database'
@@ -19,10 +19,7 @@ const settings = Layer.succeed(SettingsStore)({
   getStoredSettings: () => Effect.succeed({}),
   getPluginOverrides: () => Effect.succeed({}),
   setPluginOverride: () => Effect.void,
-  clearPluginOverride: () => Effect.void,
-  getProjectsFolder: () => Effect.succeed(Option.none()),
-  setProjectsFolder: () => Effect.void,
-  clearProjectsFolder: () => Effect.void
+  clearPluginOverride: () => Effect.void
 })
 
 const platform = Layer.merge(NodeFileSystem.layer, NodePath.layer)

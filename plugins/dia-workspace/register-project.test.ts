@@ -18,7 +18,8 @@ const stubDia = (
 ) => {
   const pickDirectory = vi.fn(async (_startIn?: string | null) => chosen)
   const register = vi.fn((_projectId: string, _directory: string) => {})
-  const callWhenServed = async (_plugin: string, _tag: string, payload: unknown) => {
+  const callWhenServed = async (_plugin: string, tag: string, payload: unknown) => {
+    if (tag === 'GetProjectsFolder') return { _tag: 'Success', value: projectsFolder }
     const { projectId, directory } = payload as { projectId: string; directory: string }
     register(projectId, directory)
     return refused === null
@@ -28,7 +29,6 @@ const stubDia = (
   const dispatchEvent = vi.spyOn(window, 'dispatchEvent')
   Object.assign(window, {
     dia: {
-      getProjectsFolder: async () => projectsFolder,
       pickDirectory,
       plugins: { callWhenServed }
     }
@@ -67,7 +67,7 @@ describe('registerProject', () => {
 
   it('opens the picker with no start folder when the projects folder cannot be read', async () => {
     const { pickDirectory } = stubDia(null, null)
-    window.dia.getProjectsFolder = () => Promise.reject(new Error('Host unavailable'))
+    window.dia.plugins.callWhenServed = () => Promise.reject(new Error('Host unavailable'))
 
     await registerProject()
 

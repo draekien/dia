@@ -121,7 +121,6 @@ export {
   rewindTargets
 } from './lib/pane-rewind'
 export { callHost, callHostWhenServed, followHost, type PluginTarget } from './lib/plugin-messages'
-export { projectsFolderAtom } from './lib/projects-folder-atom'
 export { type SlotContribution, useSlotContributions } from './lib/slot-contributions'
 export {
   fillSlot,

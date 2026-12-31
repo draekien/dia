@@ -373,9 +373,6 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
       ),
     pickDirectory: (startIn) => deps.pickDirectory(startIn ?? null),
     storedSettings: () => query((client) => client.GetStoredSettings()),
-    getProjectsFolder: () => query((client) => client.GetProjectsFolder()),
-    setProjectsFolder: (folder) => query((client) => client.SetProjectsFolder({ folder })),
-    clearProjectsFolder: () => query((client) => client.ClearProjectsFolder()),
     onHistoryReloadRequested: (listener) => {
       reloadListeners.add(listener)
       return () => reloadListeners.delete(listener)
