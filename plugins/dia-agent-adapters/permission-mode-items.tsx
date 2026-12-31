@@ -1,6 +1,6 @@
-import { SelectItem } from '@renderer/components/ui/select'
-import type { PermissionModeOption } from '@renderer/lib/permission-modes'
-import type { PermissionMode } from '@shared/domain/pane'
+import type { PermissionMode } from '@dia/plugin'
+import { SelectItem } from '@dia/renderer-plugin'
+import type { PermissionModeOption } from './permission-modes'
 
 /**
  * The items of a permission-mode `Select`, one per option, each showing its label over its

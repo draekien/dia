@@ -1,5 +1,4 @@
-import type { ModelOption } from '@shared/domain/model'
-import type { PermissionMode, StartupPermissionMode } from '@shared/domain/pane'
+import type { ModelOption, PermissionMode, StartupPermissionMode } from '@dia/plugin'
 
 /** A permission mode as a picker shows it: its label and a one-line description. */
 export interface PermissionModeOption<M extends PermissionMode> {

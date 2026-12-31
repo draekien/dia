@@ -1,9 +1,8 @@
-import { WorktreesKey } from '@dia/plugin'
+import { type ModelCatalogState, type PermissionMode, WorktreesKey } from '@dia/plugin'
 import {
   actions,
   Button,
   ChosenWorkspace,
-  CREATE_PERMISSION_MODE_OPTIONS,
   DefaultWorkspace,
   type Draft,
   DropdownMenu,
@@ -12,17 +11,12 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  disabledPermissionModesFor,
   emptyDraft,
   findModelOption,
-  fitThinkingLevel,
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
-  InstallNotice,
-  installProblem,
-  type ModelCatalogStateJson,
   PluginThreadTarget,
   ProjectTarget,
   paneChatAtom,
@@ -32,19 +26,26 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  thinkingLevelsFor,
-  useAdapterStatus,
-  useAdapters,
-  useDisabledPermissionModes,
   useDrafts,
   useList,
-  useModelCatalogs,
-  useModelPreferences,
   useRunSummaries,
   userProjects,
   useServiceAtom,
   useWorkspace
 } from '@dia/renderer-plugin'
+import type { AdapterSummary } from '@dia-plugin/dia-agent-adapters/calls'
+import {
+  CREATE_PERMISSION_MODE_OPTIONS,
+  disabledPermissionModesFor,
+  fitThinkingLevel,
+  installProblem,
+  thinkingLevelsFor
+} from '@dia-plugin/dia-agent-adapters/models'
+import {
+  AgentAdaptersUiKey,
+  modelCatalogsAtom,
+  modelPreferencesAtom
+} from '@dia-plugin/dia-agent-adapters/ui'
 import {
   type ThreadTargetEntry,
   ThreadTargetsSlot,
@@ -83,6 +84,7 @@ import { useAttachmentTypes } from './hooks/use-attachment-types'
 import { useBranches } from './hooks/use-branches'
 import { useSlashCommands } from './hooks/use-slash-commands'
 import { useWorkspaceSettings } from './hooks/use-workspace-settings'
+import { InstallNotice } from './install-notice'
 import { ModelPicker } from './model-picker'
 import { ComposerActionButton } from './pane'
 import { TabSetupSteps } from './tab-setup-steps'
@@ -125,7 +127,7 @@ const resolveTarget = (
  */
 export const startingSelection = (
   adapters: ReadonlyArray<{ readonly id: string }>,
-  catalogs: ReadonlyMap<string, ModelCatalogStateJson>,
+  catalogs: ReadonlyMap<string, ModelCatalogState>,
   preferences: ModelPreferences,
   chosen: ModelSelection | null
 ): ModelSelection | undefined => {
@@ -147,6 +149,9 @@ export const startingSelection = (
 }
 
 const UNREGISTERED_ADAPTER = 'dia-no-adapter'
+const NO_ADAPTERS: ReadonlyArray<AdapterSummary> = []
+const NO_CATALOGS: ReadonlyMap<string, ModelCatalogState> = new Map()
+const NO_PERMISSION_MODES: ReadonlyArray<PermissionMode> = []
 
 /** The name of a thread working in `directory`'s checkout itself (not a worktree), or null. */
 const busyThreadIn = (
@@ -284,9 +289,18 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
   const workspace = useWorkspace()
   const entries = useList(ThreadTargetsSlot)
   const summaries = useRunSummaries()
-  const adapters = useAdapters()
-  const catalogs = useModelCatalogs(adapters)
-  const preferences = useModelPreferences()
+  const adapters = useServiceAtom(AgentAdaptersUiKey, (ui) => ui.adapters, NO_ADAPTERS)
+  const adapterIds = adapters.map(({ id }) => id)
+  const catalogs = useServiceAtom(
+    AgentAdaptersUiKey,
+    (ui) => modelCatalogsAtom(ui, adapterIds),
+    NO_CATALOGS
+  )
+  const preferences = useServiceAtom(
+    AgentAdaptersUiKey,
+    (ui) => modelPreferencesAtom(ui, adapterIds),
+    undefined
+  )
   const plugins = useServiceAtom(PluginListKey, (list) => list.plugins, undefined)
   const worktreesAvailable =
     plugins?.some((plugin) => plugin.provides.includes(WorktreesKey.name)) ?? false
@@ -306,7 +320,7 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
   const prefs = preferences ?? EMPTY_MODEL_PREFERENCES
   const selection = startingSelection(adapters, catalogs, prefs, draft.selection)
   const adapter = selection?.backend ?? adapters[0]?.id ?? UNREGISTERED_ADAPTER
-  const adapterStatus = useAdapterStatus(adapter)
+  const adapterStatus = useServiceAtom(AgentAdaptersUiKey, (ui) => ui.status(adapter), undefined)
   const attachments = useComposerAttachments(useAttachmentTypes(adapter))
   const modelOption = findModelOption(catalogs.get(adapter), selection?.model)
   const thinkingLevels = thinkingLevelsFor(modelOption)
@@ -315,7 +329,11 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
     thinkingLevels
   )
   const disabledPermissionModes = disabledPermissionModesFor(
-    useDisabledPermissionModes(adapter, project?.directory ?? ''),
+    useServiceAtom(
+      AgentAdaptersUiKey,
+      (ui) => ui.disabledPermissionModes(adapter, project?.directory ?? ''),
+      NO_PERMISSION_MODES
+    ),
     modelOption
   )
   const chosenMode: StartupPermissionMode =

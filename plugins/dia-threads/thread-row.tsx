@@ -10,13 +10,13 @@ import {
   cn,
   EntryLabelContent,
   formatResetTime,
-  permissionModeLabel,
   SidebarMenuButton,
   SidebarMenuItem,
   Slot,
   useList,
   useSidebar
 } from '@dia/renderer-plugin'
+import { permissionModeLabel } from '@dia-plugin/dia-agent-adapters/models'
 import type { PermissionMode } from '@shared/domain/pane'
 import { AgentName } from '@shared/domain/project'
 import { type RunSummary, subagentsRunningAfterTurn } from '@shared/domain/run-summary'

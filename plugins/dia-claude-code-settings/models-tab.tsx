@@ -1,16 +1,11 @@
 // @effect-diagnostics asyncFunction:off -- React callbacks await the Promise-based window.dia bridge; no Effect runtime exists in the renderer.
 
+import type { ModelCatalogState, ModelOption } from '@dia/plugin'
 import {
   Button,
-  CREATE_PERMISSION_MODE_OPTIONS,
+  callHost,
   cn,
-  disabledPermissionModesFor,
-  fitThinkingLevel,
   formatWhen,
-  type ModelCatalog,
-  offeredPermissionModes,
-  PermissionModeItems,
-  permissionModeLabel,
   Select,
   SelectContent,
   SelectGroup,
@@ -22,11 +17,20 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  thinkingLevelLabel,
-  thinkingLevelsFor,
-  useModelCatalog,
-  useModelPreferences
+  useProvided,
+  useServiceAtom
 } from '@dia/renderer-plugin'
+import { RefreshModels } from '@dia-plugin/dia-agent-adapters/calls'
+import {
+  CREATE_PERMISSION_MODE_OPTIONS,
+  disabledPermissionModesFor,
+  fitThinkingLevel,
+  offeredPermissionModes,
+  permissionModeLabel,
+  thinkingLevelLabel,
+  thinkingLevelsFor
+} from '@dia-plugin/dia-agent-adapters/models'
+import { AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
 import {
   type AdapterPreferences,
   type AgentDefaults,
@@ -39,21 +43,27 @@ import {
   pickerModels
 } from '@shared/domain/model-preferences'
 import { DEFAULT_THINKING_LEVEL } from '@shared/domain/pane'
-import type { ModelCatalogSnapshotJson } from '@shared/ipc/contract'
+import { DateTime, Effect } from 'effect'
 import { ChevronRightIcon, EyeOffIcon, RefreshCwIcon, StarIcon, XIcon } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
-import { ADAPTER } from './overview-tab'
+import { ADAPTER, runAdapterCall } from './overview-tab'
 
-type ModelOptionJson = Extract<
-  ModelCatalogSnapshotJson['state'],
-  { _tag: 'Ready' }
->['models'][number]
+interface ModelCatalog {
+  readonly state: ModelCatalogState | undefined
+  readonly refresh: () => void
+}
+
+const refreshModels = () =>
+  runAdapterCall(
+    'refresh the model list',
+    callHost('dia-agent-adapters', RefreshModels, { adapter: ADAPTER })
+  )
 
 function DefaultsSection({
   models,
   preferences
 }: {
-  readonly models: ReadonlyArray<ModelOptionJson>
+  readonly models: ReadonlyArray<ModelOption>
   readonly preferences: ModelPreferences
 }) {
   const { defaults } = preferences
@@ -68,7 +78,12 @@ function DefaultsSection({
   )
   const permissionMode = defaults.permissionMode ?? 'auto'
 
-  const update = (next: AgentDefaults) => void window.dia.adapter.setDefaults(next)
+  const adapterUi = useProvided(AgentAdaptersUiKey)
+
+  const update = (next: AgentDefaults) => {
+    if (adapterUi === undefined) return
+    Effect.runFork(adapterUi.setPreferences({ defaults: next }).pipe(Effect.ignore({ log: true })))
+  }
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -133,13 +148,15 @@ function DefaultsSection({
             <SelectValue>{permissionModeLabel(permissionMode)}</SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <PermissionModeItems
-              options={offeredPermissionModes(
-                CREATE_PERMISSION_MODE_OPTIONS,
-                disabledPermissionModesFor([], model),
-                permissionMode
-              )}
-            />
+            {adapterUi === undefined ? null : (
+              <adapterUi.PermissionModeItems
+                options={offeredPermissionModes(
+                  CREATE_PERMISSION_MODE_OPTIONS,
+                  disabledPermissionModesFor([], model),
+                  permissionMode
+                )}
+              />
+            )}
           </SelectContent>
         </Select>
       </div>
@@ -279,7 +296,7 @@ interface ModelSections {
 }
 
 const modelSections = (
-  models: ReadonlyArray<ModelOptionJson>,
+  models: ReadonlyArray<ModelOption>,
   preferences: AdapterPreferences
 ): ModelSections => {
   const entryFor = (value: string): ModelRowEntry => {
@@ -414,9 +431,17 @@ function ModelsSection({
   const [refusal, setRefusal] = useState<string | undefined>(undefined)
   const refreshing = state !== undefined && state._tag !== 'Loading' && state.refreshing
 
+  const adapterUi = useProvided(AgentAdaptersUiKey)
+
   const set = async (model: string, preference: ModelPreference | null) => {
-    const refused = await window.dia.adapter.setModelPreference(ADAPTER, model, preference)
-    setRefusal(refused?.message)
+    if (adapterUi === undefined) return
+    const refused = await Effect.runPromise(
+      adapterUi.setPreferences({ adapter: ADAPTER, model, preference }).pipe(
+        Effect.as(undefined),
+        Effect.catchTag('LastVisibleModel', (refusal) => Effect.succeed(refusal.message))
+      )
+    )
+    setRefusal(refused)
   }
 
   const refreshButton = (label: string) => (
@@ -462,7 +487,7 @@ function ModelsSection({
           title={state.lastRefreshError ?? undefined}
         >
           {state.lastRefreshError === undefined ? 'List from' : "Couldn't refresh. List from"}{' '}
-          {formatWhen(state.fetchedAt)}
+          {formatWhen(DateTime.formatIso(state.fetchedAt))}
         </span>
         {refreshButton('Refresh')}
       </div>
@@ -482,8 +507,13 @@ function ModelsSection({
  * list with favourite and hidden toggles. It sizes to its content.
  */
 export function ClaudeCodeModels() {
-  const catalog = useModelCatalog(ADAPTER)
-  const preferences = useModelPreferences() ?? EMPTY_MODEL_PREFERENCES
+  const catalog: ModelCatalog = {
+    state: useServiceAtom(AgentAdaptersUiKey, (ui) => ui.models(ADAPTER), undefined),
+    refresh: refreshModels
+  }
+  const preferences =
+    useServiceAtom(AgentAdaptersUiKey, (ui) => ui.preferences(ADAPTER), undefined) ??
+    EMPTY_MODEL_PREFERENCES
   const models = catalog.state?._tag === 'Ready' ? catalog.state.models : []
 
   return (

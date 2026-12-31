@@ -17,7 +17,11 @@ const getSlashCommands = vi.fn()
 
 beforeEach(() => {
   getSlashCommands.mockReset()
-  vi.stubGlobal('dia', { adapter: { getSlashCommands } })
+  vi.stubGlobal('dia', {
+    plugins: {
+      callWhenServed: async () => ({ _tag: 'Success', value: await getSlashCommands() })
+    }
+  })
 })
 afterEach(() => {
   cleanup()

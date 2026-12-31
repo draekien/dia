@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 
 import { openSettings } from '@dia/renderer-plugin'
+import type { ModelOption } from '@shared/domain/model'
 import { EMPTY_MODEL_PREFERENCES, type ModelPreferences } from '@shared/domain/model-preferences'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { DateTime } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeAgentAdaptersUi, provideAgentAdaptersUi } from '../dia-agent-adapters/ui.fake'
 import { ModelPicker } from './model-picker'
 
-const { CLAUDE, OTHER, catalogs, world } = vi.hoisted(() => {
+const { CLAUDE, OTHER, models, world } = vi.hoisted(() => {
   const model = (value: string, displayName: string) => ({
     value,
     displayName,
@@ -16,35 +19,31 @@ const { CLAUDE, OTHER, catalogs, world } = vi.hoisted(() => {
     autoMode: true,
     fastMode: false
   })
-  const ready = (models: ReadonlyArray<ReturnType<typeof model>>) =>
-    ({ _tag: 'Ready', models, fetchedAt: '1970-01-01T00:00:00.000Z', refreshing: false }) as const
   const claude = 'dia-claude-code'
   const other = 'other-adapter'
   return {
     CLAUDE: claude,
     OTHER: other,
-    catalogs: new Map([
-      [claude, ready([model('opus', 'Opus'), model('haiku', 'Haiku')])],
-      [other, ready([model('alpha', 'Alpha')])]
-    ]),
+    models: {
+      claude: [model('opus', 'Opus'), model('haiku', 'Haiku')] as const,
+      other: [model('alpha', 'Alpha')] as const
+    },
     world: { preferences: { adapters: {}, defaults: {} } as ModelPreferences }
   }
 })
 
-vi.mock('@dia/renderer-plugin', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
-  return {
-    ...original,
-    openSettings: vi.fn(),
-    useAdapters: () => [
-      { id: CLAUDE, label: 'Claude Code' },
-      { id: OTHER, label: 'Other Agent' }
-    ],
-    useModelCatalogs: (adapters: ReadonlyArray<{ id: string }>) =>
-      new Map([...catalogs].filter(([id]) => adapters.some((adapter) => adapter.id === id))),
-    useModelPreferences: () => world.preferences
-  }
-})
+const ready = (offered: readonly [ModelOption, ...Array<ModelOption>]) =>
+  ({
+    _tag: 'Ready',
+    models: offered,
+    fetchedAt: DateTime.makeUnsafe(0),
+    refreshing: false
+  }) as const
+
+vi.mock('@dia/renderer-plugin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@dia/renderer-plugin')>()),
+  openSettings: vi.fn()
+}))
 
 const open = () => fireEvent.click(screen.getByRole('combobox', { name: 'Model' }))
 
@@ -56,9 +55,19 @@ const optionNames = (group: HTMLElement) =>
     .getAllByRole('option')
     .map((option) => option.textContent)
 
-beforeEach(() => {
+beforeEach(async () => {
   Element.prototype.scrollIntoView = vi.fn()
   world.preferences = EMPTY_MODEL_PREFERENCES
+  await provideAgentAdaptersUi(
+    fakeAgentAdaptersUi({
+      adapters: [
+        { id: CLAUDE, label: 'Claude Code', textGeneration: true },
+        { id: OTHER, label: 'Other Agent', textGeneration: true }
+      ],
+      catalogs: { [CLAUDE]: ready(models.claude), [OTHER]: ready(models.other) },
+      preferences: () => world.preferences
+    })
+  )
 })
 
 afterEach(cleanup)

@@ -1,15 +1,18 @@
 import {
-  offeredPermissionModes,
-  PERMISSION_MODE_OPTIONS,
-  PermissionModeItems,
-  type PermissionModeOption,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  thinkingLevelLabel
+  useProvided
 } from '@dia/renderer-plugin'
+import {
+  offeredPermissionModes,
+  PERMISSION_MODE_OPTIONS,
+  type PermissionModeOption,
+  thinkingLevelLabel
+} from '@dia-plugin/dia-agent-adapters/models'
+import { AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
 import type { PermissionMode, ThinkingLevel } from '@shared/domain/pane'
 import type React from 'react'
 import {
@@ -67,6 +70,7 @@ export function PermissionModeSelect({
   options?: ReadonlyArray<PermissionModeOption<PermissionMode>>
   onChange: (mode: PermissionMode) => void
 }): React.JSX.Element {
+  const adapterUi = useProvided(AgentAdaptersUiKey)
   return (
     <Select
       value={value}
@@ -84,7 +88,11 @@ export function PermissionModeSelect({
         <SelectValue>{permissionSettingLabel(value)}</SelectValue>
       </SelectTrigger>
       <SelectContent align="start">
-        <PermissionModeItems options={offeredPermissionModes(options, disabledModes, value)} />
+        {adapterUi === undefined ? null : (
+          <adapterUi.PermissionModeItems
+            options={offeredPermissionModes(options, disabledModes, value)}
+          />
+        )}
       </SelectContent>
     </Select>
   )

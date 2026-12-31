@@ -1,9 +1,12 @@
+import { callHostWhenServed } from '@dia/renderer-plugin'
+import { GetAttachmentTypes } from '@dia-plugin/dia-agent-adapters/calls'
 import type { AttachmentType } from '@shared/domain/attachment'
+import { Effect } from 'effect'
 import { useEffect, useState } from 'react'
 
 /**
  * The file types agent adapter `adapter` (an adapter id) accepts as content blocks, read through
- * `window.dia.adapter` when the component mounts and whenever `adapter` changes. Returns an empty list until the answer arrives, and when it cannot be
+ * the Host when the component mounts and whenever `adapter` changes. Returns an empty list until the answer arrives, and when it cannot be
  * read; with an empty list every attached file is sent as its path.
  */
 export function useAttachmentTypes(adapter: string): ReadonlyArray<AttachmentType> {
@@ -11,7 +14,13 @@ export function useAttachmentTypes(adapter: string): ReadonlyArray<AttachmentTyp
 
   useEffect(() => {
     let current = true
-    window.dia.adapter.getAttachmentTypes(adapter).then(
+    Effect.runPromise(
+      callHostWhenServed('dia-agent-adapters', GetAttachmentTypes, { adapter }).pipe(
+        Effect.tapError((error) =>
+          Effect.logWarning('Cannot read attachment types', { adapter, reason: error._tag })
+        )
+      )
+    ).then(
       (accepted) => {
         if (current) setTypes(accepted)
       },

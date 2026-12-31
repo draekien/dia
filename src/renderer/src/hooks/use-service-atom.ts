@@ -1,8 +1,9 @@
 import { useAtomValue } from '@effect/atom-react'
 import type { ServiceKey } from '@shared/plugin/api'
 import { Atom } from 'effect/reactivity'
-import { useMemo } from 'react'
 import { useProvided } from '../lib/slots'
+
+const unprovided = Atom.make<unknown>(undefined)
 
 /**
  * `atomOf(service)`'s value while a plugin provides `key`, else `absent`. `atomOf` must return the
@@ -14,6 +15,6 @@ export function useServiceAtom<S, A>(
   absent: A
 ): A {
   const service = useProvided(key)
-  const absentAtom = useMemo(() => Atom.readable(() => absent), [absent])
-  return useAtomValue(service === undefined ? absentAtom : atomOf(service))
+  const value = useAtomValue(service === undefined ? (unprovided as Atom.Atom<A>) : atomOf(service))
+  return service === undefined ? absent : value
 }

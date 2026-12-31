@@ -5,9 +5,7 @@ import {
   BubbleContent,
   Button,
   cn,
-  disabledPermissionModesFor,
   findModelOption,
-  fitThinkingLevel,
   formatResetTime,
   ImageAttribution,
   ImageGallery,
@@ -15,7 +13,6 @@ import {
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
-  InstallNotice,
   isParkNotice,
   lastConversationMessage,
   lastUserText,
@@ -42,15 +39,18 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  thinkingLevelsFor,
-  useAdapterStatus,
-  useDisabledPermissionModes,
   useList,
-  useModelCatalog,
   useRunSummaries,
+  useServiceAtom,
   useTranscriptWidth,
   WorktreeChip
 } from '@dia/renderer-plugin'
+import {
+  disabledPermissionModesFor,
+  fitThinkingLevel,
+  thinkingLevelsFor
+} from '@dia-plugin/dia-agent-adapters/models'
+import { AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
 import {
   BottomPanelsSlot,
   PanelsSlot,
@@ -99,6 +99,7 @@ import { useRightPanelShows } from './hooks/use-right-panel'
 import { useRailLayout } from './hooks/use-session-rail'
 import { SUBAGENTS_PANEL, useShownSubagent } from './hooks/use-shown-subagent'
 import { useToolCallViews } from './hooks/use-tool-call-views'
+import { InstallNotice } from './install-notice'
 import { Markdown } from './markdown'
 import { ModelPicker } from './model-picker'
 import { PaneDirectoryContext } from './pane-directory'
@@ -143,6 +144,7 @@ interface PaneProps {
 }
 
 const CONTEXT_ROW_KEY = `dia-chat.${CONTEXT_ROW_ID}`
+const NO_PERMISSION_MODES: ReadonlyArray<PermissionMode> = []
 
 /** The classes of the centred transcript column, capped at the app-wide transcript `width`. */
 export const transcriptColumn = cva('mx-auto w-full', {
@@ -564,7 +566,7 @@ function PaneChat({
     }
   }
 
-  const adapterStatus = useAdapterStatus(backend)
+  const adapterStatus = useServiceAtom(AgentAdaptersUiKey, (ui) => ui.status(backend), undefined)
   const [modifierHeld, setModifierHeld] = useState(false)
   const [dragging, setDragging] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -1033,8 +1035,12 @@ function Pane({
   const [mode, setMode] = useState<PermissionMode>(permissionMode ?? DEFAULT_PERMISSION_MODE)
 
   const [chosenModel, setChosenModel] = useState(model)
-  const { state: catalogState } = useModelCatalog(backend)
-  const settingsDisabledModes = useDisabledPermissionModes(backend, cwd)
+  const catalogState = useServiceAtom(AgentAdaptersUiKey, (ui) => ui.models(backend), undefined)
+  const settingsDisabledModes = useServiceAtom(
+    AgentAdaptersUiKey,
+    (ui) => ui.disabledPermissionModes(backend, cwd),
+    NO_PERMISSION_MODES
+  )
   const modelOption = (value: string) => findModelOption(catalogState, value)
 
   function changeModel(next: string): void {

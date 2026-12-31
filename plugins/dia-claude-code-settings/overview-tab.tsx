@@ -2,23 +2,55 @@
 // @effect-diagnostics asyncFunction:off -- React callbacks await the Promise-based window.dia bridge; no Effect runtime exists in the renderer.
 
 import {
-  type AdapterStatusJson,
   Button,
+  callHost,
   formatWhen,
   SettingsRow,
   SettingsSectionHeading,
   Skeleton,
-  useAdapterStatus
+  useServiceAtom
 } from '@dia/renderer-plugin'
-import { Duration } from 'effect'
+import { CheckAdapterHealth, SetInstallPath } from '@dia-plugin/dia-agent-adapters/calls'
+import type { AdapterStatus } from '@dia-plugin/dia-agent-adapters/models'
+import { AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
+import { DateTime, Duration, Effect } from 'effect'
 import { FileIcon, RefreshCwIcon } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 
 /** The adapter id the Claude Code settings tabs read and write. */
 export const ADAPTER = 'dia-claude-code'
 const STALE_CHECK = Duration.minutes(5)
+const ADAPTERS_PLUGIN = 'dia-agent-adapters'
 
-type Health = AdapterStatusJson['health']
+/** Runs a call to the agent adapters plugin from an event handler, logging `action` when it fails. */
+export const runAdapterCall = (
+  action: string,
+  call: Effect.Effect<unknown, { readonly _tag: string }>
+): void => {
+  Effect.runFork(
+    call.pipe(
+      Effect.catch((error) =>
+        Effect.logWarning(`Could not ${action}`, { adapter: ADAPTER, reason: error._tag })
+      )
+    )
+  )
+}
+
+const setInstallPath = (path: string | null) =>
+  runAdapterCall(
+    'set the install path',
+    callHost(ADAPTERS_PLUGIN, SetInstallPath, { adapter: ADAPTER, path })
+  )
+
+const checkHealth = () =>
+  runAdapterCall(
+    'check the install',
+    callHost(ADAPTERS_PLUGIN, CheckAdapterHealth, { adapter: ADAPTER })
+  )
+
+const useStatus = () => useServiceAtom(AgentAdaptersUiKey, (ui) => ui.status(ADAPTER), undefined)
+
+type Health = AdapterStatus['health']
 const healthLabel = (health: Health, checking: boolean): string => {
   switch (health._tag) {
     case 'HealthNotChecked':
@@ -60,18 +92,18 @@ const accountOf = (health: Health): string | undefined =>
       'Signed in'
     : undefined
 
-const checkedAtOf = (health: Health): string | undefined =>
+const checkedAtOf = (health: Health): DateTime.Utc | undefined =>
   'checkedAt' in health ? health.checkedAt : undefined
 
 const isStale = (health: Health): boolean => {
   const checkedAt = checkedAtOf(health)
   return (
     checkedAt !== undefined &&
-    Date.now() - new Date(checkedAt).getTime() > Duration.toMillis(STALE_CHECK)
+    Date.now() - DateTime.toEpochMillis(checkedAt) > Duration.toMillis(STALE_CHECK)
   )
 }
 
-function HealthSection({ status }: { readonly status: AdapterStatusJson | undefined }) {
+function HealthSection({ status }: { readonly status: AdapterStatus | undefined }) {
   if (status === undefined) {
     return (
       <div className="flex flex-col gap-2" aria-busy="true">
@@ -87,7 +119,7 @@ function HealthSection({ status }: { readonly status: AdapterStatusJson | undefi
 
   const change = async () => {
     const path = await window.dia.pickFile()
-    if (path !== null) await window.dia.adapter.setInstallPath(ADAPTER, path)
+    if (path !== null) setInstallPath(path)
   }
 
   return (
@@ -98,7 +130,7 @@ function HealthSection({ status }: { readonly status: AdapterStatusJson | undefi
             <span>{healthLabel(health, checking)}</span>
             {checkedAt === undefined ? null : (
               <span className="text-xs text-muted-foreground tabular-nums">
-                checked {formatWhen(checkedAt)}
+                checked {formatWhen(DateTime.formatIso(checkedAt))}
               </span>
             )}
           </span>
@@ -137,17 +169,12 @@ function HealthSection({ status }: { readonly status: AdapterStatusJson | undefi
             size="sm"
             variant="ghost"
             disabled={checking}
-            onClick={() => void window.dia.adapter.setInstallPath(ADAPTER, null)}
+            onClick={() => setInstallPath(null)}
           >
             Use PATH
           </Button>
         )}
-        <Button
-          size="sm"
-          variant="ghost"
-          loading={checking}
-          onClick={() => void window.dia.adapter.checkHealth(ADAPTER)}
-        >
+        <Button size="sm" variant="ghost" loading={checking} onClick={checkHealth}>
           <RefreshCwIcon data-icon="inline-start" />
           Check
         </Button>
@@ -162,13 +189,13 @@ function HealthSection({ status }: { readonly status: AdapterStatusJson | undefi
  * than five minutes old, whichever tab is shown. Renders nothing until the first status arrives.
  */
 export function ClaudeCodeHealthLabel() {
-  const status = useAdapterStatus(ADAPTER)
+  const status = useStatus()
   const checkedOnOpen = useRef(false)
 
   useEffect(() => {
     if (status === undefined || checkedOnOpen.current) return
     checkedOnOpen.current = true
-    if (!status.checking && isStale(status.health)) void window.dia.adapter.checkHealth(ADAPTER)
+    if (!status.checking && isStale(status.health)) checkHealth()
   }, [status])
 
   if (status === undefined) return null
@@ -180,7 +207,7 @@ export function ClaudeCodeHealthLabel() {
  * runs. It sizes to its content.
  */
 export function ClaudeCodeOverview() {
-  const status = useAdapterStatus(ADAPTER)
+  const status = useStatus()
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="health-heading">

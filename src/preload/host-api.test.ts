@@ -1,10 +1,5 @@
-import { type AdapterStatusSnapshot, HealthNotChecked } from '@shared/domain/adapter-status'
 import { Deny, FreeformResponse } from '@shared/domain/attention'
 import { ActivityNotFound } from '@shared/domain/background-activity'
-import {
-  EMPTY_MODEL_PREFERENCES,
-  type ModelPreferencesSnapshot
-} from '@shared/domain/model-preferences'
 import { emptyPaneChatState } from '@shared/domain/pane-chat'
 import {
   AgentName,
@@ -30,7 +25,7 @@ import {
   type WorkspaceChanged
 } from '@shared/ipc/contract'
 import type { EventFrame } from '@shared/ipc/rpc'
-import { PluginCallFailed, PluginNotServing } from '@shared/plugin/messages'
+import { type PluginCallFailed, PluginNotServing } from '@shared/plugin/messages'
 import { Data, Deferred, Effect, Stream } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type DiaRpcClient, makeHostApi } from './host-api'
@@ -72,15 +67,6 @@ const SNAPSHOT_JSON: ModelCatalogSnapshotJson = {
   }
 }
 
-const ADAPTER_STATUS: AdapterStatusSnapshot = {
-  revision: 3,
-  status: { health: HealthNotChecked.make({}), checking: false, installPathOverride: null }
-}
-const PREFERENCES: ModelPreferencesSnapshot = {
-  revision: 5,
-  preferences: EMPTY_MODEL_PREFERENCES
-}
-
 class ConnectionError extends Data.TaggedError('ConnectionError')<{ readonly reason: string }> {}
 
 const dropped = Stream.fail(new ConnectionError({ reason: 'connection dropped' }))
@@ -100,6 +86,7 @@ interface ClientScript {
   readonly paneChatSeq?: number
   readonly pluginSubscriptions?: ReadonlyArray<Stream.Stream<unknown, unknown>>
   readonly callPluginFailures?: number
+  readonly notServingCalls?: number
   readonly callPluginResult?: Effect.Effect<unknown, PluginCallFailed>
 }
 
@@ -124,7 +111,11 @@ const makeClient = (script: ClientScript = {}) => {
     }) =>
       ++callPluginAttempts <= (script.callPluginFailures ?? 0)
         ? Effect.fail(new ConnectionError({ reason: 'connection down' }))
-        : (script.callPluginResult ?? Effect.succeed('done'))
+        : callPluginAttempts <= (script.notServingCalls ?? 0)
+          ? Effect.fail(
+              new PluginNotServing({ plugin: 'dia-other', tag: 'Count', message: 'loading' })
+            )
+          : (script.callPluginResult ?? Effect.succeed('done'))
   )
   const getWorkspace = vi.fn(() => Effect.succeed(EMPTY_WORKSPACE))
   const getRunSummaries = vi.fn(() => Effect.succeed([SUMMARY]))
@@ -237,6 +228,31 @@ describe('makeHostApi', () => {
     ])
   })
 
+  it('sends a callWhenServed again under its one call id until the plugin serves it', async () => {
+    const { client, callPlugin } = makeClient({ notServingCalls: 2 })
+    const { api } = makeApi(client)
+
+    const result = api.plugins.callWhenServed('dia-other', 'Count', { n: 1 })
+    await advance(1200)
+
+    expect(await result).toEqual({ _tag: 'Success', value: 'done' })
+    expect(callPlugin.mock.calls.map(([payload]) => payload.call)).toEqual([
+      { id: 'request-0', resent: false },
+      { id: 'request-0', resent: true },
+      { id: 'request-0', resent: true }
+    ])
+  })
+
+  it('answers a call the plugin does not serve at once, without sending it again', async () => {
+    const { client, callPlugin } = makeClient({ notServingCalls: 2 })
+    const { api } = makeApi(client)
+
+    const result = await api.plugins.call('dia-other', 'Count', { n: 1 })
+
+    expect(result).toMatchObject({ _tag: 'Failure', error: { _tag: 'PluginNotServing' } })
+    expect(callPlugin).toHaveBeenCalledTimes(1)
+  })
+
   it('gives each plugin call its own call id', async () => {
     const { client, callPlugin } = makeClient()
     const { api } = makeApi(client)
@@ -275,49 +291,28 @@ describe('makeHostApi', () => {
     ).toEqual([['dia-runs', 'SendMessage', { runId: PANE, text: 'change course', mode: 'steer' }]])
   })
 
-  it('sends the adapter calls to dia-agent-adapters with the adapter id in the payload and the slash command call to dia-runs', async () => {
-    const { client, callPlugin } = makeClient()
-    const { api } = makeApi(client)
-
-    void api.models.get('adapter-b')
-    void api.adapter.getDisabledPermissionModes('adapter-b', '/repo')
-    void api.adapter.getAttachmentTypes('adapter-b')
-    void api.adapter.setInstallPath('adapter-b', '/bin/agent')
-    void api.adapter.getSlashCommands('adapter-b', '/repo')
-    await advance(0)
-
-    expect(
-      callPlugin.mock.calls.map(([payload]) => [payload.plugin, payload.tag, payload.payload])
-    ).toEqual([
-      ['dia-agent-adapters', 'GetModels', { adapter: 'adapter-b' }],
-      ['dia-agent-adapters', 'GetDisabledPermissionModes', { adapter: 'adapter-b', cwd: '/repo' }],
-      ['dia-agent-adapters', 'GetAttachmentTypes', { adapter: 'adapter-b' }],
-      ['dia-agent-adapters', 'SetInstallPath', { adapter: 'adapter-b', path: '/bin/agent' }],
-      ['dia-runs', 'GetSlashCommands', { adapter: 'adapter-b', cwd: '/repo' }]
-    ])
-  })
-
-  it('subscribes to the adapter list and to the models of one adapter by its id', async () => {
-    const { client, subscribePlugin } = makeClient({
-      pluginSubscriptions: [
-        Stream.make([{ id: 'adapter-b', label: 'B' }]),
-        Stream.make(SNAPSHOT_JSON)
-      ]
+  it('reads and follows the models of one adapter by its id through dia-agent-adapters', async () => {
+    const { client, callPlugin, subscribePlugin } = makeClient({
+      pluginSubscriptions: [Stream.make(SNAPSHOT_JSON)]
     })
     const { api } = makeApi(client)
     const received: Array<unknown> = []
-    api.adapters.onChanged((adapters) => received.push(adapters))
+    void api.models.get('adapter-b')
     api.models.onChanged('adapter-b', (snapshot) => received.push(snapshot))
 
     await advance(10)
 
     expect(
-      subscribePlugin.mock.calls.map(([payload]) => [payload.plugin, payload.tag, payload.payload])
+      [...callPlugin.mock.calls, ...subscribePlugin.mock.calls].map(([payload]) => [
+        payload.plugin,
+        payload.tag,
+        payload.payload
+      ])
     ).toEqual([
-      ['dia-agent-adapters', 'FollowAdapters', {}],
+      ['dia-agent-adapters', 'GetModels', { adapter: 'adapter-b' }],
       ['dia-agent-adapters', 'FollowModels', { adapter: 'adapter-b' }]
     ])
-    expect(received).toEqual([[{ id: 'adapter-b', label: 'B' }], SNAPSHOT_JSON])
+    expect(received).toEqual([SNAPSHOT_JSON])
   })
 
   it('sends the pending prompt requestId in the payload, apart from the call id, when resolving a prompt', async () => {
@@ -357,18 +352,6 @@ describe('makeHostApi', () => {
 
     expect(callPlugin.mock.calls.length).toBe(attemptsAtWindowEnd)
     expect(warn).toHaveBeenCalledWith('Command SendMessage failed', expect.any(ConnectionError))
-  })
-
-  it('resolves a refused model preference as the encoded error dia-runs failed with', async () => {
-    const refusal = { _tag: 'LastVisibleModel', message: 'At least one model must stay visible' }
-    const { client } = makeClient({
-      callPluginResult: Effect.fail(new PluginCallFailed({ error: refusal }))
-    })
-    const { api } = makeApi(client)
-
-    expect(await api.adapter.setModelPreference('dia-claude-code', 'opus', 'hidden')).toEqual(
-      refusal
-    )
   })
 
   it('subscribes with no cursors at first and resumes from the last received sequence number after a drop', async () => {
@@ -491,30 +474,6 @@ describe('makeHostApi', () => {
 
     expect(workspaces.map((event) => event.workspace)).toEqual([EMPTY_WORKSPACE])
     expect(replaced.map((event) => event.summaries)).toEqual([[SUMMARY]])
-  })
-
-  it('follows the model list and adapter status through dia-agent-adapters and the model preferences through dia-runs', async () => {
-    const { client, subscribePlugin } = makeClient({
-      pluginSubscriptions: [
-        Stream.make(SNAPSHOT_JSON),
-        Stream.make(ADAPTER_STATUS),
-        Stream.make(PREFERENCES)
-      ]
-    })
-    const { api } = makeApi(client)
-    const received: Array<unknown> = []
-    api.models.onChanged('dia-claude-code', (snapshot) => received.push(snapshot))
-    api.adapter.onStatusChanged('dia-claude-code', (snapshot) => received.push(snapshot))
-    api.adapter.onPreferencesChanged((snapshot) => received.push(snapshot))
-
-    await advance(10)
-
-    expect(subscribePlugin.mock.calls.map(([payload]) => [payload.plugin, payload.tag])).toEqual([
-      ['dia-agent-adapters', 'FollowModels'],
-      ['dia-agent-adapters', 'FollowAdapterStatus'],
-      ['dia-runs', 'FollowModelPreferences']
-    ])
-    expect(received).toEqual([SNAPSHOT_JSON, ADAPTER_STATUS, PREFERENCES])
   })
 
   it('re-reads the activities after a reconnect', async () => {

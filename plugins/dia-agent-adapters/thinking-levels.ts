@@ -1,5 +1,5 @@
-import type { ModelOption } from '@shared/domain/model'
-import { EffortLevel, type ThinkingLevel } from '@shared/domain/pane'
+import type { ModelOption } from '@dia/plugin'
+import { EffortLevel, type ThinkingLevel } from '@dia/plugin'
 
 const LABELS: Record<ThinkingLevel, string> = {
   adaptive: 'Adaptive',

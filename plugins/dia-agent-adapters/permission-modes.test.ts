@@ -1,4 +1,4 @@
-import type { ModelOption } from '@shared/domain/model'
+import type { ModelOption } from '@dia/plugin'
 import { describe, expect, it } from 'vitest'
 import {
   CREATE_PERMISSION_MODE_OPTIONS,

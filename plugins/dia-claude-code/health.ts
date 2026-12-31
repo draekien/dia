@@ -7,7 +7,7 @@ import {
   HealthNotSignedIn,
   HealthReady,
   HealthUnknown
-} from '@dia/plugin'
+} from '@dia-plugin/dia-agent-adapters/models'
 import {
   Config,
   Data,

@@ -1,13 +1,3 @@
-export {
-  AdapterStatus,
-  AdapterStatusSnapshot,
-  HealthError,
-  HealthNotChecked,
-  HealthNotInstalled,
-  HealthNotSignedIn,
-  HealthReady,
-  HealthUnknown
-} from '../shared/domain/adapter-status'
 export * as AgentEvents from '../shared/domain/agent-event'
 export {
   AGENT_NAME_ADJECTIVES,
@@ -60,6 +50,7 @@ export {
   PermissionMode,
   ReleaseOutcome,
   SessionId,
+  StartupPermissionMode,
   ThinkingLevel,
   WorktreeInfo,
   WorktreeKept,

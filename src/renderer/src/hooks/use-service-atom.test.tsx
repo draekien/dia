@@ -1,55 +1,67 @@
 // @vitest-environment jsdom
-import { RegistryContext } from '@effect/atom-react'
 import { ServiceKey } from '@shared/plugin/api'
-import { act, cleanup, render } from '@testing-library/react'
-import { Effect, Predicate } from 'effect'
-import { Atom, AtomRegistry } from 'effect/reactivity'
+import { act, cleanup, render, screen } from '@testing-library/react'
+import { Effect } from 'effect'
+import { Atom } from 'effect/reactivity'
 import { afterEach, describe, expect, it } from 'vitest'
 import { startRendererRegistry } from '../lib/renderer-registry.fake'
 import { useServiceAtom } from './use-service-atom'
 
 interface Counter {
-  readonly count: Atom.Atom<number>
+  readonly count: Atom.Atom<string>
 }
 
 const CounterKey = ServiceKey.make(
-  'counter',
-  (value): value is Counter => Predicate.isObject(value) && Predicate.hasProperty(value, 'count')
+  'test.counter',
+  (value: unknown): value is Counter => typeof value === 'object' && value !== null
 )
 
-function Count() {
-  return <p>{useServiceAtom(CounterKey, (counter) => counter.count, -1)}</p>
-}
+const Shown = () => (
+  <output>{useServiceAtom(CounterKey, (counter) => counter.count, 'absent')}</output>
+)
 
-afterEach(cleanup)
+afterEach(async () => {
+  cleanup()
+  await startRendererRegistry({})
+})
 
 describe('useServiceAtom', () => {
-  it('is the absent value while no plugin provides the key', async () => {
-    await startRendererRegistry({})
+  it('gives `absent` while no plugin provides the key', () => {
+    render(<Shown />)
 
-    const { container } = render(<Count />)
-
-    expect(container.textContent).toBe('-1')
+    expect(screen.getByRole('status').textContent).toBe('absent')
   })
 
-  it("follows the provided service's atom until the providing plugin unloads", async () => {
-    const count = Atom.make(1).pipe(Atom.keepAlive)
-    const atoms = AtomRegistry.make()
+  it("gives the value of the provided service's atom and follows its changes", async () => {
+    const count = Atom.make('one').pipe(Atom.keepAlive)
+    const writes: Array<(value: string) => void> = []
+    const counted = Atom.make((get) => {
+      writes.push((value) => get.setSelf(value))
+      return get(count)
+    })
+    const registry = await startRendererRegistry({
+      counter: (ctx) => ctx.provide(CounterKey, { count: counted })
+    })
+    await Effect.runPromise(registry.unload('counter'))
+    render(<Shown />)
+
+    await act(() => Effect.runPromise(registry.load('counter')))
+    const provided = screen.getByRole('status').textContent
+    act(() => writes.at(-1)?.('two'))
+
+    expect([provided, screen.getByRole('status').textContent]).toEqual(['one', 'two'])
+  })
+
+  it('gives `absent` again once the provider unloads', async () => {
+    const count = Atom.make('one')
     const registry = await startRendererRegistry({
       counter: (ctx) => ctx.provide(CounterKey, { count })
     })
-    const { container } = render(
-      <RegistryContext.Provider value={atoms}>
-        <Count />
-      </RegistryContext.Provider>
-    )
-    const seen = [container.textContent]
+    render(<Shown />)
+    const provided = screen.getByRole('status').textContent
 
-    act(() => atoms.set(count, 2))
-    seen.push(container.textContent)
     await act(() => Effect.runPromise(registry.unload('counter')))
-    seen.push(container.textContent)
 
-    expect(seen).toEqual(['1', '2', '-1'])
+    expect([provided, screen.getByRole('status').textContent]).toEqual(['one', 'absent'])
   })
 })

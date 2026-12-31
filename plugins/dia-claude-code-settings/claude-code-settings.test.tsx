@@ -2,12 +2,14 @@
 // @effect-diagnostics globalDate:off -- check ages are relative to the wall clock the page reads; no Effect runtime exists in the renderer.
 
 import { TooltipProvider } from '@dia/renderer-plugin'
-import type { ModelOption } from '@shared/domain/model'
+import type { AdapterStatusSnapshot } from '@dia-plugin/dia-agent-adapters/models'
+import type { ModelCatalogSnapshot, ModelOption } from '@shared/domain/model'
 import { EMPTY_MODEL_PREFERENCES, type ModelPreferences } from '@shared/domain/model-preferences'
-import type { AdapterStatusSnapshotJson, ModelCatalogSnapshotJson } from '@shared/ipc/contract'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { provideAgentAdaptersUi } from '../dia-agent-adapters/ui.fake'
+import { makeAgentAdaptersUi } from '../dia-agent-adapters/ui-atoms'
 import { ClaudeCodeModels } from './models-tab'
 import { ClaudeCodeHealthLabel, ClaudeCodeOverview } from './overview-tab'
 
@@ -30,7 +32,7 @@ const HAIKU: ModelOption = {
   fastMode: false
 }
 
-const catalog = (models: ReadonlyArray<typeof OPUS>): ModelCatalogSnapshotJson => ({
+const catalog = (models: ReadonlyArray<typeof OPUS>): typeof ModelCatalogSnapshot.Encoded => ({
   revision: 1,
   state: {
     _tag: 'Ready',
@@ -43,7 +45,7 @@ const catalog = (models: ReadonlyArray<typeof OPUS>): ModelCatalogSnapshotJson =
 const minutesAgo = (minutes: number): string =>
   new Date(Date.now() - minutes * 60_000).toISOString()
 
-const ready = (checkedAt: string): AdapterStatusSnapshotJson['status'] => ({
+const ready = (checkedAt: string): (typeof AdapterStatusSnapshot.Encoded)['status'] => ({
   health: {
     _tag: 'HealthReady',
     version: '2.1.0',
@@ -62,47 +64,72 @@ const onClaudeCode = (
 interface BridgeOptions {
   readonly models?: ReadonlyArray<typeof OPUS>
   readonly preferences?: ModelPreferences
-  readonly status?: AdapterStatusSnapshotJson['status']
+  readonly status?: (typeof AdapterStatusSnapshot.Encoded)['status']
   readonly refusal?: string
   readonly pickedFile?: string | null
 }
 
 const installBridge = (options: BridgeOptions = {}) => {
-  const bridge = {
-    models: {
-      get: vi.fn(async () => catalog(options.models ?? [OPUS, HAIKU])),
-      refresh: vi.fn(async () => undefined),
-      onChanged: vi.fn(() => () => undefined)
-    },
-    adapter: {
-      getStatus: vi.fn(async () => ({
-        revision: 1,
-        status: options.status ?? ready(minutesAgo(1))
-      })),
-      onStatusChanged: vi.fn(() => () => undefined),
-      checkHealth: vi.fn(async () => undefined),
-      setInstallPath: vi.fn(async (_adapter: string, _path: string | null) => undefined),
-      getPreferences: vi.fn(async () => ({
-        revision: 1,
-        preferences: options.preferences ?? EMPTY_MODEL_PREFERENCES
-      })),
-      onPreferencesChanged: vi.fn(
-        (_listener: (snapshot: { revision: number; preferences: ModelPreferences }) => void) =>
-          () =>
-            undefined
-      ),
-      setModelPreference: vi.fn(
-        async (_adapter: string, _model: string, _preference: string | null) =>
-          options.refusal === undefined
-            ? null
-            : { _tag: 'LastVisibleModel' as const, message: options.refusal }
-      ),
-      setDefaults: vi.fn(async () => undefined)
-    },
-    pickFile: vi.fn(async () => options.pickedFile ?? null)
+  let publishPreferences: (snapshot: unknown) => void = () => {}
+  const followed: Record<string, unknown> = {
+    FollowModels: catalog(options.models ?? [OPUS, HAIKU]),
+    FollowAdapterStatus: { revision: 1, status: options.status ?? ready(minutesAgo(1)) },
+    FollowModelPreferences: {
+      revision: 1,
+      preferences: options.preferences ?? EMPTY_MODEL_PREFERENCES
+    }
   }
-  Object.assign(window, { dia: bridge })
-  return bridge
+  const adapter = {
+    checkHealth: vi.fn(),
+    setInstallPath: vi.fn(),
+    setModelPreference: vi.fn(),
+    setDefaults: vi.fn()
+  }
+  const succeeded = { _tag: 'Success', value: null }
+  const calls = new Map<string, (payload: Record<string, unknown>) => unknown>([
+    ['CheckAdapterHealth', ({ adapter: id }) => adapter.checkHealth(id)],
+    ['SetInstallPath', ({ adapter: id, path }) => adapter.setInstallPath(id, path)],
+    ['SetAgentDefaults', ({ defaults }) => adapter.setDefaults(defaults)],
+    [
+      'SetModelPreference',
+      ({ adapter: id, model, preference }) => adapter.setModelPreference(id, model, preference)
+    ]
+  ])
+  Object.assign(window, {
+    dia: {
+      plugins: {
+        callWhenServed: (plugin: string, tag: string, payload: unknown) =>
+          window.dia.plugins.call(plugin, tag, payload),
+        call: async (plugin: string, tag: string, payload: Record<string, unknown>) => {
+          calls.get(tag)?.(payload)
+          return tag === 'SetModelPreference' && options.refusal !== undefined
+            ? {
+                _tag: 'Failure',
+                error: {
+                  _tag: 'PluginCallFailed',
+                  plugin,
+                  tag,
+                  error: { _tag: 'LastVisibleModel', message: options.refusal }
+                }
+              }
+            : succeeded
+        },
+        subscribe: (
+          _plugin: string,
+          tag: string,
+          _payload: unknown,
+          onValue: (value: unknown) => void
+        ) => {
+          if (tag === 'FollowModelPreferences') publishPreferences = onValue
+          queueMicrotask(() => onValue(followed[tag]))
+          return () => undefined
+        },
+        onStatusChanged: () => () => undefined
+      },
+      pickFile: vi.fn(async () => options.pickedFile ?? null)
+    }
+  })
+  return { adapter, publishPreferences: (snapshot: unknown) => publishPreferences(snapshot) }
 }
 
 const renderTab = (tab: ReactNode) => render(<TooltipProvider>{tab}</TooltipProvider>)
@@ -112,6 +139,10 @@ const renderModels = () => renderTab(<ClaudeCodeModels />)
 const renderOverview = () => renderTab(<ClaudeCodeOverview />)
 
 const renderStatusLine = () => renderTab(<ClaudeCodeHealthLabel />)
+
+beforeEach(async () => {
+  await provideAgentAdaptersUi(makeAgentAdaptersUi())
+})
 
 afterEach(() => {
   cleanup()
@@ -191,14 +222,14 @@ describe('ClaudeCodeModels sections', () => {
     const bridge = installBridge({ preferences: onClaudeCode({ haiku: 'hidden' }) })
     renderModels()
     fireEvent.click(await screen.findByRole('button', { name: 'Hidden (1)' }))
-    const publish = bridge.adapter.onPreferencesChanged.mock.calls[0][0]
+    const publish = bridge.publishPreferences
 
     act(() => publish({ revision: 2, preferences: EMPTY_MODEL_PREFERENCES }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Hidden (1)' })).toBeNull())
     act(() => publish({ revision: 3, preferences: onClaudeCode({ haiku: 'hidden' }) }))
 
-    expect(screen.getByRole('button', { name: 'Hidden (1)' }).getAttribute('aria-expanded')).toBe(
-      'false'
-    )
+    const reopened = await screen.findByRole('button', { name: 'Hidden (1)' })
+    expect(reopened.getAttribute('aria-expanded')).toBe('false')
   })
 })
 

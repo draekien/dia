@@ -1,3 +1,5 @@
+import { callHostWhenServed } from '@dia/renderer-plugin'
+import { GetSlashCommands } from '@dia-plugin/dia-runs/calls'
 import type { SlashCommandInfo } from '@shared/domain/slash-command'
 import { useQuery } from '@tanstack/react-query'
 import { Duration, Effect } from 'effect'
@@ -7,7 +9,7 @@ export const SLASH_COMMANDS_STALE = Duration.minutes(5)
 
 /**
  * The slash commands an agent of adapter `adapter` (an adapter id) started in `cwd` offers, read
- * through `window.dia.adapter.getSlashCommands` and cached per `adapter` and `cwd` for {@link SLASH_COMMANDS_STALE}.
+ * from `dia-runs` and cached per `adapter` and `cwd` for {@link SLASH_COMMANDS_STALE}.
  * Pass `null` to read nothing: `commands` is empty and `loading` false. `loading` is true from
  * the first mount for `cwd` until its first read ends. A rejected read gives an empty list. An
  * empty answer is not kept fresh: the next mount reads again. A window focus never reads.
@@ -22,12 +24,12 @@ export function useSlashCommands(
   const { data, isPending } = useQuery({
     queryKey: ['slashCommands', adapter, cwd],
     queryFn: () =>
-      window.dia.adapter
-        .getSlashCommands(adapter, cwd ?? '')
-        .catch((error: unknown): ReadonlyArray<SlashCommandInfo> => {
-          Effect.runSync(Effect.logWarning('Cannot read slash commands', { adapter, cwd, error }))
-          return []
-        }),
+      Effect.runPromise(
+        callHostWhenServed('dia-runs', GetSlashCommands, { adapter, cwd: cwd ?? '' })
+      ).catch((error: unknown): ReadonlyArray<SlashCommandInfo> => {
+        Effect.runSync(Effect.logWarning('Cannot read slash commands', { adapter, cwd, error }))
+        return []
+      }),
     enabled: cwd !== null,
     staleTime: (query) =>
       query.state.data?.length === 0 ? 0 : Duration.toMillis(SLASH_COMMANDS_STALE),

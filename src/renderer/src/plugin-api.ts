@@ -62,7 +62,7 @@ export {
   ThreadTarget
 } from './lib/drafts'
 export { addEntry, changeEntry, declareList, useList } from './lib/list-slots'
-export { callHost, followHost, type PluginTarget } from './lib/plugin-messages'
+export { callHost, callHostWhenServed, followHost, type PluginTarget } from './lib/plugin-messages'
 export { type SlotContribution, useSlotContributions } from './lib/slot-contributions'
 export {
   fillSlot,
@@ -173,7 +173,6 @@ export {
   type ImageGalleryProps,
   useGalleryImage
 } from './components/image-gallery'
-export { InstallNotice, installProblem } from './components/install-notice'
 export * from './components/list'
 export { LocalImage, type LocalImageProps } from './components/local-image'
 export { mediaLabel } from './components/media-label'
@@ -183,7 +182,6 @@ export {
   OPEN_COMMAND_PALETTE_EVENT,
   openCommandPalette
 } from './components/open-command-palette'
-export { PermissionModeItems } from './components/permission-mode-items'
 export * from './components/preview-card'
 export * from './components/relative-time'
 export {
@@ -229,14 +227,8 @@ export * from './components/ui/textarea'
 export * from './components/ui/toggle-group'
 export * from './components/ui/tooltip'
 export { WorktreeChip } from './components/worktree-chip'
-export { type AdapterStatusJson, useAdapterStatus } from './hooks/use-adapter-status'
-export { useAdapters } from './hooks/use-adapters'
 export { useDelayElapsed } from './hooks/use-delay-elapsed'
-export { useDisabledPermissionModes } from './hooks/use-disabled-permission-modes'
 export { type ListInstance, useList as useListKeyboard, useListRow } from './hooks/use-list'
-export { type ModelCatalog, useModelCatalog } from './hooks/use-model-catalog'
-export { type ModelCatalogStateJson, useModelCatalogs } from './hooks/use-model-catalogs'
-export { useModelPreferences } from './hooks/use-model-preferences'
 export { useNow } from './hooks/use-now'
 export { type Selection, useSelection, useSelectionCheckbox } from './hooks/use-selection'
 export { useServiceAtom } from './hooks/use-service-atom'
@@ -260,17 +252,8 @@ export {
   rewindRowState,
   rewindTargets
 } from './lib/pane-rewind'
-export {
-  CREATE_PERMISSION_MODE_OPTIONS,
-  disabledPermissionModesFor,
-  offeredPermissionModes,
-  PERMISSION_MODE_OPTIONS,
-  type PermissionModeOption,
-  permissionModeLabel
-} from './lib/permission-modes'
 export { projectsFolderAtom } from './lib/projects-folder-atom'
 export { sendModeAtom, sendModeForEnter } from './lib/send-mode-atom'
-export { fitThinkingLevel, thinkingLevelLabel, thinkingLevelsFor } from './lib/thinking-levels'
 export { usageLimitResumeAtom } from './lib/usage-limit-resume-atom'
 export { cn } from './lib/utils'
 export { PROJECT_REGISTERED_EVENT, type ProjectRegistered, REGISTER_PROJECT_REFUSAL_TEXT }

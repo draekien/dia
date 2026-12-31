@@ -1,11 +1,7 @@
-import {
-  AdapterStatusSnapshot,
-  AttachmentType,
-  ModelCatalogSnapshot,
-  PermissionMode
-} from '@dia/plugin'
+import { AttachmentType, ModelCatalogSnapshot, PermissionMode } from '@dia/plugin'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
+import { AdapterStatusSnapshot } from './models'
 import { PlanUsage } from './plan-usage'
 
 /**

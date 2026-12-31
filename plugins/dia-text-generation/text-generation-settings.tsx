@@ -1,4 +1,4 @@
-import type { EffortLevel } from '@dia/plugin'
+import type { EffortLevel, ModelCatalogState, ModelOption } from '@dia/plugin'
 import {
   callHost,
   followHost,
@@ -10,12 +10,12 @@ import {
   SelectValue,
   SettingsSectionHeading,
   Skeleton,
-  thinkingLevelLabel,
-  useAdapters,
-  useModelCatalogs
+  useServiceAtom
 } from '@dia/renderer-plugin'
+import type { AdapterSummary } from '@dia-plugin/dia-agent-adapters/calls'
+import { thinkingLevelLabel } from '@dia-plugin/dia-agent-adapters/models'
+import { AgentAdaptersUiKey, modelCatalogsAtom } from '@dia-plugin/dia-agent-adapters/ui'
 import { useAtomValue } from '@effect/atom-react'
-import type { ModelCatalogSnapshotJson } from '@shared/ipc/contract'
 import { Effect, Option } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import type { ReactNode } from 'react'
@@ -26,16 +26,13 @@ import {
   type TextGenerationSettings
 } from './calls'
 
-type ModelOptionJson = Extract<
-  ModelCatalogSnapshotJson['state'],
-  { _tag: 'Ready' }
->['models'][number]
+const NO_ADAPTERS: ReadonlyArray<AdapterSummary> = []
+const NO_CATALOGS: ReadonlyMap<string, ModelCatalogState> = new Map()
 
-const modelsOf = (state: ModelCatalogSnapshotJson['state'] | undefined) =>
+const modelsOf = (state: ModelCatalogState | undefined) =>
   state?._tag === 'Ready' ? state.models : []
 
-const firstEffort = (model: ModelOptionJson | undefined): EffortLevel =>
-  model?.effortLevels[0] ?? 'low'
+const firstEffort = (model: ModelOption | undefined): EffortLevel => model?.effortLevels[0] ?? 'low'
 
 /** Makes the atom that follows the saved settings for the `dia-text-generation` renderer entry `ctx`. */
 export const makeTextGenerationSettingsAtom = (ctx: { readonly name: string }) =>
@@ -107,8 +104,15 @@ export function TextGenerationSettingsForm({
   readonly settings: TextGenerationSettings
   readonly onChange: (settings: TextGenerationSettings) => void
 }) {
-  const adapters = useAdapters().filter((adapter) => adapter.textGeneration)
-  const catalogs = useModelCatalogs(adapters)
+  const adapters = useServiceAtom(AgentAdaptersUiKey, (ui) => ui.adapters, NO_ADAPTERS).filter(
+    (adapter) => adapter.textGeneration
+  )
+  const adapterIds = adapters.map(({ id }) => id)
+  const catalogs = useServiceAtom(
+    AgentAdaptersUiKey,
+    (ui) => modelCatalogsAtom(ui, adapterIds),
+    NO_CATALOGS
+  )
   const models = modelsOf(catalogs.get(settings.adapter))
   const model = models.find((option) => option.value === settings.model)
   const adapterLabel = adapters.find((adapter) => adapter.id === settings.adapter)?.label

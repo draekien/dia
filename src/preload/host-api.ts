@@ -1,14 +1,10 @@
 import { ActivityInfo, ActivityNotFound } from '@shared/domain/background-activity'
-import type { ModelPreferencesSnapshot } from '@shared/domain/model-preferences'
 import { RegisterProjectError, type RegisterProjectRefusal } from '@shared/domain/project'
 import {
   ActivitiesChanged,
   type ActivityNotFoundJson,
-  type AdapterStatusSnapshotJson,
-  type AdapterSummaryJson,
   type DiaApi,
   type IpcEvent,
-  type LastVisibleModelJson,
   type ModelCatalogSnapshotJson,
   MoveProject,
   type PluginCallResultJson,
@@ -97,10 +93,9 @@ const resendSchedule = Schedule.spaced(RESEND_INTERVAL).pipe(
  * Values cross `contextBridge`, which drops prototypes, so every result is plain data: a typed
  * error (`registerProject`) resolves in its encoded form (`archiveTab`, `deleteTab` and `unarchiveTab` resolve its reason, `listImportableSessions` and `importSessions` resolve `null` for a gone project), and only a lost connection is retried. `removeProject` and `importSessions` are not retried: they reject when the connection drops.
  *
- * The session, preference and usage-limit members are calls to the `dia-runs` plugin, with the
- * pane id as the run id; the model and adapter members that name an adapter are calls to the
- * `dia-agent-adapters` plugin. A session command keeps its call id across resends, so `dia-runs` applies
- * it once.
+ * The session and usage-limit members are calls to the `dia-runs` plugin, with the pane id as the
+ * run id; the model list members are calls to the `dia-agent-adapters` plugin. A session command
+ * keeps its call id across resends, so `dia-runs` applies it once.
  */
 const encodeRefusal = Schema.encodeSync(RegisterProjectError)
 const encodeActivities = Schema.encodeSync(Schema.Array(ActivityInfo))
@@ -227,7 +222,12 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
     return () => void Effect.runFork(Fiber.interrupt(fiber))
   }
 
-  const callIn = (plugin: string, tag: string, payload: unknown) => {
+  const callIn = (
+    plugin: string,
+    tag: string,
+    payload: unknown,
+    resendWhile: (error: unknown) => boolean = untilServed
+  ) => {
     const id = deps.newRequestId()
     let sent = false
     return deps.client.pipe(
@@ -240,10 +240,23 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
       ),
       Effect.retry({
         schedule: resendSchedule,
-        while: untilServed
+        while: resendWhile
       })
     )
   }
+
+  const callResult = (call: ReturnType<typeof callIn>): Promise<PluginCallResultJson> =>
+    Effect.runPromise(
+      call.pipe(
+        Effect.map((value): PluginCallResultJson => ({ _tag: 'Success', value })),
+        Effect.catchTag(
+          ['PluginNotServing', 'PluginCallInvalid', 'PluginCallFailed'],
+          (error): Effect.Effect<PluginCallResultJson> =>
+            Effect.succeed({ _tag: 'Failure', error: encodePluginCallError(error) })
+        ),
+        Effect.orDie
+      )
+    )
 
   const callRuns = (tag: string, payload: unknown) => callIn(RUNS_PLUGIN, tag, payload)
 
@@ -270,9 +283,6 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
   const runQuery = <A>(tag: string, payload: Record<string, unknown> = {}): Promise<A> =>
     queryIn<A>(RUNS_PLUGIN, tag, payload)
 
-  const adapterQuery = <A>(tag: string, payload: Record<string, unknown> = {}): Promise<A> =>
-    queryIn<A>(AGENT_ADAPTERS_PLUGIN, tag, payload)
-
   const followIn =
     <A>(plugin: string, tag: string) =>
     (listener: (value: A) => void, payload: Record<string, unknown> = {}): (() => void) => {
@@ -292,7 +302,6 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
       return () => void Effect.runFork(Fiber.interrupt(fiber))
     }
 
-  const followRuns = <A>(tag: string) => followIn<A>(RUNS_PLUGIN, tag)
   const followAdapters = <A>(tag: string) => followIn<A>(AGENT_ADAPTERS_PLUGIN, tag)
 
   const subscribeTo = <E extends IpcEvent['_tag']>(
@@ -316,61 +325,16 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
       clearOverride: (name) => query((client) => client.ClearPluginOverride({ name })),
       readRendererBundle: (name) => query((client) => client.ReadRendererBundle({ name })),
       onStatusChanged: (listener) => subscribeTo('PluginStatusChanged', listener),
-      call: (plugin, tag, payload) => {
-        const id = deps.newRequestId()
-        let sent = false
-        return query((client) =>
-          Effect.suspend(() => {
-            const call = { id, resent: sent }
-            sent = true
-            return client.CallPlugin({ plugin, tag, payload, call })
-          }).pipe(
-            Effect.map((value): PluginCallResultJson => ({ _tag: 'Success', value })),
-            Effect.catchTag(
-              ['PluginNotServing', 'PluginCallInvalid', 'PluginCallFailed'],
-              (error): Effect.Effect<PluginCallResultJson> =>
-                Effect.succeed({ _tag: 'Failure', error: encodePluginCallError(error) })
-            )
-          )
-        )
-      },
+      call: (plugin, tag, payload) =>
+        callResult(callIn(plugin, tag, payload, (error) => !isPluginCallError(error))),
+      callWhenServed: (plugin, tag, payload) => callResult(callIn(plugin, tag, payload)),
       subscribe: subscribePlugin
     },
     models: {
-      get: (adapter) => adapterQuery<ModelCatalogSnapshotJson>('GetModels', { adapter }),
-      refresh: (adapter) => adapterQuery<void>('RefreshModels', { adapter }),
+      get: (adapter) =>
+        queryIn<ModelCatalogSnapshotJson>(AGENT_ADAPTERS_PLUGIN, 'GetModels', { adapter }),
       onChanged: (adapter, listener) =>
         followAdapters<ModelCatalogSnapshotJson>('FollowModels')(listener, { adapter })
-    },
-    adapters: {
-      onChanged: (listener) =>
-        followAdapters<ReadonlyArray<AdapterSummaryJson>>('FollowAdapters')(listener)
-    },
-    adapter: {
-      getStatus: (adapter) =>
-        adapterQuery<AdapterStatusSnapshotJson>('GetAdapterStatus', { adapter }),
-      checkHealth: (adapter) => adapterQuery<void>('CheckAdapterHealth', { adapter }),
-      setInstallPath: (adapter, path) => adapterQuery<void>('SetInstallPath', { adapter, path }),
-      onStatusChanged: (adapter, listener) =>
-        followAdapters<AdapterStatusSnapshotJson>('FollowAdapterStatus')(listener, { adapter }),
-      getPreferences: () => runQuery<ModelPreferencesSnapshot>('GetModelPreferences'),
-      setModelPreference: (adapter, model, preference) =>
-        Effect.runPromise(
-          callRuns('SetModelPreference', { adapter, model, preference }).pipe(
-            Effect.as<LastVisibleModelJson | null>(null),
-            Effect.catchTag('PluginCallFailed', (failure) =>
-              Effect.succeed(failure.error as LastVisibleModelJson)
-            ),
-            Effect.orDie
-          )
-        ),
-      setDefaults: (defaults) => runQuery<void>('SetAgentDefaults', { defaults }),
-      onPreferencesChanged: (listener) =>
-        followRuns<ModelPreferencesSnapshot>('FollowModelPreferences')(listener),
-      getDisabledPermissionModes: (adapter, cwd) =>
-        adapterQuery('GetDisabledPermissionModes', { adapter, cwd }),
-      getSlashCommands: (adapter, cwd) => runQuery('GetSlashCommands', { adapter, cwd }),
-      getAttachmentTypes: (adapter) => adapterQuery('GetAttachmentTypes', { adapter })
     },
     activities: {
       list: () => query((client) => client.ListActivities().pipe(Effect.map(encodeActivities))),

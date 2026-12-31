@@ -1,8 +1,7 @@
 import { Schema } from 'effect'
 import type { NonEmptyReadonlyArray } from 'effect/Array'
-import type { AdapterStatusSnapshot } from '../domain/adapter-status'
 import { AgentEvent, InputBytes } from '../domain/agent-event'
-import type { Attachment, AttachmentType } from '../domain/attachment'
+import type { Attachment } from '../domain/attachment'
 import {
   AttentionState,
   type PermissionResponse,
@@ -16,12 +15,6 @@ import { CompactionFailure, ContextUsage, TokenUsage } from '../domain/context-u
 import { JsonRecord } from '../domain/json-record'
 import { MessageQueueSnapshot, OutgoingMessage, type SendMode } from '../domain/message-queue'
 import type { ModelCatalogSnapshot } from '../domain/model'
-import type {
-  AgentDefaults,
-  LastVisibleModel,
-  ModelPreference,
-  ModelPreferencesSnapshot
-} from '../domain/model-preferences'
 import { NoticeLink } from '../domain/notice-link'
 import { PermissionMode, type SessionId, ThinkingLevel } from '../domain/pane'
 import type { PaneChatSnapshot } from '../domain/pane-chat'
@@ -610,6 +603,12 @@ export interface PluginApi {
    */
   call(plugin: string, tag: string, payload: unknown): Promise<PluginCallResultJson>
   /**
+   * As `call`, but while the plugin is not serving `tag` it keeps trying for up to 30 seconds,
+   * every attempt under the same call id. A renderer plugin calls it through
+   * `callHostWhenServed`, never directly.
+   */
+  callWhenServed(plugin: string, tag: string, payload: unknown): Promise<PluginCallResultJson>
+  /**
    * Follows the streaming call plugin `plugin`'s `host` entry serves for `tag` with `payload`, a
    * value encoded with the call's payload schema. `onValue` receives each encoded value,
    * starting with the current state. `onEnd` receives how the stream ended: a failure as plain
@@ -647,69 +646,12 @@ export type ActivityNotFoundJson = typeof ActivityNotFound.Encoded
 export interface ModelApi {
   /** The current model list of `adapter`. Keep it only if its `revision` is higher than the one you hold. */
   get(adapter: string): Promise<ModelCatalogSnapshotJson>
-  /** Re-reads the model list of `adapter` from the agent; resolves when the read ends, whatever its outcome, which arrives through `onChanged`. */
-  refresh(adapter: string): Promise<void>
   /**
    * Subscribes to model list changes of `adapter`, including the state read again after a
    * reconnect. Subscribe before calling `get`, and keep the snapshot with the highest `revision`.
    * Returns a function that stops listening.
    */
   onChanged(adapter: string, listener: (snapshot: ModelCatalogSnapshotJson) => void): () => void
-}
-
-/** One registered agent adapter as `window.dia.adapters` delivers it: `id` is the adapter plugin's name, `label` its display name, `textGeneration` whether it offers text generation. */
-export interface AdapterSummaryJson {
-  readonly id: string
-  readonly label: string
-  readonly textGeneration: boolean
-}
-
-/** The registered agent adapters of `window.dia.adapters`, served by the Host. */
-export interface AdaptersApi {
-  /**
-   * Subscribes to the registered adapters ordered by label then id, delivering the list now and
-   * after each change, including after a reconnect. Returns a function that stops listening.
-   */
-  onChanged(listener: (adapters: ReadonlyArray<AdapterSummaryJson>) => void): () => void
-}
-
-/** An {@link AdapterStatusSnapshot} as plain data, with dates as ISO strings, as `window.dia.adapter` delivers it. */
-export type AdapterStatusSnapshotJson = typeof AdapterStatusSnapshot.Encoded
-
-/** A `LastVisibleModel` refusal as plain data, as `window.dia.adapter.setModelPreference` resolves it. */
-export type LastVisibleModelJson = typeof LastVisibleModel.Encoded
-
-/** The agent adapter calls of `window.dia.adapter`, served by the Host. `adapter` is an adapter id, the adapter plugin's name. */
-export interface AdapterApi {
-  /** The current install status of `adapter`. Keep it only if its `revision` is higher than the one you hold. */
-  getStatus(adapter: string): Promise<AdapterStatusSnapshotJson>
-  /** Re-checks the install of `adapter`; resolves when the check ends, whose outcome arrives through `onStatusChanged`. */
-  checkHealth(adapter: string): Promise<void>
-  /** Sets where `adapter` finds its install, or clears it with `null`, then re-checks. Sessions started afterwards use it. */
-  setInstallPath(adapter: string, path: string | null): Promise<void>
-  /** Subscribes to install status changes of `adapter`, including after a reconnect. Subscribe before calling `getStatus`. Returns a function that stops listening. */
-  onStatusChanged(
-    adapter: string,
-    listener: (snapshot: AdapterStatusSnapshotJson) => void
-  ): () => void
-  /** The adapter's model preferences and defaults. Keep them only if their `revision` is higher than the one you hold. */
-  getPreferences(): Promise<ModelPreferencesSnapshot>
-  /** Marks `model` of `adapter` favourite or hidden, or clears it with `null`. Resolves `null` once applied, or the refusal when hiding would leave no model visible. */
-  setModelPreference(
-    adapter: string,
-    model: string,
-    preference: ModelPreference | null
-  ): Promise<LastVisibleModelJson | null>
-  /** Replaces the defaults new agents start with. */
-  setDefaults(defaults: AgentDefaults): Promise<void>
-  /** Subscribes to preference changes, including after a reconnect. Subscribe before calling `getPreferences`. Returns a function that stops listening. */
-  onPreferencesChanged(listener: (snapshot: ModelPreferencesSnapshot) => void): () => void
-  /** The permission modes the settings of `adapter` turn off for an agent working in `cwd`; read it again to see a settings change. */
-  getDisabledPermissionModes(adapter: string, cwd: string): Promise<ReadonlyArray<PermissionMode>>
-  /** The slash commands an agent of `adapter` started in `cwd` offers, with the meta repo's plugins loaded; empty when the adapter cannot report them. Resolves once the adapter's read ends. */
-  getSlashCommands(adapter: string, cwd: string): Promise<ReadonlyArray<SlashCommandInfo>>
-  /** The file types `adapter` accepts as content blocks; any other attached file is sent as its path. */
-  getAttachmentTypes(adapter: string): Promise<ReadonlyArray<AttachmentType>>
 }
 
 /** The background activity calls of `window.dia.activities`, served by the Host. */
@@ -755,9 +697,7 @@ export interface WorkspaceProblemsApi {
 export interface DiaApi {
   readonly plugins: PluginApi
   readonly models: ModelApi
-  readonly adapters: AdaptersApi
   readonly activities: ActivityApi
-  readonly adapter: AdapterApi
   readonly workspaceProblems: WorkspaceProblemsApi
   sendMessage(
     paneId: string,

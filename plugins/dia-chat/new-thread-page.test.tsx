@@ -2,8 +2,10 @@
 
 import { WorktreesKey } from '@dia/plugin'
 import type { Draft, ThreadTarget } from '@dia/renderer-plugin'
+import { AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
 import type { ThreadTargetEntry } from '@dia-plugin/dia-chat/slots'
 import type { BranchList } from '@dia-plugin/dia-git/calls'
+import { PluginListKey } from '@dia-plugin/dia-settings/ui'
 import {
   DEFAULT_WORKSPACE_SETTINGS,
   RepositoryDefaultBase,
@@ -14,11 +16,15 @@ import { EMPTY_MODEL_PREFERENCES, type ModelPreferences } from '@shared/domain/m
 import { ProjectId, type Workspace } from '@shared/domain/project'
 import { Uuid } from '@shared/domain/uuid'
 import type { ListEntry } from '@shared/plugin/list-slot'
+import type { PluginInfo } from '@shared/plugin/manifest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { DateTime, Effect } from 'effect'
+import { Atom } from 'effect/reactivity'
 import { SparklesIcon } from 'lucide-react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import { fakeAgentAdaptersUi } from '../dia-agent-adapters/ui.fake'
 import { NewThreadPage as Page, startingSelection } from './new-thread-page'
 
 const slashCommandsFor = vi.hoisted(() => vi.fn())
@@ -74,7 +80,7 @@ const model = (value: string): ModelOption => ({
 })
 
 const ready = (models: readonly [ModelOption, ...Array<ModelOption>]) =>
-  ({ _tag: 'Ready', models, fetchedAt: '1970-01-01T00:00:00.000Z', refreshing: false }) as const
+  ({ _tag: 'Ready', models, fetchedAt: DateTime.makeUnsafe(0), refreshing: false }) as const
 
 const state = vi.hoisted(() => ({
   preferences: { adapters: {}, defaults: {} } as ModelPreferences,
@@ -92,13 +98,6 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
     useDrafts: () => state.drafts,
     useList: () => state.entries,
     useRunSummaries: () => new Map(),
-    useAdapters: () => [{ id: CLAUDE, label: 'Claude Code' }],
-    useModelCatalogs: () => new Map([[CLAUDE, ready([model(SONNET)])]]),
-    useModelPreferences: () => state.preferences,
-    useAdapterStatus: () => undefined,
-    useServiceAtom: () =>
-      git.worktreesLoaded ? [{ name: 'dia-worktrees', provides: [WorktreesKey.name] }] : [],
-    useDisabledPermissionModes: () => [],
     actions: {
       ...original.actions,
       defaultThreadTarget: () => null,
@@ -150,10 +149,34 @@ const assistant = (send: ThreadTargetEntry['send']): ListEntry<ThreadTargetEntry
   key: { plugin: 'sample-plugin', id: 'assistant' }
 })
 
+const loadedPlugins = (): ReadonlyArray<PluginInfo> =>
+  git.worktreesLoaded
+    ? [
+        {
+          name: 'dia-worktrees',
+          category: 'feature',
+          origin: 'default',
+          root: 'plugins/dia-worktrees',
+          status: { _tag: 'Loaded' },
+          memoryBytes: 0,
+          provides: [WorktreesKey.name]
+        }
+      ]
+    : []
+
 let createTab: ReturnType<typeof vi.fn>
 let failCreate: (event: { paneId: string; reason: string }) => void
 
-beforeEach(() => {
+beforeEach(async () => {
+  const adaptersUi = fakeAgentAdaptersUi({
+    adapters: [{ id: CLAUDE, label: 'Claude Code', textGeneration: true }],
+    catalogs: { [CLAUDE]: ready([model(SONNET)]) },
+    preferences: () => state.preferences
+  })
+  await startRendererRegistry({
+    'dia-agent-adapters': (ctx) => ctx.provide(AgentAdaptersUiKey, adaptersUi),
+    'dia-settings': (ctx) => ctx.provide(PluginListKey, { plugins: Atom.make(loadedPlugins) })
+  })
   state.workspace = workspaceWith(false)
   git.settings = DEFAULT_WORKSPACE_SETTINGS
   git.worktreesLoaded = false

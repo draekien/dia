@@ -5,5 +5,13 @@
   "host": "host.ts",
   "renderer": "renderer.ts",
   "load": "eager",
-  "exports": ["registry.ts", "backend.ts", "calls.ts", "plan-usage.ts", "slots.ts"]
+  "exports": [
+    "registry.ts",
+    "backend.ts",
+    "calls.ts",
+    "plan-usage.ts",
+    "slots.ts",
+    "models.ts",
+    "ui.ts"
+  ]
 }

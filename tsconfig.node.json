@@ -39,6 +39,7 @@
     "plugins/**/hooks/**",
     "plugins/dia-pull-requests/atoms.ts",
     "plugins/dia-settings/plugin-list-atom.ts",
+    "plugins/dia-agent-adapters/ui-atoms.ts",
     "plugins/dia-thread-scripts/report.ts",
     "plugins/dia-threads/archive-failures.ts",
     "plugins/dia-threads/background-retirement.ts",

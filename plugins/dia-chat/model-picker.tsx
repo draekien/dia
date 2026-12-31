@@ -1,3 +1,4 @@
+import type { ModelCatalogState } from '@dia/plugin'
 import {
   CLAUDE_CODE_SETTINGS,
   openSettings,
@@ -9,10 +10,14 @@ import {
   SelectSeparator,
   SelectTrigger,
   SelectValue,
-  useAdapters,
-  useModelCatalogs,
-  useModelPreferences
+  useServiceAtom
 } from '@dia/renderer-plugin'
+import type { AdapterSummary } from '@dia-plugin/dia-agent-adapters/calls'
+import {
+  AgentAdaptersUiKey,
+  modelCatalogsAtom,
+  modelPreferencesAtom
+} from '@dia-plugin/dia-agent-adapters/ui'
 import {
   adapterPreferencesOf,
   EMPTY_MODEL_PREFERENCES,
@@ -22,6 +27,8 @@ import {
 import { composerSettingTrigger } from './composer-settings'
 
 const MANAGE_MODELS = 'dia:manage-models'
+const NO_ADAPTERS: ReadonlyArray<AdapterSummary> = []
+const NO_CATALOGS: ReadonlyMap<string, ModelCatalogState> = new Map()
 
 const keyOf = (selection: ModelSelection): string =>
   JSON.stringify([selection.backend, selection.model])
@@ -43,10 +50,17 @@ export function ModelPicker({
   readonly only?: string
   readonly onChange: (selection: ModelSelection) => void
 }) {
-  const adapters = useAdapters()
+  const adapters = useServiceAtom(AgentAdaptersUiKey, (ui) => ui.adapters, NO_ADAPTERS)
   const shown = only === undefined ? adapters : adapters.filter(({ id }) => id === only)
-  const catalogs = useModelCatalogs(shown)
-  const preferences = useModelPreferences() ?? EMPTY_MODEL_PREFERENCES
+  const ids = shown.map(({ id }) => id)
+  const catalogs = useServiceAtom(
+    AgentAdaptersUiKey,
+    (ui) => modelCatalogsAtom(ui, ids),
+    NO_CATALOGS
+  )
+  const preferences =
+    useServiceAtom(AgentAdaptersUiKey, (ui) => modelPreferencesAtom(ui, ids), undefined) ??
+    EMPTY_MODEL_PREFERENCES
 
   const groups = shown.map((adapter) => {
     const state = catalogs.get(adapter.id)

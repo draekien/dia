@@ -1,3 +1,4 @@
+import type { PluginCallResultJson } from '@shared/ipc/contract'
 import type { PluginServices } from '@shared/plugin/api'
 import { PluginName } from '@shared/plugin/manifest'
 import {
@@ -54,6 +55,27 @@ const failFromWire = <E>(
     return yield* Effect.fail(error as E)
   })
 
+const callWith = <R extends Rpc.AnyWithProps>(
+  send: (plugin: string, tag: string, payload: unknown) => Promise<PluginCallResultJson>,
+  target: PluginTarget,
+  rpc: R,
+  payload: Rpc.PayloadConstructor<R>
+): Effect.Effect<Rpc.Success<R>, Rpc.Error<R> | PluginNotServing | PluginCallInvalid> =>
+  Effect.gen(function* () {
+    const tag = rpc._tag
+    const plugin = yield* pluginOf(target, tag)
+    const invalid = invalidOf(plugin, tag)
+    const encoded = yield* Schema.encodeUnknownEffect(jsonCodec(rpc.payloadSchema))(
+      rpc.payloadSchema.make(payload)
+    ).pipe(Effect.mapError(invalid))
+    yield* Effect.logDebug('Calling a plugin host entry', { plugin, tag })
+    const result = yield* Effect.promise(() => send(plugin, tag, encoded))
+    if (result._tag === 'Success') {
+      return (yield* decodeJson(plugin, tag, rpc.successSchema, result.value)) as Rpc.Success<R>
+    }
+    return yield* failFromWire<Rpc.Error<R>>(plugin, tag, rpc.errorSchema, result.error)
+  })
+
 /**
  * Calls `rpc` on the `host` entry of the plugin `target` names, which serves it with
  * `ctx.serve`; declare `rpc` with `Rpc.make` in a module both entries import. To call another
@@ -70,20 +92,21 @@ export const callHost = <R extends Rpc.AnyWithProps>(
   rpc: R,
   payload: Rpc.PayloadConstructor<R>
 ): Effect.Effect<Rpc.Success<R>, Rpc.Error<R> | PluginNotServing | PluginCallInvalid> =>
-  Effect.gen(function* () {
-    const tag = rpc._tag
-    const plugin = yield* pluginOf(target, tag)
-    const invalid = invalidOf(plugin, tag)
-    const encoded = yield* Schema.encodeUnknownEffect(jsonCodec(rpc.payloadSchema))(
-      rpc.payloadSchema.make(payload)
-    ).pipe(Effect.mapError(invalid))
-    yield* Effect.logDebug('Calling a plugin host entry', { plugin, tag })
-    const result = yield* Effect.promise(() => window.dia.plugins.call(plugin, tag, encoded))
-    if (result._tag === 'Success') {
-      return (yield* decodeJson(plugin, tag, rpc.successSchema, result.value)) as Rpc.Success<R>
-    }
-    return yield* failFromWire<Rpc.Error<R>>(plugin, tag, rpc.errorSchema, result.error)
-  })
+  callWith((...call) => window.dia.plugins.call(...call), target, rpc, payload)
+
+/**
+ * As {@link callHost}, but while the entry is not serving `rpc` (it is still loading, or the
+ * plugin is reloading) the call is sent again for up to 30 seconds before it fails with
+ * {@link PluginNotServing}. Every attempt has the same call id, so a handler that remembers ids
+ * applies it once. Use it for a command the user expects to take effect, and for a value read
+ * while dia starts.
+ */
+export const callHostWhenServed = <R extends Rpc.AnyWithProps>(
+  target: PluginTarget,
+  rpc: R,
+  payload: Rpc.PayloadConstructor<R>
+): Effect.Effect<Rpc.Success<R>, Rpc.Error<R> | PluginNotServing | PluginCallInvalid> =>
+  callWith((...call) => window.dia.plugins.callWhenServed(...call), target, rpc, payload)
 
 const subscribeHost = (
   plugin: string,

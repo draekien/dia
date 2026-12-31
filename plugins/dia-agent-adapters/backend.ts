@@ -1,11 +1,9 @@
 import {
-  type AdapterStatus,
   type AgentEvents,
   type AttachmentType,
   type ContentAttachment,
   type ConversationMessage,
   type DiscoveredSession,
-  HealthError,
   type MessageQueueSnapshot,
   type ModelCatalogState,
   ModelsUnavailable,
@@ -23,6 +21,7 @@ import {
 } from '@dia/plugin'
 import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
 import { DateTime, Effect, Option, Predicate, Schema, type Scope, Stream } from 'effect'
+import { type AdapterStatus, HealthError } from './models'
 import type { PlanUsageSource } from './plan-usage'
 
 type Attachment = ContentAttachment | PathAttachment

@@ -194,7 +194,7 @@ const ui = useProvided(WorkspaceUiKey)
 
 ## Preload
 
-`window.dia` keeps the members that Electron main or the plugin registry serves: updater, version, files, title bar, plugins, activities, startup log, and the new `storedSettings`. It loses every member that calls a plugin or a moved RPC, and the pane cursors. Plugins call `callHost` and `followHost` instead, which already resend a call for 30 seconds under one id. `RUNS_PLUGIN` and `AGENT_ADAPTERS_PLUGIN` are deleted.
+`window.dia` keeps the members that Electron main or the plugin registry serves: updater, version, files, title bar, plugins, activities, startup log, and the new `storedSettings`. It loses every member that calls a plugin or a moved RPC, and the pane cursors. Plugins call `callHost`, `callHostWhenServed` and `followHost` instead. All resend a call for 30 seconds under one id while the Host connection is down. `callHostWhenServed`, added by #480's commit, does so while the plugin is not serving too, as the members it replaces did; commands and values read while dia starts use it. `RUNS_PLUGIN` and `AGENT_ADAPTERS_PLUGIN` are deleted.
 
 ## Startup
 
