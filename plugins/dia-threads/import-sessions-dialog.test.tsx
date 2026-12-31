@@ -4,7 +4,8 @@ import type { ImportableSession, Project } from '@dia-plugin/dia-workspace/works
 import { SessionId } from '@shared/domain/pane'
 import { ProjectId } from '@shared/domain/project'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { bridgedActions, fakeWorkspaceUi, provideWorkspaceUi } from '../dia-workspace/ui.fake'
 import { ImportSessionsDialog } from './import-sessions-dialog'
 
 const PROJECT: Project = {
@@ -36,6 +37,10 @@ const installBridge = (listed: ReadonlyArray<ImportableSession> | null) => {
 }
 
 const importButton = () => screen.getByRole('button', { name: /^Import/ })
+
+beforeEach(async () => {
+  await provideWorkspaceUi({ ...fakeWorkspaceUi({}), actions: bridgedActions() })
+})
 
 afterEach(() => {
   cleanup()

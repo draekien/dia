@@ -5,7 +5,15 @@ import { Toaster } from '@dia/renderer-plugin'
 import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { archiveAllInBackground, retireInBackground, useRetirement } from './background-retirement'
+import { bridgedActions } from '../dia-workspace/ui.fake'
+import {
+  archiveAllInBackground,
+  bindRetirementActions,
+  retireInBackground,
+  useRetirement
+} from './background-retirement'
+
+bindRetirementActions(() => bridgedActions())
 
 const PANE = '00000000-0000-4000-8000-000000000201' as PaneId
 const TARGET = { paneId: PANE, name: 'brave-otter', worktreePath: undefined }

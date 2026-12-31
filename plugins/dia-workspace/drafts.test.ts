@@ -18,9 +18,9 @@ afterEach(() => localStorage.clear())
 
 const readDrafts = async () => {
   vi.resetModules()
-  const { draftsAtom } = await import('./drafts')
-  const { appRegistry } = await import('./workspace-atoms')
-  return appRegistry.get(draftsAtom)
+  const { makeDraftAtoms } = await import('./draft-atoms')
+  const { atomRegistry } = await import('@dia/renderer-plugin')
+  return atomRegistry.get(makeDraftAtoms().drafts)
 }
 
 describe('saved drafts', () => {
@@ -59,5 +59,15 @@ describe('saved drafts', () => {
     const [draft] = await readDrafts()
 
     expect(draft?.workspace).toEqual(workspace)
+  })
+
+  it('reads the last thread target saved before this load', async () => {
+    const target = { _tag: 'PluginThreadTarget', plugin: 'sample-plugin', id: 'assistant' }
+    localStorage.setItem('dia.drafts.lastTarget', JSON.stringify(target))
+    vi.resetModules()
+    const { makeDraftAtoms } = await import('./draft-atoms')
+    const { atomRegistry } = await import('@dia/renderer-plugin')
+
+    expect(atomRegistry.get(makeDraftAtoms().lastTarget)).toEqual(target)
   })
 })

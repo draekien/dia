@@ -7,7 +7,7 @@ import {
   type PaneStreamEvent,
   reducePaneChat
 } from '@shared/domain/pane-chat'
-import { tabOf } from '@shared/domain/workspace'
+import { Workspace } from '@shared/domain/project'
 import type { ModelCatalogSnapshotJson } from '@shared/ipc/contract'
 import type { PaneEventFrame } from '@shared/ipc/rpc'
 import {
@@ -16,7 +16,8 @@ import {
   Effect,
   Queue,
   Ref,
-  Result,
+  Schedule,
+  Schema,
   type Scope,
   Stream,
   SubscriptionRef
@@ -39,17 +40,34 @@ const withDisplayName = (
     ? { ...event, displayName: findModelOption(catalog?.state, event.model)?.displayName }
     : event
 
+const decodeWorkspace = Schema.decodeUnknownEffect(Schema.toCodecJson(Workspace))
+
+const readWorkspace = Effect.promise(() =>
+  window.dia.plugins.callWhenServed('dia-workspace', 'GetWorkspace', {})
+).pipe(
+  Effect.repeat({
+    schedule: Schedule.spaced(Duration.seconds(1)),
+    while: (result) => result._tag === 'Failure' && result.error._tag === 'PluginNotServing'
+  }),
+  Effect.flatMap((result) =>
+    result._tag === 'Success' ? decodeWorkspace(result.value) : Effect.die(result.error)
+  ),
+  Effect.orDie
+)
+
 const adapterOfPane = (paneId: string): Effect.Effect<string> =>
   Effect.gen(function* () {
-    const workspace = yield* Effect.promise(() => window.dia.getWorkspace())
-    const found = tabOf(workspace, paneId)
-    if (Result.isFailure(found)) {
+    const workspace = yield* readWorkspace
+    const tab = workspace.projects
+      .flatMap((entry) => entry.tabs)
+      .find((candidate) => candidate.config.paneId === paneId)
+    if (tab === undefined) {
       yield* Effect.logWarning('No tab for the pane; reading models of the legacy adapter', {
         paneId
       })
       return LEGACY_ADAPTER_ID
     }
-    return found.success.tab.config.backend
+    return tab.config.backend
   })
 
 const paneFeed = (

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
-import { actions, type PaneMessage, TooltipProvider } from '@dia/renderer-plugin'
+import { type PaneMessage, TooltipProvider } from '@dia/renderer-plugin'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fakeWorkspaceUi, provideWorkspaceUi } from '../dia-workspace/ui.fake'
 import { MessageView } from './pane'
 import { dirName } from './tool-call-label'
 
@@ -517,8 +518,9 @@ describe('MessageView: notice with a link', () => {
     link: { label: 'Open', plugin: 'org', page: 'org', target: 'objective-1' }
   }
 
-  it('opens the linked page with its target when the link is clicked', () => {
-    const openPage = vi.spyOn(actions, 'openPage').mockImplementation(() => undefined)
+  it('opens the linked page with its target when the link is clicked', async () => {
+    const openPage = vi.fn()
+    await provideWorkspaceUi(fakeWorkspaceUi({}, { openPage }))
     render(<MessageView message={linked} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Open' }))

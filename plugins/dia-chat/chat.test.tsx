@@ -4,6 +4,7 @@ import type { PluginServices, PluginSetup } from '@dia/plugin'
 import { addEntry, declareList, type PaneChatState, TooltipProvider } from '@dia/renderer-plugin'
 import type { RunSummary } from '@dia-plugin/dia-run-events/summaries'
 import { RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
+import type { View } from '@dia-plugin/dia-workspace/ui'
 import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
 import { AgentName, ProjectId } from '@shared/domain/project'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -12,6 +13,7 @@ import { Effect } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import { fakeWorkspaceUi, workspaceUiPlugin } from '../dia-workspace/ui.fake'
 import worktrees from '../dia-worktrees/renderer'
 import { Chat } from './chat'
 import { type ComposerStatusEntry, ComposerStatusSlot } from './slots'
@@ -32,12 +34,10 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
   const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
   return {
     ...original,
-    useView: () => state.view,
     callHost: (target: unknown, rpc: { _tag: string }, payload: unknown) =>
       Effect.sync(() => {
         state.reports.push({ target, tag: rpc._tag, payload })
       }),
-    useWorkspace: () => state.workspace,
     useTabOpenedFromNewAgent: () => false,
     paneChatAtom: () =>
       Atom.make(AsyncResult.success({ ...original.emptyPaneChatState, messages: state.messages }))
@@ -73,7 +73,19 @@ const archivedWorkspace = (): Workspace => ({
   visibleTab: PANE
 })
 
-beforeEach(() => {
+const startWithWorkspace = (setups: Parameters<typeof startRendererRegistry>[0]) =>
+  startRendererRegistry({
+    ...setups,
+    'dia-workspace': workspaceUiPlugin(
+      fakeWorkspaceUi({
+        workspace: () => state.workspace,
+        view: () => state.view as View
+      })
+    )
+  })
+
+beforeEach(async () => {
+  await startWithWorkspace({})
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -135,7 +147,7 @@ describe('Chat for an open thread', () => {
 
   const declaresStatus: PluginSetup<PluginServices> = (ctx) => declareList(ctx, ComposerStatusSlot)
 
-  beforeEach(() => startRendererRegistry({ chat: declaresStatus, 'dia-worktrees': worktrees }))
+  beforeEach(() => startWithWorkspace({ chat: declaresStatus, 'dia-worktrees': worktrees }))
 
   const show = () => {
     const silent: () => unknown = new Proxy(() => {}, {
@@ -192,7 +204,7 @@ describe('Chat for an open thread', () => {
   })
 
   it('shows no chip and no error while dia-worktrees is not loaded', async () => {
-    await startRendererRegistry({ chat: declaresStatus })
+    await startWithWorkspace({ chat: declaresStatus })
     state.workspace = openWorkspace(WORKTREE)
 
     show()
@@ -209,7 +221,7 @@ describe('Chat for an open thread', () => {
       toolName: 'Bash',
       input: { command: 'ls' }
     }
-    await startRendererRegistry({
+    await startWithWorkspace({
       chat: declaresStatus,
       'dia-run-events': (ctx) =>
         ctx.provide(RunSummariesUiKey, {
@@ -244,7 +256,7 @@ describe('Chat for an open thread', () => {
       order,
       component: ({ paneId }) => <span>{`${id} ${paneId};`}</span>
     })
-    await startRendererRegistry({
+    await startWithWorkspace({
       chat: declaresStatus,
       tags: (ctx) =>
         Effect.gen(function* () {

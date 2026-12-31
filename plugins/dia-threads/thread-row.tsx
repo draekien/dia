@@ -1,5 +1,4 @@
 import {
-  actions,
   ContextMenu,
   ContextMenuContent,
   ContextMenuGroup,
@@ -14,10 +13,12 @@ import {
   SidebarMenuItem,
   Slot,
   useList,
+  useProvided,
   useSidebar
 } from '@dia/renderer-plugin'
 import { permissionModeLabel } from '@dia-plugin/dia-agent-adapters/models'
 import { type RunSummary, subagentsRunningAfterTurn } from '@dia-plugin/dia-run-events/summaries'
+import { WorkspaceUiKey, workspaceActionsOrAbsent } from '@dia-plugin/dia-workspace/ui'
 import type { PermissionMode } from '@shared/domain/pane'
 import { AgentName } from '@shared/domain/project'
 import type { ListEntry } from '@shared/plugin/list-slot'
@@ -107,6 +108,7 @@ export const modeMarker = (mode: PermissionMode): string | null =>
   mode === 'bypassPermissions' ? permissionModeLabel(mode) : null
 
 function RenameField({ row, onDone }: { readonly row: OverviewRow; readonly onDone: () => void }) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const [value, setValue] = useState<string>(row.name)
   const field = useRef<HTMLInputElement>(null)
   const decoded = decodeName(value.trim())
@@ -191,6 +193,7 @@ export function ThreadRow({
   onSelectClick,
   bulkArchive
 }: AgentRowProps) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const collapsed = useSidebar().state === 'collapsed'
   const retirement = useRetirement(row.paneId)
   const menuEntries = useList(ThreadRowMenuSlot)

@@ -1,8 +1,6 @@
-import type { PaneId } from '@shared/domain/pane'
-import type { Workspace } from '@shared/domain/project'
-import { Uuid } from '@shared/domain/uuid'
-import { PluginName } from '@shared/plugin/manifest'
+import { type PaneId, PluginName, Uuid } from '@dia/plugin'
 import { Option, Schema } from 'effect'
+import type { Workspace } from './workspace'
 
 /**
  * Names a page plugin `plugin` added to the layout plugin's `PagesSlot` and the page `id` it gave.
@@ -27,7 +25,7 @@ export type TabView = typeof TabView.Type
 export const NewThreadView = Schema.TaggedStruct('NewThreadView', { draftId: Uuid })
 export type NewThreadView = typeof NewThreadView.Type
 
-/** What the content area shows. Read it with `useView()`; switch on `_tag`. */
+/** What the content area shows. Read it from `WorkspaceUi.view`; switch on `_tag`. */
 export const View = Schema.Union([PageView, TabView, NewThreadView])
 export type View = typeof View.Type
 
@@ -35,19 +33,21 @@ export type View = typeof View.Type
  * The open new-thread page: the draft it edits, and the tab that was visible when it opened. The
  * page closes once the workspace shows a different tab.
  */
-export interface NewThreadForm {
-  readonly draftId: Uuid
-  readonly shownBefore: PaneId | null
-}
+export const NewThreadForm = Schema.Struct({
+  draftId: Uuid,
+  shownBefore: Schema.NullOr(Uuid)
+})
+export type NewThreadForm = typeof NewThreadForm.Type
 
 /**
  * The open page, and the tab that was visible before it (or before the new-thread page it replaced)
  * opened. The page closes once the workspace shows a different tab.
  */
-export interface OpenPage {
-  readonly key: PageKey
-  readonly shownBefore: PaneId | null
-}
+export const OpenPage = Schema.Struct({
+  key: PageKey,
+  shownBefore: Schema.NullOr(Uuid)
+})
+export type OpenPage = typeof OpenPage.Type
 
 /**
  * Whether a workspace change closes the open page: true when the workspace now shows a tab other

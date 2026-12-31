@@ -1,5 +1,4 @@
 import { Schema } from 'effect'
-import type { NonEmptyReadonlyArray } from 'effect/Array'
 import { AgentEvent, InputBytes } from '../domain/agent-event'
 import type { Attachment } from '../domain/attachment'
 import { AttentionState, PermissionUpdate, Question } from '../domain/attention'
@@ -10,18 +9,13 @@ import { JsonRecord } from '../domain/json-record'
 import { MessageQueueSnapshot, OutgoingMessage, type SendMode } from '../domain/message-queue'
 import type { ModelCatalogSnapshot } from '../domain/model'
 import { NoticeLink } from '../domain/notice-link'
-import type { PermissionMode, SessionId, ThinkingLevel } from '../domain/pane'
 import type { PaneChatSnapshot } from '../domain/pane-chat'
-import type { ImportableSession, RegisterProjectRefusal } from '../domain/project'
-import { type AgentName, CreateTabRequest, type ProjectId, type Workspace } from '../domain/project'
-import type { RemovalProgress } from '../domain/project-removal'
 import { RewindFailureCause } from '../domain/rewind'
 import { SlashCommandInfo } from '../domain/slash-command'
 import { StartupLog } from '../domain/startup'
 import { SetupStep } from '../domain/tab-setup'
 import { UpdateStatus } from '../domain/update'
 import { Uuid } from '../domain/uuid'
-import type { ImportResolution, UnreadableRow, WorkspaceProblem } from '../domain/workspace-problem'
 import { type PluginInfo, PluginName, type PluginOverrideResult } from '../plugin/manifest'
 import type { PluginCallError, PluginSubscriptionEnd } from '../plugin/messages'
 import type { RendererBundle } from '../plugin/renderer-bundle'
@@ -29,7 +23,7 @@ import type { PaneEventFrame } from './rpc'
 
 /**
  * Electron IPC channel names shared by main, preload, and renderer. Only window duties travel
- * over Electron IPC; every pane and workspace operation goes to the Host over its WebSocket
+ * over Electron IPC; every Host operation goes over its WebSocket
  * (see `DiaRpcs`). `event` carries updater status pushed from main; `getHostConnection` returns
  * the Host's {@link HostConnection}; `chooseDirectory` and `chooseFile` open the native directory
  * or file picker given a default path; `setTitleBarOverlay` recolours the native window-control glyphs when the
@@ -74,14 +68,6 @@ export const TitleBarOverlayColors = Schema.Struct({
   symbolColor: Schema.String
 })
 export type TitleBarOverlayColors = typeof TitleBarOverlayColors.Type
-
-/**
- * Command sent by the renderer to start a new agent as a tab of a project; see
- * {@link CreateTabRequest}. The new tab becomes the visible tab. On failure the listeners of
- * {@link DiaApi.onPaneCreateFailed} receive `paneId`.
- */
-export const CreateTab = Schema.TaggedStruct('CreateTab', CreateTabRequest.fields)
-export type CreateTab = typeof CreateTab.Type
 
 /**
  * Event pushed to the renderer with one stored event of pane `paneId`'s conversation: a message
@@ -493,6 +479,17 @@ export interface PluginApi {
     onValue: (value: unknown) => void,
     onEnd: (end: PluginSubscriptionEndJson) => void
   ): () => void
+  /**
+   * As `subscribe`, but the call is sent once: it is never sent again, neither after a lost Host
+   * connection, which rejects, nor while the plugin is not serving `tag`, which resolves a
+   * failure. Resolves how the stream ended. Use it for a streaming call that must not run twice.
+   */
+  stream(
+    plugin: string,
+    tag: string,
+    payload: unknown,
+    onValue: (value: unknown) => void
+  ): Promise<PluginSubscriptionEndJson>
 }
 
 /** A `PluginSubscriptionEnd` as plain data, as `window.dia.plugins.subscribe` delivers it to `onEnd`. */
@@ -542,23 +539,6 @@ export interface ActivityApi {
 }
 
 /**
- * The workspace problem calls of `window.dia.workspaceProblems`, served by the Host: stored rows
- * the Host could not load, and tabs the legacy workspace import skipped. They reject only on a
- * lost connection.
- */
-export interface WorkspaceProblemsApi {
-  /** Every open problem; empty when the Host could not read them (the failure is logged). */
-  list(): Promise<ReadonlyArray<WorkspaceProblem>>
-  /** Deletes an unreadable stored row. Resolves `null` once done, else the reason it failed. */
-  deleteRow(row: UnreadableRow): Promise<string | null>
-  /**
-   * Imports or discards the skipped import tab `agentId`, for good. Resolves `null` once done,
-   * else the reason it failed.
-   */
-  resolveImportConflict(agentId: string, resolution: ImportResolution): Promise<string | null>
-}
-
-/**
  * Shape of the `window.dia` bridge the preload script exposes to the renderer.
  * The single source of truth for that surface: preload's implementation is
  * checked against this interface, and the renderer's ambient `Window.dia`
@@ -568,7 +548,6 @@ export interface DiaApi {
   readonly plugins: PluginApi
   readonly models: ModelApi
   readonly activities: ActivityApi
-  readonly workspaceProblems: WorkspaceProblemsApi
   sendMessage(
     paneId: string,
     text: string,
@@ -587,68 +566,10 @@ export interface DiaApi {
   removeQueuedMessage(paneId: string, messageId: string): void
   /** Sends queued message `messageId` now, steering the running turn; see the `SendQueuedMessageNow` call of `dia-runs`. */
   sendQueuedMessageNow(paneId: string, messageId: string): void
-  setThinkingLevel(paneId: string, level: ThinkingLevel): void
-  setPermissionMode(paneId: string, mode: PermissionMode): void
-  setModel(paneId: string, model: string): void
   interrupt(paneId: string): void
   /** Resumes the parked agent in pane `paneId`; does nothing when it is not parked. */
   resumeParkedAgent(paneId: string): void
   rewindToCheckpoint(paneId: string, messageUuid: string, resumeAnchorUuid?: string): void
-  getWorkspace(): Promise<Workspace>
-  /**
-   * Registers `directory` as project `projectId`; generate the id once per user action so a
-   * resend is harmless. Resolves `null` once registered, or the refusal when the directory is
-   * already registered or does not exist.
-   */
-  registerProject(projectId: ProjectId, directory: string): Promise<RegisterProjectRefusal | null>
-  /**
-   * The conversations the agent adapters hold for project `projectId`'s directory that no dia
-   * agent holds, newest first. Resolves `null` when the project is unknown or being removed.
-   */
-  listImportableSessions(projectId: ProjectId): Promise<ReadonlyArray<ImportableSession> | null>
-  /**
-   * Adds a thread that has not started to project `projectId` for each of `sessionIds` that is
-   * still importable, and resolves how many it added; ids already held add none. Resolves
-   * `null` when the project is unknown or being removed. Rejects when the connection drops; read
-   * `getWorkspace` to learn what was added.
-   */
-  importSessions(
-    projectId: ProjectId,
-    sessionIds: NonEmptyReadonlyArray<SessionId>
-  ): Promise<number | null>
-  moveProject(projectId: ProjectId, toIndex: number): void
-  /**
-   * Removes project `projectId`, reporting each step to `onProgress`. With `force`, drops the
-   * project after stopping its agents and leaves worktrees and transcripts on disk. Rejects when
-   * the connection drops; read `getWorkspace` to learn whether the project is gone. Resolves
-   * when the stream ends, also when the project was already gone.
-   */
-  removeProject(
-    projectId: ProjectId,
-    force: boolean,
-    onProgress: (progress: RemovalProgress) => void
-  ): Promise<void>
-  createTab(request: CreateTab): void
-  renameTab(paneId: string, name: AgentName): void
-  /**
-   * Archives tab `paneId`: stops its agent and removes its worktree; its branch and transcripts
-   * stay. Resolves `null` once archived, also when the tab is already gone, or the reason the
-   * worktree could not be removed, in which case the tab is left unarchived.
-   */
-  archiveTab(paneId: string): Promise<string | null>
-  /**
-   * Deletes tab `paneId`: stops its agent, removes its worktree and dia's records of it; its
-   * branch and transcripts stay. Resolves as {@link DiaApi.archiveTab} does.
-   */
-  deleteTab(paneId: string): Promise<string | null>
-  /**
-   * Unarchives tab `paneId`: restores its worktree from its kept branch and marks it not
-   * archived; starts no session. Resolves `null` once unarchived, also when the tab is already
-   * gone or not archived, or the reason its working directory could not be restored, in which
-   * case the tab stays archived.
-   */
-  unarchiveTab(paneId: string): Promise<string | null>
-  selectTab(paneId: string | null): void
   /** Shows the file or directory at `path`, selected, in the system file manager; does nothing when it does not exist. */
   revealPath(path: string): Promise<void>
   /**
@@ -693,19 +614,6 @@ export interface DiaApi {
   onHistoryReloadRequested(listener: (paneId: string) => void): () => void
   /** Subscribes to every pane event with its pane's sequence number. */
   onPaneEvent(listener: (frame: PaneEventFrame) => void): () => void
-  /** Calls `listener` with the whole workspace now and after each change. */
-  onWorkspaceChanged(listener: (event: { readonly workspace: Workspace }) => void): () => void
-  /**
-   * Calls `listener` with the outcome of each save of the workspace: `problem` is the text to show
-   * the user, or `null` when the save succeeded in full.
-   */
-  onWorkspaceSaveStatusChanged(
-    listener: (event: { readonly problem: string | null }) => void
-  ): () => void
-  /** Calls `listener` when `createTab` could not start the tab of `paneId`. */
-  onPaneCreateFailed(
-    listener: (event: { readonly paneId: string; readonly reason: string }) => void
-  ): () => void
   onAttentionChanged(listener: (event: PaneAttentionChanged) => void): () => void
   onRewoundToCheckpoint(listener: (event: PaneRewoundToCheckpoint) => void): () => void
   onRewindFailed(listener: (event: PaneRewindFailed) => void): () => void

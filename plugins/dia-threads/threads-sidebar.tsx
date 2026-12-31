@@ -1,5 +1,4 @@
 import {
-  actions,
   Button,
   cn,
   Empty,
@@ -8,7 +7,6 @@ import {
   EmptyTitle,
   EntryLabelContent,
   PluginBoundary,
-  REGISTER_PROJECT_REFUSAL_TEXT,
   Sidebar,
   SidebarContent,
   SidebarGroup,
@@ -25,15 +23,24 @@ import {
   TooltipContent,
   TooltipTrigger,
   useList,
+  useProvided,
   useServiceAtom,
-  useSidebar,
-  useView,
-  useWorkspace
+  useSidebar
 } from '@dia/renderer-plugin'
 import { type Page, PagesSlot, SidebarSectionsSlot } from '@dia-plugin/dia-layout/slots'
 import type { RunSummary } from '@dia-plugin/dia-run-events/summaries'
 import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
-import type { PaneId, Workspace } from '@dia-plugin/dia-workspace/workspace'
+import {
+  REGISTER_PROJECT_REFUSAL_TEXT,
+  WorkspaceUiKey,
+  workspaceActionsOrAbsent
+} from '@dia-plugin/dia-workspace/ui'
+import {
+  type PaneId,
+  tabOf,
+  userProjects,
+  type Workspace
+} from '@dia-plugin/dia-workspace/workspace'
 import {
   type Announcements,
   closestCenter,
@@ -53,7 +60,6 @@ import {
 } from '@dnd-kit/sortable'
 import { useAtomValue } from '@effect/atom-react'
 import { ProjectId } from '@shared/domain/project'
-import { tabOf, userProjects } from '@shared/domain/workspace'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { Array as Arr, Effect, Option, Result, Schema } from 'effect'
@@ -277,8 +283,9 @@ const NO_TAB = Atom.make<string | null>(null)
 type PageListEntry = ReturnType<typeof useList<Page>>[number]
 
 function PageEntry({ page }: { readonly page: PageListEntry }) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const tab = useAtomValue(page.tab ?? NO_TAB)
-  const view = useView()
+  const view = useServiceAtom(WorkspaceUiKey, (ui) => ui.view, undefined)
   const summary = useServiceAtom(RunSummariesUiKey, (ui) => ui.summaries, NO_SUMMARIES).get(
     tab ?? ''
   )
@@ -379,6 +386,7 @@ const hasOpenThread = (workspace: Workspace): boolean =>
   )
 
 function NoOpenThreads() {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   return (
     <Empty className="mx-2 w-auto flex-none border p-4">
       <EmptyHeader>
@@ -424,7 +432,8 @@ function NoMatches({
  * thread.
  */
 export function ThreadsSidebar() {
-  const workspace = useWorkspace()
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
+  const workspace = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)
   const summaries = useServiceAtom(RunSummariesUiKey, (ui) => ui.summaries, NO_SUMMARIES)
   const { state, setOpen } = useSidebar()
   const iconMode = state === 'collapsed'

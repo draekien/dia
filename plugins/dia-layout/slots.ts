@@ -14,7 +14,7 @@ export const HeaderSlot = SingleSlot.make('layout.header')
 
 /**
  * The visible thread, or the new thread being written. The chat plugin fills it. Read what is
- * visible with `useView` and `useWorkspace`. `openedFromNewThread` is true for a thread the user
+ * visible with the `view` and `workspace` atoms of `WorkspaceUi`. `openedFromNewThread` is true for a thread the user
  * started on the new-thread page just before, so its filler can focus the composer.
  */
 export const ThreadSlot = SingleSlot.make<{ readonly openedFromNewThread: boolean }>(
@@ -56,7 +56,7 @@ export interface BreadcrumbEntry {
 /** The items after the header's breadcrumb, declared by the layout plugin and shown in `order` while a thread is in view. Add one with `addEntry(ctx, BreadcrumbsSlot, entry)`. */
 export const BreadcrumbsSlot = ListSlot.make<BreadcrumbEntry>('layout.breadcrumbs')
 
-/** A page in the content area, listed in the sidebar. `label` is the sidebar entry's text, unless it has `content`, and the header's breadcrumb; `component` draws the page body and receives the `target` the page was opened with (`actions.openPage`), or undefined. */
+/** A page in the content area, listed in the sidebar. `label` is the sidebar entry's text, unless it has `content`, and the header's breadcrumb; `component` draws the page body and receives the `target` the page was opened with (`WorkspaceActions.openPage`), or undefined. */
 export interface Page extends EntryLabel {
   readonly id: string
   readonly order: number

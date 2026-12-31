@@ -30,7 +30,6 @@ const installHost = (items: ReadonlyArray<InboxItem>) => {
     dia: {
       plugins: { call, subscribe, onStatusChanged: () => () => {} },
       getWorkspace: async () => ({ projects: [], visibleTab: null }),
-      onWorkspaceChanged: () => () => {},
       selectTab: () => {}
     }
   })

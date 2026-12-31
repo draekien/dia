@@ -5,8 +5,10 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  useWorkspace
+  useServiceAtom
 } from '@dia/renderer-plugin'
+import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
+import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
 import { useAtomValue } from '@effect/atom-react'
 
 import { Option } from 'effect'
@@ -198,7 +200,7 @@ interface TurnChangeLineProps {
   readonly merge: (runId: string) => ActionOutcome
 }
 
-const isCreatorTab = (workspace: ReturnType<typeof useWorkspace>, runId: string) =>
+const isCreatorTab = (workspace: Workspace | undefined, runId: string) =>
   workspace?.projects.some((entry) =>
     entry.tabs.some((tab) => tab.config.paneId === runId && tab.owner === CREATOR_OWNER)
   ) === true
@@ -209,7 +211,12 @@ const isCreatorTab = (workspace: ReturnType<typeof useWorkspace>, runId: string)
  * nothing for a turn that changed nothing, and in any other tab, which does not follow the thread.
  */
 export function TurnChangeLine(props: TurnChangeLineProps) {
-  return isCreatorTab(useWorkspace(), props.runId) ? <CreatorTurnChangeLine {...props} /> : null
+  return isCreatorTab(
+    useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined),
+    props.runId
+  ) ? (
+    <CreatorTurnChangeLine {...props} />
+  ) : null
 }
 
 function CreatorTurnChangeLine({ runId, messageIds, threads, revert, merge }: TurnChangeLineProps) {

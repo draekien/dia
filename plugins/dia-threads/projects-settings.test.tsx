@@ -6,6 +6,7 @@ import { AgentName, ProjectId } from '@shared/domain/project'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { bridgedActions } from '../dia-workspace/ui.fake'
 import { ProjectsSettings as Page } from './projects-settings'
 
 const state = vi.hoisted(() => ({
@@ -16,16 +17,24 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@dia/renderer-plugin', async (importOriginal) => {
   const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
+  const { useServiceAtom: readServiceAtom, useProvided: readProvided } = original
   return {
     ...original,
-    actions: {
-      ...original.actions,
-      revealProject: (directory: string) => state.revealProject(directory)
-    },
-    useWorkspace: () => state.workspace,
+    useServiceAtom: (
+      key: { readonly name: string },
+      select: (ui: unknown) => unknown,
+      fallback: never
+    ) =>
+      key.name === 'workspaceUi'
+        ? select({ workspace: state.workspace })
+        : readServiceAtom(key as never, select as never, fallback),
+    useProvided: (key: { readonly name: string }) =>
+      key.name === 'workspaceUi' ? { actions } : readProvided(key as never),
     useList: () => state.sections
   }
 })
+
+const actions = bridgedActions()
 
 function ProjectsSettings({ initialSection }: { readonly initialSection?: string }) {
   const [section, setSection] = useState<{ id: string; label: string } | undefined>(
@@ -82,6 +91,7 @@ const stubDia = (stored: string | null, picked: string | null = null) => {
     getProjectsFolder: vi.fn(async () => stored),
     setProjectsFolder: vi.fn(async (_folder: string) => {}),
     clearProjectsFolder: vi.fn(async () => {}),
+    revealPath: (directory: string) => state.revealProject(directory),
     pickDirectory: vi.fn(async (_startIn?: string | null) => picked)
   }
   Object.assign(window, { dia })

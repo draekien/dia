@@ -11,8 +11,11 @@ import {
   DialogContent,
   DialogDescription,
   DialogHeader,
-  DialogTitle
+  DialogTitle,
+  useProvided,
+  useServiceAtom
 } from '@dia/renderer-plugin'
+import { WorkspaceUiKey, workspaceActionsOrAbsent } from '@dia-plugin/dia-workspace/ui'
 import type {
   ImportConflict,
   UnreadableAgent,
@@ -20,9 +23,11 @@ import type {
   WorkspaceProblem
 } from '@dia-plugin/dia-workspace/workspace'
 import { Effect } from 'effect'
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 
 type Unreadable = UnreadableProject | UnreadableAgent
+
+const NO_PROBLEMS: ReadonlyArray<WorkspaceProblem> = []
 
 const CONNECTION_LOST = "The connection to dia's background process was lost."
 
@@ -123,6 +128,7 @@ function DeleteRowDialog({
   onDeleted: () => void
   onClose: () => void
 }) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const isProject = problem._tag === 'UnreadableProject'
@@ -133,7 +139,7 @@ function DeleteRowDialog({
       ? { kind: 'project' as const, id: problem.projectId }
       : { kind: 'agent' as const, id: problem.agentId }
     log('Deleting an unreadable stored row', row)
-    window.dia.workspaceProblems.deleteRow(row).then(
+    actions.deleteUnreadableRow(row).then(
       (reason) => {
         setBusy(false)
         if (reason === null) onDeleted()
@@ -210,18 +216,13 @@ function ProblemGroup({ heading, children }: { heading: string; children: React.
  * area, under the account banner.
  */
 export function WorkspaceProblemsBanner(): React.JSX.Element | null {
-  const [problems, setProblems] = useState<ReadonlyArray<WorkspaceProblem>>([])
+  const problems = useServiceAtom(WorkspaceUiKey, (ui) => ui.problems, NO_PROBLEMS)
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set())
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({})
   const [deleting, setDeleting] = useState<Unreadable | null>(null)
-
-  const refresh = useCallback(() => {
-    window.dia.workspaceProblems.list().then(setProblems, () => setProblems([]))
-  }, [])
-
-  useEffect(refresh, [refresh])
 
   const visible = problems.filter((problem) => !kept.has(keyOf(problem)))
   const unreadable = visible.filter(isUnreadable)
@@ -246,11 +247,10 @@ export function WorkspaceProblemsBanner(): React.JSX.Element | null {
     setBusy(key)
     setError(key, null)
     log('Resolving an import conflict', { agentId: conflict.agentId, resolution })
-    window.dia.workspaceProblems.resolveImportConflict(conflict.agentId, resolution).then(
+    actions.resolveImportConflict(conflict.agentId, resolution).then(
       (reason) => {
         setBusy(null)
         setError(key, reason)
-        refresh()
       },
       () => {
         setBusy(null)
@@ -271,14 +271,7 @@ export function WorkspaceProblemsBanner(): React.JSX.Element | null {
           ? 'A workspace problem needs your decision'
           : `${visible.length} workspace problems need your decision`}
       </span>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => {
-          refresh()
-          setOpen(true)
-        }}
-      >
+      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
         Review
       </Button>
 
@@ -359,10 +352,7 @@ export function WorkspaceProblemsBanner(): React.JSX.Element | null {
         <DeleteRowDialog
           problem={deleting}
           onClose={() => setDeleting(null)}
-          onDeleted={() => {
-            setDeleting(null)
-            refresh()
-          }}
+          onDeleted={() => setDeleting(null)}
         />
       )}
     </div>

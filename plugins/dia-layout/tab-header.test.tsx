@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { addEntry, declareList, type View } from '@dia/renderer-plugin'
+import { addEntry, declareList } from '@dia/renderer-plugin'
+import type { View } from '@dia-plugin/dia-workspace/ui'
 import type { ProjectEntry, Workspace } from '@dia-plugin/dia-workspace/workspace'
 import { AgentName, ProjectId } from '@shared/domain/project'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
@@ -25,8 +26,8 @@ const shown = vi.hoisted(() => ({
 
 vi.mock('@dia/renderer-plugin', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dia/renderer-plugin')>()),
-  useView: () => shown.view,
-  useWorkspace: () => shown.workspace
+  useServiceAtom: (_key: unknown, select: (ui: unknown) => unknown) =>
+    select({ view: shown.view, workspace: shown.workspace })
 }))
 
 const PROJECT_ID = ProjectId.make('00000000-0000-4000-8000-000000000001')

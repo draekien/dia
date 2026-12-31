@@ -14,7 +14,7 @@ interface ConfigIncludes {
 const ALLOWED_PACKAGES = /^(?:effect(?:\/.*)?|@dia\/plugin)$/
 const SPECIFIER_PATTERNS = [
   /(?:import|export)\s[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]/g,
-  /import\s*['"]([^'"]+)['"]/g,
+  /(?<!['"\w])import\s*['"]([^'"]+)['"]/g,
   /import\s*\(\s*['"]([^'"]+)['"]\s*\)/g
 ]
 const TYPE_ONLY_FROM_REACT =

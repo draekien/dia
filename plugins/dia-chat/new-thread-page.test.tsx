@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 
-import type { Draft, ThreadTarget } from '@dia/renderer-plugin'
 import { AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
 import type { ThreadTargetEntry } from '@dia-plugin/dia-chat/slots'
 import type { BranchList } from '@dia-plugin/dia-git/calls'
-import { PluginListKey } from '@dia-plugin/dia-settings/ui'
+import type { Draft, ThreadTarget } from '@dia-plugin/dia-workspace/ui'
 import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
 import {
   DEFAULT_WORKSPACE_SETTINGS,
@@ -12,6 +11,7 @@ import {
   type WorkspaceSettings
 } from '@dia-plugin/dia-worktrees/calls'
 import { WorktreesKey } from '@dia-plugin/dia-worktrees/worktrees'
+import { RegistryContext } from '@effect/atom-react'
 import type { ModelOption } from '@shared/domain/model'
 import { EMPTY_MODEL_PREFERENCES, type ModelPreferences } from '@shared/domain/model-preferences'
 import { ProjectId } from '@shared/domain/project'
@@ -19,13 +19,14 @@ import { Uuid } from '@shared/domain/uuid'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import type { PluginInfo } from '@shared/plugin/manifest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { DateTime, Effect } from 'effect'
-import { Atom } from 'effect/reactivity'
+import { Atom, AtomRegistry } from 'effect/reactivity'
 import { SparklesIcon } from 'lucide-react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
 import { fakeAgentAdaptersUi } from '../dia-agent-adapters/ui.fake'
+import { fakeWorkspaceUi, workspaceUiPlugin } from '../dia-workspace/ui.fake'
 import { NewThreadPage as Page, startingSelection } from './new-thread-page'
 
 const slashCommandsFor = vi.hoisted(() => vi.fn())
@@ -58,10 +59,14 @@ vi.mock('./hooks/use-branches', async (importOriginal) => ({
   ]
 }))
 
+let registry: AtomRegistry.AtomRegistry
+
 const NewThreadPage = ({ draftId }: { readonly draftId: Uuid }) => (
-  <QueryClientProvider client={new QueryClient()}>
-    <Page draftId={draftId} />
-  </QueryClientProvider>
+  <RegistryContext.Provider value={registry}>
+    <QueryClientProvider client={new QueryClient()}>
+      <Page draftId={draftId} />
+    </QueryClientProvider>
+  </RegistryContext.Provider>
 )
 
 const DRAFT = Uuid.make('00000000-0000-4000-8000-0000000000d1')
@@ -95,19 +100,7 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
   const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
   return {
     ...original,
-    useWorkspace: () => state.workspace,
-    useDrafts: () => state.drafts,
-    useList: () => state.entries,
-    actions: {
-      ...original.actions,
-      defaultThreadTarget: () => null,
-      saveDraft: (draft: Draft) => {
-        state.drafts = [...state.drafts.filter((saved) => saved.draftId !== draft.draftId), draft]
-      },
-      completeDraft: (draftId: string, target: unknown) => {
-        state.completed.push([draftId, target])
-      }
-    }
+    useList: () => state.entries
   }
 })
 
@@ -164,7 +157,7 @@ const loadedPlugins = (): ReadonlyArray<PluginInfo> =>
       ]
     : []
 
-let createTab: ReturnType<typeof vi.fn>
+let createTab: ReturnType<typeof vi.fn<(request: { readonly paneId: string }) => void>>
 let failCreate: (event: { paneId: string; reason: string }) => void
 
 beforeEach(async () => {
@@ -173,9 +166,32 @@ beforeEach(async () => {
     catalogs: { [CLAUDE]: ready([model(SONNET)]) },
     preferences: () => state.preferences
   })
+  registry = AtomRegistry.make()
+  const drafts = Atom.writable(
+    () => state.drafts,
+    (ctx, value: Array<Draft>) => ctx.setSelf(value)
+  )
+  const fake = fakeWorkspaceUi(
+    { workspace: () => state.workspace },
+    {
+      saveDraft: (draft) => {
+        state.drafts = [...state.drafts.filter((saved) => saved.draftId !== draft.draftId), draft]
+        registry.set(drafts, state.drafts)
+      },
+      completeDraft: (draftId, target) => {
+        state.completed.push([draftId, target])
+      },
+      createTab: (request) => createTab(request),
+      onCreateTabFailed: (listener) => {
+        failCreate = listener
+        return () => {}
+      }
+    }
+  )
   await startRendererRegistry({
     'dia-agent-adapters': (ctx) => ctx.provide(AgentAdaptersUiKey, adaptersUi),
-    'dia-settings': (ctx) => ctx.provide(PluginListKey, { plugins: Atom.make(loadedPlugins) })
+    'dia-workspace': workspaceUiPlugin({ ...fake, drafts }),
+    'dia-worktrees': () => Effect.void
   })
   state.workspace = workspaceWith(false)
   git.settings = DEFAULT_WORKSPACE_SETTINGS
@@ -192,13 +208,12 @@ beforeEach(async () => {
   failCreate = () => {}
   Object.assign(window, {
     dia: {
-      createTab,
-      onPaneCreateFailed: (listener: typeof failCreate) => {
-        failCreate = listener
-        return () => {}
-      },
       pathForFile: () => '',
-      plugins: { call: () => Promise.resolve({ _tag: 'Success', value: [] }) }
+      plugins: {
+        call: () => Promise.resolve({ _tag: 'Success', value: [] }),
+        list: () => Promise.resolve(loadedPlugins()),
+        onStatusChanged: () => () => {}
+      }
     }
   })
 })
@@ -415,13 +430,22 @@ const worktreeByDefault: WorkspaceSettings = {
   worktreesFolder: null
 }
 
-describe('NewThreadPage workspace defaults', () => {
+describe('NewThreadPage workspace defaults', async () => {
   const projectDraft = (fields: Partial<Draft> = {}): Draft => ({
     ...draftFor({ _tag: 'ProjectTarget', projectId: PROJECT }, 'Fix the login'),
     ...fields
   })
   const sentWorktree = () =>
-    (createTab.mock.calls[0]?.[0] as { worktree: unknown } | undefined)?.worktree
+    (
+      createTab.mock.calls[0]?.[0] as
+        | { readonly worktree?: unknown; readonly paneId: string }
+        | undefined
+    )?.worktree
+
+  const renderSettled = () =>
+    act(async () => {
+      render(<NewThreadPage draftId={DRAFT} />)
+    })
 
   beforeEach(() => {
     state.workspace = workspaceWith(true)
@@ -429,9 +453,9 @@ describe('NewThreadPage workspace defaults', () => {
     git.settings = worktreeByDefault
   })
 
-  it("starts a worktree from the repository's default base when dia defaults to Worktree", () => {
+  it("starts a worktree from the repository's default base when dia defaults to Worktree", async () => {
     state.drafts = [projectDraft()]
-    render(<NewThreadPage draftId={DRAFT} />)
+    await renderSettled()
 
     fireEvent.click(sendButton())
 
@@ -441,71 +465,71 @@ describe('NewThreadPage workspace defaults', () => {
     expect(sentWorktree()).toEqual({ base: 'origin/main' })
   })
 
-  it("works in the checkout when the project overrides dia's Worktree default with Checkout", () => {
+  it("works in the checkout when the project overrides dia's Worktree default with Checkout", async () => {
     git.settings = {
       ...worktreeByDefault,
       projects: { [PROJECT]: { workspace: 'Checkout', base: null } }
     }
     state.drafts = [projectDraft()]
-    render(<NewThreadPage draftId={DRAFT} />)
+    await renderSettled()
 
     fireEvent.click(sendButton())
 
     expect(sentWorktree()).toBeNull()
   })
 
-  it('keeps the checkout a draft chose over a Worktree default', () => {
+  it('keeps the checkout a draft chose over a Worktree default', async () => {
     state.drafts = [projectDraft({ workspace: { _tag: 'ChosenWorkspace', worktree: null } })]
-    render(<NewThreadPage draftId={DRAFT} />)
+    await renderSettled()
 
     fireEvent.click(sendButton())
 
     expect(sentWorktree()).toBeNull()
   })
 
-  it('works in the project directory of a project that is not a git repo', () => {
+  it('works in the project directory of a project that is not a git repo', async () => {
     state.workspace = workspaceWith(false)
     state.drafts = [projectDraft()]
-    render(<NewThreadPage draftId={DRAFT} />)
+    await renderSettled()
 
     fireEvent.click(sendButton())
 
     expect(sentWorktree()).toBeNull()
   })
 
-  it('holds Send until the workspace settings arrive', () => {
+  it('holds Send until the workspace settings arrive', async () => {
     git.settings = undefined
     state.drafts = [projectDraft()]
-    render(<NewThreadPage draftId={DRAFT} />)
+    await renderSettled()
 
     fireEvent.click(sendButton())
 
     expect(createTab).not.toHaveBeenCalled()
   })
 
-  it("holds Send for a worktree until the project's branches load", () => {
+  it("holds Send for a worktree until the project's branches load", async () => {
     git.branchesLoading = true
     state.drafts = [projectDraft()]
-    render(<NewThreadPage draftId={DRAFT} />)
+    await renderSettled()
 
     fireEvent.click(sendButton())
 
     expect(createTab).not.toHaveBeenCalled()
   })
 
-  it('sends a draft that chose the checkout while the branches still load', () => {
+  it('sends a draft that chose the checkout while the branches still load', async () => {
     git.branchesLoading = true
     state.drafts = [projectDraft({ workspace: { _tag: 'ChosenWorkspace', worktree: null } })]
-    render(<NewThreadPage draftId={DRAFT} />)
+    await renderSettled()
 
     fireEvent.click(sendButton())
 
     expect(sentWorktree()).toBeNull()
   })
 
-  it('saves the worktree it sent on the draft, so a later change of defaults does not alter it', () => {
+  it('saves the worktree it sent on the draft, so a later change of defaults does not alter it', async () => {
     state.drafts = [projectDraft()]
-    render(<NewThreadPage draftId={DRAFT} />)
+    await renderSettled()
 
     fireEvent.click(sendButton())
 
@@ -513,5 +537,23 @@ describe('NewThreadPage workspace defaults', () => {
       _tag: 'ChosenWorkspace',
       worktree: { base: 'origin/main' }
     })
+  })
+
+  it('offers the worktree control while dia-settings is not loaded', async () => {
+    state.drafts = [projectDraft()]
+    await renderSettled()
+
+    expect(
+      screen.getByRole('button', { name: 'Workspace: Worktree from origin/main' })
+    ).toBeTruthy()
+  })
+
+  it('holds Send until it knows whether worktrees are available', () => {
+    state.drafts = [projectDraft()]
+    render(<NewThreadPage draftId={DRAFT} />)
+
+    fireEvent.click(sendButton())
+
+    expect(createTab).not.toHaveBeenCalled()
   })
 })

@@ -1,5 +1,4 @@
 import {
-  actions,
   ContextMenu,
   ContextMenuContent,
   ContextMenuGroup,
@@ -7,13 +6,18 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
   cn,
-  ProjectTarget,
   SidebarGroup,
   SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarMenu
+  SidebarMenu,
+  useProvided
 } from '@dia/renderer-plugin'
+import {
+  ProjectTarget,
+  WorkspaceUiKey,
+  workspaceActionsOrAbsent
+} from '@dia-plugin/dia-workspace/ui'
 import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -74,6 +78,7 @@ export function ProjectGroup({
   onArchiveSelection,
   onArchiveAll
 }: ProjectGroupProps) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const { project } = group
   const {
     setNodeRef,
@@ -172,7 +177,7 @@ export function ProjectGroup({
             >
               New thread
             </ContextMenuItem>
-            <ContextMenuItem onClick={() => void actions.revealProject(project.directory)}>
+            <ContextMenuItem onClick={() => void window.dia.revealPath(project.directory)}>
               Reveal in Explorer
             </ContextMenuItem>
             <ContextMenuItem onClick={onImport}>Import existing sessions…</ContextMenuItem>

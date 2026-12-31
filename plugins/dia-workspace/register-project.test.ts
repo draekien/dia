@@ -1,11 +1,15 @@
+// @vitest-environment jsdom
 import { DirectoryNotFoundError } from '@shared/domain/project'
 import { Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PROJECT_REGISTERED_EVENT, registerProject } from './actions'
+import { PROJECT_REGISTERED_EVENT } from './ui'
+import { createWorkspaceUi } from './ui.fake'
 
 const refusal = Schema.encodeSync(DirectoryNotFoundError)(
   new DirectoryNotFoundError({ directory: 'F:/Dev/dia' })
 )
+
+const registerProject = () => createWorkspaceUi().ui.actions.registerProject()
 
 const stubDia = (
   projectsFolder: string | null,
@@ -13,21 +17,27 @@ const stubDia = (
   refused: typeof refusal | null = null
 ) => {
   const pickDirectory = vi.fn(async (_startIn?: string | null) => chosen)
-  const register = vi.fn(async (_projectId: string, _directory: string) => refused)
-  const dispatchEvent = vi.fn((_event: Event) => true)
-  vi.stubGlobal('window', {
+  const register = vi.fn((_projectId: string, _directory: string) => {})
+  const callWhenServed = async (_plugin: string, _tag: string, payload: unknown) => {
+    const { projectId, directory } = payload as { projectId: string; directory: string }
+    register(projectId, directory)
+    return refused === null
+      ? { _tag: 'Success', value: null }
+      : { _tag: 'Failure', error: { _tag: 'PluginCallFailed', error: refused } }
+  }
+  const dispatchEvent = vi.spyOn(window, 'dispatchEvent')
+  Object.assign(window, {
     dia: {
       getProjectsFolder: async () => projectsFolder,
       pickDirectory,
-      registerProject: register
-    },
-    dispatchEvent
+      plugins: { callWhenServed }
+    }
   })
   return { pickDirectory, register, dispatchEvent }
 }
 
 afterEach(() => {
-  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('registerProject', () => {

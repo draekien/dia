@@ -50,7 +50,9 @@ const installFakeDia = () => {
   vi.stubGlobal('window', {
     dia: {
       getPaneChat,
-      getWorkspace: async () => ({ projects: [] }),
+      plugins: {
+        callWhenServed: async () => ({ _tag: 'Success', value: { projects: [], visibleTab: null } })
+      },
       models: { onChanged: noSubscription, get: async () => undefined },
       onHistoryReloadRequested: (listener: (paneId: string) => void) => {
         reloadListeners.add(listener)

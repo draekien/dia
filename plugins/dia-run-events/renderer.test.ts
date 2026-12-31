@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // @effect-diagnostics asyncFunction:off -- the fake stands in for the Promise-based window.dia bridge.
-import { actions, atomRegistry } from '@dia/renderer-plugin'
+import { atomRegistry } from '@dia/renderer-plugin'
 import type { PluginServices } from '@shared/plugin/api'
 import { Effect, Option, Schema, type Scope } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -61,26 +61,21 @@ afterEach(() => {
 })
 
 describe('dia-run-events renderer entry', () => {
-  it('replaces the summaries on a snapshot and resumes the selected tab once for each', async () => {
-    const resume = vi.spyOn(actions, 'resumeSelectedTab').mockImplementation(() => {})
+  it('replaces the summaries on a snapshot and updates one summary at a time', async () => {
     const plugin = start()
 
     await plugin.run(
       Effect.gen(function* () {
         yield* until(() => expect(plugin.subscribed()).toBe(true))
         plugin.emit(RunSummariesSnapshot.make({ summaries: [summary(RUN, StatusIdle.make({}))] }))
-        yield* until(() => expect(resume).toHaveBeenCalledTimes(1))
-        resume.mockClear()
         plugin.emit(RunSummaryChanged.make({ summary: summary(OTHER_RUN, StatusWorking.make({})) }))
         yield* until(() => expect([...plugin.summaries().keys()]).toEqual([RUN, OTHER_RUN]))
-        expect(resume).not.toHaveBeenCalled()
 
         plugin.emit(
           RunSummariesSnapshot.make({ summaries: [summary(OTHER_RUN, StatusIdle.make({}))] })
         )
 
         yield* until(() => expect([...plugin.summaries().keys()]).toEqual([OTHER_RUN]))
-        expect(resume).toHaveBeenCalledTimes(1)
       })
     )
   })

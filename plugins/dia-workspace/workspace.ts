@@ -3,44 +3,30 @@ import { Schema } from 'effect'
 
 export {
   AGENT_NAME_MAX_LENGTH,
-  AgentItem,
   AgentName,
   CreateTabRequest,
   DirectoryNotFoundError,
   FirstMessage,
   ImportableSession,
-  ImportConflict,
-  ImportResolution,
   PaneConfig,
   type PaneId,
   Project,
   ProjectAlreadyRegisteredError,
   ProjectEntry,
   ProjectId,
-  ProjectRemoved,
   RegisterProjectError,
   type RegisterProjectRefusal,
-  RemovalItem,
-  RemovalProgress,
-  Removed,
-  RemoveFailed,
-  Removing,
-  removalItemsOf,
   StoredProjectUnreadableError,
   Tab,
   TabNotFoundError,
   TabOwner,
-  tabOf,
-  UnreadableAgent,
-  UnreadableProject,
-  UnreadableRow,
-  userProjects,
   Workspace,
-  WorkspaceProblem,
-  WorktreeItem,
   WorktreeStart
 } from '@dia/plugin'
 export * from './agent-name'
+export * from './problem'
+export * from './project-removal'
+export * from './queries'
 
 /** The workspace before the user registers any project. */
 export const EMPTY_WORKSPACE: Workspace = Workspace.make({

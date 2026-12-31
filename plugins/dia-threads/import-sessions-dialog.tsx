@@ -1,5 +1,4 @@
 import {
-  actions,
   Button,
   Checkbox,
   Dialog,
@@ -27,9 +26,11 @@ import {
   toast,
   useListKeyboard,
   useListRow,
+  useProvided,
   useSelection,
   useSelectionCheckbox
 } from '@dia/renderer-plugin'
+import { WorkspaceUiKey, workspaceActionsOrAbsent } from '@dia-plugin/dia-workspace/ui'
 import type { ImportableSession, Project } from '@dia-plugin/dia-workspace/workspace'
 import { Array as Arr, DateTime, Effect } from 'effect'
 import { useEffect, useId, useState } from 'react'
@@ -77,6 +78,7 @@ interface ImportSessionsDialogProps {
  * Closes on confirm or cancel through `onClose`.
  */
 export function ImportSessionsDialog({ project, onClose, returnFocus }: ImportSessionsDialogProps) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const [listing, setListing] = useState<Listing>({ _tag: 'Loading' })
   const [selected, setSelected] = useState<ReadonlyArray<string>>([])
   const [now] = useState(() => DateTime.formatIso(DateTime.nowUnsafe()))
@@ -106,7 +108,7 @@ export function ImportSessionsDialog({ project, onClose, returnFocus }: ImportSe
     return () => {
       current = false
     }
-  }, [project.projectId])
+  }, [project.projectId, actions.listImportableSessions])
 
   const sessions = listing._tag === 'Listed' ? listing.sessions : []
   const allSelected = sessions.length > 0 && selected.length === sessions.length

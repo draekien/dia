@@ -1,5 +1,4 @@
 import {
-  actions,
   Bubble,
   BubbleContent,
   Button,
@@ -37,6 +36,7 @@ import {
   TooltipContent,
   TooltipTrigger,
   useList,
+  useProvided,
   useServiceAtom
 } from '@dia/renderer-plugin'
 import {
@@ -54,6 +54,7 @@ import {
 } from '@dia-plugin/dia-chat/slots'
 import { awaitsUser, type RunSummary } from '@dia-plugin/dia-run-events/summaries'
 import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
+import { WorkspaceUiKey, workspaceActionsOrAbsent } from '@dia-plugin/dia-workspace/ui'
 import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
 import type {
   PermissionResponse,
@@ -293,6 +294,7 @@ export function MessageView({
   cwd?: string
   paneId?: string
 }): React.ReactNode {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   if (message.role === 'plugin') {
     return paneId === undefined ||
       message.plugin === undefined ||
@@ -538,6 +540,7 @@ function PaneChat({
   projectName: string | undefined
   fixedSettings: boolean
 }): React.JSX.Element {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const chat = usePaneChat(paneId)
   const attention = chat.attention
   const sendMessage = useAtomSet(paneSendAtom(paneId))
@@ -1022,6 +1025,7 @@ function Pane({
   projectName,
   fixedSettings = false
 }: PaneProps) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const width = useAtomValue(transcriptWidthAtom)
 
   const [level, setLevel] = useState<ThinkingLevel>(thinkingLevel ?? DEFAULT_THINKING_LEVEL)
@@ -1038,7 +1042,7 @@ function Pane({
 
   function changeModel(next: string): void {
     setChosenModel(next)
-    window.dia.setModel(paneId, next)
+    actions.setModel(paneId, next)
     const nextOption = modelOption(next)
     const fitted = fitThinkingLevel(level, thinkingLevelsFor(nextOption))
     if (fitted !== level) changeThinkingLevel(fitted)
@@ -1055,12 +1059,12 @@ function Pane({
 
   function changeThinkingLevel(next: ThinkingLevel): void {
     setLevel(next)
-    window.dia.setThinkingLevel(paneId, next)
+    actions.setThinkingLevel(paneId, next)
   }
 
   function changePermissionMode(next: PermissionMode): void {
     setMode(next)
-    window.dia.setPermissionMode(paneId, next)
+    actions.setPermissionMode(paneId, next)
   }
 
   const [shownModeProp, setShownModeProp] = useState(permissionMode)

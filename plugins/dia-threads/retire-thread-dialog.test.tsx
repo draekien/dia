@@ -5,7 +5,11 @@ import type { Tab } from '@dia-plugin/dia-workspace/workspace'
 import { AgentName } from '@shared/domain/project'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { bridgedActions } from '../dia-workspace/ui.fake'
+import { bindRetirementActions } from './background-retirement'
 import { RetireThreadDialog } from './retire-thread-dialog'
+
+bindRetirementActions(() => bridgedActions())
 
 const PANE = '00000000-0000-4000-8000-000000000101'
 const OTHER_PANE = '00000000-0000-4000-8000-000000000102'

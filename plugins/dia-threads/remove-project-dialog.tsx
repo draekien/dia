@@ -1,5 +1,4 @@
 import {
-  actions,
   Button,
   cn,
   Dialog,
@@ -15,14 +14,16 @@ import {
   ItemGroup,
   ItemMedia,
   ItemTitle,
-  Spinner
+  Spinner,
+  useProvided
 } from '@dia/renderer-plugin'
-import type {
-  ProjectEntry,
-  RemovalItem,
-  RemovalProgress
+import { WorkspaceUiKey, workspaceActionsOrAbsent } from '@dia-plugin/dia-workspace/ui'
+import {
+  type ProjectEntry,
+  type RemovalItem,
+  type RemovalProgress,
+  removalItemsOf
 } from '@dia-plugin/dia-workspace/workspace'
-import { removalItemsOf } from '@shared/domain/project-removal'
 import { CheckIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
 
@@ -90,6 +91,7 @@ interface RemoveProjectDialogProps {
  * leaves the failed items on disk.
  */
 export function RemoveProjectDialog({ entry, onClose, returnFocus }: RemoveProjectDialogProps) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const { project } = entry
   const items = removalItems(entry)
   const [phase, setPhase] = useState<Phase>('confirm')

@@ -89,8 +89,7 @@ const installBridge = ({
   Object.assign(window, {
     dia: {
       plugins: { call, onStatusChanged: () => () => {} },
-      getWorkspace: async () => ({ projects: [], visibleTab: null }),
-      onWorkspaceChanged: () => () => {}
+      getWorkspace: async () => ({ projects: [], visibleTab: null })
     }
   })
   return { changes, reads, listings, saves, reloads }

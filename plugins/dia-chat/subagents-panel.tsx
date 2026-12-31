@@ -19,11 +19,11 @@ import {
   StepStatusIcon,
   useListKeyboard,
   useListRow,
-  useWorkspace
+  useServiceAtom
 } from '@dia/renderer-plugin'
-import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
+import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
+import { type PaneId, tabOf } from '@dia-plugin/dia-workspace/workspace'
 import type { SubagentStep, ToolCallPart } from '@shared/domain/pane-chat'
-import { tabOf } from '@shared/domain/workspace'
 import { cva } from 'class-variance-authority'
 import { Duration, Effect, Result } from 'effect'
 import { Check, ChevronLeft, Copy } from 'lucide-react'
@@ -415,7 +415,7 @@ export function SubagentsPanel({ paneId }: { readonly paneId: PaneId }): React.J
   const calls = subagentCallsIn(state.messages)
   const partOf: PartOf = (toolCallId) => calls.get(toolCallId)
   const subagent = subagents.find((candidate) => candidate.toolCallId === shown)
-  const workspace = useWorkspace()
+  const workspace = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)
   const found = workspace === undefined ? undefined : tabOf(workspace, paneId)
   const cwd = found !== undefined && Result.isSuccess(found) ? found.success.tab.config.cwd : ''
   const showFromList = (toolCallId: string) => {

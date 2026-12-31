@@ -1,36 +1,26 @@
 import type { ModelCatalogState, PermissionMode } from '@dia/plugin'
 import {
-  actions,
   Button,
-  ChosenWorkspace,
-  DefaultWorkspace,
-  type Draft,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  emptyDraft,
   findModelOption,
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
-  PluginThreadTarget,
-  ProjectTarget,
   paneChatAtom,
-  REGISTER_PROJECT_REFUSAL_TEXT,
   Spinner,
-  type ThreadTarget,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  useDrafts,
   useList,
-  userProjects,
-  useServiceAtom,
-  useWorkspace
+  usePluginHealth,
+  useProvided,
+  useServiceAtom
 } from '@dia/renderer-plugin'
 import type { AdapterSummary } from '@dia-plugin/dia-agent-adapters/calls'
 import {
@@ -51,8 +41,25 @@ import {
   targetEntryOf
 } from '@dia-plugin/dia-chat/slots'
 import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
-import { PluginListKey } from '@dia-plugin/dia-settings/ui'
-import type { Project, Workspace, WorktreeStart } from '@dia-plugin/dia-workspace/workspace'
+import {
+  ChosenWorkspace,
+  DefaultWorkspace,
+  type Draft,
+  emptyDraft,
+  NO_DRAFTS,
+  PluginThreadTarget,
+  ProjectTarget,
+  REGISTER_PROJECT_REFUSAL_TEXT,
+  type ThreadTarget,
+  WorkspaceUiKey,
+  workspaceActionsOrAbsent
+} from '@dia-plugin/dia-workspace/ui'
+import {
+  type Project,
+  userProjects,
+  type Workspace,
+  type WorktreeStart
+} from '@dia-plugin/dia-workspace/workspace'
 import { DEFAULT_WORKSPACE_SETTINGS } from '@dia-plugin/dia-worktrees/calls'
 import { configuredBase, defaultWorktree } from '@dia-plugin/dia-worktrees/workspace-defaults'
 import { WorktreesKey } from '@dia-plugin/dia-worktrees/worktrees'
@@ -70,7 +77,6 @@ import {
   type ThinkingLevel
 } from '@shared/domain/pane'
 import { Uuid } from '@shared/domain/uuid'
-import { CreateTab } from '@shared/ipc/contract'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import { Effect } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
@@ -188,6 +194,7 @@ function TargetPicker({
   readonly entries: ReadonlyArray<ListEntry<ThreadTargetEntry>>
   readonly onPick: (target: ThreadTarget) => void
 }) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const [refusal, setRefusal] = useState<string | null>(null)
   const addProject = () =>
     void actions
@@ -285,8 +292,9 @@ function TargetPicker({
  * saved yet starts empty, aimed at `actions.defaultThreadTarget()`, and is saved on the first edit.
  */
 export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
-  const drafts = useDrafts()
-  const workspace = useWorkspace()
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
+  const drafts = useServiceAtom(WorkspaceUiKey, (ui) => ui.drafts, NO_DRAFTS)
+  const workspace = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)
   const entries = useList(ThreadTargetsSlot)
   const summaries = useServiceAtom(RunSummariesUiKey, (ui) => ui.summaries, NO_SUMMARIES)
   const adapters = useServiceAtom(AgentAdaptersUiKey, (ui) => ui.adapters, NO_ADAPTERS)
@@ -301,9 +309,8 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
     (ui) => modelPreferencesAtom(ui, adapterIds),
     undefined
   )
-  const plugins = useServiceAtom(PluginListKey, (list) => list.plugins, undefined)
-  const worktreesAvailable =
-    plugins?.some((plugin) => plugin.provides.includes(WorktreesKey.name)) ?? false
+  const worktreesHealth = usePluginHealth('dia-worktrees').state
+  const worktreesAvailable = worktreesHealth === 'ready'
   const [state, setState] = useState<SendState>({ step: 'editing' })
   const [dragging, setDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -351,9 +358,10 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
         ? draft.workspace.worktree
         : defaultWorktree(settings, project.projectId)
   const workspacePending =
-    showsWorkspace &&
-    ((draft.workspace._tag === 'DefaultWorkspace' && workspaceSettings === undefined) ||
-      (worktree !== null && branches._tag === 'Loading'))
+    (project?.isGitRepo === true && worktreesHealth === 'starting') ||
+    (showsWorkspace &&
+      ((draft.workspace._tag === 'DefaultWorkspace' && workspaceSettings === undefined) ||
+        (worktree !== null && branches._tag === 'Loading')))
   const sending = state.step === 'sending'
   const text = draft.text
   const hasContent = text.trim() !== '' || attachments.ready.length > 0
@@ -370,11 +378,11 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
   useEffect(() => {
     const sentAs = draft.sentAs
     if (sentAs === null) return
-    return window.dia.onPaneCreateFailed((event) => {
+    return actions.onCreateTabFailed((event) => {
       if (event.paneId !== sentAs) return
       setState({ step: 'failed', reason: event.reason })
     })
-  }, [draft.sentAs])
+  }, [draft.sentAs, actions])
 
   const sendToProject = (target: ProjectTarget, start: ModelSelection) => {
     // @effect-diagnostics-next-line cryptoRandomUUID:off -- a React handler outside any Effect; the id only has to be unique.
@@ -388,19 +396,17 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
     Effect.runSync(
       Effect.logInfo('Starting a thread from a draft', { draftId, paneId, worktree: sent })
     )
-    window.dia.createTab(
-      CreateTab.make({
-        projectId: target.projectId,
-        paneId,
-        name: null,
-        model: start.model,
-        backend: start.backend,
-        thinkingLevel,
-        permissionMode,
-        worktree: sent,
-        firstMessage: { text: text.trim(), attachments: attachments.ready }
-      })
-    )
+    actions.createTab({
+      projectId: target.projectId,
+      paneId,
+      name: null,
+      model: start.model,
+      backend: start.backend,
+      thinkingLevel,
+      permissionMode,
+      worktree: sent,
+      firstMessage: { text: text.trim(), attachments: attachments.ready }
+    })
   }
 
   const sendToPlugin = (target: PluginThreadTarget, entry: ThreadTargetEntry) =>

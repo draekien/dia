@@ -5,12 +5,11 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
   PluginBoundary,
-  tabOf,
   useList,
-  useView,
-  useWorkspace
+  useServiceAtom
 } from '@dia/renderer-plugin'
-import type { PaneId, Project } from '@dia-plugin/dia-workspace/workspace'
+import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
+import { type PaneId, type Project, tabOf } from '@dia-plugin/dia-workspace/workspace'
 import { Result } from 'effect'
 import { type ComponentType, useMemo } from 'react'
 import { FailedEntry } from './failed-entry'
@@ -93,8 +92,8 @@ function WindowStatusEntries() {
  * and every entry of `WindowStatusSlot`. A plugin that fills the slot owns the status items.
  */
 export function TabHeader() {
-  const view = useView()
-  const workspace = useWorkspace()
+  const view = useServiceAtom(WorkspaceUiKey, (ui) => ui.view, undefined)
+  const workspace = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)
   const headerActions = useList(HeaderActionsSlot)
   const found =
     view?._tag === 'TabView' && workspace !== undefined ? tabOf(workspace, view.paneId) : undefined

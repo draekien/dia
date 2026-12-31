@@ -37,16 +37,17 @@ const host = vi.hoisted(() => ({
 
 vi.mock('@dia/renderer-plugin', async (importOriginal) => {
   const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
+  const { useServiceAtom: readServiceAtom } = original
   return {
     ...original,
-    actions: {
-      ...original.actions,
-      revealPath: (path: string) => {
-        host.revealed.push(path)
-        return Promise.resolve()
-      }
-    },
-    useWorkspace: () => host.workspace,
+    useServiceAtom: (
+      key: { readonly name: string },
+      select: (ui: unknown) => unknown,
+      fallback: never
+    ) =>
+      key.name === 'workspaceUi'
+        ? select({ workspace: host.workspace })
+        : readServiceAtom(key as never, select as never, fallback),
     useProvided: (key: unknown) =>
       key === MarkdownKey
         ? host.markdown
@@ -105,7 +106,13 @@ const installHost = (answers: Readonly<Record<string, Answer>>) => {
     return () => {}
   }
   Object.assign(window, {
-    dia: { plugins: { call: vi.fn(), subscribe, onStatusChanged: () => () => {} } }
+    dia: {
+      plugins: { call: vi.fn(), subscribe, onStatusChanged: () => () => {} },
+      revealPath: (path: string) => {
+        host.revealed.push(path)
+        return Promise.resolve()
+      }
+    }
   })
 }
 

@@ -1,15 +1,21 @@
+import { toast, useProvided } from '@dia/renderer-plugin'
 import {
-  actions,
   PROJECT_REGISTERED_EVENT,
   type ProjectRegistered,
-  toast
-} from '@dia/renderer-plugin'
+  type WorkspaceActions,
+  WorkspaceUiKey,
+  workspaceActionsOrAbsent
+} from '@dia-plugin/dia-workspace/ui'
 import type { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { Effect } from 'effect'
 import { useEffect, useRef } from 'react'
 import { sessionsText } from '../import-sessions-dialog'
 
-const offer = (registered: ProjectRegistered, onImport: (projectId: ProjectId) => void) =>
+const offer = (
+  actions: WorkspaceActions,
+  registered: ProjectRegistered,
+  onImport: (projectId: ProjectId) => void
+) =>
   actions.listImportableSessions(registered.projectId).then(
     (sessions) => {
       if (sessions === null || sessions.length === 0) return
@@ -44,6 +50,7 @@ const offer = (registered: ProjectRegistered, onImport: (projectId: ProjectId) =
  * the project's id. Mount it once, in a component that stays mounted while the app runs.
  */
 export function useImportOffer(onImport: (projectId: ProjectId) => void): void {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const latest = useRef(onImport)
 
   useEffect(() => {
@@ -54,9 +61,9 @@ export function useImportOffer(onImport: (projectId: ProjectId) => void): void {
     const listener = (event: Event) => {
       if (!(event instanceof CustomEvent)) return
       const registered: ProjectRegistered = event.detail
-      void offer(registered, (projectId) => latest.current(projectId))
+      void offer(actions, registered, (projectId) => latest.current(projectId))
     }
     window.addEventListener(PROJECT_REGISTERED_EVENT, listener)
     return () => window.removeEventListener(PROJECT_REGISTERED_EVENT, listener)
-  }, [])
+  }, [actions])
 }

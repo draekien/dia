@@ -1,5 +1,13 @@
-import { actions, Button, cn, formatResetTime, useNow, useServiceAtom } from '@dia/renderer-plugin'
+import {
+  Button,
+  cn,
+  formatResetTime,
+  useNow,
+  useProvided,
+  useServiceAtom
+} from '@dia/renderer-plugin'
 import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
+import { WorkspaceUiKey, workspaceActionsOrAbsent } from '@dia-plugin/dia-workspace/ui'
 import { Duration } from 'effect'
 import { useRef } from 'react'
 import { accountBannerOf, type AccountBanner as Banner } from './account-banner-state'
@@ -70,6 +78,7 @@ function BannerContent({
  * content area.
  */
 export function AccountBanner(): React.JSX.Element {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const summaries = useServiceAtom(RunSummariesUiKey, (ui) => ui.summaries, NO_SUMMARIES)
   const regionRef = useRef<HTMLDivElement>(null)
   const banner = accountBannerOf(summaries.values())

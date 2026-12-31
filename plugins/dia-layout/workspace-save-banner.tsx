@@ -1,5 +1,6 @@
+import { useServiceAtom } from '@dia/renderer-plugin'
+import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
 import { TriangleAlertIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
 
 /**
  * The app-wide strip that tells the user the Host could not save the workspace, or saved a thread
@@ -7,9 +8,7 @@ import { useEffect, useState } from 'react'
  * save succeeds in full. Place it above the content area, under the account banner.
  */
 export function WorkspaceSaveBanner(): React.JSX.Element | null {
-  const [problem, setProblem] = useState<string | null>(null)
-
-  useEffect(() => window.dia.onWorkspaceSaveStatusChanged((event) => setProblem(event.problem)), [])
+  const problem = useServiceAtom(WorkspaceUiKey, (ui) => ui.saveProblem, null)
 
   if (problem === null) return null
 

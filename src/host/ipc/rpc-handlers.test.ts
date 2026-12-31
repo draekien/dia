@@ -73,6 +73,7 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
     inject: () => Effect.succeed(Option.none()),
     use: options.pluginUse ?? (() => Effect.succeedNone),
     changes: Stream.empty,
+    statusChanges: Stream.empty,
     load: (name) =>
       Effect.sync(() => {
         calls.push(`loadPlugin:${name}`)

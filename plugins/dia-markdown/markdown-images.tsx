@@ -1,5 +1,4 @@
 import {
-  actions,
   Button,
   isImagePath,
   isVideoPath,
@@ -111,7 +110,7 @@ function MarkdownVideo({ path, alt }: { readonly path: string; readonly alt: str
       title={`Reveal ${path} in File Explorer`}
       onClick={(event) => {
         event.preventDefault()
-        void actions.revealPath(path)
+        void window.dia.revealPath(path)
       }}
     >
       {label}

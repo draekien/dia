@@ -12,11 +12,11 @@ import {
   MarkerContent,
   MarkerIcon,
   StepStatusIcon,
-  tabOf,
-  useWorkspace
+  useServiceAtom
 } from '@dia/renderer-plugin'
 import { formatElapsed } from '@dia-plugin/dia-chat/elapsed'
-import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
+import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
+import { type PaneId, tabOf } from '@dia-plugin/dia-workspace/workspace'
 import { useAtomValue } from '@effect/atom-react'
 import { Effect, Option, Result } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
@@ -202,7 +202,7 @@ const holdText = (hold: BatchHold): string | undefined => {
 }
 
 function Batch({ view, paneId }: { readonly view: ScriptBatchView; readonly paneId: PaneId }) {
-  const workspace = useWorkspace()
+  const workspace = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)
   const threadOpen = workspace !== undefined && Result.isSuccess(tabOf(workspace, paneId))
   const { batch } = view
   const note = holdText(view.hold)

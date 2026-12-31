@@ -1,8 +1,7 @@
+import { AgentName, type PaneId, type Project, ProjectId, type Tab, Workspace } from '@dia/plugin'
 import { Result, Schema } from 'effect'
 import { describe, expect, it } from 'vitest'
-import type { PaneId } from './pane'
-import { AgentName, type Project, ProjectId, type Tab, Workspace } from './project'
-import { userProjects } from './workspace'
+import { userProjects } from './queries'
 
 const projectId = (n: number) => ProjectId.make(`00000000-0000-4000-8000-00000000000${n}`)
 const paneId = (n: number): PaneId => `10000000-0000-4000-8000-00000000000${n}`

@@ -1,7 +1,6 @@
 // @effect-diagnostics asyncFunction:off -- React callbacks await Effect.runPromise; components hold no Effect runtime.
 import type { PluginServices } from '@dia/plugin'
 import {
-  actions,
   Button,
   callHost,
   Empty,
@@ -12,7 +11,7 @@ import {
   Skeleton,
   toast,
   useProvided,
-  useWorkspace
+  useServiceAtom
 } from '@dia/renderer-plugin'
 import { RequestCardKey } from '@dia-plugin/dia-chat/slots'
 import {
@@ -22,6 +21,11 @@ import {
   ResolveQuestion
 } from '@dia-plugin/dia-runs/calls'
 import type { RunAnswer } from '@dia-plugin/dia-runs/runs'
+import {
+  type WorkspaceActions,
+  WorkspaceUiKey,
+  workspaceActionsOrAbsent
+} from '@dia-plugin/dia-workspace/ui'
 import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { Cause, Effect, Option, Result } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
@@ -65,7 +69,7 @@ const answerItem = (item: InboxItem, answer: RunAnswer) =>
     toast.add({ title: 'Could not send your answer', description: 'Try again.', type: 'error' })
   })
 
-const showRun = (runId: string, hasTab: boolean) =>
+const showRun = (runId: string, hasTab: boolean, actions: WorkspaceActions) =>
   Effect.gen(function* () {
     yield* Effect.logInfo('Showing a run from the inbox', { runId, hasTab })
     if (!hasTab) {
@@ -81,9 +85,10 @@ const showRun = (runId: string, hasTab: boolean) =>
 const folderName = (cwd: string) => cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? cwd
 
 function InboxEntry({ item }: { readonly item: InboxItem }) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const Card = useProvided(RequestCardKey)
-  const project = useWorkspace()?.projects.find((entry) =>
-    entry.tabs.some((tab) => tab.config.paneId === item.runId)
+  const project = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)?.projects.find(
+    (entry) => entry.tabs.some((tab) => tab.config.paneId === item.runId)
   )
   const hasTab = project !== undefined
   const [sending, setSending] = useState(false)
@@ -105,7 +110,7 @@ function InboxEntry({ item }: { readonly item: InboxItem }) {
         </div>
         <Button
           variant="outline"
-          onClick={() => void Effect.runPromise(showRun(item.runId, hasTab))}
+          onClick={() => void Effect.runPromise(showRun(item.runId, hasTab, actions))}
         >
           Show
         </Button>

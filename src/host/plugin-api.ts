@@ -54,13 +54,10 @@ export * as PaneChat from '../shared/domain/pane-chat'
 export * as Parking from '../shared/domain/parking'
 export { ParkCause, RESUME_TEXT, SignedOut, UsageLimit } from '../shared/domain/parking'
 export * from '../shared/domain/project'
-export * from '../shared/domain/project-removal'
 export { PermissionRules, SessionToolOptions } from '../shared/domain/session-tools'
 export { SlashCommandInfo } from '../shared/domain/slash-command'
 export * as TabSetup from '../shared/domain/tab-setup'
 export { Uuid } from '../shared/domain/uuid'
-export * from '../shared/domain/workspace'
-export * from '../shared/domain/workspace-problem'
 export * as PaneEvents from '../shared/ipc/contract'
 export { PaneAgentEvent } from '../shared/ipc/contract'
 export { isAbsolutePath, isImagePath, isVideoPath } from '../shared/local-media'
@@ -72,6 +69,7 @@ export {
   PluginDescription,
   type PluginInfo,
   PluginManifestUnreadable,
+  PluginName,
   PluginNotFound,
   type PluginOverrideResult,
   type PluginStatus

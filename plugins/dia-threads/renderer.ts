@@ -1,13 +1,15 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { actions, addEntry, declareList, fillSlot } from '@dia/renderer-plugin'
+import { addEntry, declareList, fillSlot } from '@dia/renderer-plugin'
 import { CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
 import { SidebarSlot } from '@dia-plugin/dia-layout/slots'
 import { SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
 import { followSettingsUi } from '@dia-plugin/dia-settings/ui'
+import { followWorkspaceActions } from '@dia-plugin/dia-workspace/ui'
 import { Effect } from 'effect'
 import { ArchiveIcon, FolderIcon, SettingsIcon, SquarePenIcon } from 'lucide-react'
 import { archiveChecks } from './archive-failures'
 import { ArchivedThreadsSettings } from './archived-threads-settings'
+import { bindRetirementActions } from './background-retirement'
 import { ProjectsSettings } from './projects-settings'
 import {
   ArchiveChecksKey,
@@ -20,6 +22,8 @@ import { ThreadsSidebar } from './threads-sidebar'
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
     const settings = yield* followSettingsUi(ctx)
+    const workspaceActions = yield* followWorkspaceActions(ctx)
+    bindRetirementActions(workspaceActions)
     yield* declareList(ctx, ThreadRowMenuSlot)
     yield* declareList(ctx, MetaThreadSourcesSlot)
     yield* declareList(ctx, ProjectSettingsSlot)
@@ -32,7 +36,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       label: 'New thread',
       icon: SquarePenIcon,
       keywords: ['draft', 'start', 'compose'],
-      run: () => actions.newThread()
+      run: () => workspaceActions().newThread()
     })
     yield* addEntry(ctx, SettingsPagesSlot, {
       id: 'projects',

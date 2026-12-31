@@ -1,115 +1,3 @@
-import { useAtomValue } from '@effect/atom-react'
-import type { Workspace } from '@shared/domain/project'
-import { Option } from 'effect'
-import {
-  archiveTab,
-  closePage,
-  completeDraft,
-  defaultThreadTarget,
-  deleteTab,
-  discardDraft,
-  importSessions,
-  listImportableSessions,
-  moveProject,
-  newThread,
-  openDraft,
-  openPage,
-  PROJECT_REGISTERED_EVENT,
-  type ProjectRegistered,
-  REGISTER_PROJECT_REFUSAL_TEXT,
-  registerProject,
-  removeProject,
-  renameTab,
-  resumeParkedAgent,
-  resumeSelectedTab,
-  revealPath,
-  revealProject,
-  saveDraft,
-  selectTab,
-  unarchiveTab
-} from './lib/actions'
-import { type Draft, draftsAtom } from './lib/drafts'
-import type { View } from './lib/view'
-import { viewAtom, workspaceAtom } from './lib/workspace-atoms'
-
-export { HookKey } from '@shared/plugin/hook-key'
-export { ListSlot } from '@shared/plugin/list-slot'
-export { PluginCallInvalid, PluginNotServing } from '@shared/plugin/messages'
-export { SingleSlot } from '@shared/plugin/single-slot'
-export { EntryLabelContent } from './components/entry-label-content'
-export { FactLine } from './components/fact-line'
-export { PluginBoundary, type PluginFallback } from './components/plugin-boundary'
-export { PluginFailed, PluginFailedActionsSlot } from './components/plugin-failed'
-export { StartupStream } from './components/startup-stream'
-export * from './components/ui/breadcrumb'
-export * from './components/ui/sidebar'
-export {
-  ChosenWorkspace,
-  DefaultWorkspace,
-  type Draft,
-  emptyDraft,
-  PluginThreadTarget,
-  ProjectTarget,
-  ThreadTarget
-} from './lib/drafts'
-export { addEntry, changeEntry, declareList, useList } from './lib/list-slots'
-export { callHost, callHostWhenServed, followHost, type PluginTarget } from './lib/plugin-messages'
-export { type SlotContribution, useSlotContributions } from './lib/slot-contributions'
-export {
-  fillSlot,
-  RootSlot,
-  Slot,
-  useProvided,
-  wrapSlot
-} from './lib/slots'
-export type { PageKey, View } from './lib/view'
-/** The registry `RegistryContext` provides. Read or set an atom through it outside React. */
-export { appRegistry as atomRegistry } from './lib/workspace-atoms'
-
-/** The workspace (projects, tabs, visible tab); `undefined` until it first loads. */
-export function useWorkspace(): Workspace | undefined {
-  return Option.getOrUndefined(useAtomValue(workspaceAtom))
-}
-
-/** Every saved draft, oldest first. */
-export function useDrafts(): ReadonlyArray<Draft> {
-  return useAtomValue(draftsAtom)
-}
-
-/** What the content area shows; `undefined` until the workspace loads. */
-export function useView(): View | undefined {
-  return useAtomValue(viewAtom)
-}
-
-/**
- * What a renderer plugin can ask the app to do. Each sends its request to the Host, which answers
- * through the workspace the hooks above read.
- */
-export const actions = {
-  selectTab,
-  newThread,
-  openDraft,
-  saveDraft,
-  discardDraft,
-  completeDraft,
-  defaultThreadTarget,
-  openPage,
-  closePage,
-  registerProject,
-  listImportableSessions,
-  importSessions,
-  moveProject,
-  renameTab,
-  archiveTab,
-  deleteTab,
-  unarchiveTab,
-  resumeParkedAgent,
-  resumeSelectedTab,
-  removeProject,
-  revealPath,
-  revealProject
-} as const
-
 export {
   emptyPaneChatState,
   isParkNotice,
@@ -123,7 +11,6 @@ export {
   type SubagentToolCallPart,
   type ToolCallPart
 } from '@shared/domain/pane-chat'
-export { tabOf, userProjects } from '@shared/domain/workspace'
 export { formatResetTime } from '@shared/format-reset-time'
 export {
   isImagePath,
@@ -131,7 +18,11 @@ export {
   localMediaUrl,
   resolveLocalPath
 } from '@shared/local-media'
+export { HookKey } from '@shared/plugin/hook-key'
+export { ListSlot } from '@shared/plugin/list-slot'
 export { formatByteSize } from '@shared/plugin/manifest'
+export { PluginCallInvalid, PluginNotServing } from '@shared/plugin/messages'
+export { SingleSlot } from '@shared/plugin/single-slot'
 /**
  * Kernel UI, state, hooks and helpers a renderer plugin renders from, so that a plugin file imports
  * no `@renderer/*` path: status dots, shadcn primitives, `cn` to merge class
@@ -145,6 +36,8 @@ export * from './components/checkbox'
 export * from './components/chip'
 export { type ChoiceItem, ChoiceToggle } from './components/choice-toggle'
 export * from './components/entity'
+export { EntryLabelContent } from './components/entry-label-content'
+export { FactLine } from './components/fact-line'
 export * from './components/figure'
 export {
   type GalleryImage,
@@ -158,10 +51,13 @@ export * from './components/list'
 export { LocalImage, type LocalImageProps } from './components/local-image'
 export { mediaLabel } from './components/media-label'
 export * from './components/meter'
+export { PluginBoundary, type PluginFallback } from './components/plugin-boundary'
+export { PluginFailed, PluginFailedActionsSlot } from './components/plugin-failed'
 export * from './components/preview-card'
 export * from './components/relative-time'
 export { SettingsRow, SettingsSectionHeading } from './components/settings-section'
 export * from './components/spinner'
+export { StartupStream } from './components/startup-stream'
 export * from './components/status'
 export { StepStatusIcon } from './components/step-status-icon'
 export * from './components/switch'
@@ -171,6 +67,7 @@ export * from './components/toast'
 export { Toaster, toast } from './components/toaster'
 export * from './components/ui/alert-dialog'
 export * from './components/ui/attachment'
+export * from './components/ui/breadcrumb'
 export * from './components/ui/bubble'
 export * from './components/ui/command'
 export * from './components/ui/context-menu'
@@ -188,6 +85,7 @@ export * from './components/ui/questionnaire'
 export * from './components/ui/scroll-area'
 export * from './components/ui/select'
 export * from './components/ui/separator'
+export * from './components/ui/sidebar'
 export * from './components/ui/skeleton'
 export * from './components/ui/tabs'
 export * from './components/ui/textarea'
@@ -196,10 +94,14 @@ export * from './components/ui/tooltip'
 export { useDelayElapsed } from './hooks/use-delay-elapsed'
 export { type ListInstance, useList as useListKeyboard, useListRow } from './hooks/use-list'
 export { useNow } from './hooks/use-now'
+export { type PluginHealth, usePluginHealth } from './hooks/use-plugin-health'
 export { type Selection, useSelection, useSelectionCheckbox } from './hooks/use-selection'
 export { useServiceAtom } from './hooks/use-service-atom'
+/** The registry `RegistryContext` provides. Read or set an atom through it outside React. */
+export { appRegistry as atomRegistry } from './lib/app-registry'
 export { formatWhen } from './lib/format-when'
 export { initials } from './lib/initials'
+export { addEntry, changeEntry, declareList, useList } from './lib/list-slots'
 export { findModelOption } from './lib/model-options'
 export {
   paneChatAtom,
@@ -218,7 +120,15 @@ export {
   rewindRowState,
   rewindTargets
 } from './lib/pane-rewind'
+export { callHost, callHostWhenServed, followHost, type PluginTarget } from './lib/plugin-messages'
 export { projectsFolderAtom } from './lib/projects-folder-atom'
+export { type SlotContribution, useSlotContributions } from './lib/slot-contributions'
+export {
+  fillSlot,
+  RootSlot,
+  Slot,
+  useProvided,
+  wrapSlot
+} from './lib/slots'
 export { copyStoredSetting } from './lib/stored-setting'
 export { cn } from './lib/utils'
-export { PROJECT_REGISTERED_EVENT, type ProjectRegistered, REGISTER_PROJECT_REFUSAL_TEXT }

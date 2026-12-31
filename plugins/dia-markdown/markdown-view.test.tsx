@@ -19,13 +19,6 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
   const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
   return {
     ...original,
-    actions: {
-      ...original.actions,
-      revealPath: (path: string) => {
-        provided.revealed.push(path)
-        return Promise.resolve()
-      }
-    },
     useProvided: (key: unknown) =>
       key === HighlightKey ? provided.highlight : key === VideoKey ? provided.video : undefined
   }
@@ -36,6 +29,14 @@ const clientScope = Effect.runSync(Scope.make())
 afterAll(() => Effect.runPromise(Scope.close(clientScope, Exit.void)))
 
 beforeAll(async () => {
+  Object.assign(window, {
+    dia: {
+      revealPath: (path: string) => {
+        provided.revealed.push(path)
+        return Promise.resolve()
+      }
+    }
+  })
   provided.highlight = {
     CodeBlock: codeBlockFor(
       await Effect.runPromise(makeInProcessTokenizerClient.pipe(Scope.provide(clientScope)))

@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 
-import type { WorkspaceProblem } from '@dia-plugin/dia-workspace/workspace'
 import {
   ImportConflict,
   UnreadableAgent,
-  UnreadableProject
-} from '@shared/domain/workspace-problem'
+  UnreadableProject,
+  type WorkspaceProblem
+} from '@dia-plugin/dia-workspace/workspace'
+import { RegistryContext } from '@effect/atom-react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Atom, AtomRegistry } from 'effect/reactivity'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fakeWorkspaceUi, provideWorkspaceUi } from '../dia-workspace/ui.fake'
 import { importLabel, WorkspaceProblemsBanner } from './workspace-problems'
 
 const AGENT = UnreadableAgent.make({
@@ -31,23 +34,39 @@ const CONFLICT = ImportConflict.make({
   session: { value: '9c37a1b2-0000-4000-8000-000000000001', heldBy: 'brave-otter' }
 })
 
-const installBridge = (initial: ReadonlyArray<WorkspaceProblem>) => {
-  let current = initial
+const provideProblems = async (initial: ReadonlyArray<WorkspaceProblem>) => {
+  const registry = AtomRegistry.make()
+  const problems = Atom.make(initial)
+  const drop = (...dropped: ReadonlyArray<WorkspaceProblem>) =>
+    registry.update(problems, (current) => current.filter((problem) => !dropped.includes(problem)))
   const bridge = {
-    list: vi.fn(async () => current),
     deleteRow: vi.fn(async (_row: { kind: string; id: string }): Promise<string | null> => {
-      current = current.filter((problem) => problem !== AGENT && problem !== PROJECT)
+      drop(AGENT, PROJECT)
       return null
     }),
     resolveImportConflict: vi.fn(
       async (_agentId: string, _resolution: string): Promise<string | null> => {
-        current = current.filter((problem) => problem !== CONFLICT)
+        drop(CONFLICT)
         return null
       }
     )
   }
-  Object.assign(window, { dia: { workspaceProblems: bridge } })
-  return bridge
+  await provideWorkspaceUi({
+    ...fakeWorkspaceUi(
+      {},
+      {
+        deleteUnreadableRow: bridge.deleteRow,
+        resolveImportConflict: bridge.resolveImportConflict
+      }
+    ),
+    problems
+  })
+  const rendered = render(
+    <RegistryContext.Provider value={registry}>
+      <WorkspaceProblemsBanner />
+    </RegistryContext.Provider>
+  )
+  return { ...bridge, ...rendered }
 }
 
 const openReview = async () => {
@@ -55,32 +74,23 @@ const openReview = async () => {
   return screen.findByRole('dialog')
 }
 
-afterEach(() => {
-  cleanup()
-  Reflect.deleteProperty(window, 'dia')
-})
+afterEach(cleanup)
 
 describe('WorkspaceProblemsBanner', () => {
   it('renders nothing when there is no problem', async () => {
-    const bridge = installBridge([])
+    const { container } = await provideProblems([])
 
-    const { container } = render(<WorkspaceProblemsBanner />)
-
-    await waitFor(() => expect(bridge.list).toHaveBeenCalled())
     expect(container.textContent).toBe('')
   })
 
   it('counts every problem in the strip', async () => {
-    installBridge([AGENT, CONFLICT])
-
-    render(<WorkspaceProblemsBanner />)
+    await provideProblems([AGENT, CONFLICT])
 
     await screen.findByText('2 workspace problems need your decision')
   })
 
   it('lists an unreadable agent with its project and reason', async () => {
-    installBridge([AGENT])
-    render(<WorkspaceProblemsBanner />)
+    await provideProblems([AGENT])
 
     const dialog = await openReview()
 
@@ -90,8 +100,7 @@ describe('WorkspaceProblemsBanner', () => {
   })
 
   it('hides a problem kept for later without asking the Host to change anything', async () => {
-    const bridge = installBridge([AGENT, CONFLICT])
-    render(<WorkspaceProblemsBanner />)
+    const bridge = await provideProblems([AGENT, CONFLICT])
     await openReview()
 
     fireEvent.click(screen.getByRole('button', { name: 'Keep for later' }))
@@ -101,8 +110,7 @@ describe('WorkspaceProblemsBanner', () => {
   })
 
   it('deletes an unreadable project only after the confirmation names its agents', async () => {
-    const bridge = installBridge([PROJECT])
-    render(<WorkspaceProblemsBanner />)
+    const bridge = await provideProblems([PROJECT])
     await openReview()
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete…' }))
@@ -118,8 +126,7 @@ describe('WorkspaceProblemsBanner', () => {
   })
 
   it('imports a conflict with the shared session dropped and removes it from the list', async () => {
-    const bridge = installBridge([CONFLICT])
-    const { container } = render(<WorkspaceProblemsBanner />)
+    const { container, ...bridge } = await provideProblems([CONFLICT])
     const dialog = await openReview()
     expect(dialog.textContent).toContain('Shares session 9c37a1b2… with brave-otter')
 
@@ -130,9 +137,8 @@ describe('WorkspaceProblemsBanner', () => {
   })
 
   it('shows the reason a resolution failed under its row', async () => {
-    const bridge = installBridge([CONFLICT])
+    const bridge = await provideProblems([CONFLICT])
     bridge.resolveImportConflict.mockResolvedValueOnce('Its project is being removed.')
-    render(<WorkspaceProblemsBanner />)
     await openReview()
 
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }))

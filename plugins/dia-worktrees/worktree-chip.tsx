@@ -1,10 +1,11 @@
-import { tabOf, useWorkspace } from '@dia/renderer-plugin'
-import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
+import { useServiceAtom } from '@dia/renderer-plugin'
+import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
+import { type PaneId, tabOf } from '@dia-plugin/dia-workspace/workspace'
 import { Result } from 'effect'
 import type { WorktreeInfo } from './worktrees'
 
 const useThreadTab = (paneId: PaneId) => {
-  const workspace = useWorkspace()
+  const workspace = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)
   if (workspace === undefined) return undefined
   const found = tabOf(workspace, paneId)
   return Result.isSuccess(found) ? found.success.tab : undefined

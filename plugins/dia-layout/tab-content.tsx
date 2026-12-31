@@ -1,4 +1,11 @@
-import { Slot, StartupStream, useView, useWorkspace } from '@dia/renderer-plugin'
+import {
+  PluginFailed,
+  Slot,
+  StartupStream,
+  usePluginHealth,
+  useServiceAtom
+} from '@dia/renderer-plugin'
+import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
 import { usePrevious } from './hooks/use-previous'
 import { ThreadSlot } from './slots'
 
@@ -19,13 +26,21 @@ function NoChatPlugin() {
 /**
  * The layout plugin's own content for `MainSlot`, by the current view: `ThreadSlot` for the visible
  * thread and for the new-thread page (or a notice that no chat plugin is loaded), nothing for a
- * plugin's page, which the layout draws, and the startup stream until the workspace loads.
+ * plugin's page, which the layout draws. Until the workspace loads it draws the startup stream, or,
+ * when `dia-workspace` failed, its failure with Try again.
  */
 export function TabContent() {
-  const view = useView()
-  const workspace = useWorkspace()
+  const view = useServiceAtom(WorkspaceUiKey, (ui) => ui.view, undefined)
+  const workspace = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)
   const previousView = usePrevious(view)
-  if (view === undefined || workspace === undefined) return <StartupStream />
+  const health = usePluginHealth('dia-workspace')
+  if (view === undefined || workspace === undefined) {
+    return health.state === 'failed' ? (
+      <PluginFailed plugin="dia-workspace" error={health.message} onRetry={health.retry} />
+    ) : (
+      <StartupStream />
+    )
+  }
   if (view._tag === 'PageView') return null
   const openedFromNewThread = view._tag === 'TabView' && previousView?._tag === 'NewThreadView'
   return (

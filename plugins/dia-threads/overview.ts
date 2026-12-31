@@ -5,11 +5,10 @@ import {
   RunSummaryStatus,
   statusRank
 } from '@dia-plugin/dia-run-events/summaries'
-import type { PaneId, Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { type PaneId, userProjects, type Workspace } from '@dia-plugin/dia-workspace/workspace'
 import { PermissionMode } from '@shared/domain/pane'
 import { Project, ProjectId } from '@shared/domain/project'
 import { Uuid } from '@shared/domain/uuid'
-import { userProjects } from '@shared/domain/workspace'
 import { Schema } from 'effect'
 
 /** The `_tag` of an {@link RunSummaryStatus}, as a status filter names it. */

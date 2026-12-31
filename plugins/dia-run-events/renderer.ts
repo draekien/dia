@@ -1,5 +1,5 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { actions, atomRegistry, followHost } from '@dia/renderer-plugin'
+import { atomRegistry, followHost } from '@dia/renderer-plugin'
 import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { Effect, Option, Stream } from 'effect'
 import { Atom } from 'effect/reactivity'
@@ -18,7 +18,6 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
               new Map(update.summaries.map((summary) => [summary.paneId, summary]))
             )
             yield* Effect.logDebug('Loaded agent summaries', { count: update.summaries.length })
-            actions.resumeSelectedTab()
           })
         : Effect.sync(() =>
             atomRegistry.update(summaries, (current) =>

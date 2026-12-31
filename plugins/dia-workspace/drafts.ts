@@ -1,10 +1,14 @@
-import { ModelSelection } from '@shared/domain/model-preferences'
-import { StartupPermissionMode, ThinkingLevel } from '@shared/domain/pane'
-import { ProjectId, type Workspace, WorktreeStart } from '@shared/domain/project'
-import { Uuid } from '@shared/domain/uuid'
-import { PluginName } from '@shared/plugin/manifest'
-import { Effect, Option, Schema } from 'effect'
-import { Atom } from 'effect/reactivity'
+import {
+  ModelPreferences,
+  PluginName,
+  ProjectId,
+  StartupPermissionMode,
+  ThinkingLevel,
+  Uuid,
+  WorktreeStart
+} from '@dia/plugin'
+import { Effect, Schema } from 'effect'
+import type { Workspace } from './workspace'
 
 /** A new thread that starts in project `projectId`. */
 export const ProjectTarget = Schema.TaggedStruct('ProjectTarget', { projectId: ProjectId })
@@ -45,7 +49,7 @@ export const Draft = Schema.Struct({
   draftId: Uuid,
   target: Schema.NullOr(ThreadTarget),
   text: Schema.String,
-  selection: Schema.NullOr(ModelSelection).pipe(
+  selection: Schema.NullOr(ModelPreferences.ModelSelection).pipe(
     Schema.withDecodingDefaultType(Effect.succeed(null))
   ),
   thinkingLevel: Schema.NullOr(ThinkingLevel),
@@ -76,32 +80,6 @@ export const emptyDraft = (draftId: Uuid, target: ThreadTarget | null): Draft =>
   sentAs: null
 })
 
-const DRAFTS_KEY = 'dia.drafts'
-const LAST_TARGET_KEY = 'dia.drafts.lastTarget'
-
-const log = (message: string, annotations?: Record<string, unknown>): void =>
-  Effect.runSync(Effect.logDebug(message, annotations))
-
-const decodeDrafts = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Draft)))
-const decodeTarget = Schema.decodeUnknownOption(Schema.fromJsonString(ThreadTarget))
-
-const storedDrafts = (): ReadonlyArray<Draft> =>
-  Option.getOrElse(decodeDrafts(localStorage.getItem(DRAFTS_KEY) ?? '[]'), () => [])
-
-const chosenDraftsAtom = Atom.make<ReadonlyArray<Draft> | null>(null).pipe(Atom.keepAlive)
-
-/**
- * Every saved draft, oldest first, kept across restarts. Set it to replace and persist the list;
- * prefer `actions.saveDraft` and `actions.discardDraft`.
- */
-export const draftsAtom = Atom.writable(
-  (get): ReadonlyArray<Draft> => get(chosenDraftsAtom) ?? storedDrafts(),
-  (ctx, drafts: ReadonlyArray<Draft>) => {
-    ctx.set(chosenDraftsAtom, drafts)
-    localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts))
-  }
-).pipe(Atom.keepAlive)
-
 /** `drafts` with `draft` in place of the draft with its id, or appended when none has it. */
 export const withDraft = (drafts: ReadonlyArray<Draft>, draft: Draft): ReadonlyArray<Draft> =>
   drafts.some((saved) => saved.draftId === draft.draftId)
@@ -122,23 +100,3 @@ export const draftsSentTo = (
   )
   return drafts.filter((draft) => draft.sentAs !== null && paneIds.has(draft.sentAs))
 }
-
-const chosenLastTargetAtom = Atom.make<Option.Option<ThreadTarget | null>>(Option.none()).pipe(
-  Atom.keepAlive
-)
-
-/**
- * The target of the last thread the user sent, kept across restarts, or null before the first.
- * Set it to change and persist it.
- */
-export const lastTargetAtom = Atom.writable(
-  (get): ThreadTarget | null =>
-    Option.getOrElse(get(chosenLastTargetAtom), () =>
-      Option.getOrNull(decodeTarget(localStorage.getItem(LAST_TARGET_KEY) ?? ''))
-    ),
-  (ctx, target: ThreadTarget | null) => {
-    ctx.set(chosenLastTargetAtom, Option.some(target))
-    localStorage.setItem(LAST_TARGET_KEY, JSON.stringify(target))
-    log('Saved the last thread target', { target })
-  }
-).pipe(Atom.keepAlive)

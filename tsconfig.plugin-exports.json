@@ -20,6 +20,7 @@
     "plugins/dia-workspace/service.ts",
     "plugins/dia-workspace/calls.ts",
     "plugins/dia-workspace/agent-name.ts",
+    "plugins/dia-workspace/ui.ts",
     "plugins/dia-chat/rail-categories.ts",
     "plugins/dia-chat/elapsed.ts",
     "plugins/dia-example/messages.ts",

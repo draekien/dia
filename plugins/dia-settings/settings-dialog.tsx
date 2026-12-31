@@ -10,7 +10,6 @@ import {
   DialogDescription,
   DialogTitle,
   EntryLabelContent,
-  type PageKey,
   PluginBoundary,
   PluginFailed,
   Sidebar,
@@ -32,6 +31,7 @@ import {
   type SettingsSection
 } from '@dia-plugin/dia-settings/slots'
 import type { SettingsLocation } from '@dia-plugin/dia-settings/ui'
+import type { PageKey } from '@dia-plugin/dia-workspace/ui'
 import { Effect } from 'effect'
 import {
   type CSSProperties,

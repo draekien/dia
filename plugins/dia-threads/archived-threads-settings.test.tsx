@@ -8,7 +8,9 @@ import { AgentName, ProjectId } from '@shared/domain/project'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import { bridgedActions } from '../dia-workspace/ui.fake'
 import { ArchivedThreadsSettings } from './archived-threads-settings'
+import { bindRetirementActions } from './background-retirement'
 
 const state = vi.hoisted(() => ({
   workspace: undefined as Workspace | undefined,
@@ -18,15 +20,25 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@dia/renderer-plugin', async (importOriginal) => {
   const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
+  const { useServiceAtom: readServiceAtom, useProvided: readProvided } = original
   return {
     ...original,
-    actions: {
-      ...original.actions,
-      selectTab: (paneId: string) => state.selectTab(paneId)
-    },
-    useWorkspace: () => state.workspace
+    useServiceAtom: (
+      key: { readonly name: string },
+      select: (ui: unknown) => unknown,
+      fallback: never
+    ) =>
+      key.name === 'workspaceUi'
+        ? select({ workspace: state.workspace })
+        : readServiceAtom(key as never, select as never, fallback),
+    useProvided: (key: { readonly name: string }) =>
+      key.name === 'workspaceUi' ? { actions } : readProvided(key as never)
   }
 })
+
+const actions = bridgedActions({ selectTab: (paneId) => state.selectTab(paneId) })
+
+bindRetirementActions(() => actions)
 
 const OLD_HERON = '00000000-0000-4000-8000-000000000104'
 
