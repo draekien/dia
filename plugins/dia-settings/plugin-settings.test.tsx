@@ -1,12 +1,22 @@
 // @vitest-environment jsdom
 // @effect-diagnostics newPromise:off -- the test holds a bridge call open with a manually resolved Promise.
-import { addEntry } from '@dia/renderer-plugin'
+import {
+  addEntry,
+  changeEntry,
+  fillSlot,
+  SidebarSlot,
+  SingleSlot,
+  Slot,
+  wrapSlot
+} from '@dia/renderer-plugin'
 import type { ActivityInfoJson } from '@shared/ipc/contract'
 import type { PluginInfo } from '@shared/plugin/manifest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { Effect } from 'effect'
 import { HammerIcon } from 'lucide-react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import { setShippedPlugins } from '../../src/renderer/src/lib/slot-contributions'
 import { PluginSettings } from './plugin-settings'
 import settings from './renderer'
 import { PluginPageActionsSlot } from './slots'
@@ -587,5 +597,98 @@ describe('PluginPageActionsSlot', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create a plugin…' }))
 
     expect(createPlugin).toHaveBeenCalledOnce()
+  })
+})
+
+describe('what a plugin changes in the UI', () => {
+  const RowSlot = SingleSlot.make('threads.row')
+
+  afterEach(() => setShippedPlugins([]))
+
+  const linesOf = (name: string) =>
+    rowOf(name)
+      .queryAllByRole('listitem')
+      .map((line) => line.textContent)
+
+  it('lists every fill, wrap and change of a plugin dia does not ship', async () => {
+    setShippedPlugins(['dia-threads'])
+    installBridge([info('dia-threads'), info('mine', { origin: 'override' })])
+    await act(() =>
+      startRendererRegistry({
+        'dia-threads': (ctx) => fillSlot(ctx, SidebarSlot, () => null),
+        mine: (ctx) =>
+          Effect.gen(function* () {
+            yield* fillSlot(ctx, SidebarSlot, () => null)
+            yield* wrapSlot(ctx, RowSlot, () => null)
+            yield* changeEntry(
+              ctx,
+              PluginPageActionsSlot,
+              { plugin: 'dia-creator', id: 'create-plugin' },
+              () => undefined
+            )
+          })
+      })
+    )
+
+    render(<PluginSettings />)
+    await expand('mine')
+
+    expect(linesOf('mine')).toEqual([
+      'Replaces layout.sidebar from dia-threads',
+      'Wraps threads.row',
+      'Changes settings.pluginActions › dia-creator/create-plugin'
+    ])
+  })
+
+  it('says which plugin is drawn instead of a hidden fill', async () => {
+    installBridge([info('mine', { origin: 'override' })])
+    await act(() =>
+      startRendererRegistry({
+        mine: (ctx) => fillSlot(ctx, SidebarSlot, () => null),
+        other: (ctx) => fillSlot(ctx, SidebarSlot, () => null, { priority: 1 })
+      })
+    )
+
+    render(<PluginSettings />)
+    await expand('mine')
+
+    expect(linesOf('mine')).toEqual(['Not drawn in layout.sidebar, other is drawn instead'])
+  })
+
+  it('says why a wrapper failed to draw', async () => {
+    installBridge([info('mine', { origin: 'override' })])
+    await act(() =>
+      startRendererRegistry({
+        mine: (ctx) =>
+          wrapSlot(ctx, RowSlot, () => {
+            throw new Error('badge broke')
+          })
+      })
+    )
+
+    render(
+      <>
+        <Slot of={RowSlot}>row</Slot>
+        <PluginSettings />
+      </>
+    )
+    await expand('mine')
+
+    expect(linesOf('mine')).toEqual(['Failed to draw threads.row: badge broke'])
+  })
+
+  it('lists nothing for a shipped plugin that only fills a slot of its own', async () => {
+    setShippedPlugins(['dia-threads'])
+    installBridge([info('dia-threads')])
+    await act(() =>
+      startRendererRegistry({
+        'dia-threads': (ctx) => fillSlot(ctx, SidebarSlot, () => null)
+      })
+    )
+
+    render(<PluginSettings />)
+    await expand('dia-threads')
+
+    expect(linesOf('dia-threads')).toEqual([])
   })
 })

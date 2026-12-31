@@ -1,75 +1,93 @@
-import type {
-  AnyServiceKey,
-  PluginServices,
-  ServiceKey,
-  ServiceKeyTakenError
-} from '@shared/plugin/api'
+import type { AnyServiceKey, PluginServices, ServiceKey } from '@shared/plugin/api'
 import type { PluginRegistry } from '@shared/plugin/plugin-registry'
 import { nameOf } from '@shared/plugin/service-key'
+import { SingleSlot } from '@shared/plugin/single-slot'
 import { Effect, Fiber, Option, type Scope, Stream } from 'effect'
 import { type ComponentType, createElement, type ReactNode, useEffect, useState } from 'react'
 import { PluginBoundary } from '../components/plugin-boundary'
 import { PluginFailed } from '../components/plugin-failed'
+import {
+  contribute,
+  type Fill,
+  reportFailure,
+  useSlotDrawing,
+  type Wrap
+} from './slot-contributions'
 
-/** A region of the window that a renderer plugin can fill. */
-export type SlotName = 'root' | 'sidebar' | 'main' | 'main.header' | 'main.tab'
-
-/** The whole window; there is no title bar band. The layout plugin fills it. */
-export const ROOT: SlotName = 'root'
-/** The sidebar column the layout plugin declares. The agent overview fills it. */
-export const SIDEBAR: SlotName = 'sidebar'
-/** The content area the layout plugin declares. Shows the visible tab unless a plugin fills it. */
-export const MAIN: SlotName = 'main'
+/** The whole window. The layout plugin fills it. */
+export const RootSlot = SingleSlot.make('root')
+/** The sidebar column, drawn by the layout plugin. The threads plugin fills it. */
+export const SidebarSlot = SingleSlot.make('layout.sidebar')
+/** The content area below the header row, drawn by the layout plugin while no page is open. */
+export const MainSlot = SingleSlot.make('layout.main')
+/** The content of the header row beside the sidebar toggle, drawn by the layout plugin for every view. */
+export const HeaderSlot = SingleSlot.make('layout.header')
 /**
- * The card header row beside the sidebar toggle, rendered by the layout plugin for every view.
- * Shows the breadcrumb and window status unless a plugin fills it; a plugin that does owns the
- * window status items.
+ * The visible thread, or the new thread being written. The chat plugin fills it. Read what is
+ * visible with `useView` and `useWorkspace`.
  */
-export const MAIN_HEADER: SlotName = 'main.header'
-/**
- * The visible tab inside the kernel's `main` default. The chat plugin fills it; while it is empty,
- * a tab shows that no chat plugin is loaded. Read the visible tab with `useView` and
- * `useWorkspace`.
- */
-export const MAIN_TAB: SlotName = 'main.tab'
-
-const slotKey = (name: SlotName): string => `slot:${name}`
-
-type SlotFiller = { readonly plugin: string; readonly component: ComponentType }
-
-const KERNEL = 'kernel'
+export const ThreadSlot = SingleSlot.make('layout.thread')
 
 let pluginRegistry: PluginRegistry | undefined
-const kernelDefaults = new Map<SlotName, ComponentType>()
+const kernelDefaults = new Map<string, ComponentType<object>>()
 
 /**
- * Hands the renderer's plugin registry to {@link Slot}. Call once, before the first render, with
- * the registry `startRendererPlugins` resolved.
+ * Hands the renderer's plugin registry to {@link useProvided}. Call once, before the first render,
+ * with the registry `startRendererPlugins` resolved.
  */
 export const setPluginRegistry = (registry: PluginRegistry): void => {
   pluginRegistry = registry
 }
 
 /**
- * Sets the component {@link Slot} renders for `name` while no plugin fills it. Call before the
- * first render.
+ * Sets the component {@link Slot} draws as the children of `slot` when its owner passes none. Call
+ * before the first render.
  */
-export const setKernelDefault = (name: SlotName, component: ComponentType): void => {
-  kernelDefaults.set(name, component)
+export const setKernelDefault = <Props extends object>(
+  slot: SingleSlot<Props>,
+  component: ComponentType<Props>
+): void => {
+  kernelDefaults.set(slot.name, component as ComponentType<object>)
 }
 
 /**
- * Fills slot `name` with `component` for the lifetime of the plugin's scope. Fails with
- * {@link ServiceKeyTakenError} when another plugin already fills it.
+ * Draws `component` in `slot`, in place of what its owner or another plugin draws there, until the
+ * surrounding scope closes. The highest `priority` (0 by default) is drawn; of equal ones, a plugin
+ * dia does not ship comes first, then the first by plugin name. A `component` that throws is
+ * replaced by the next filler, then by the owner's own content.
  */
-export const fillSlot = (
+export const fillSlot = <Props extends object>(
   ctx: PluginServices,
-  name: SlotName,
-  component: ComponentType
-): Effect.Effect<void, ServiceKeyTakenError, Scope.Scope> =>
-  ctx
-    .provide(slotKey(name), { plugin: ctx.name, component } satisfies SlotFiller)
-    .pipe(Effect.tap(() => Effect.logDebug('Filled a slot', { slot: name, plugin: ctx.name })))
+  slot: SingleSlot<Props>,
+  component: ComponentType<Props>,
+  options?: { readonly priority?: number }
+): Effect.Effect<void, never, Scope.Scope> =>
+  contribute({
+    _tag: 'Fill',
+    plugin: ctx.name,
+    slot: slot.name,
+    priority: options?.priority ?? 0,
+    component: component as ComponentType<object>
+  })
+
+/**
+ * Draws `wrapper` around whatever is drawn in `slot`, until the surrounding scope closes. `wrapper`
+ * receives the slot's props and the content as `children`. Of several wrappers the lowest `order`
+ * (0 by default) is outermost. A `wrapper` that throws is left out and the content stays.
+ */
+export const wrapSlot = <Props extends object>(
+  ctx: PluginServices,
+  slot: SingleSlot<Props>,
+  wrapper: ComponentType<Props & { readonly children: ReactNode }>,
+  options?: { readonly order?: number }
+): Effect.Effect<void, never, Scope.Scope> =>
+  contribute({
+    _tag: 'Wrap',
+    plugin: ctx.name,
+    slot: slot.name,
+    order: options?.order ?? 0,
+    component: wrapper as Wrap['component']
+  })
 
 const providedValue = (key: AnyServiceKey): unknown => {
   if (pluginRegistry === undefined) return undefined
@@ -109,28 +127,85 @@ export function useProvided(key: AnyServiceKey): unknown {
   return value
 }
 
-/**
- * Renders the component a plugin filled slot `name` with, else the kernel default for `name`,
- * else `empty`. Re-renders when a plugin starts or stops filling the slot.
- */
-export function Slot({ name, empty }: { readonly name: SlotName; readonly empty?: ReactNode }) {
-  const filler = useProvided(slotKey(name)) as SlotFiller | undefined
-  const kernelDefault = kernelDefaults.get(name)
-  const plugin = filler?.plugin ?? KERNEL
-  const component = filler?.component ?? kernelDefault
-  if (component === undefined) return empty ?? null
+const drawOwn = (slot: string, own: ReactNode): ReactNode => (
+  <PluginBoundary
+    at={slot}
+    resetKey={slot}
+    fallback={(error, retry) => <PluginFailed error={error} onRetry={retry} />}
+  >
+    {own}
+  </PluginBoundary>
+)
+
+const drawFillers = (
+  fillers: ReadonlyArray<Fill>,
+  props: object,
+  own: ReactNode | undefined
+): ReactNode => {
+  const [filler, ...others] = fillers
+  if (filler === undefined) return own
   return (
     <PluginBoundary
-      plugin={plugin}
-      at={name}
-      resetKey={component}
-      fallback={
-        name === MAIN_HEADER
-          ? undefined
-          : (error, retry) => <PluginFailed plugin={plugin} error={error} onRetry={retry} />
+      plugin={filler.plugin}
+      at={filler.slot}
+      resetKey={filler}
+      onFailure={(error) => reportFailure(filler, error)}
+      fallback={(error, retry) =>
+        others.length === 0 && own === undefined ? (
+          <PluginFailed plugin={filler.plugin} error={error} onRetry={retry} />
+        ) : (
+          drawFillers(others, props, own)
+        )
       }
     >
-      {createElement(component)}
+      {createElement(filler.component, props)}
     </PluginBoundary>
   )
+}
+
+const drawWrapped = (wrap: Wrap, props: object, content: ReactNode): ReactNode => {
+  const Wrapper = wrap.component
+  return (
+    <PluginBoundary
+      plugin={wrap.plugin}
+      at={wrap.slot}
+      resetKey={wrap}
+      onFailure={(error) => reportFailure(wrap, error)}
+      fallback={() => content}
+    >
+      <Wrapper {...props}>{content}</Wrapper>
+    </PluginBoundary>
+  )
+}
+
+type SlotProps<Props extends object> = {
+  readonly of: SingleSlot<Props>
+  readonly children?: ReactNode
+  readonly empty?: ReactNode
+} & (Record<never, never> extends Props
+  ? { readonly props?: NoInfer<Props> }
+  : { readonly props: NoInfer<Props> })
+
+/**
+ * Draws slot `of`: the first filler a plugin added with `fillSlot`, else `children`, else `empty`,
+ * inside every wrapper added with `wrapSlot`. `children` is the owner's own content; `empty` is a
+ * notice for when there is nothing to draw. `props` is passed to each filler and wrapper. When a
+ * filler or a wrapper is added, released or throws, the content mounts again and loses its
+ * component state.
+ */
+export function Slot<Props extends object>({
+  of: slot,
+  props = {} as Props,
+  children,
+  empty
+}: SlotProps<Props>): ReactNode {
+  const { fillers, wrappers } = useSlotDrawing(slot.name)
+  const kernelDefault = kernelDefaults.get(slot.name)
+  const own =
+    children === undefined && kernelDefault !== undefined
+      ? createElement(kernelDefault, props)
+      : children
+  const ownDrawn = own === undefined ? undefined : drawOwn(slot.name, own)
+  const content = drawFillers(fillers, props, ownDrawn) ?? empty
+  return wrappers.reduceRight<ReactNode>((inner, wrap) => drawWrapped(wrap, props, inner), content)
 }

@@ -93,14 +93,14 @@ useSlotContributions(): ReadonlyArray<SlotContribution>
 | `fillSlot` or `wrapSlot` before anything draws the slot | Accepted; a slot has no declaration step |
 | A filler throws while drawing | That occurrence draws the next filler, then `children` |
 | Every filler throws and the owner passes no `children` | The "plugin failed" card with Try again is drawn |
-| `children` throws while drawing | The "plugin failed" card is drawn in its place, inside every wrapper; no wrapper or filler is blamed. An owner that wants something else drawn puts its content in its own `PluginBoundary` |
+| `children` throws while drawing | The "plugin failed" card is drawn in its place, inside every wrapper; no wrapper or filler is blamed, and the card reads "This failed to show". An owner that wants something else drawn puts its content in its own `PluginBoundary` |
 | A wrapper throws while drawing | That occurrence draws the wrapped content without the wrapper |
 | Two wrappers | The lower `order` is outside; ties by plugin name, then registration order |
 | `changeEntry` returns `undefined` | The entry is hidden |
 | `changeEntry` returns another `key` or `id` | The list restores the original `key` and `id` and logs a warning with the plugin and entry |
 | `changeEntry` names an entry that is not there | Nothing happens until it is added |
 | `change` throws | Logged; the entry is unchanged |
-| A changed `component` or `icon` throws while drawing | That occurrence draws the entry's previous value of that field |
+| A changed `component`, `icon` or `content` throws while drawing | That occurrence draws the entry's previous value of that field; when there was none, the error reaches the list's owner, which draws what it draws for a failed entry |
 | Another changed function throws, such as `matches` | It fails as the owner's own code would; `useList` guards only fields that are drawn |
 | Two changes to one entry | Applied in `order` (default 0, as for wrappers), ties by plugin name, then registration order; each receives the previous result |
 | An entry is hidden by a change or the original UI | The list calls the owner's `onRemove`, so `dia-layout` closes a page in view |
@@ -179,11 +179,11 @@ type SlotContribution = { readonly plugin: string } & (
 
 `state.hides` is the plugin whose filler would be drawn otherwise. `Failed` means at least one occurrence failed since the plugin loaded.
 
-The expanded row of a plugin dia does not ship lists every fill, wrap and change it makes. The row of a shipped plugin lists every wrap and change it makes, and a fill only when it hides another plugin's. Examples: `Replaces layout.sidebar from dia-threads`, `Wraps threads.row`, `Changes command-palette.commands › dia-settings/settings`, `Failed to draw threads.row: Cannot read properties of undefined`.
+The expanded row of a plugin dia does not ship lists every fill, wrap and change it makes. The row of a shipped plugin lists every wrap and change it makes, and a fill only when it hides another plugin's. Examples: `Replaces layout.sidebar from dia-threads`, `Fills weather.card`, `Not drawn in layout.sidebar, other is drawn instead`, `Wraps threads.row`, `Changes command-palette.commands › dia-settings/settings`, `Failed to draw threads.row: Cannot read properties of undefined`, `Failed to change command-palette.commands › dia-settings/settings: boom`.
 
 ### Original UI
 
-A replacement of `root`, or a change that hides the Settings dialog, can leave the user with no way to unload the plugin that did it, and an override is kept across restarts. `Mod+Alt+Shift+O`, handled in `app.tsx` by a capture-phase `keydown` listener on `window` that matches `event.code === 'KeyO'`, makes the window ignore every contribution of a plugin dia does not ship: fillers, wrappers, changes, list entries and the `<style data-dia-plugin>` elements of folder plugins. The listener is not a `useHotkey` registration, because an open dialog suspends those (ADR-0097) and a plugin's dialog that cannot be closed is one case the shortcut is for. A kernel strip above `root`, a draggable row that leaves `--titlebar-controls-inset` free, then says "Showing dia's original UI" with the button "Show plugins again". The mode is not saved. It changes what is drawn, not what is listed: `useSlotContributions` returns the same contributions and states as with the mode off, so Settings › Plugins still names the plugin to unload. `startRendererPlugins` supplies the names of the shipped plugins.
+A replacement of `root`, or a change that hides the Settings dialog, can leave the user with no way to unload the plugin that did it, and an override is kept across restarts. `Mod+Alt+Shift+O`, handled in `app.tsx` by a capture-phase `keydown` listener on `window` that matches `event.code === 'KeyO'`, makes the window ignore every contribution of a plugin dia does not ship: fillers, wrappers, changes, list entries and the `<style data-dia-plugin>` elements of folder plugins. The listener is not a `useHotkey` registration, because an open dialog suspends those (ADR-0097) and a plugin's dialog that cannot be closed is one case the shortcut is for. The window receives no key event while the focus is inside an iframe, so the shortcut does nothing there. A kernel strip above `root`, a draggable row that leaves `--titlebar-controls-inset` free, then says "Showing dia's original UI" with the button "Show plugins again". The mode is not saved. It changes what is drawn, not what is listed: `useSlotContributions` returns the same contributions and states as with the mode off, so Settings › Plugins still names the plugin to unload. `startRendererPlugins` supplies the names of the shipped plugins.
 
 ### Plugin API version
 

@@ -1,4 +1,4 @@
-import { ListSlot } from '@dia/plugin'
+import { type EntryLabel, ListSlot } from '@dia/plugin'
 import type { ComponentType } from 'react'
 
 /**
@@ -7,11 +7,10 @@ import type { ComponentType } from 'react'
  * A command with `searchOnly` is listed only while the query is not empty. Selecting a command
  * closes the palette, then calls `run`.
  */
-export interface CommandEntry {
+export interface CommandEntry extends EntryLabel {
   readonly id: string
   readonly order: number
   readonly group: string
-  readonly label: string
   readonly icon?: ComponentType<{ readonly className?: string }>
   readonly keywords?: ReadonlyArray<string>
   readonly searchOnly?: boolean

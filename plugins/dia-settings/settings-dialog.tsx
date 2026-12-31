@@ -10,6 +10,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  EntryLabelContent,
   OPEN_SETTINGS_EVENT,
   type PageKey,
   PluginBoundary,
@@ -188,7 +189,9 @@ export function SettingsDialog() {
                             >
                               <page.icon />
                             </PluginBoundary>
-                            <span>{page.label}</span>
+                            <span>
+                              <EntryLabelContent at={SettingsPagesSlot.name} entry={page} />
+                            </span>
                           </SidebarMenuButton>
                         </SidebarMenuItem>
                       ))}

@@ -3,6 +3,7 @@ import { importSetup } from '@shared/plugin/entry'
 import { errorMessage, PluginLoadError } from '@shared/plugin/plugin-registry'
 import type { RendererBundle } from '@shared/plugin/renderer-bundle'
 import { Effect, Option } from 'effect'
+import { followOriginalUi, mayDraw } from '../lib/slot-contributions'
 import { loadSharedModule } from './shared-modules'
 
 const loadImport = Effect.fnUntraced(function* (specifier: string) {
@@ -62,16 +63,24 @@ const addStyle = (plugin: string, css: string) =>
       const style = document.createElement('style')
       style.dataset.diaPlugin = plugin
       style.textContent = css
+      const applyOrIgnore = () => {
+        style.media = mayDraw(plugin) ? 'all' : 'not all'
+      }
+      applyOrIgnore()
       document.head.append(style)
-      return style
+      return { style, stop: followOriginalUi(applyOrIgnore) }
     }),
-    (style) => Effect.sync(() => style.remove())
+    ({ style, stop }) =>
+      Effect.sync(() => {
+        stop()
+        style.remove()
+      })
   )
 
 /**
  * The setup function of `bundle`'s renderer entry. Running it adds the bundle's CSS to the
  * document as a `<style data-dia-plugin="<name>">` element for as long as the plugin's scope is
- * open, then runs the entry's own setup. Fails like {@link evaluateBundle}, or when the entry has
+ * open, then runs the entry's own setup. The CSS does not apply while the original UI is shown. Fails like {@link evaluateBundle}, or when the entry has
  * no setup function as its default export.
  */
 export const setupOfBundle = <Context extends PluginServices>(

@@ -1,5 +1,5 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { addEntry, declareList, fillSlot, MAIN_TAB } from '@dia/renderer-plugin'
+import { addEntry, declareList, fillSlot, ThreadSlot } from '@dia/renderer-plugin'
 import {
   BottomPanelsSlot,
   PanelsSlot,
@@ -33,7 +33,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
     yield* declareList(ctx, ToolCallViewsSlot)
     yield* declareList(ctx, TranscriptItemViewsSlot)
     yield* declareList(ctx, ThreadTargetsSlot)
-    yield* fillSlot(ctx, MAIN_TAB, Chat)
+    yield* fillSlot(ctx, ThreadSlot, Chat)
     yield* ctx.provide(RequestCardKey, RequestCard)
     yield* Effect.logDebug('Request card provided', { key: RequestCardKey.name })
     yield* addEntry(ctx, RailRowsSlot, {

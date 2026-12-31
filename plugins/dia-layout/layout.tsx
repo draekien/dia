@@ -6,14 +6,14 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   Button,
-  MAIN,
-  MAIN_HEADER,
+  HeaderSlot,
+  MainSlot,
   PluginBoundary,
   PluginFailed,
   Separator,
-  SIDEBAR,
   SidebarInset,
   SidebarProvider,
+  SidebarSlot,
   SidebarTrigger,
   Slot,
   useList,
@@ -92,14 +92,13 @@ function useOpenPage() {
 }
 
 /**
- * The window frame: a shadcn sidebar layout with no title bar. The `sidebar` slot fills the left
- * column; the content column holds a draggable header row (sidebar toggle, then the `main.header`
- * slot) above the `main` slot. While a page from the pages list is open, the header row shows its
- * label before the `main.header` slot and the content area shows the page instead of the `main`
- * slot. Persists the sidebar's open state and width in `localStorage`, draws the status bar's
+ * The window frame: a shadcn sidebar layout with no title bar. `SidebarSlot` is the left
+ * column; the content column holds a draggable header row (sidebar toggle, then `HeaderSlot`)
+ * above `MainSlot`. While a page from the pages list is open, the header row shows its label
+ * before `HeaderSlot` and the content area shows the page instead of `MainSlot`. Persists the sidebar's open state and width in `localStorage`, draws the status bar's
  * entries in a full-width row along the bottom of the window while there are any, and draws every
  * dialog in the dialogs list.
- * Fill the `root` slot with it.
+ * Fill `RootSlot` with it.
  */
 export function Layout() {
   const [open, setOpen] = useState(readOpen)
@@ -134,13 +133,13 @@ export function Layout() {
           maxWidth: MAX_WIDTH
         }}
       >
-        <Slot name={SIDEBAR} empty={<NoSidebarPlugin />} />
+        <Slot of={SidebarSlot} empty={<NoSidebarPlugin />} />
         <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
           <header className="titlebar-drag flex h-8 shrink-0 items-center gap-2 px-2 pr-(--titlebar-controls-inset)">
             <SidebarTrigger />
             <Separator orientation="vertical" className="data-[orientation=vertical]:h-4" />
             {page !== undefined && <PageCrumb label={page.label} />}
-            <Slot name={MAIN_HEADER} />
+            <Slot of={HeaderSlot} />
           </header>
           <Separator />
           <AccountBanner />
@@ -148,7 +147,7 @@ export function Layout() {
           <WorkspaceProblemsBanner />
           <div className="min-h-0 flex-1">
             {page === undefined ? (
-              <Slot name={MAIN} />
+              <Slot of={MainSlot} />
             ) : (
               <PluginBoundary
                 plugin={page.key.plugin}

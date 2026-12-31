@@ -4,6 +4,7 @@ import type { PluginServices } from '@shared/plugin/api'
 import { PLUGIN_API_VERSION } from '@shared/plugin/manifest'
 import type { RendererBundle } from '@shared/plugin/renderer-bundle'
 import { Effect, Exit, Scope } from 'effect'
+import { showOriginalUi } from '../lib/slot-contributions'
 import { setupOfBundle } from './folder-entries'
 
 const CSS = '.weather_card_card { padding: 4px }'
@@ -22,7 +23,7 @@ const bundle: RendererBundle = {
 }
 
 const styleOf = (plugin: string) =>
-  document.head.querySelector(`style[data-dia-plugin="${plugin}"]`)
+  document.head.querySelector<HTMLStyleElement>(`style[data-dia-plugin="${plugin}"]`)
 
 describe('setupOfBundle', () => {
   it.effect("adds the bundle's CSS while the plugin's scope is open and removes it on close", () =>
@@ -38,6 +39,23 @@ describe('setupOfBundle', () => {
         { whileOpen, afterClose: styleOf('weather') },
         { whileOpen: CSS, afterClose: null }
       )
+    })
+  )
+
+  it.effect('stops applying the CSS while the original UI is shown', () =>
+    Effect.gen(function* () {
+      const setup = yield* setupOfBundle<PluginServices>(bundle)
+      const scope = yield* Scope.make()
+      yield* setup({ name: 'weather' } as PluginServices).pipe(Scope.provide(scope))
+      const before = styleOf('weather')?.media
+
+      showOriginalUi(true)
+      const original = styleOf('weather')?.media
+      showOriginalUi(false)
+      const after = styleOf('weather')?.media
+      yield* Scope.close(scope, Exit.void)
+
+      assert.deepStrictEqual([before, original, after], ['all', 'not all', 'all'])
     })
   )
 })

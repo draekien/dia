@@ -25,19 +25,20 @@ const reasonOf = (error: unknown): string =>
   error instanceof Error ? `${error.name}: ${error.message}` : String(error)
 
 type PluginFailedProps = VariantProps<typeof pluginFailedVariants> & {
-  readonly plugin: string
+  readonly plugin?: string
   readonly error: unknown
   readonly onRetry: () => void
 }
 
 /**
- * Shown in place of a component `plugin` supplied that threw while rendering: names the plugin,
- * shows the thrown `error`, and offers `onRetry` and the Plugins page. Return it from a
+ * Shown in place of a component `plugin` supplied that threw while rendering: names the plugin
+ * (omit `plugin` when it is not known which one supplied it), shows the thrown `error`, and offers `onRetry` and the Plugins page. Return it from a
  * `PluginBoundary` fallback. `size` is `area` (the default) where the component filled a region
  * of the window, and `card` inside a session rail card.
  */
 export function PluginFailed({ plugin, error, onRetry, size }: PluginFailedProps) {
-  const title = `The ${plugin} plugin failed to show this`
+  const title =
+    plugin === undefined ? 'This failed to show' : `The ${plugin} plugin failed to show this`
   const reason = reasonOf(error)
   if (size === 'card') {
     return (

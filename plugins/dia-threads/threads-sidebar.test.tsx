@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // @effect-diagnostics newPromise:off -- the test holds an archive or delete call open with a manually resolved Promise.
 
-import { actions, SidebarProvider, TooltipProvider } from '@dia/renderer-plugin'
+import { actions, SidebarProvider, TooltipProvider, wrapSlot } from '@dia/renderer-plugin'
 import { AgentName, ProjectId, type Tab, type Workspace } from '@shared/domain/project'
 import {
   NoActivity,
@@ -13,9 +13,12 @@ import {
 } from '@shared/domain/run-summary'
 import { HotkeyManager, HotkeysProvider } from '@tanstack/react-hotkeys'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { Effect } from 'effect'
 import { Atom } from 'effect/reactivity'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import { ThreadRowSlot } from './slots'
 import { ThreadsSidebar } from './threads-sidebar'
 
 const state = vi.hoisted(() => ({
@@ -135,6 +138,38 @@ const rowNames = () =>
   [...list().querySelectorAll<HTMLElement>('[data-nav^="row:"]')].map((row) =>
     row.getAttribute('aria-label')
   )
+
+describe('ThreadRowSlot', () => {
+  const buttons = () => [...list().querySelectorAll<HTMLElement>('[data-nav^="row:"]')]
+  const texts = () => buttons().map((row) => row.textContent)
+
+  it('lets a plugin add to every thread row until it unloads, without renaming the rows', async () => {
+    render(<Harness initialOpen />)
+    const original = texts()
+    const names = rowNames()
+
+    const registry = await act(() =>
+      startRendererRegistry({
+        badge: (ctx) =>
+          wrapSlot(ctx, ThreadRowSlot, ({ paneId: id, children }) => (
+            <>
+              {children}
+              <span>{id.slice(-2)}</span>
+            </>
+          ))
+      })
+    )
+    const badged = [texts(), rowNames()]
+    await act(() => Effect.runPromise(registry.unload('badge')))
+
+    expect(original).toHaveLength(3)
+    expect(badged).toEqual([
+      original.map((text, index) => `${text}${['01', '02', '03'][index]}`),
+      names
+    ])
+    expect(texts()).toEqual(original)
+  })
+})
 
 describe('ThreadsSidebar expanded', () => {
   it('has exactly one tab stop, the first group header, and the New agent actions are not tab stops', () => {

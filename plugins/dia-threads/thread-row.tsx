@@ -8,10 +8,12 @@ import {
   ContextMenuShortcut,
   ContextMenuTrigger,
   cn,
+  EntryLabelContent,
   formatResetTime,
   permissionModeLabel,
   SidebarMenuButton,
   SidebarMenuItem,
+  Slot,
   StatusIndicator,
   statusLabel,
   useList,
@@ -25,7 +27,7 @@ import { Effect, Option, Schema } from 'effect'
 import { useEffect, useRef, useState } from 'react'
 import { RETIREMENT_COPY, type Retirement, useRetirement } from './background-retirement'
 import { type OverviewRow, rowKey } from './overview'
-import { type ThreadRowMenuEntry, ThreadRowMenuSlot } from './slots'
+import { type ThreadRowMenuEntry, ThreadRowMenuSlot, ThreadRowSlot } from './slots'
 
 const decodeName = Schema.decodeUnknownOption(AgentName)
 
@@ -280,16 +282,18 @@ export function ThreadRow({
               }}
               className={buttonClass}
             >
-              {body(
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate text-sm text-foreground">{row.name}</span>
-                  {marker !== null && (
-                    <span className="ml-auto shrink-0 text-xs font-medium text-foreground">
-                      {marker}
-                    </span>
-                  )}
-                </span>
-              )}
+              <Slot of={ThreadRowSlot} props={{ paneId: row.paneId }}>
+                {body(
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate text-sm text-foreground">{row.name}</span>
+                    {marker !== null && (
+                      <span className="ml-auto shrink-0 text-xs font-medium text-foreground">
+                        {marker}
+                      </span>
+                    )}
+                  </span>
+                )}
+              </Slot>
             </SidebarMenuButton>
           }
         />
@@ -347,7 +351,7 @@ function SingleRowMenu({ row, retiring, entries, onShow, onRename, onRetire }: S
                 key={`${entry.key.plugin}/${entry.key.id}`}
                 onClick={() => entry.onSelect({ paneId: row.paneId })}
               >
-                {entry.label}
+                <EntryLabelContent at={ThreadRowMenuSlot.name} entry={entry} />
               </ContextMenuItem>
             ))}
           </ContextMenuGroup>

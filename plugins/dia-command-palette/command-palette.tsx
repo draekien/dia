@@ -7,6 +7,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  EntryLabelContent,
   OPEN_COMMAND_PALETTE_EVENT,
   PluginBoundary,
   toast,
@@ -117,7 +118,9 @@ export function CommandPalette() {
                     <command.icon />
                   </PluginBoundary>
                 )}
-                <span>{command.label}</span>
+                <span>
+                  <EntryLabelContent at={CommandsSlot.name} entry={command} />
+                </span>
               </CommandItem>
             ))}
           </CommandGroup>
