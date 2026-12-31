@@ -1,5 +1,5 @@
 ---
-status: "accepted"
+status: "superseded by ADR-0114"
 date: 2026-10-29
 decision-makers: William Pei
 ---

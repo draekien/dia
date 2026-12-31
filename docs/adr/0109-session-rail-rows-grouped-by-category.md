@@ -1,5 +1,5 @@
 ---
-status: "accepted"
+status: "accepted, amended by ADR-0114"
 date: 2026-12-19
 decision-makers: William Pei
 ---
