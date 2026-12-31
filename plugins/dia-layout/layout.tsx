@@ -5,15 +5,11 @@ import {
   BreadcrumbItem,
   BreadcrumbList,
   BreadcrumbPage,
-  Button,
-  HeaderSlot,
-  MainSlot,
   PluginBoundary,
   PluginFailed,
   Separator,
   SidebarInset,
   SidebarProvider,
-  SidebarSlot,
   SidebarTrigger,
   Slot,
   useList,
@@ -23,14 +19,19 @@ import {
 } from '@dia/renderer-plugin'
 import {
   DialogsSlot,
+  HeaderSlot,
+  MainSlot,
   PagesSlot,
+  SidebarSlot,
   type StatusBarItem,
   StatusBarItemsSlot
 } from '@dia-plugin/dia-layout/slots'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { Effect } from 'effect'
-import { TriangleAlertIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { FailedEntry } from './failed-entry'
+import { TabContent } from './tab-content'
+import { TabHeader } from './tab-header'
 
 const TOGGLE_SIDEBAR = 'Mod+B'
 const OPEN_KEY = 'dia.sidebar.open'
@@ -139,7 +140,11 @@ export function Layout() {
             <SidebarTrigger />
             <Separator orientation="vertical" className="data-[orientation=vertical]:h-4" />
             {page !== undefined && <PageCrumb label={page.label} />}
-            <Slot of={HeaderSlot} />
+            <Slot of={HeaderSlot}>
+              <PluginBoundary at={HeaderSlot.name} resetKey={TabHeader}>
+                <TabHeader />
+              </PluginBoundary>
+            </Slot>
           </header>
           <Separator />
           <AccountBanner />
@@ -147,7 +152,9 @@ export function Layout() {
           <WorkspaceProblemsBanner />
           <div className="min-h-0 flex-1">
             {page === undefined ? (
-              <Slot of={MainSlot} />
+              <Slot of={MainSlot}>
+                <TabContent />
+              </Slot>
             ) : (
               <PluginBoundary
                 plugin={page.key.plugin}
@@ -199,18 +206,7 @@ function statusBarEntry(item: ListEntry<StatusBarItem>) {
       plugin={item.key.plugin}
       at={StatusBarItemsSlot.name}
       resetKey={item.component}
-      fallback={(_error, retry) => (
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={`The ${item.key.plugin} plugin failed to show this. Try again`}
-          title={`The ${item.key.plugin} plugin failed to show this. Try again`}
-          onClick={retry}
-        >
-          <TriangleAlertIcon data-icon="inline-start" aria-hidden className="text-destructive" />
-          <span className="font-mono font-normal">{item.key.plugin}</span>
-        </Button>
-      )}
+      fallback={(_error, retry) => <FailedEntry plugin={item.key.plugin} onRetry={retry} />}
     >
       <item.component />
     </PluginBoundary>

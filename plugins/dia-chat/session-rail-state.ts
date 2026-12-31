@@ -1,24 +1,12 @@
-import { useAtomValue } from '@effect/atom-react'
-import type { PaneId } from '@shared/domain/pane'
-import type { ListEntry } from '@shared/plugin/list-slot'
+import type { ListEntry } from '@dia/plugin'
+import { atomRegistry } from '@dia/renderer-plugin'
 import { Effect, Option, Schema } from 'effect'
 import type { NonEmptyReadonlyArray } from 'effect/Array'
 import { Atom } from 'effect/reactivity'
-import { type ComponentType, useEffect } from 'react'
-import { appRegistry } from './workspace-atoms'
+import type { RailRow } from './slots'
 
-/**
- * A row of the chat plugin's rail row list as the rail reads it, with its list key. `category`
- * names the card the row joins; `name` labels its checkbox in Settings; `component` draws zero or
- * more `RailFact`s for the visible pane, or renders `null`.
- */
-export type RailRowView = ListEntry<{
-  readonly id: string
-  readonly order: number
-  readonly category: string
-  readonly name: string
-  readonly component: ComponentType<{ readonly paneId: PaneId }>
-}>
+/** A row of the rail's list as the rail reads it, with its list key. */
+export type RailRowView = ListEntry<RailRow>
 
 /**
  * One card of the session rail: `key` identifies the category, `title` is the card heading, and
@@ -33,7 +21,8 @@ export interface RailCategory {
 /** The app-wide key of `row`, `<plugin>.<id>`, under which the user's choice to hide it is saved. */
 export const railRowKey = (row: RailRowView): string => `${row.key.plugin}.${row.key.id}`
 
-const categoryKeyOf = (category: string): string => category.trim().toLowerCase()
+/** The key of the card a row whose `category` is this joins; empty when the category is blank. */
+export const railCategoryKey = (category: string): string => category.trim().toLowerCase()
 
 /**
  * Groups `rows`, given in list order, into the rail's cards. Rows whose categories are equal
@@ -44,7 +33,7 @@ const categoryKeyOf = (category: string): string => category.trim().toLowerCase(
 export const groupRailRows = (rows: ReadonlyArray<RailRowView>): ReadonlyArray<RailCategory> => {
   const groups = new Map<string, { first: RailRowView; rest: Array<RailRowView> }>()
   for (const row of rows) {
-    const key = categoryKeyOf(row.category)
+    const key = railCategoryKey(row.category)
     if (key === '') continue
     const group = groups.get(key)
     if (group === undefined) groups.set(key, { first: row, rest: [] })
@@ -59,7 +48,7 @@ export const groupRailRows = (rows: ReadonlyArray<RailRowView>): ReadonlyArray<R
 
 /** The rows of `rows` that {@link groupRailRows} leaves out because their category is blank. */
 export const unplacedRailRows = (rows: ReadonlyArray<RailRowView>): ReadonlyArray<RailRowView> =>
-  rows.filter((row) => categoryKeyOf(row.category) === '')
+  rows.filter((row) => railCategoryKey(row.category) === '')
 
 const OPEN_KEY = 'dia.rail.open'
 const HIDDEN_KEY = 'dia.rail.hiddenParts'
@@ -137,28 +126,15 @@ export const railLayout = ({
   return { fits, shiftLeft: Math.max(0, RAIL_SPACE - (width - columnMax) / 2) }
 }
 
-const recordFits = (fits: boolean): void => {
-  if (appRegistry.get(railFitsAtom) === fits) return
-  appRegistry.set(railFitsAtom, fits)
-  appRegistry.set(railPeekAtom, false)
-  log('The session rail cards fit changed', { fits })
-}
-
 /**
- * {@link railLayout} for the visible pane, with the rail's open state read for you. Call it from
- * the component that owns the pane's transcript column, with the pane's content `width`
- * (`undefined` before the first measurement); it also tells the header toggle whether the cards fit.
+ * Records whether the cards of the visible pane fit beside its transcript, for the header toggle. A
+ * change ends a temporary show.
  */
-export function useRailLayout(
-  width: number | undefined,
-  columnMax: number
-): { readonly fits: boolean; readonly shiftLeft: number } {
-  const open = useAtomValue(railOpenAtom)
-  const layout = railLayout({ width: width ?? 0, columnMax, open })
-  useEffect(() => {
-    if (width !== undefined) recordFits(layout.fits)
-  }, [width, layout.fits])
-  return layout
+export const recordRailFits = (fits: boolean): void => {
+  if (atomRegistry.get(railFitsAtom) === fits) return
+  atomRegistry.set(railFitsAtom, fits)
+  atomRegistry.set(railPeekAtom, false)
+  log('The session rail cards fit changed', { fits })
 }
 
 /**
@@ -166,18 +142,18 @@ export function useRailLayout(
  * them over the transcript, or hides them again, without changing the saved choice.
  */
 export const toggleRail = (): void => {
-  if (appRegistry.get(railFitsAtom)) {
-    appRegistry.set(railOpenAtom, !appRegistry.get(railOpenAtom))
+  if (atomRegistry.get(railFitsAtom)) {
+    atomRegistry.set(railOpenAtom, !atomRegistry.get(railOpenAtom))
     return
   }
-  appRegistry.set(railPeekAtom, !appRegistry.get(railPeekAtom))
-  log('Toggled the temporary session rail', { peek: appRegistry.get(railPeekAtom) })
+  atomRegistry.set(railPeekAtom, !atomRegistry.get(railPeekAtom))
+  log('Toggled the temporary session rail', { peek: atomRegistry.get(railPeekAtom) })
 }
 
 /** Hides the cards shown over the transcript by {@link toggleRail}. Does nothing otherwise. */
 export const endRailPeek = (): void => {
-  if (!appRegistry.get(railPeekAtom)) return
-  appRegistry.set(railPeekAtom, false)
+  if (!atomRegistry.get(railPeekAtom)) return
+  atomRegistry.set(railPeekAtom, false)
   log('Ended the temporary session rail')
 }
 
@@ -189,8 +165,8 @@ const toggled = (list: ReadonlyArray<string>, key: string, hidden: boolean) =>
 
 /** Hides or shows the card of `category` on every pane, and saves the choice. */
 export const setRailCategoryHidden = (category: RailCategory, hidden: boolean): void => {
-  const current = appRegistry.get(hiddenRailAtom)
-  appRegistry.set(hiddenRailAtom, {
+  const current = atomRegistry.get(hiddenRailAtom)
+  atomRegistry.set(hiddenRailAtom, {
     ...current,
     categories: toggled(current.categories, category.key, hidden)
   })
@@ -198,38 +174,27 @@ export const setRailCategoryHidden = (category: RailCategory, hidden: boolean): 
 
 /** Hides or shows `row` on every pane, and saves the choice. */
 export const setRailRowHidden = (row: RailRowView, hidden: boolean): void => {
-  const current = appRegistry.get(hiddenRailAtom)
-  appRegistry.set(hiddenRailAtom, {
+  const current = atomRegistry.get(hiddenRailAtom)
+  atomRegistry.set(hiddenRailAtom, {
     ...current,
     rows: toggled(current.rows, railRowKey(row), hidden)
   })
 }
 
 /** Shows every card and row again. */
-export const showAllRail = (): void => appRegistry.set(hiddenRailAtom, NOTHING_HIDDEN)
+export const showAllRail = (): void => atomRegistry.set(hiddenRailAtom, NOTHING_HIDDEN)
 
 /**
  * Brings `row` into view: unhides it and its card, then turns the rail on, or shows it over the
  * transcript when it does not fit. Use it from a warning that stands in for a hidden row.
  */
 export const revealRailRow = (row: RailRowView): void => {
-  const current = appRegistry.get(hiddenRailAtom)
-  appRegistry.set(hiddenRailAtom, {
-    categories: without(current.categories, categoryKeyOf(row.category)),
+  const current = atomRegistry.get(hiddenRailAtom)
+  atomRegistry.set(hiddenRailAtom, {
+    categories: without(current.categories, railCategoryKey(row.category)),
     rows: without(current.rows, railRowKey(row))
   })
-  if (appRegistry.get(railFitsAtom)) appRegistry.set(railOpenAtom, true)
-  else appRegistry.set(railPeekAtom, true)
+  if (atomRegistry.get(railFitsAtom)) atomRegistry.set(railOpenAtom, true)
+  else atomRegistry.set(railPeekAtom, true)
   log('Revealed a session rail row', { row: railRowKey(row) })
-}
-
-/** Whether `row` is on screen now: the rail is shown and neither the row nor its card is hidden. */
-export function useRailRowShown(row: RailRowView): boolean {
-  const shown = useAtomValue(railShownAtom)
-  const hidden = useAtomValue(hiddenRailAtom)
-  return (
-    shown &&
-    !hidden.categories.includes(categoryKeyOf(row.category)) &&
-    !hidden.rows.includes(railRowKey(row))
-  )
 }

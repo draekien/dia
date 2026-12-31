@@ -1,4 +1,12 @@
-import type { PaneId } from '@shared/domain/pane'
+import type { PaneId } from '@dia/plugin'
+import {
+  Button,
+  PluginBoundary,
+  PluginFailed,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
+} from '@dia/renderer-plugin'
 import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { PanelBottomIcon } from 'lucide-react'
 import { useEffect, useRef } from 'react'
@@ -10,16 +18,12 @@ import {
   resizeBottomPanel,
   selectBottomPanel,
   TRANSCRIPT_MIN_HEIGHT,
-  toggleBottomPanel,
-  useBottomPanel,
-  useBottomPanelsAvailable
-} from '../lib/bottom-panel'
-import { type RightPanelView, shownPanel } from '../lib/right-panel'
-import { Button } from './button'
-import { PluginBoundary } from './plugin-boundary'
-import { PluginFailed } from './plugin-failed'
+  toggleBottomPanel
+} from './bottom-panel-state'
+import { useBottomPanel, useBottomPanelsAvailable } from './hooks/use-bottom-panel'
 import { PanelSwitcher } from './right-panel'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
+import { type RightPanelView, shownPanel } from './right-panel-state'
+import { BottomPanelsSlot } from './slots'
 
 const KEY_STEP = 16
 
@@ -157,7 +161,7 @@ export function BottomPanel({
       <div className="min-h-0 flex-1 overflow-hidden">
         <PluginBoundary
           plugin={shown.key.plugin}
-          at="chat.bottomPanels"
+          at={BottomPanelsSlot.name}
           resetKey={Body}
           fallback={(error, retry) => (
             <PluginFailed plugin={shown.key.plugin} error={error} onRetry={retry} size="card" />

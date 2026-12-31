@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
+import { fillSlot, type View } from '@dia/renderer-plugin'
 import { ProjectId, type Workspace } from '@shared/domain/project'
 import { cleanup, render, screen } from '@testing-library/react'
 import type { ComponentType } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { startRendererRegistry } from '../lib/renderer-registry.fake'
-import { fillSlot, ThreadSlot } from '../lib/slots'
-import { useTabOpenedFromNewAgent } from '../lib/tab-opened-from-new-agent'
-import { NewThreadView, TabView, type View } from '../lib/view'
+import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import { NewThreadView, TabView } from '../../src/renderer/src/lib/view'
+import { ThreadSlot } from './slots'
 import { TabContent } from './tab-content'
 
 const shown = vi.hoisted(() => ({
@@ -14,11 +14,11 @@ const shown = vi.hoisted(() => ({
   workspace: undefined as Workspace | undefined
 }))
 
-vi.mock('../plugin-api', () => ({
+vi.mock('@dia/renderer-plugin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@dia/renderer-plugin')>()),
   useView: () => shown.view,
   useWorkspace: () => shown.workspace
 }))
-vi.mock('./window-status', () => ({ WindowStatus: () => null }))
 
 const PROJECT_ID = ProjectId.make('00000000-0000-4000-8000-000000000001')
 const PANE = '00000000-0000-4000-8000-000000000101'
@@ -39,11 +39,11 @@ const workspace: Workspace = {
   visibleTab: null
 }
 
-const fillThread = (filler: ComponentType) =>
+const fillThread = (filler: ComponentType<{ readonly openedFromNewThread: boolean }>) =>
   startRendererRegistry({ chat: (ctx) => fillSlot(ctx, ThreadSlot, filler) })
 
-function ChatStandIn() {
-  return <p>{useTabOpenedFromNewAgent() ? 'chat, focus composer' : 'chat'}</p>
+function ChatStandIn({ openedFromNewThread }: { readonly openedFromNewThread: boolean }) {
+  return <p>{openedFromNewThread ? 'chat, opened from new thread' : 'chat'}</p>
 }
 
 const show = (view: View) => {
@@ -52,7 +52,10 @@ const show = (view: View) => {
   return <TabContent />
 }
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 describe('TabContent', () => {
   it("renders the thread slot's filler for a tab", async () => {
@@ -93,6 +96,20 @@ describe('TabContent', () => {
 
     rerender(show(TabView.make({ paneId: PANE })))
 
-    expect(screen.getByText('chat, focus composer')).toBeTruthy()
+    expect(screen.getByText('chat, opened from new thread')).toBeTruthy()
+  })
+
+  it('draws the thread the user opens after the filler threw on the new-thread page', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await fillThread(() => {
+      if (shown.view?._tag === 'NewThreadView') throw new Error('no composer')
+      return <p>chat</p>
+    })
+    const { rerender } = render(show(NewThreadView.make({ draftId: DRAFT })))
+    expect(screen.queryByText('chat')).toBeNull()
+
+    rerender(show(TabView.make({ paneId: PANE })))
+
+    expect(screen.getByText('chat')).toBeTruthy()
   })
 })

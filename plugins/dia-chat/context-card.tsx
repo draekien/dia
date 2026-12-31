@@ -1,9 +1,9 @@
 import {
   Button,
   cn,
+  FactLine,
   lastUserText,
   paneSendAtom,
-  RailFact,
   Spinner,
   sendModeAtom,
   Tooltip,
@@ -116,19 +116,19 @@ export function ContextUsageView({
     usage === null || compacting ? 'var(--muted-foreground)' : contextColor(usage, failed)
   return (
     <>
-      <RailFact label="Context">
+      <FactLine label="Context">
         {usage === null ? <span className="flex-1" /> : <Meter usage={usage} colour={colour} />}
         <CompactButton running={running} compacting={compacting} onCompact={onCompact} />
-      </RailFact>
+      </FactLine>
       {failure !== null && (
-        <RailFact label="Compaction" title={failure.message}>
+        <FactLine label="Compaction" title={failure.message}>
           <span
             role="status"
             className={cn('truncate', failed ? 'text-destructive' : 'text-muted-foreground')}
           >
             {failure.message}
           </span>
-        </RailFact>
+        </FactLine>
       )}
     </>
   )

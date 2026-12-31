@@ -20,7 +20,7 @@ export type PluginApiVersion = typeof PluginApiVersion.Type
  * Increment the minor version, and every shipped `plugin.json`, when the API removes or changes
  * something an older plugin uses. From 1.0.0 those two are the minor and the major version.
  */
-export const PLUGIN_API_VERSION: PluginApiVersion = '0.1.1'
+export const PLUGIN_API_VERSION: PluginApiVersion = '0.2.0'
 
 const versionParts = (version: string): ReadonlyArray<number> | undefined => {
   const match = SEMVER.exec(version)

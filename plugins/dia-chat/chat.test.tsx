@@ -91,7 +91,7 @@ afterEach(() => {
 
 describe('Chat for an archived tab', () => {
   it('shows the transcript with no composer and says it is read-only', () => {
-    render(<Chat />)
+    render(<Chat openedFromNewThread={false} />)
 
     expect([
       document.body.textContent?.includes('Fix the anchor'),
@@ -102,7 +102,7 @@ describe('Chat for an archived tab', () => {
 
   it('says the transcript is empty when the agent has no stored conversation', () => {
     state.messages = []
-    render(<Chat />)
+    render(<Chat openedFromNewThread={false} />)
 
     expect(document.body.textContent).toContain('This thread is archived. Its transcript is empty.')
   })
@@ -135,7 +135,7 @@ describe('Chat for an open thread', () => {
     return render(
       <QueryClientProvider client={new QueryClient()}>
         <TooltipProvider>
-          <Chat />
+          <Chat openedFromNewThread={false} />
         </TooltipProvider>
       </QueryClientProvider>
     )
@@ -185,7 +185,7 @@ describe('Chat rail category report', () => {
   it('reports the session rail categories to the dia-chat host while it shows nothing for its view', () => {
     state.view = { _tag: 'PageView' }
 
-    render(<Chat />)
+    render(<Chat openedFromNewThread={false} />)
 
     expect(state.reports).toEqual([
       { target: 'dia-chat', tag: 'ReportRailCategories', payload: { categories: [] } }

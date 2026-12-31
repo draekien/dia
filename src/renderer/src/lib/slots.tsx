@@ -16,20 +16,8 @@ import {
 
 /** The whole window. The layout plugin fills it. */
 export const RootSlot = SingleSlot.make('root')
-/** The sidebar column, drawn by the layout plugin. The threads plugin fills it. */
-export const SidebarSlot = SingleSlot.make('layout.sidebar')
-/** The content area below the header row, drawn by the layout plugin while no page is open. */
-export const MainSlot = SingleSlot.make('layout.main')
-/** The content of the header row beside the sidebar toggle, drawn by the layout plugin for every view. */
-export const HeaderSlot = SingleSlot.make('layout.header')
-/**
- * The visible thread, or the new thread being written. The chat plugin fills it. Read what is
- * visible with `useView` and `useWorkspace`.
- */
-export const ThreadSlot = SingleSlot.make('layout.thread')
 
 let pluginRegistry: PluginRegistry | undefined
-const kernelDefaults = new Map<string, ComponentType<object>>()
 
 /**
  * Hands the renderer's plugin registry to {@link useProvided}. Call once, before the first render,
@@ -37,17 +25,6 @@ const kernelDefaults = new Map<string, ComponentType<object>>()
  */
 export const setPluginRegistry = (registry: PluginRegistry): void => {
   pluginRegistry = registry
-}
-
-/**
- * Sets the component {@link Slot} draws as the children of `slot` when its owner passes none. Call
- * before the first render.
- */
-export const setKernelDefault = <Props extends object>(
-  slot: SingleSlot<Props>,
-  component: ComponentType<Props>
-): void => {
-  kernelDefaults.set(slot.name, component as ComponentType<object>)
 }
 
 /**
@@ -200,12 +177,7 @@ export function Slot<Props extends object>({
   empty
 }: SlotProps<Props>): ReactNode {
   const { fillers, wrappers } = useSlotDrawing(slot.name)
-  const kernelDefault = kernelDefaults.get(slot.name)
-  const own =
-    children === undefined && kernelDefault !== undefined
-      ? createElement(kernelDefault, props)
-      : children
-  const ownDrawn = own === undefined ? undefined : drawOwn(slot.name, own)
-  const content = drawFillers(fillers, props, ownDrawn) ?? empty
+  const own = children === undefined ? undefined : drawOwn(slot.name, children)
+  const content = drawFillers(fillers, props, own) ?? empty
   return wrappers.reduceRight<ReactNode>((inner, wrap) => drawWrapped(wrap, props, inner), content)
 }

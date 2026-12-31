@@ -1,5 +1,7 @@
 # Session rail tray cards
 
+> Superseded in part by ADR-0114: the session rail, right panel and bottom panel are in `plugins/dia-chat`, not `src/renderer/src`, and `RailFact` is `FactLine`.
+
 Issue #411. Draws the session rail ("Session details", `Ctrl+Shift+B`) as registry `Card` tray cards, one card per category, where each category groups the rows that plugins add to one list slot. Builds on ADR-0061 (list slots) and ADR-0108 (registry components).
 
 ## Scope

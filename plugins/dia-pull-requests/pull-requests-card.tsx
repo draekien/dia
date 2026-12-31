@@ -1,4 +1,5 @@
-import { openRightPanel, RailFact } from '@dia/renderer-plugin'
+import { FactLine, useProvided } from '@dia/renderer-plugin'
+import { type RightPanelControl, RightPanelKey } from '@dia-plugin/dia-chat/slots'
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import { Effect, Option } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
@@ -29,18 +30,23 @@ function Fact({
   onOpen
 }: {
   readonly pullRequest: LinkedPullRequest
-  readonly onOpen: () => void
+  readonly onOpen: (() => void) | undefined
 }): React.JSX.Element {
   const { label, title, detail } = factLine(pullRequest)
+  const { name } = cardLines(pullRequest)
   return (
-    <RailFact label={label} title={OPEN_IN_BROWSER_HINT}>
+    <FactLine label={label} title={onOpen === undefined ? undefined : OPEN_IN_BROWSER_HINT}>
       <a
         href={pullRequest.url}
         target="_blank"
         rel="noreferrer"
-        aria-label={`Show ${cardLines(pullRequest).name} in the Pull request panel`}
+        aria-label={
+          onOpen === undefined
+            ? `Open ${name} in the browser`
+            : `Show ${name} in the Pull request panel`
+        }
         onClick={(event) => {
-          if (!opensPanel(event)) return
+          if (onOpen === undefined || !opensPanel(event)) return
           event.preventDefault()
           onOpen()
         }}
@@ -57,7 +63,7 @@ function Fact({
           {detail}
         </span>
       </a>
-    </RailFact>
+    </FactLine>
   )
 }
 
@@ -65,7 +71,7 @@ function Fact({
  * The session rail's Pull requests row for the tab showing run `runId`: one line per linked pull
  * request, labelled with its number; renders nothing while none is linked. Clicking a row shows it in the `Pull request`
  * right panel, the list entry `panel` names; Ctrl+click (⌘+click on macOS) or a middle click
- * opens it in the browser instead.
+ * opens it in the browser instead, as every click does while no plugin provides `RightPanelKey`.
  */
 export function PullRequestsRow({
   runId,
@@ -78,20 +84,20 @@ export function PullRequestsRow({
 }): React.JSX.Element | null {
   const pullRequests = useRunPullRequests(atoms, runId)
   const setShown = useAtomSet(atoms.shown(runId))
+  const rightPanel = useProvided(RightPanelKey)
   if (pullRequests.length === 0) return null
+  const showIn = (control: RightPanelControl, url: LinkedPullRequest['url']) => {
+    setShown(url)
+    control.open(runId, panel)
+    Effect.runSync(Effect.logDebug('Opened a pull request in the panel', { runId, url }))
+  }
   return (
     <>
       {pullRequests.map((pullRequest) => (
         <Fact
           key={pullRequest.url}
           pullRequest={pullRequest}
-          onOpen={() => {
-            setShown(pullRequest.url)
-            openRightPanel(runId, panel)
-            Effect.runSync(
-              Effect.logDebug('Opened a pull request in the panel', { runId, url: pullRequest.url })
-            )
-          }}
+          onOpen={rightPanel === undefined ? undefined : () => showIn(rightPanel, pullRequest.url)}
         />
       ))}
     </>

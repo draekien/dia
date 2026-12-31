@@ -1,8 +1,8 @@
-import { openRightPanel } from '@dia/renderer-plugin'
 import { useAtom } from '@effect/atom-react'
 import type { PaneId } from '@shared/domain/pane'
 import { Effect } from 'effect'
 import { Atom } from 'effect/reactivity'
+import { openRightPanel } from '../right-panel-state'
 
 /** The Subagents panel's key in the chat plugin's `PanelsSlot` list. */
 export const SUBAGENTS_PANEL = { plugin: 'dia-chat', id: 'subagents' } as const

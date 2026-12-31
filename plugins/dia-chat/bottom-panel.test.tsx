@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
+import { atomRegistry, TooltipProvider } from '@dia/renderer-plugin'
 import { RegistryContext } from '@effect/atom-react'
 import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { BOTTOM_PANEL_DEFAULT_HEIGHT, TRANSCRIPT_MIN_HEIGHT } from '../lib/bottom-panel'
-import type { RightPanelView } from '../lib/right-panel'
-import { appRegistry } from '../lib/workspace-atoms'
 import { BottomPanel, BottomPanelToggle } from './bottom-panel'
-import { TooltipProvider } from './ui/tooltip'
+import { BOTTOM_PANEL_DEFAULT_HEIGHT, TRANSCRIPT_MIN_HEIGHT } from './bottom-panel-state'
+import type { RightPanelView } from './right-panel-state'
 
 const PANE_A = 'pane-a'
 const PANE_B = 'pane-b'
@@ -33,7 +32,7 @@ const Tab = ({
   readonly panels: ReadonlyArray<RightPanelView>
   readonly columnHeight: number
 }) => (
-  <RegistryContext.Provider value={appRegistry}>
+  <RegistryContext.Provider value={atomRegistry}>
     <TooltipProvider>
       <BottomPanelToggle paneId={paneId} />
       <div
@@ -62,11 +61,11 @@ beforeAll(() => {
   window.HTMLElement.prototype.hasPointerCapture = () => false
   window.HTMLElement.prototype.releasePointerCapture = () => {}
 })
-beforeEach(() => appRegistry.reset())
+beforeEach(() => atomRegistry.reset())
 afterEach(() => {
   cleanup()
   HotkeyManager.resetInstance()
-  appRegistry.reset()
+  atomRegistry.reset()
 })
 
 describe('BottomPanelToggle', () => {

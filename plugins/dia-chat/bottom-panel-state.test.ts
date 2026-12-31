@@ -3,7 +3,7 @@ import {
   BOTTOM_PANEL_MIN_HEIGHT,
   fitBottomPanelHeight,
   TRANSCRIPT_MIN_HEIGHT
-} from './bottom-panel'
+} from './bottom-panel-state'
 
 describe('fitBottomPanelHeight', () => {
   const COLUMN = 900

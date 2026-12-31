@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 
-import { RightPanel, TooltipProvider } from '@dia/renderer-plugin'
+import type { ListEntryKey, PaneId } from '@dia/plugin'
+import { atomRegistry, TooltipProvider } from '@dia/renderer-plugin'
+import { RightPanelKey } from '@dia-plugin/dia-chat/slots'
 import { RegistryContext } from '@effect/atom-react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { appRegistry } from '../../src/renderer/src/lib/workspace-atoms'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
 import type { PullRequestAtoms } from './atoms'
 import { PullRequestPanel } from './pull-request-panel'
 import { fakeAtoms, readPullRequest } from './pull-requests.fake'
@@ -26,29 +28,22 @@ afterEach(cleanup)
 
 const PANEL = { plugin: 'dia-pull-requests', id: 'pull-request' }
 
+const opened: Array<{ readonly paneId: PaneId; readonly panel: ListEntryKey }> = []
+
+beforeEach(async () => {
+  opened.length = 0
+  await startRendererRegistry({
+    'dia-chat': (ctx) =>
+      ctx.provide(RightPanelKey, { open: (paneId, panel) => opened.push({ paneId, panel }) })
+  })
+})
+
 const showTab = (runId: string, atoms: PullRequestAtoms) =>
   render(
-    <RegistryContext.Provider value={appRegistry}>
+    <RegistryContext.Provider value={atomRegistry}>
       <TooltipProvider>
         <PullRequestsRow runId={runId} atoms={atoms} panel={PANEL} />
-        <div
-          ref={(element) => {
-            if (element) Object.defineProperty(element, 'clientWidth', { value: 1200 })
-          }}
-        >
-          <RightPanel
-            paneId={runId}
-            panels={[
-              {
-                key: PANEL,
-                id: PANEL.id,
-                order: 50,
-                title: 'Pull request',
-                component: ({ paneId }) => <PullRequestPanel runId={paneId} atoms={atoms} />
-              }
-            ]}
-          />
-        </div>
+        <PullRequestPanel runId={runId} atoms={atoms} />
       </TooltipProvider>
     </RegistryContext.Provider>
   )
@@ -62,15 +57,13 @@ const twoLinked = () =>
 const row = (name: string) =>
   screen.findByRole('link', { name: `Show ${name} in the Pull request panel` })
 
-const panelRegion = () => screen.queryByRole('complementary', { name: 'Pull request' })
-
 describe('PullRequestsRow', () => {
   it('opens the Pull request panel on the clicked pull request', async () => {
     showTab('run-click', twoLinked())
 
     fireEvent.click(await row('#2 Second change'))
 
-    expect(panelRegion()).not.toBeNull()
+    expect(opened).toEqual([{ paneId: 'run-click', panel: PANEL }])
     expect(screen.getByRole('heading', { name: 'Second change' })).toBeTruthy()
   })
 
@@ -85,7 +78,18 @@ describe('PullRequestsRow', () => {
 
     expect(notPrevented).toBe(true)
     expect(link.getAttribute('href')).toBe('https://github.com/draekien/dia/pull/2')
-    expect(panelRegion()).toBeNull()
+    expect(opened).toEqual([])
+  })
+
+  it('leaves every click to the link while no plugin provides the right panel', async () => {
+    await startRendererRegistry({})
+    showTab('run-no-panel', twoLinked())
+    const link = await screen.findByRole('link', { name: 'Open #2 Second change in the browser' })
+
+    const notPrevented = fireEvent.click(link)
+
+    expect(notPrevented).toBe(true)
+    expect(link.getAttribute('href')).toBe('https://github.com/draekien/dia/pull/2')
   })
 
   it('labels each linked pull request line with its number', async () => {
@@ -97,7 +101,7 @@ describe('PullRequestsRow', () => {
 
   it('renders nothing once the run is known to have no linked pull request', async () => {
     render(
-      <RegistryContext.Provider value={appRegistry}>
+      <RegistryContext.Provider value={atomRegistry}>
         <TooltipProvider>
           <div data-testid="empty-row">
             <PullRequestsRow runId="run-empty" atoms={fakeAtoms([])} panel={PANEL} />

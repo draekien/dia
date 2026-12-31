@@ -60,4 +60,4 @@ Chosen option: "A kernel card list that plugins add to inside their scope", beca
 
 ## More Information
 
-`src/renderer/src/lib/session-rail.ts` holds the list. `docs/designs/session-rail.md` has the full design.
+`plugins/dia-chat/session-rail-state.ts` groups the list's entries. `docs/designs/session-rail.md` has the full design.

@@ -132,7 +132,7 @@ export default setup
 
 - `ThreadRowSlot = SingleSlot.make<{ readonly paneId: PaneId }>('threads.row')` in `plugins/dia-threads/slots.ts`: the content inside a thread row's button (status dot, name, second line). A filler or wrapper draws nothing interactive there. The slot is not drawn while the row is being renamed. The button keeps its own accessible name, so text a wrapper adds is not announced.
 - The kernel's `ROOT`, `SIDEBAR`, `MAIN`, `MAIN_HEADER` and `MAIN_TAB` become the constants `RootSlot` (`root`), `SidebarSlot` (`layout.sidebar`), `MainSlot` (`layout.main`), `HeaderSlot` (`layout.header`) and `ThreadSlot` (`layout.thread`). `SlotName` is removed.
-- Until pull request 4, `setKernelDefault<Props extends object>(slot: SingleSlot<Props>, component: ComponentType<Props>)` stays inside the kernel, and `<Slot>` uses a slot's kernel default as `children` when the owner passes none. `main.tsx` sets it for `MainSlot` and `HeaderSlot`; the header's is wrapped in a `PluginBoundary` that draws nothing on failure, as today.
+- In pull requests 2 and 3 only, `setKernelDefault<Props extends object>(slot: SingleSlot<Props>, component: ComponentType<Props>)` stays inside the kernel, and `<Slot>` uses a slot's kernel default as `children` when the owner passes none. `main.tsx` sets it for `MainSlot` and `HeaderSlot`; the header's is wrapped in a `PluginBoundary` that draws nothing on failure, as today.
 
 ### Entries that are only data today
 
@@ -270,6 +270,7 @@ One operation covers every use:
 | `hooks/use-previous.ts` | `plugins/dia-layout/hooks/` |
 | `components/{session-rail,right-panel,bottom-panel}.tsx`, `lib/{session-rail,right-panel,bottom-panel}.ts`, `TranscriptWidthButton` | `plugins/dia-chat`, with React hooks in `plugins/dia-chat/hooks/` |
 | `RailFact` | `components/fact-line.tsx`, exported as `FactLine`: a one-line labelled fact, with no knowledge of the rail |
+| Rail and panel state (`lib/*.ts`) | `plugins/dia-chat/{session-rail,right-panel,bottom-panel}-state.ts`; the suffix separates each from the `.tsx` of the same name |
 | `lib/tab-opened-from-new-agent.ts` | Removed: a prop of `ThreadSlot` |
 | `setKernelDefault` | Removed: `dia-layout` passes the content as `<Slot>`'s `children`, with the header's in a `PluginBoundary` that draws nothing on failure |
 | `NoLayoutPlugin` | Stays, in `components/no-layout-plugin.tsx` |
@@ -296,7 +297,7 @@ export interface HeaderAction {
 export const HeaderActionsSlot = ListSlot.make<HeaderAction>('layout.headerActions')
 ```
 
-The kernel constants of pull request 2 use these names already, so only the import path changes for a plugin that fills them. `dia-layout` declares `HeaderActionsSlot` and draws each entry in its own `PluginBoundary`, before `WindowStatus`.
+The kernel constants of pull request 2 use these names already, so only the import path changes for a plugin that fills them. `dia-layout` declares `HeaderActionsSlot` and draws each entry in its own `PluginBoundary`, before `WindowStatus`; a button that throws is replaced by the retry button the status bar uses, `plugins/dia-layout/failed-entry.tsx`.
 
 `plugins/dia-chat/slots.ts`:
 
@@ -310,7 +311,7 @@ export const RightPanelKey = ServiceKey.make('chat.rightPanel', isRightPanelCont
 
 `dia-chat` adds its header actions in the order they show today: transcript width (10), session rail (20), bottom panel (30), right panel (40). `dia-files` provides `FilesKey` inside `ctx.whenProvided([RightPanelKey], ...)`, because opening a file needs the panel. `dia-pull-requests` reads `RightPanelKey` with `useProvided`; while it is absent, a click on a pull request's link is not intercepted and opens the browser. `pull-requests-card.test.tsx` renders `RightPanel` today; it provides a `RightPanelKey` that records the calls to `open` instead.
 
-`@dia/renderer-plugin` keeps `RootSlot` as its only slot, gains `atomRegistry` (the registry `RegistryContext` provides, for a plugin that sets an atom outside React), and loses every rail and panel export: `BottomPanel`, `RightPanel`, `openRightPanel`, `useRightPanelShows`, `SessionRail`, `RailChecklist`, `RailFact`, `RailCategory`, `RailRowView`, `groupRailRows`, `railRowKey`, `revealRailRow`, `unplacedRailRows`, `useRailLayout`, `useRailRowShown`, `useTabOpenedFromNewAgent`, `SidebarSlot`, `MainSlot`, `HeaderSlot`, `ThreadSlot`.
+`@dia/renderer-plugin` keeps `RootSlot` as its only slot, gains `FactLine`, `StartupStream`, `WindowStatus` and `atomRegistry` (the registry `RegistryContext` provides, for a plugin that sets an atom outside React), and loses every rail and panel export: `BottomPanel`, `RightPanel`, `openRightPanel`, `useRightPanelShows`, `SessionRail`, `RailChecklist`, `RailFact`, `RailCategory`, `RailRowView`, `groupRailRows`, `railRowKey`, `revealRailRow`, `unplacedRailRows`, `useRailLayout`, `useRailRowShown`, `useTabOpenedFromNewAgent`, `SidebarSlot`, `MainSlot`, `HeaderSlot`, `ThreadSlot`.
 
 The `localStorage` keys (`dia.rail.open`, `dia.rail.hiddenParts`) do not change, so saved choices are kept.
 

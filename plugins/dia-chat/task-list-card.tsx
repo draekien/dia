@@ -1,4 +1,4 @@
-import { cn, type PaneMessage, RailFact } from '@dia/renderer-plugin'
+import { cn, FactLine, type PaneMessage } from '@dia/renderer-plugin'
 import type { PaneId } from '@shared/domain/pane'
 import { Option, Schema } from 'effect'
 import { useMemo } from 'react'
@@ -46,7 +46,7 @@ export function TaskList({ todos }: { todos: ReadonlyArray<TodoItem> }): React.J
   return (
     <>
       {todos.map((todo, index) => (
-        <RailFact
+        <FactLine
           // biome-ignore lint/suspicious/noArrayIndexKey: TodoWrite items carry no id, and two items may share their text
           key={index}
           label={labels[todo.status]}
@@ -61,7 +61,7 @@ export function TaskList({ todos }: { todos: ReadonlyArray<TodoItem> }): React.J
           >
             {todo.content}
           </span>
-        </RailFact>
+        </FactLine>
       ))}
     </>
   )

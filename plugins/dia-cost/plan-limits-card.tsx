@@ -1,8 +1,8 @@
 import {
   Button,
+  FactLine,
   followHost,
   formatResetTime,
-  RailFact,
   Spinner,
   Tooltip,
   TooltipContent,
@@ -44,7 +44,7 @@ function WindowFact({
   const resets = window.resetsAt === null ? null : `Resets ${timeOf(window.resetsAt, nowMs)}`
   const reading = resets === null ? `${percent}% used` : `${percent}% used, ${resets}`
   return (
-    <RailFact label={label} title={reading}>
+    <FactLine label={label} title={reading}>
       {/* biome-ignore lint/a11y/useSemanticElements: a native meter cannot take the computed fill colour */}
       <div
         role="meter"
@@ -64,7 +64,7 @@ function WindowFact({
         />
       </div>
       <span className="w-9 shrink-0 text-right font-medium tabular-nums">{percent}%</span>
-    </RailFact>
+    </FactLine>
   )
 }
 
@@ -96,7 +96,7 @@ export function PlanLimitsView({
       {windowsOf(usage).map(({ label, window }) => (
         <WindowFact key={label} label={label} window={window} nowMs={nowMs} />
       ))}
-      <RailFact label="Read">
+      <FactLine label="Read">
         <span className="flex-1 truncate text-muted-foreground">{timeOf(usage.readAt, nowMs)}</span>
         <Tooltip>
           <TooltipTrigger
@@ -114,7 +114,7 @@ export function PlanLimitsView({
           />
           <TooltipContent>Read the plan limits again</TooltipContent>
         </Tooltip>
-      </RailFact>
+      </FactLine>
     </>
   )
 }

@@ -1,6 +1,38 @@
-import { type EntryLabel, ListSlot } from '@dia/plugin'
+import { type EntryLabel, ListSlot, type PaneId, SingleSlot } from '@dia/plugin'
 import type { Atom } from 'effect/reactivity'
 import type { ComponentType } from 'react'
+
+/** The sidebar column. The threads plugin fills it. */
+export const SidebarSlot = SingleSlot.make('layout.sidebar')
+
+/** The content area below the header row, drawn while no page is open. */
+export const MainSlot = SingleSlot.make('layout.main')
+
+/** The content of the header row beside the sidebar toggle, drawn for every view. */
+export const HeaderSlot = SingleSlot.make('layout.header')
+
+/**
+ * The visible thread, or the new thread being written. The chat plugin fills it. Read what is
+ * visible with `useView` and `useWorkspace`. `openedFromNewThread` is true for a thread the user
+ * started on the new-thread page just before, so its filler can focus the composer.
+ */
+export const ThreadSlot = SingleSlot.make<{ readonly openedFromNewThread: boolean }>(
+  'layout.thread'
+)
+
+/** A button at the right of the header row. */
+export interface HeaderAction {
+  readonly id: string
+  readonly order: number
+  /**
+   * Draws the button. `paneId` is the thread in view, or undefined on a page and the new-thread
+   * page: render null there when the button acts on a thread.
+   */
+  readonly component: ComponentType<{ readonly paneId: PaneId | undefined }>
+}
+
+/** The header row's buttons, declared by the layout plugin and shown in `order` before the window status. Add one with `addEntry(ctx, HeaderActionsSlot, action)`. */
+export const HeaderActionsSlot = ListSlot.make<HeaderAction>('layout.headerActions')
 
 /** A page in the content area, listed in the sidebar. `label` is the sidebar entry's text, unless it has `content`, and the header's breadcrumb; `component` draws the page body and receives the `target` the page was opened with (`actions.openPage`), or undefined. */
 export interface Page extends EntryLabel {

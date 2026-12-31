@@ -150,9 +150,41 @@ export default setup
 | `changeEntry(ctx, CommandsSlot, { plugin: 'dia-settings', id: 'settings' }, (entry) => ({ ...entry, label: 'Preferences' }))` | The command is listed with the new label. Return `undefined` to hide an entry. |
 | `addEntry(ctx, CommandsSlot, { ..., content: MyLabel })` | `MyLabel` is drawn in place of the command's `label`; screen readers and search still use `label`. |
 
-- `@dia/renderer-plugin` exports the window's slots: `RootSlot`, `SidebarSlot`, `HeaderSlot`, `MainSlot` and `ThreadSlot`. Other slots and lists are in the owning plugin's `slots.ts`, for example `@dia-plugin/dia-threads/slots`.
+- `@dia/renderer-plugin` exports `RootSlot`, the whole window. `@dia-plugin/dia-layout/slots` exports the window's parts: `SidebarSlot`, `HeaderSlot`, `MainSlot` and `ThreadSlot`. Other slots and lists are in the owning plugin's `slots.ts`, for example `@dia-plugin/dia-threads/slots`.
 - To let other plugins draw in your plugin, make a key with `SingleSlot.make<{ readonly city: string }>('weather.card')` and draw `<Slot of={WeatherCardSlot} props={{ city }}>your own content</Slot>`. A plugin that is not shipped with dia cannot be imported from, so another plugin makes its own key with the same name and props.
 - Settings › Plugins lists what each plugin replaces, wraps and changes, and the error of one that failed to draw. When a plugin makes the window unusable, press Ctrl+Alt+Shift+O (Cmd+Alt+Shift+O on macOS) to show dia's original UI, and unload the plugin in Settings › Plugins.
+
+## Header button
+
+The header row is the row along the top of dia's content area. A plugin adds a button to its right end from the renderer entry with `addEntry` (see the "Renderer entry" section). This button copies the id of the thread in view:
+
+```tsx
+import type { PaneId, PluginServices, PluginSetup } from '@dia/plugin'
+import { addEntry, Button } from '@dia/renderer-plugin'
+import { HeaderActionsSlot } from '@dia-plugin/dia-layout/slots'
+
+function CopyThreadId({ paneId }: { readonly paneId: PaneId | undefined }) {
+  if (paneId === undefined) return null
+  return (
+    <Button variant="ghost" size="sm" onClick={() => navigator.clipboard.writeText(paneId)}>
+      Copy ID
+    </Button>
+  )
+}
+
+const setup: PluginSetup<PluginServices> = (ctx) =>
+  addEntry(ctx, HeaderActionsSlot, { id: 'copy-id', order: 50, component: CopyThreadId })
+
+export default setup
+```
+
+| Field | Rule |
+| --- | --- |
+| `id` | Unique within the plugin. |
+| `order` | The lowest `order` is leftmost. dia's own buttons use 10 (transcript width), 20 (session details), 30 (bottom panel) and 40 (right panel). |
+| `component` | Draws the button. It receives `paneId`, the thread in view, which is `undefined` on a page and on the new-thread page; return `null` there when the button acts on a thread. |
+
+To open a panel of your plugin in the thread's right panel, call `open(paneId, { plugin: ctx.name, id: '<panel id>' })` on the value of `useProvided(RightPanelKey)`. `RightPanelKey` is in `@dia-plugin/dia-chat/slots`; the value is `undefined` while no chat plugin is loaded.
 
 ## Status bar entry
 

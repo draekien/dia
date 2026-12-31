@@ -1,17 +1,16 @@
 // @vitest-environment jsdom
+import { atomRegistry, TooltipProvider } from '@dia/renderer-plugin'
 import { RegistryContext } from '@effect/atom-react'
 import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { RightPanel, RightPanelToggle } from './right-panel'
 import {
   openRightPanel,
   RIGHT_PANEL_MIN_WIDTH,
   type RightPanelView,
   TRANSCRIPT_MIN_WIDTH
-} from '../lib/right-panel'
-import { appRegistry } from '../lib/workspace-atoms'
-import { RightPanel, RightPanelToggle } from './right-panel'
-import { TooltipProvider } from './ui/tooltip'
+} from './right-panel-state'
 
 const PANE_A = 'pane-a'
 const PANE_B = 'pane-b'
@@ -46,7 +45,7 @@ const Tab = ({
   readonly paneId: string
   readonly panels: ReadonlyArray<RightPanelView>
 }) => (
-  <RegistryContext.Provider value={appRegistry}>
+  <RegistryContext.Provider value={atomRegistry}>
     <TooltipProvider>
       <RightPanelToggle paneId={paneId} />
       <div
@@ -94,11 +93,11 @@ beforeAll(() => {
     }
   }
 })
-beforeEach(() => appRegistry.reset())
+beforeEach(() => atomRegistry.reset())
 afterEach(() => {
   cleanup()
   HotkeyManager.resetInstance()
-  appRegistry.reset()
+  atomRegistry.reset()
 })
 
 describe('RightPanelToggle', () => {
