@@ -116,7 +116,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0106](0106-checkout-sync-plugin.md) | `dia-checkout-sync` fetches every project's checkout on a schedule and fast-forwards it when no work can be lost | accepted |
 | [0107](0107-design-system-tokens-theme.md) | Use draekien/design-system's tokens as dia's renderer theme | accepted |
 | [0108](0108-design-system-components-over-shadcn.md) | Use draekien/design-system's components wherever its registry ships one | accepted |
-| [0109](0109-session-rail-rows-grouped-by-category.md) | Session rail rows name a category, and the rail draws one card per category | accepted, amended by ADR-0114 |
+| [0109](0109-session-rail-rows-grouped-by-category.md) | Session rail rows name a category, and the rail draws one card per category | accepted, amended by ADR-0114 and ADR-0121 |
 | [0110](0110-local-media-protocol.md) | Serve local images and videos through `dia-media:`, streaming byte ranges | accepted |
 | [0111](0111-adapter-panels-declare-tabs.md) | An adapter panel declares its settings as tabs | accepted |
 | [0112](0112-plugins-declare-replace-and-wrap-slots.md) | Any plugin declares a slot, and any plugin replaces, wraps or changes what another plugin draws | accepted, amended by ADR-0119 |
@@ -132,3 +132,4 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 ## Adding a new ADR
 
 Copy `template.md` to `NNNN-short-title.md` (next sequential number), fill it in, and add a row to the index above.
+| [0121](0121-session-rail-card-actions.md) | Plugins add menu actions to session rail cards, and the rail draws their confirmation | accepted |

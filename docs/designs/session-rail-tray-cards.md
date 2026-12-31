@@ -298,3 +298,152 @@ Adds `RailFact`, `RailChecklist`, `groupRailRows`, `railRowKey`, `revealRailRow`
 
 **Round 3 — verified rather than changed**
 - `Chat` mounts only for `TabView` and `NewThreadView`: `tab-content.tsx:33-45` renders the `main.tab` slot only in those two cases.
+
+## Card actions
+
+Issue #464. A plugin adds menu actions to a session rail card, and `dia-pull-requests` adds `Unlink merged` and `Unlink all` to its card. Builds on ADR-0061 (list slots), ADR-0109 (cards by category) and ADR-0114 (the rail is in `plugins/dia-chat`).
+
+### Scope
+
+- `dia-chat` declares a second rail list, `RailActionsSlot` (`chat.railActions`).
+- A card with actions draws an always-visible `⋮` button in its title strip. It opens one menu holding the actions of every plugin that added to that category.
+- `dia-pull-requests` adds one entry drawing `Unlink merged` and `Unlink all`. `Unlink all` asks for confirmation; `Unlink merged` does not.
+- One call unlinks several URLs at once.
+
+Out of scope: header controls that are not menu items, undo, linking by hand, the `Pull request` panel's `Unlink` button (its behaviour is unchanged).
+
+### Key Data Structures
+
+`plugins/dia-chat/slots.ts`:
+
+```ts
+/** What a rail action asks the user before it acts. */
+export interface RailConfirmation {
+  readonly title: string
+  readonly description: string
+  readonly confirmLabel: string
+  readonly onConfirm: () => void
+}
+
+/** Props of a {@link RailAction}'s component. */
+export interface RailActionProps {
+  readonly paneId: PaneId
+  readonly confirm: (confirmation: RailConfirmation) => void
+}
+
+/**
+ * Menu items on a session rail card. `category` names the card, matched as `RailRow.category` is.
+ * `component` draws one or more `DropdownMenuItem`s; an item that cannot act is `disabled`, not
+ * left out. To ask before acting, an item's `onClick` calls `confirm`; the rail draws the dialog
+ * and calls `onConfirm` only if the user accepts.
+ */
+export interface RailAction {
+  readonly id: string
+  readonly order: number
+  readonly category: string
+  readonly component: ComponentType<RailActionProps>
+}
+
+/** The session rail's card actions. Add one with `addEntry(ctx, RailActionsSlot, action)`. */
+export const RailActionsSlot = ListSlot.make<RailAction>('chat.railActions')
+```
+
+`plugins/dia-pull-requests/calls.ts`: `UnlinkPullRequest`'s payload changes from `{ runId, url }` to `{ runId, urls: Schema.NonEmptyArray(PullRequestUrl) }`.
+
+### Interface
+
+| Export | Contract |
+| --- | --- |
+| `SessionRail({ paneId, rows, actions })` | As before, plus: a shown card that takes at least one of `actions` (see Which actions a card shows) draws a `⋮` button named `<title> actions`. |
+| `LinkStore.unlink(runId, urls)` | Removes those links of the run in one statement; a URL that is not linked is ignored. |
+| `PullRequests.unlink(runId, urls)` | Removes the links and publishes the remaining list once. |
+| `PullRequestAtoms.unlink(runId, urls)` | Asks the host; logs a failure instead of rejecting. |
+| `PullRequestActions({ runId, atoms, confirm })` | The two menu items for the run. |
+| `holdRailPeek()` | Keeps the temporary rail while focus or pointer presses land outside it; returns a function that releases the hold. Call it while a card's menu or dialog is open. |
+
+`urls` is a `NonEmptyReadonlyArray<PullRequestUrl>` in all three.
+
+#### Which actions a card shows
+
+`actions` are in `useList` order (order, then plugin name, then id). A card takes those whose `railCategoryKey(category)` equals its key. An action whose plugin has rows in the category, all of them hidden in Settings, is left out; a plugin with no row in the category keeps its actions. An action whose category matches no shown card is not drawn. Each action is drawn inside its own `PluginBoundary` whose `resetKey` is the action's `component`. Each action but the first is preceded by a `DropdownMenuSeparator` with `first:hidden`, inside the same boundary. A component that throws draws neither items nor separator, and the others still draw.
+
+#### Title strip
+
+The title strip is a row: `CardName`, then, at the right, a `CardAside` whose children (not its `actions`, which show only on hover or focus and mount twice) are a `DropdownMenuTrigger` rendering a `CardAction` with the lucide `EllipsisVertical` icon, named `<title> actions` by `aria-label`, with a tooltip of the same text. It is always visible and reachable with Tab; Enter or Space opens the menu. The menu is `align="end"` with `className="w-auto"`.
+
+#### Menu, dialog and the temporary rail
+
+The menu and the dialog are portals outside the rail. `useEndPeekOnOutsideFocus` would treat focus moving into them as leaving the rail, hide the temporary rail, and unmount the dialog. So the rail records that one of its menus or dialogs is open (`holdRailPeek`, in `session-rail-state.ts`), and while it is held, outside pointer presses and focus do not end the temporary rail. `Escape` in the menu or dialog only closes it. Holds are counted: the temporary rail is held while any hold is unreleased. A card holds while its menu or dialog is open and releases in the effect cleanup. A change in whether the rail fits, or toggling the rail, still removes the rail and drops an open dialog without calling `onConfirm`.
+
+The dialog state is held by the card, keyed by pane and category, so showing another thread drops an open dialog without running it. The card stores the confirmation with the key and `component` of the action that asked; the rail binds both when it passes `confirm`. The dialog is open only while `actions` still holds an entry with that key and `component`. Otherwise, as after that plugin reloads or unloads, the card drops the confirmation without calling `onConfirm`. The dialog is the registry `AlertDialog` with `Cancel` and `confirmLabel`. `AlertDialogContent` gets `finalFocus` set to a ref on the `⋮` button, so `Cancel` and `Escape` leave focus there. After either item removes the last link, the card hides and focus falls to the document body; this does not end a temporary rail.
+
+#### Pull request actions
+
+| Item | Disabled when | Result |
+| --- | --- | --- |
+| `Unlink merged` | no link has `read._tag === 'Read'` and `details.state === 'merged'` | unlinks those links |
+| `Unlink all` | the run has no linked pull request (another plugin's row can show the card) | asks, then unlinks every link listed when the item was clicked |
+
+The confirmation: title `Unlink 3 pull requests?` (`Unlink 1 pull request?` for one), description `Nothing changes on GitHub. To link one again, ask the agent.`, button `Unlink all`. A pull request the agent links while the dialog is open stays linked.
+
+### Design Rationale
+
+**A second list, not a field on `RailRow`.** An action belongs to a card, and a card is a category, not a row. A plugin can add an action to a card without adding a fact to it.
+
+**The action is a component.** Its `disabled` state depends on the plugin's live data for the pane, which a component reads with hooks, as `RailRow.component` does.
+
+**The rail draws the dialog.** A menu's items unmount when it closes, so an item cannot own a dialog. `confirm` keeps that fact inside the rail: a plugin states what to ask and what to do (Information Hiding).
+
+**One `unlink` taking URLs, not `unlinkAll` and `unlinkMerged`.** The host operation is "remove these links". Which links are merged is what the card shows the user, so the card chooses them, and the dialog's count equals what is removed.
+
+**No kernel change.** `DropdownMenuItem` is already exported by `@dia/renderer-plugin`, and the slot lives in `dia-chat`. `PLUGIN_API_VERSION` and `PROTOCOL_VERSION` do not change.
+
+### Internal Decomposition
+
+- **`dia-chat/slots.ts`**: the `RailAction` contract.
+- **`dia-chat/renderer.ts`**: declares `RailActionsSlot`. **`dia-chat/pane.tsx`**: `ChatSessionRail` passes `useList(RailActionsSlot)`.
+- **`dia-chat/session-rail-state.ts`**: which actions a card takes, and the peek hold.
+- **`dia-chat/session-rail.tsx`**: the `⋮` menu and the confirmation dialog.
+- **`dia-pull-requests`**: its two items and the multi-URL unlink.
+
+### Tests
+
+- `session-rail.test.tsx`: no `⋮` without actions; two plugins' actions in one menu in order; an action for another category is not listed; a plugin whose rows are all hidden has no actions; a throwing action leaves the others; `confirm` runs `onConfirm` only on the confirm button, not on `Cancel`; the dialog closes without it when the asking action is removed or replaced; the temporary rail stays while the menu or dialog is open.
+- `pull-requests-card.test.tsx`: `Unlink merged` unlinks exactly the merged links and keeps open, draft, closed, reading and failed ones; disabled with none merged; `Unlink all` disabled with no links; `Unlink all` asks with the count and unlinks all on confirm, none on cancel.
+- `pull-requests.test.ts`, `store.test.ts`: several links are removed in one change; other runs keep theirs; removed links are absent from a new store over the same database.
+
+### Docs
+
+- A new ADR, `docs/adr/0121-session-rail-card-actions.md`, amending ADR-0109 with `RailActionsSlot` and the rail-drawn confirmation, added to `docs/adr/README.md`; ADR-0109's status becomes `accepted, amended by ADR-0114 and ADR-0121`.
+- A `## Card actions` section added to `docs/designs/session-rail-tray-cards.md`.
+- `.impeccable/design-full.md` › `### Session rail`: the `⋮` button, the menu and the dialog.
+- `docs/designs/dia-pull-requests.md`: the `unlink` signature and the card actions.
+
+### Rejected Alternatives
+
+- **Text buttons shown on hover**: rejected by the user.
+- **Data entries `{ label, useState, run }`**: the rail would call a plugin hook, and each new menu-item feature (icon, variant) would need a new field.
+- **An `actions` field on `RailRow`**: a plugin would have to add a row to add an action.
+
+### Refinement Record
+
+**Round 1, applied**
+- Correctness: `Unlink all` is disabled with no links; another plugin's row can show the card.
+- Correctness: stated `finalFocus`, and where focus goes once the card hides.
+- Correctness: removed the `Escape` guard from the peek hold.
+- Project rules: added `holdRailPeek` to the Interface table; named the tooltip `CardAction` requires.
+- Correctness: separators live inside each boundary, so a throwing action leaves no line; menu is `align="end"`.
+
+**Round 2, applied**
+- Correctness (blocker): a stored confirmation is dropped when its action is removed or replaced.
+- Correctness: peek holds are counted; a fit change or rail toggle still drops the dialog.
+- Correctness: menu is `w-auto`, so long labels do not wrap at the trigger's width.
+- Project rules: added ADR-0121.
+- Completeness: stated who declares the list and passes `actions`.
+
+**Round 3, applied**
+- Project rules: the `⋮` trigger sits in a `CardAside`, as `CardAction` requires.
+- Correctness: the `⋮` follows which actions the card takes; either item can empty the card; `resetKey` stated.
+- Project rules: `PullRequestActions` takes `runId`; ADR-0109's status names ADR-0121.
+
+**Rejected**: none. **Escalated**: none.
