@@ -1,6 +1,7 @@
 import type { PluginServices } from '@dia/plugin'
 import { callHost, followHost } from '@dia/renderer-plugin'
 import { Effect } from 'effect'
+import type { NonEmptyReadonlyArray } from 'effect/Array'
 import { Atom } from 'effect/reactivity'
 import { FollowRunPullRequests, RefreshPullRequest, UnlinkPullRequest } from './calls'
 import type { PullRequestUrl } from './pull-request-url'
@@ -12,8 +13,8 @@ import type { PullRequestUrl } from './pull-request-url'
  * - `runPullRequests(runId)` follows the run's linked pull requests from the host.
  * - `shown(paneId)` is the pull request the panel shows in that tab; unset, or naming one that is
  *   no longer linked, shows the first.
- * - `unlink` and `refresh` ask the host to unlink or re-read a pull request; they resolve when the
- *   host has answered, and log a failure instead of rejecting.
+ * - `unlink` and `refresh` ask the host to unlink pull requests or re-read one; they resolve when
+ *   the host has answered, and log a failure instead of rejecting.
  */
 export const makePullRequestAtoms = (ctx: Pick<PluginServices, 'name'>) => {
   const run = (effect: Effect.Effect<void, unknown>, action: string, runId: string) =>
@@ -32,8 +33,8 @@ export const makePullRequestAtoms = (ctx: Pick<PluginServices, 'name'>) => {
     shown: Atom.family((_paneId: string) =>
       Atom.make<PullRequestUrl | undefined>(undefined).pipe(Atom.keepAlive)
     ),
-    unlink: (runId: string, url: PullRequestUrl) =>
-      run(callHost(ctx, UnlinkPullRequest, { runId, url }), 'unlink', runId),
+    unlink: (runId: string, urls: NonEmptyReadonlyArray<PullRequestUrl>) =>
+      run(callHost(ctx, UnlinkPullRequest, { runId, urls }), 'unlink', runId),
     refresh: (runId: string, url: PullRequestUrl) =>
       run(callHost(ctx, RefreshPullRequest, { runId, url }), 'refresh', runId)
   }

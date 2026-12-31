@@ -94,9 +94,9 @@ export const FollowRunPullRequests = Rpc.make('FollowRunPullRequests', {
   stream: true
 })
 
-/** Removes the link; the pull request on GitHub is not changed. Unlinking an unlinked URL succeeds. */
+/** Removes the links; the pull requests on GitHub are not changed. Unlinking an unlinked URL succeeds. */
 export const UnlinkPullRequest = Rpc.make('UnlinkPullRequest', {
-  payload: { runId: Schema.String, url: PullRequestUrl }
+  payload: { runId: Schema.String, urls: Schema.NonEmptyArray(PullRequestUrl) }
 })
 
 /** Reads the linked pull request again, whatever its state, and returns when the read ends. */

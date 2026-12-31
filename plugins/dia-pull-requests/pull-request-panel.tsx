@@ -329,7 +329,7 @@ export function PullRequestPanel({
         key={shown.url}
         pullRequest={shown}
         onRefresh={() => atoms.refresh(runId, shown.url)}
-        onUnlink={() => atoms.unlink(runId, shown.url)}
+        onUnlink={() => atoms.unlink(runId, [shown.url])}
       />
     </div>
   )

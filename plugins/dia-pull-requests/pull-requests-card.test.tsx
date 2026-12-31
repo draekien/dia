@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 
 import type { ListEntryKey } from '@dia/plugin'
-import { atomRegistry, TooltipProvider } from '@dia/renderer-plugin'
+import {
+  atomRegistry,
+  DropdownMenu,
+  DropdownMenuContent,
+  TooltipProvider
+} from '@dia/renderer-plugin'
 import { RightPanelKey } from '@dia-plugin/dia-chat/slots'
 import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { RegistryContext } from '@effect/atom-react'
@@ -10,8 +15,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
 import type { PullRequestAtoms } from './atoms'
 import { PullRequestPanel } from './pull-request-panel'
-import { fakeAtoms, readPullRequest } from './pull-requests.fake'
-import { PullRequestsRow } from './pull-requests-card'
+import {
+  failedPullRequest,
+  fakeAtoms,
+  prUrl,
+  readingPullRequest,
+  readPullRequest
+} from './pull-requests.fake'
+import { PullRequestActions, PullRequestsRow } from './pull-requests-card'
 
 beforeAll(() => {
   vi.stubGlobal(
@@ -115,5 +126,87 @@ describe('PullRequestsRow', () => {
     await row('#1 First change')
 
     expect(screen.getByTestId('empty-row').childNodes).toHaveLength(0)
+  })
+})
+
+describe('PullRequestActions', () => {
+  const showActions = (atoms: PullRequestAtoms) => {
+    const confirm = vi.fn()
+    render(
+      <RegistryContext.Provider value={atomRegistry}>
+        <DropdownMenu open>
+          <DropdownMenuContent>
+            <PullRequestActions runId="run-actions" atoms={atoms} confirm={confirm} />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </RegistryContext.Provider>
+    )
+    return confirm
+  }
+
+  const item = (name: string) => screen.findByRole('menuitem', { name })
+
+  const disabled = (element: HTMLElement) => element.getAttribute('aria-disabled') === 'true'
+
+  const everyState = [
+    readPullRequest(1, { state: 'merged' }),
+    readPullRequest(2, { state: 'open' }),
+    readPullRequest(3, { state: 'draft' }),
+    readPullRequest(4, { state: 'closed' }),
+    readingPullRequest(5),
+    failedPullRequest(6, 'gh is not logged in'),
+    readPullRequest(7, { state: 'merged' })
+  ]
+
+  it('unlinks the merged pull requests only, without asking', async () => {
+    const unlink = vi.fn(() => Promise.resolve())
+    const confirm = showActions(fakeAtoms(everyState, { unlink }))
+    await vi.waitFor(async () => expect(disabled(await item('Unlink merged'))).toBe(false))
+
+    fireEvent.click(await item('Unlink merged'))
+
+    expect(unlink.mock.calls).toEqual([['run-actions', [prUrl(1), prUrl(7)]]])
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('offers no merged unlink while nothing is known to be merged', async () => {
+    showActions(fakeAtoms(everyState.slice(1, 6)))
+    await vi.waitFor(async () => expect(disabled(await item('Unlink all'))).toBe(false))
+
+    expect(disabled(await item('Unlink merged'))).toBe(true)
+  })
+
+  it('asks before unlinking all, and unlinks every listed link once accepted', async () => {
+    const unlink = vi.fn(() => Promise.resolve())
+    const confirm = showActions(fakeAtoms(everyState, { unlink }))
+    await vi.waitFor(async () => expect(disabled(await item('Unlink all'))).toBe(false))
+
+    fireEvent.click(await item('Unlink all'))
+
+    expect(unlink).not.toHaveBeenCalled()
+    expect(confirm).toHaveBeenCalledWith({
+      title: 'Unlink 7 pull requests?',
+      description: 'Nothing changes on GitHub. To link one again, ask the agent.',
+      confirmLabel: 'Unlink all',
+      onConfirm: expect.any(Function)
+    })
+    confirm.mock.calls[0]?.[0].onConfirm()
+    expect(unlink.mock.calls).toEqual([['run-actions', [1, 2, 3, 4, 5, 6, 7].map(prUrl)]])
+  })
+
+  it('asks about a single link in the singular', async () => {
+    const confirm = showActions(fakeAtoms([readPullRequest(1)]))
+    await vi.waitFor(async () => expect(disabled(await item('Unlink all'))).toBe(false))
+
+    fireEvent.click(await item('Unlink all'))
+
+    expect(confirm.mock.calls[0]?.[0].title).toBe('Unlink 1 pull request?')
+  })
+
+  it('offers neither unlink while the run has no link', async () => {
+    showActions(fakeAtoms([]))
+
+    expect(disabled(await item('Unlink all'))).toBe(true)
+    expect(disabled(await item('Unlink merged'))).toBe(true)
   })
 })

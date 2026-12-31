@@ -46,6 +46,7 @@ import { AgentAdaptersUiKey, NO_PERMISSION_MODES } from '@dia-plugin/dia-agent-a
 import {
   BottomPanelsSlot,
   PanelsSlot,
+  RailActionsSlot,
   RailRowsSlot,
   type TurnFooter,
   TurnFootersSlot
@@ -498,7 +499,9 @@ function TurnFooters({
 }
 
 function ChatSessionRail({ paneId }: { readonly paneId: string }) {
-  return <SessionRail paneId={paneId} rows={useList(RailRowsSlot)} />
+  return (
+    <SessionRail paneId={paneId} rows={useList(RailRowsSlot)} actions={useList(RailActionsSlot)} />
+  )
 }
 
 function ChatRightPanel({ paneId }: { readonly paneId: string }) {

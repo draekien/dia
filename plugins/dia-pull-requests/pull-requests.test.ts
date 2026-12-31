@@ -141,7 +141,7 @@ describe('PullRequests', () => {
         yield* pullRequests.link(RUN, url(1))
         yield* pullRequests.link(RUN, url(2))
         yield* settled(pullRequests)
-        yield* pullRequests.unlink(RUN, url(1))
+        yield* pullRequests.unlink(RUN, [url(1)])
         const links = yield* current(pullRequests)
         assert.deepStrictEqual(
           links.map((entry) => entry.url),
@@ -149,6 +149,27 @@ describe('PullRequests', () => {
         )
         assert.deepStrictEqual(yield* store.list(RUN), [url(2)])
       }).pipe(Effect.scoped)
+  )
+
+  it.effect('keeps several unlinked pull requests unlinked after a restart', () =>
+    Effect.gen(function* () {
+      const { pullRequests, store } = yield* setUp
+      yield* pullRequests.link(RUN, url(1))
+      yield* pullRequests.link(RUN, url(2))
+      yield* pullRequests.link(RUN, url(3))
+      yield* settled(pullRequests)
+      yield* pullRequests.unlink(RUN, [url(1), url(3)])
+      const { gh } = yield* fakeGh
+      const restarted = yield* makePullRequests(store, gh)
+      assert.deepStrictEqual(
+        (yield* current(pullRequests)).map((entry) => entry.url),
+        [url(2)]
+      )
+      assert.deepStrictEqual(
+        (yield* current(restarted)).map((entry) => entry.url),
+        [url(2)]
+      )
+    }).pipe(Effect.scoped)
   )
 
   it.effect('loads stored links on first use and reads each once', () =>

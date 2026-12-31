@@ -23,6 +23,37 @@ export interface RailRow {
 /** The session rail's rows, declared by the chat plugin. Add a row with `addEntry(ctx, RailRowsSlot, row)`. */
 export const RailRowsSlot = ListSlot.make<RailRow>('chat.railRows')
 
+/** What a rail action asks the user before it acts. `confirmLabel` names the result of accepting. */
+export interface RailConfirmation {
+  readonly title: string
+  readonly description: string
+  readonly confirmLabel: string
+  readonly onConfirm: () => void
+}
+
+/** Props of a {@link RailAction}'s component. */
+export interface RailActionProps {
+  readonly paneId: PaneId
+  /** Opens a dialog with `Cancel` and `confirmLabel`; `onConfirm` runs only if the user accepts. */
+  readonly confirm: (confirmation: RailConfirmation) => void
+}
+
+/**
+ * Menu items in a session rail card's `⋮` menu. `category` names the card, matched as
+ * {@link RailRow.category} is. `component` draws one or more `DropdownMenuItem`s for the visible
+ * pane; an item that cannot act is `disabled`, not left out. To ask before acting, an item calls
+ * `confirm` from its `onClick`.
+ */
+export interface RailAction {
+  readonly id: string
+  readonly order: number
+  readonly category: string
+  readonly component: ComponentType<RailActionProps>
+}
+
+/** The session rail's card actions, declared by the chat plugin. Add one with `addEntry(ctx, RailActionsSlot, action)`. */
+export const RailActionsSlot = ListSlot.make<RailAction>('chat.railActions')
+
 /** An item of the status row under a thread's composer, at its right end. */
 export interface ComposerStatusEntry {
   readonly id: string

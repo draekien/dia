@@ -166,17 +166,20 @@ describe('PullRequestPanel', () => {
   })
 
   it.each([
-    { button: 'Refresh', action: 'refresh' },
-    { button: 'Unlink', action: 'unlink' }
-  ] as const)('asks the host to $action the shown pull request', async ({ button, action }) => {
-    const spy = vi.fn((_runId: string, _url: PullRequestUrl) => Promise.resolve())
-    showPanel(
-      fakeAtoms([readPullRequest(1), failedPullRequest(2, 'gone')], { [action]: spy }),
-      prUrl(2)
-    )
+    { button: 'Refresh', action: 'refresh', sent: prUrl(2) },
+    { button: 'Unlink', action: 'unlink', sent: [prUrl(2)] }
+  ] as const)(
+    'asks the host to $action the shown pull request',
+    async ({ button, action, sent }) => {
+      const spy = vi.fn(() => Promise.resolve())
+      showPanel(
+        fakeAtoms([readPullRequest(1), failedPullRequest(2, 'gone')], { [action]: spy }),
+        prUrl(2)
+      )
 
-    fireEvent.click(await screen.findByRole('button', { name: button }))
+      fireEvent.click(await screen.findByRole('button', { name: button }))
 
-    expect(spy).toHaveBeenCalledWith(RUN, prUrl(2))
-  })
+      expect(spy).toHaveBeenCalledWith(RUN, sent)
+    }
+  )
 })

@@ -1,7 +1,12 @@
-import { FactLine, useProvided } from '@dia/renderer-plugin'
-import { type RightPanelControl, RightPanelKey } from '@dia-plugin/dia-chat/slots'
+import { DropdownMenuItem, FactLine, useProvided } from '@dia/renderer-plugin'
+import {
+  type RailActionProps,
+  type RightPanelControl,
+  RightPanelKey
+} from '@dia-plugin/dia-chat/slots'
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import { Effect, Option } from 'effect'
+import { isReadonlyArrayNonEmpty } from 'effect/Array'
 import { AsyncResult } from 'effect/reactivity'
 import type { MouseEvent } from 'react'
 import type { PullRequestAtoms } from './atoms'
@@ -100,6 +105,58 @@ export function PullRequestsRow({
           onOpen={rightPanel === undefined ? undefined : () => showIn(rightPanel, pullRequest.url)}
         />
       ))}
+    </>
+  )
+}
+
+const isMerged = ({ read }: LinkedPullRequest): boolean =>
+  read._tag === 'Read' && read.details.state === 'merged'
+
+const unlinkAllTitle = (count: number): string =>
+  `Unlink ${count} pull ${count === 1 ? 'request' : 'requests'}?`
+
+/**
+ * The `Pull requests` card's menu items for run `runId`: `Unlink merged`, disabled while no link
+ * is known to be merged, and `Unlink all`, which asks through `confirm` first. Each unlinks the
+ * pull requests listed when it was chosen. Both are disabled while the run has no link. Draw it
+ * inside a `RailActionsSlot` entry.
+ */
+export function PullRequestActions({
+  runId,
+  atoms,
+  confirm
+}: {
+  readonly runId: string
+  readonly atoms: PullRequestAtoms
+  readonly confirm: RailActionProps['confirm']
+}): React.JSX.Element {
+  const pullRequests = useRunPullRequests(atoms, runId)
+  const all = pullRequests.map((pullRequest) => pullRequest.url)
+  const merged = pullRequests.filter(isMerged).map((pullRequest) => pullRequest.url)
+  return (
+    <>
+      <DropdownMenuItem
+        disabled={!isReadonlyArrayNonEmpty(merged)}
+        onClick={() => {
+          if (isReadonlyArrayNonEmpty(merged)) void atoms.unlink(runId, merged)
+        }}
+      >
+        Unlink merged
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        disabled={!isReadonlyArrayNonEmpty(all)}
+        onClick={() => {
+          if (!isReadonlyArrayNonEmpty(all)) return
+          confirm({
+            title: unlinkAllTitle(all.length),
+            description: 'Nothing changes on GitHub. To link one again, ask the agent.',
+            confirmLabel: 'Unlink all',
+            onConfirm: () => void atoms.unlink(runId, all)
+          })
+        }}
+      >
+        Unlink all
+      </DropdownMenuItem>
     </>
   )
 }

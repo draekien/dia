@@ -1,5 +1,6 @@
 import type { PluginMigrations } from '@dia/plugin'
 import { Clock, Effect, Result, Schema } from 'effect'
+import type { NonEmptyReadonlyArray } from 'effect/Array'
 import { SqlClient } from 'effect/sql'
 import { PullRequestUrl } from './pull-request-url'
 
@@ -20,8 +21,11 @@ export const pullRequestMigrations: PluginMigrations = {
 export interface LinkStore {
   /** Adds the link of `url` to run `runId`; `false` when it already existed. */
   readonly link: (runId: string, url: PullRequestUrl) => Effect.Effect<boolean>
-  /** Removes the link; succeeds when there was none. */
-  readonly unlink: (runId: string, url: PullRequestUrl) => Effect.Effect<void>
+  /** Removes the run's links to `urls`; a URL that is not linked is ignored. */
+  readonly unlink: (
+    runId: string,
+    urls: NonEmptyReadonlyArray<PullRequestUrl>
+  ) => Effect.Effect<void>
   /** Run `runId`'s links, oldest first. */
   readonly list: (runId: string) => Effect.Effect<ReadonlyArray<PullRequestUrl>>
 }
@@ -50,9 +54,12 @@ export const makeLinkStore = Effect.gen(function* () {
       return inserted.length > 0
     }).pipe(Effect.orDie)
 
-  const unlink = (runId: string, url: PullRequestUrl) =>
-    sql`DELETE FROM links WHERE run_id = ${runId} AND url = ${encodeUrl(url)}`.pipe(
-      Effect.tap(() => Effect.logDebug('Removed a pull request link', { runId, url })),
+  const unlink = (runId: string, urls: NonEmptyReadonlyArray<PullRequestUrl>) =>
+    sql`DELETE FROM links WHERE run_id = ${runId} AND ${sql.in(
+      'url',
+      urls.map((url) => encodeUrl(url))
+    )}`.pipe(
+      Effect.tap(() => Effect.logDebug('Removed pull request links', { runId, urls })),
       Effect.asVoid,
       Effect.orDie
     )

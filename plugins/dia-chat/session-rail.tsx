@@ -1,11 +1,26 @@
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Button,
   Card,
+  CardAction,
+  CardAside,
   CardFact,
   CardFacts,
   CardName,
   CardSubject,
   Checkbox,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -19,15 +34,20 @@ import {
 import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { useAtomValue } from '@effect/atom-react'
 import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
-import { GalleryVerticalEndIcon } from 'lucide-react'
-import { useEffect, useId } from 'react'
+import { Effect } from 'effect'
+import { EllipsisVerticalIcon, GalleryVerticalEndIcon } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   endRailPeek,
   groupRailRows,
   hiddenRailAtom,
+  holdRailPeek,
+  type RailActionView,
   type RailCategory,
   type RailRowView,
+  railCardActions,
   railPeekAtom,
+  railPeekHeldAtom,
   railRowKey,
   railShownAtom,
   setRailCategoryHidden,
@@ -35,7 +55,7 @@ import {
   showAllRail,
   toggleRail
 } from './session-rail-state'
-import { RailRowsSlot } from './slots'
+import { RailActionsSlot, type RailConfirmation, RailRowsSlot } from './slots'
 
 const TOGGLE_RAIL = 'Mod+Shift+B'
 
@@ -43,13 +63,14 @@ const insideRail = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest('[data-session-rail]') !== null
 
 function useEndPeekOnOutsideFocus(peeking: boolean): void {
+  const held = useAtomValue(railPeekHeldAtom)
   useHotkey('Escape', endRailPeek, {
     enabled: peeking,
     preventDefault: false,
     stopPropagation: false
   })
   useEffect(() => {
-    if (!peeking) return
+    if (!peeking || held) return
     const onOutside = (event: Event): void => {
       if (!insideRail(event.target)) endRailPeek()
     }
@@ -59,7 +80,7 @@ function useEndPeekOnOutsideFocus(peeking: boolean): void {
       document.removeEventListener('pointerdown', onOutside)
       document.removeEventListener('focusin', onOutside)
     }
-  }, [peeking])
+  }, [peeking, held])
 }
 
 function Choice({
@@ -164,13 +185,114 @@ function RowFailed({
   )
 }
 
+interface Asked {
+  readonly confirmation: RailConfirmation
+  readonly action: RailActionView
+  readonly open: boolean
+}
+
+const stillOffered = (actions: ReadonlyArray<RailActionView>, asker: RailActionView): boolean =>
+  actions.some(
+    (action) =>
+      action.key.plugin === asker.key.plugin &&
+      action.key.id === asker.key.id &&
+      action.component === asker.component
+  )
+
+function CardActions({
+  title,
+  actions,
+  paneId
+}: {
+  readonly title: string
+  readonly actions: ReadonlyArray<RailActionView>
+  readonly paneId: PaneId
+}): React.JSX.Element {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [asked, setAsked] = useState<Asked>()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const open = asked?.open === true && stillOffered(actions, asked.action)
+  const withdrawn = asked?.open === true && !open
+  useEffect(() => {
+    if (!withdrawn) return
+    setAsked(undefined)
+    Effect.runSync(Effect.logDebug('Dropped the confirmation of a removed rail action'))
+  }, [withdrawn])
+  const held = menuOpen || open
+  useEffect(() => (held ? holdRailPeek() : undefined), [held])
+  const label = `${title} actions`
+  return (
+    <CardAside className="-my-1">
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <DropdownMenuTrigger
+                ref={trigger}
+                render={
+                  <CardAction aria-label={label}>
+                    <EllipsisVerticalIcon />
+                  </CardAction>
+                }
+              />
+            }
+          />
+          <TooltipContent side="bottom" align="end">
+            {label}
+          </TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent data-session-rail align="end" className="w-auto">
+          <DropdownMenuGroup>
+            {actions.map((action, index) => (
+              <PluginBoundary
+                key={`${action.key.plugin}.${action.key.id}`}
+                plugin={action.key.plugin}
+                at={RailActionsSlot.name}
+                resetKey={action.component}
+                fallback={() => null}
+              >
+                {index > 0 && <DropdownMenuSeparator className="first:hidden" />}
+                <action.component
+                  paneId={paneId}
+                  confirm={(confirmation) => setAsked({ confirmation, action, open: true })}
+                />
+              </PluginBoundary>
+            ))}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <AlertDialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) setAsked((current) => current && { ...current, open: false })
+        }}
+      >
+        <AlertDialogContent data-session-rail className="sm:max-w-md" finalFocus={trigger}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{asked?.confirmation.title}</AlertDialogTitle>
+            <AlertDialogDescription>{asked?.confirmation.description}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => asked?.confirmation.onConfirm()}>
+              {asked?.confirmation.confirmLabel}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </CardAside>
+  )
+}
+
 function CategoryCard({
   category,
   rows,
+  actions,
   paneId
 }: {
   readonly category: RailCategory
   readonly rows: ReadonlyArray<RailRowView>
+  readonly actions: ReadonlyArray<RailActionView>
   readonly paneId: PaneId
 }): React.JSX.Element {
   const titleId = useId()
@@ -179,8 +301,11 @@ function CategoryCard({
       render={<section aria-labelledby={titleId} />}
       className="pointer-events-auto shrink-0 gap-0 rounded-xl bg-muted p-1 has-[[data-slot=card-facts]:empty]:hidden"
     >
-      <CardSubject className="rounded-lg bg-card px-3 py-2 inset-ring inset-ring-border">
+      <CardSubject className="col-span-full! flex-row items-center justify-between rounded-lg bg-card px-3 py-2 inset-ring inset-ring-border">
         <CardName id={titleId}>{category.title}</CardName>
+        {actions.length > 0 && (
+          <CardActions title={category.title} actions={actions} paneId={paneId} />
+        )}
       </CardSubject>
       <CardFacts layout="labelled" className="px-3 py-2">
         {rows.map((row) => (
@@ -229,15 +354,18 @@ function AllCardsHidden(): React.JSX.Element {
  * first row, stacked at the top right of the nearest positioned ancestor, over whatever is beneath
  * them. A card shows the rows the user did not hide, and is hidden while none of them draws a fact;
  * while no card has a fact, the rail reads `Nothing to show yet`. Renders nothing while the rail is
- * off, or the cards do not fit and are not shown temporarily. Render it inside the pane's
+ * off, or the cards do not fit and are not shown temporarily. A card that takes any of `actions`
+ * draws a `⋮` menu of them at the right of its title. Render it inside the pane's
  * positioned container and size the transcript column with `useRailLayout`.
  */
 export function SessionRail({
   paneId,
-  rows
+  rows,
+  actions
 }: {
   readonly paneId: PaneId
   readonly rows: ReadonlyArray<RailRowView>
+  readonly actions: ReadonlyArray<RailActionView>
 }): React.JSX.Element | null {
   const shown = useAtomValue(railShownAtom)
   const hidden = useAtomValue(hiddenRailAtom)
@@ -247,7 +375,8 @@ export function SessionRail({
     .filter((category) => !hidden.categories.includes(category.key))
     .map((category) => ({
       category,
-      rows: category.rows.filter((row) => !hidden.rows.includes(railRowKey(row)))
+      rows: category.rows.filter((row) => !hidden.rows.includes(railRowKey(row))),
+      actions: railCardActions(category, actions, hidden.rows)
     }))
     .filter((card) => card.rows.length > 0)
   return (
@@ -263,9 +392,10 @@ export function SessionRail({
         <>
           {cards.map((card) => (
             <CategoryCard
-              key={card.category.key}
+              key={`${paneId}|${card.category.key}`}
               category={card.category}
               rows={card.rows}
+              actions={card.actions}
               paneId={paneId}
             />
           ))}
