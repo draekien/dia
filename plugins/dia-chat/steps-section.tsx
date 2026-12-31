@@ -1,16 +1,15 @@
 import {
-  formatElapsed,
   LocalImage,
   Marker,
   MarkerContent,
   MarkerIcon,
-  type StepsSection as StepsSectionBlock,
-  sectionDurationMs,
   type ToolCallPart
 } from '@dia/renderer-plugin'
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { formatElapsed } from './elapsed'
 import { StallActions, TurnActivityLine, type TurnActivityLineProps } from './turn-activity-line'
+import { type StepsSection as StepsSectionBlock, sectionDurationMs } from './turn-steps'
 
 /**
  * The running turn's state, shown on the summary line of the section it is still adding to.

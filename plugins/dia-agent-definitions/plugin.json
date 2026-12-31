@@ -1,6 +1,6 @@
 {
   "name": "dia-agent-definitions",
-  "api": "0.2.0",
+  "api": "0.3.0",
   "category": "feature",
   "host": "host.ts",
   "load": "eager",

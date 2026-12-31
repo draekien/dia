@@ -21,8 +21,6 @@ import {
   SidebarMenuItem,
   SidebarRail,
   SidebarSeparator,
-  StatusIndicator,
-  statusLabel,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -92,6 +90,7 @@ import { ProjectGroup } from './project-group'
 import { RemoveProjectDialog } from './remove-project-dialog'
 import { RetireThreadDialog } from './retire-thread-dialog'
 import { type MetaThreadSource, MetaThreadSourcesSlot } from './slots'
+import { StatusIndicator, statusLabel } from './status-indicator'
 import { type SelectClick, ThreadRow } from './thread-row'
 
 interface Selection {

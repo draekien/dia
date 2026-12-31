@@ -1,6 +1,5 @@
 import { type ListEntry, sameEntryKey } from '@dia/plugin'
 import {
-  AccountBanner,
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbList,
@@ -13,9 +12,7 @@ import {
   SidebarTrigger,
   Slot,
   useList,
-  useView,
-  WorkspaceProblemsBanner,
-  WorkspaceSaveBanner
+  useView
 } from '@dia/renderer-plugin'
 import {
   DialogsSlot,
@@ -29,9 +26,12 @@ import {
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { Effect } from 'effect'
 import { useEffect, useState } from 'react'
+import { AccountBanner } from './account-banner'
 import { FailedEntry } from './failed-entry'
 import { TabContent } from './tab-content'
 import { TabHeader } from './tab-header'
+import { WorkspaceProblemsBanner } from './workspace-problems'
+import { WorkspaceSaveBanner } from './workspace-save-banner'
 
 const TOGGLE_SIDEBAR = 'Mod+B'
 const OPEN_KEY = 'dia.sidebar.open'

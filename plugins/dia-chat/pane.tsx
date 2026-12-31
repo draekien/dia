@@ -8,7 +8,6 @@ import {
   disabledPermissionModesFor,
   findModelOption,
   fitThinkingLevel,
-  formatElapsed,
   formatResetTime,
   ImageAttribution,
   ImageGallery,
@@ -20,7 +19,6 @@ import {
   isParkNotice,
   lastConversationMessage,
   lastUserText,
-  liveSection,
   Marker,
   MarkerContent,
   MarkerIcon,
@@ -39,19 +37,13 @@ import {
   rewindRowState,
   rewindTargets,
   Spinner,
-  type StepsSection as StepsSectionBlock,
   sendModeAtom,
   sendModeForEnter,
-  showsSetup,
-  TabSetupSteps,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
   thinkingLevelsFor,
-  turnActivity,
-  turnBlocks,
   useAdapterStatus,
-  useAttachmentTypes,
   useDisabledPermissionModes,
   useList,
   useModelCatalog,
@@ -101,6 +93,8 @@ import { PermissionModeSelect, ThinkingLevelSelect } from './composer-setting-se
 import { CONTEXT_ROW_ID } from './context-card'
 import { contextNeedsAttention } from './context-meter'
 import { ContextWarning } from './context-warning'
+import { formatElapsed } from './elapsed'
+import { useAttachmentTypes } from './hooks/use-attachment-types'
 import { useRightPanelShows } from './hooks/use-right-panel'
 import { useRailLayout } from './hooks/use-session-rail'
 import { SUBAGENTS_PANEL, useShownSubagent } from './hooks/use-shown-subagent'
@@ -119,14 +113,17 @@ import { SessionRail } from './session-rail'
 import { railRowKey } from './session-rail-state'
 import { type LiveSteps, StepsSection } from './steps-section'
 import { anySubagentRunning } from './subagents'
+import { showsSetup, TabSetupSteps } from './tab-setup-steps'
 import { ThreadHeading } from './thread-heading'
 import { approximateTokens, exactTokens } from './token-count'
 import { ToolCallLabel } from './tool-call-label'
 import { PartView, type SubagentCardsProps } from './transcript-parts'
 import { TranscriptItem, TranscriptScroller } from './transcript-scroller'
+import { turnActivity } from './turn-activity'
 import { StallActions, TurnActivityLine } from './turn-activity-line'
 import { turnEnds } from './turn-ends'
 import { turnProgressSignature } from './turn-progress'
+import { liveSection, type StepsSection as StepsSectionBlock, turnBlocks } from './turn-steps'
 import { filesOf, useComposerAttachments } from './use-composer-attachments'
 import { useElapsedClock } from './use-elapsed-clock'
 import { usePaneChat } from './use-pane-chat'

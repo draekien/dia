@@ -17,6 +17,7 @@
   },
   "include": [
     "plugins/dia-chat/rail-categories.ts",
+    "plugins/dia-chat/elapsed.ts",
     "plugins/dia-example/messages.ts",
     "plugins/dia-mcp/servers.ts",
     "plugins/dia-mcp/draft.ts",

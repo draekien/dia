@@ -1,13 +1,7 @@
-import { useAtomValue } from '@effect/atom-react'
-import { useNow } from '@renderer/hooks/use-now'
-import { accountBannerOf, type AccountBanner as Banner } from '@renderer/lib/account-banner'
-import { resumeParkedAgent } from '@renderer/lib/actions'
-import { cn } from '@renderer/lib/utils'
-import { runSummariesAtom } from '@renderer/lib/workspace-atoms'
-import { formatResetTime } from '@shared/format-reset-time'
+import { actions, Button, cn, formatResetTime, useNow, useRunSummaries } from '@dia/renderer-plugin'
 import { Duration } from 'effect'
 import { useRef } from 'react'
-import { Button } from './button'
+import { accountBannerOf, type AccountBanner as Banner } from './account-banner-state'
 
 const agents = (count: number): string => (count === 1 ? '1 agent' : `${count} agents`)
 
@@ -75,12 +69,12 @@ function BannerContent({
  * content area.
  */
 export function AccountBanner(): React.JSX.Element {
-  const summaries = useAtomValue(runSummariesAtom)
+  const summaries = useRunSummaries()
   const regionRef = useRef<HTMLDivElement>(null)
   const banner = accountBannerOf(summaries.values())
   const resume = (paneIds: ReadonlyArray<string>) => {
     regionRef.current?.focus()
-    for (const paneId of paneIds) resumeParkedAgent(paneId)
+    for (const paneId of paneIds) actions.resumeParkedAgent(paneId)
   }
   return (
     <div

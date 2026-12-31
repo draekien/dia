@@ -1,3 +1,18 @@
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle
+} from '@dia/renderer-plugin'
 import type {
   ImportConflict,
   UnreadableAgent,
@@ -6,17 +21,6 @@ import type {
 } from '@shared/domain/workspace-problem'
 import { Effect } from 'effect'
 import { useCallback, useEffect, useState } from 'react'
-import { Button } from './button'
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from './ui/alert-dialog'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 
 type Unreadable = UnreadableProject | UnreadableAgent
 

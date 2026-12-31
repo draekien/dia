@@ -1,5 +1,6 @@
 import type { ParkCause } from '@shared/domain/parking'
 import {
+  awaitsUser,
   NoActivity,
   type RunSummary,
   StatusNeedsInput,
@@ -7,7 +8,7 @@ import {
   StatusWorking
 } from '@shared/domain/run-summary'
 import { describe, expect, it } from 'vitest'
-import { accountBannerOf, awaitsUser } from './account-banner'
+import { accountBannerOf } from './account-banner-state'
 
 const NOW = 10_000
 

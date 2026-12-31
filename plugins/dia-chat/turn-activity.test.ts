@@ -3,13 +3,8 @@ import { emptyPaneChatState, reducePaneChat } from '@shared/domain/pane-chat'
 import { PaneAgentEvent, PaneTurnStatusChanged, PaneUserMessagesSent } from '@shared/ipc/contract'
 import { Duration } from 'effect'
 import { describe, expect, it } from 'vitest'
-import {
-  ELAPSED_DELAY,
-  formatElapsed,
-  STALL_THRESHOLD,
-  turnActivity,
-  WORKING_VERBS
-} from './turn-activity'
+import { formatElapsed } from './elapsed'
+import { ELAPSED_DELAY, STALL_THRESHOLD, turnActivity, WORKING_VERBS } from './turn-activity'
 
 const PANE = '00000000-0000-4000-8000-000000000000'
 
@@ -31,24 +26,6 @@ const loadingWithAssistant = reducePaneChat(
 
 const DELAY_MS = Duration.toMillis(ELAPSED_DELAY)
 const STALL_MS = Duration.toMillis(STALL_THRESHOLD)
-
-describe('formatElapsed', () => {
-  it('renders sub-minute durations as whole seconds', () => {
-    expect(formatElapsed(5_000)).toBe('5s')
-    expect(formatElapsed(12_000)).toBe('12s')
-    expect(formatElapsed(59_000)).toBe('59s')
-  })
-
-  it('renders a minute or more as minutes and seconds, so it does not read as a clock time', () => {
-    expect(formatElapsed(60_000)).toBe('1m 0s')
-    expect(formatElapsed(65_000)).toBe('1m 5s')
-    expect(formatElapsed(600_000)).toBe('10m 0s')
-  })
-
-  it('floors partial seconds rather than rounding up', () => {
-    expect(formatElapsed(12_999)).toBe('12s')
-  })
-})
 
 describe('turnActivity', () => {
   it('returns null when the pane is not loading', () => {

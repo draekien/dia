@@ -100,7 +100,6 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
       plugins: git.worktreesLoaded ? [{ name: 'dia-worktrees', provides: [WorktreesKey.name] }] : []
     }),
     useDisabledPermissionModes: () => [],
-    useAttachmentTypes: () => [],
     actions: {
       ...original.actions,
       defaultThreadTarget: () => null,
@@ -113,6 +112,8 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
     }
   }
 })
+
+vi.mock('./hooks/use-attachment-types', () => ({ useAttachmentTypes: () => [] }))
 
 const workspaceWith = (isGitRepo: boolean): Workspace => ({
   projects: [

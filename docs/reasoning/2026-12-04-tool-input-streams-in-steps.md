@@ -18,7 +18,7 @@ A probe ran `query()` from `@anthropic-ai/claude-agent-sdk` 0.3.311 with `includ
 - Claude Code 2.1.336 streams tool input in small `input_json_delta` events (about 17 bytes each in the Sonnet run), not in one block at `content_block_stop`.
 - No other top-level event arrives between `content_block_start` and `content_block_stop` of the `tool_use` block: no `tool_progress`, no `message_delta`.
 - The Messages API sends `usage.output_tokens` only in `message_delta`, after the last content block ([streaming](https://platform.claude.com/docs/en/build-with-claude/streaming), "Event types"). A token count for the input is therefore not available while it streams; the length of the streamed `partial_json` is the only measure.
-- Before #146's fix, `plugins/dia-claude-code/reducer.ts` emitted nothing for `input_json_delta`, so the 31.9 s Sonnet input produced no pane event for longer than `STALL_THRESHOLD` (30 s, `src/renderer/src/lib/turn-activity.ts`) and the stall cue appeared while data still arrived.
+- Before #146's fix, `plugins/dia-claude-code/reducer.ts` emitted nothing for `input_json_delta`, so the 31.9 s Sonnet input produced no pane event for longer than `STALL_THRESHOLD` (30 s, `plugins/dia-chat/turn-activity.ts`) and the stall cue appeared while data still arrived.
 - The probe did not reproduce a stall of minutes: #146's 400-`Write` prompt produced a 547-byte input in 1.5 s. The cause of the original report is unknown.
 
 ## Implication

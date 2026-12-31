@@ -12,9 +12,7 @@ import {
   SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarMenu,
-  StatusIndicator,
-  statusLabel
+  SidebarMenu
 } from '@dia/renderer-plugin'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -22,6 +20,7 @@ import type { PaneId } from '@shared/domain/pane'
 import { ChevronRightIcon, PlusIcon } from 'lucide-react'
 import type { Retirement } from './background-retirement'
 import { headerKey, type OverviewGroup, type OverviewRow, rowKey } from './overview'
+import { StatusIndicator, statusLabel } from './status-indicator'
 import { type SelectClick, ThreadRow } from './thread-row'
 
 interface ProjectGroupProps {

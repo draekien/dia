@@ -1,33 +1,10 @@
-import { Marker, MarkerContent, MarkerIcon } from '@renderer/components/ui/marker'
-import { formatElapsed } from '@renderer/lib/turn-activity'
-import type { CopySetupStep, SetupStep, SetupStepState } from '@shared/domain/tab-setup'
-import { AlertTriangle, Check, X } from 'lucide-react'
+import { Marker, MarkerContent, MarkerIcon, StepStatusIcon } from '@dia/renderer-plugin'
+import type { CopySetupStep, SetupStep } from '@shared/domain/tab-setup'
+import { formatElapsed } from './elapsed'
 
 const LISTED_FILES_LIMIT = 5
 
 const SHOWN_DURATION_MS = 1000
-
-/**
- * The icon of one step row: a hollow ring while pending, a pulsing dot while running, a check
- * when done, an amber triangle for a warning and an `X` when failed. Decorative: put the state in
- * the row's text for screen readers.
- */
-export function StepStatusIcon({ status }: { status: SetupStepState }): React.JSX.Element {
-  switch (status) {
-    case 'pending':
-      return <span className="size-1.5 rounded-full border border-muted-foreground" />
-    case 'running':
-      return (
-        <span className="size-1.5 animate-pulse-slow rounded-full bg-muted-foreground motion-reduce:animate-none" />
-      )
-    case 'warning':
-      return <AlertTriangle className="size-3 text-pulse-amber" strokeWidth={2.5} />
-    case 'failed':
-      return <X className="size-3 text-foreground" strokeWidth={2.5} />
-    case 'done':
-      return <Check className="size-3 text-muted-foreground" strokeWidth={2.5} />
-  }
-}
 
 /**
  * Whether a tab's setup steps should be on screen: while a step is pending or running, and after

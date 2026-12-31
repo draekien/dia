@@ -28,7 +28,6 @@ import {
   paneChatAtom,
   REGISTER_PROJECT_REFUSAL_TEXT,
   Spinner,
-  TabSetupSteps,
   type ThreadTarget,
   Tooltip,
   TooltipContent,
@@ -36,7 +35,6 @@ import {
   thinkingLevelsFor,
   useAdapterStatus,
   useAdapters,
-  useAttachmentTypes,
   useDisabledPermissionModes,
   useDrafts,
   useList,
@@ -79,11 +77,13 @@ import { AttachmentChip } from './attachment-chips'
 import { composerAction, NEW_WORK_PLACEHOLDER } from './composer-action'
 import { useComposerCompletion } from './composer-completion'
 import { PermissionModeSelect, ThinkingLevelSelect } from './composer-setting-selects'
+import { useAttachmentTypes } from './hooks/use-attachment-types'
 import { useBranches } from './hooks/use-branches'
 import { useSlashCommands } from './hooks/use-slash-commands'
 import { useWorkspaceSettings } from './hooks/use-workspace-settings'
 import { ModelPicker } from './model-picker'
 import { ComposerActionButton } from './pane'
+import { TabSetupSteps } from './tab-setup-steps'
 import { ThreadHeading } from './thread-heading'
 import { filesOf, useComposerAttachments } from './use-composer-attachments'
 import { WorkspaceMenu, worktreeBase } from './workspace-menu'

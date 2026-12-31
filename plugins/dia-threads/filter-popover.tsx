@@ -7,9 +7,7 @@ import {
   PopoverTrigger,
   Separator,
   Status,
-  StatusIndicator,
-  StatusName,
-  statusLabel
+  StatusName
 } from '@dia/renderer-plugin'
 import {
   StatusFailed,
@@ -21,6 +19,7 @@ import {
 } from '@shared/domain/run-summary'
 import { ListFilterIcon } from 'lucide-react'
 import { NO_FILTERS, type OverviewFilters, STATUS_TAGS, type StatusTag } from './overview'
+import { StatusIndicator, statusLabel } from './status-indicator'
 
 const SAMPLE_STATUS = {
   StatusNeedsInput: StatusNeedsInput.make({ reason: '' }),

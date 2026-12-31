@@ -1,4 +1,4 @@
-import type { RunSummary } from '@shared/domain/run-summary'
+import { awaitsUser, type RunSummary } from '@shared/domain/run-summary'
 import { Schema } from 'effect'
 
 const PaneIds = Schema.Array(Schema.String)
@@ -41,14 +41,6 @@ export const AccountBanner = Schema.Union([
   LimitResumingBanner
 ])
 export type AccountBanner = typeof AccountBanner.Type
-
-/**
- * Whether the agent of `summary` is parked and only the user can resume it: it is not signed in,
- * or its usage limit has reset or has no known reset time. The banner and the transcript offer
- * Resume for such an agent.
- */
-export const awaitsUser = (summary: RunSummary): boolean =>
-  summary.parked !== undefined && summary.status._tag === 'StatusNeedsInput'
 
 const parkedUntil = (
   summaries: ReadonlyArray<RunSummary>,

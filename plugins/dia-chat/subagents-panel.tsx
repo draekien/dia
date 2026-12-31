@@ -5,7 +5,6 @@ import {
   EmptyHeader,
   EmptyTitle,
   Figure,
-  formatElapsed,
   isSubagentCall,
   List,
   type ListInstance,
@@ -38,6 +37,7 @@ import {
   useRef,
   useState
 } from 'react'
+import { formatElapsed } from './elapsed'
 import { useShownSubagent } from './hooks/use-shown-subagent'
 import { Markdown } from './markdown'
 import { PaneDirectoryContext } from './pane-directory'

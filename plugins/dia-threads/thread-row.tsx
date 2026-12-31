@@ -14,8 +14,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   Slot,
-  StatusIndicator,
-  statusLabel,
   useList,
   useSidebar
 } from '@dia/renderer-plugin'
@@ -28,6 +26,7 @@ import { useEffect, useRef, useState } from 'react'
 import { RETIREMENT_COPY, type Retirement, useRetirement } from './background-retirement'
 import { type OverviewRow, rowKey } from './overview'
 import { type ThreadRowMenuEntry, ThreadRowMenuSlot, ThreadRowSlot } from './slots'
+import { StatusIndicator, statusLabel } from './status-indicator'
 
 const decodeName = Schema.decodeUnknownOption(AgentName)
 

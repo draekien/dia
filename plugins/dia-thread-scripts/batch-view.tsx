@@ -3,7 +3,6 @@ import {
   Button,
   callHost,
   followHost,
-  formatElapsed,
   Item,
   ItemActions,
   ItemContent,
@@ -17,6 +16,7 @@ import {
   tabOf,
   useWorkspace
 } from '@dia/renderer-plugin'
+import { formatElapsed } from '@dia-plugin/dia-chat/elapsed'
 import { useAtomValue } from '@effect/atom-react'
 import { Effect, Option, Result } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'

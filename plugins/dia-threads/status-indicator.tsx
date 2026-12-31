@@ -1,7 +1,6 @@
-import { cn } from '@renderer/lib/utils'
+import { cn, StatusMedia, type StatusMediaProps } from '@dia/renderer-plugin'
 import type { RunSummaryStatus } from '@shared/domain/run-summary'
 import { cva } from 'class-variance-authority'
-import { StatusMedia, type StatusMediaProps } from './status'
 
 const statusDot = cva('', {
   variants: {

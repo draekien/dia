@@ -1,6 +1,5 @@
 import {
   cn,
-  formatElapsed,
   LocalImage,
   Marker,
   MarkerContent,
@@ -12,6 +11,7 @@ import {
 } from '@dia/renderer-plugin'
 import { ToolCallViewsSlot } from '@dia-plugin/dia-chat/slots'
 import { Brain } from 'lucide-react'
+import { formatElapsed } from './elapsed'
 import { useToolCallViews } from './hooks/use-tool-call-views'
 import { Markdown } from './markdown'
 import { summaryFocus } from './steps-section'

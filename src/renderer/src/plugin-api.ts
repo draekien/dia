@@ -142,7 +142,7 @@ export {
   type SubagentToolCallPart,
   type ToolCallPart
 } from '@shared/domain/pane-chat'
-export { statusRank } from '@shared/domain/run-summary'
+export { awaitsUser, statusRank } from '@shared/domain/run-summary'
 export { tabOf, userProjects } from '@shared/domain/workspace'
 export { formatResetTime } from '@shared/format-reset-time'
 export { isImagePath, isVideoPath, resolveLocalPath } from '@shared/local-media'
@@ -150,11 +150,10 @@ export { formatByteSize } from '@shared/plugin/manifest'
 export { AboutDialog } from './components/about-dialog'
 /**
  * Kernel UI, state, hooks and helpers a renderer plugin renders from, so that a plugin file imports
- * no `@renderer/*` path: the agent status dot and its label, shadcn primitives, `cn` to merge class
+ * no `@renderer/*` path: status dots, shadcn primitives, `cn` to merge class
  * names, and the chat's atoms, hooks and helpers. Chat state lives in the kernel, so a pane's
  * transcript and pending requests survive the chat plugin being unloaded or reloaded.
  */
-export { AccountBanner } from './components/account-banner'
 export * from './components/avatar'
 export * from './components/button'
 export * from './components/card'
@@ -194,9 +193,8 @@ export {
 export { SettingsRow, SettingsSectionHeading } from './components/settings-section'
 export * from './components/spinner'
 export * from './components/status'
-export { StatusIndicator, statusLabel } from './components/status-indicator'
+export { StepStatusIcon } from './components/step-status-icon'
 export * from './components/switch'
-export { StepStatusIcon, showsSetup, TabSetupSteps } from './components/tab-setup-steps'
 export * from './components/table'
 export { useTheme } from './components/theme-provider'
 export * from './components/toast'
@@ -226,14 +224,11 @@ export * from './components/ui/tabs'
 export * from './components/ui/textarea'
 export * from './components/ui/toggle-group'
 export * from './components/ui/tooltip'
-export { WorkspaceProblemsBanner } from './components/workspace-problems'
-export { WorkspaceSaveBanner } from './components/workspace-save-banner'
 export { WorktreeChip } from './components/worktree-chip'
 export { useActivities } from './hooks/use-activities'
 export { type AdapterStatusJson, useAdapterStatus } from './hooks/use-adapter-status'
 export { useAdapters } from './hooks/use-adapters'
 export { useAppVersion } from './hooks/use-app-version'
-export { useAttachmentTypes } from './hooks/use-attachment-types'
 export { useDelayElapsed } from './hooks/use-delay-elapsed'
 export { useDisabledPermissionModes } from './hooks/use-disabled-permission-modes'
 export { type ListInstance, useList as useListKeyboard, useListRow } from './hooks/use-list'
@@ -245,7 +240,6 @@ export { usePluginList } from './hooks/use-plugin-list'
 export { type OverrideRejection, usePlugins } from './hooks/use-plugins'
 export { type Selection, useSelection, useSelectionCheckbox } from './hooks/use-selection'
 export { useUpdateStatus } from './hooks/use-update-status'
-export { awaitsUser } from './lib/account-banner'
 export { formatWhen } from './lib/format-when'
 export { initials } from './lib/initials'
 export { findModelOption } from './lib/model-options'
@@ -278,15 +272,6 @@ export { pluginStatusLabel } from './lib/plugin-status-label'
 export { projectsFolderAtom } from './lib/projects-folder-atom'
 export { sendModeAtom, sendModeForEnter } from './lib/send-mode-atom'
 export { fitThinkingLevel, thinkingLevelLabel, thinkingLevelsFor } from './lib/thinking-levels'
-export { formatElapsed, type TurnActivity, turnActivity } from './lib/turn-activity'
-export {
-  liveSection,
-  type StepPart,
-  type StepsSection,
-  sectionDurationMs,
-  type TurnBlock,
-  turnBlocks
-} from './lib/turn-steps'
 export { usageLimitResumeAtom } from './lib/usage-limit-resume-atom'
 export { cn } from './lib/utils'
 export { PROJECT_REGISTERED_EVENT, type ProjectRegistered, REGISTER_PROJECT_REFUSAL_TEXT }

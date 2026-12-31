@@ -142,7 +142,11 @@
     "plugins/dia-chat/bottom-panel-state.ts",
     "plugins/dia-chat/use-elapsed-clock.ts",
     "plugins/dia-chat/pane-directory.ts",
-    "plugins/dia-chat/pane-id.ts"
+    "plugins/dia-chat/pane-id.ts",
+    "plugins/dia-chat/elapsed.ts",
+    "plugins/dia-chat/turn-activity.ts",
+    "plugins/dia-chat/turn-steps.ts",
+    "plugins/dia-layout/account-banner-state.ts"
   ],
   "exclude": [
     "src/**/*.test.ts",

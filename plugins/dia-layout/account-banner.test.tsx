@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { RegistryContext } from '@effect/atom-react'
+import { runSummariesAtom } from '@renderer/lib/workspace-atoms'
 import type { PaneId } from '@shared/domain/pane'
 import type { ParkCause } from '@shared/domain/parking'
 import {
@@ -12,7 +13,6 @@ import {
 import { cleanup, render, screen } from '@testing-library/react'
 import { AtomRegistry } from 'effect/reactivity'
 import { afterEach, describe, expect, it } from 'vitest'
-import { runSummariesAtom } from '../lib/workspace-atoms'
 import { AccountBanner } from './account-banner'
 
 afterEach(cleanup)

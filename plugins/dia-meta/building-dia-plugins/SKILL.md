@@ -37,7 +37,7 @@ weather/
 | Key | Rule |
 | --- | --- |
 | `name` | Lowercase letters, digits and hyphens, starting with a letter. dia refuses a plugin whose `name` differs from the name it is loaded under. Do not start a new plugin's name with `dia-`: the plugins dia ships use that prefix, and an override under a shipped plugin's name replaces that plugin. |
-| `api` | The plugin API version stated at the top of `references/api.md`. dia `0.2.3` loads a plugin whose `api` is `0.2.0` to `0.2.3`, and refuses `0.2.4` and `0.1.9`: the first two numbers must be equal and the last at most dia's. |
+| `api` | The plugin API version stated at the top of `references/api.md`. dia `0.3.3` loads a plugin whose `api` is `0.3.0` to `0.3.3`, and refuses `0.3.4` and `0.2.9`: the first two numbers must be equal and the last at most dia's. |
 | `category` | `feature` for a plugin you write. `adapter` is for plugins that connect dia to an agent. |
 | `host` | Path of the host entry module, relative to the plugin folder. |
 | `renderer` | Path of a renderer entry module (`.ts` or `.tsx`). See the "Renderer entry" section. An override of a plugin dia ships runs the renderer entry built into dia, not the folder's. |
