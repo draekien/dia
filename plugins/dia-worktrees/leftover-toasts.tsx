@@ -1,5 +1,6 @@
 import type { PluginServices } from '@dia/plugin'
-import { followHost, openSettings, toast } from '@dia/renderer-plugin'
+import { followHost, toast } from '@dia/renderer-plugin'
+import type { SettingsUi } from '@dia-plugin/dia-settings/ui'
 import { Effect, Option, type Scope, Stream } from 'effect'
 import { type LedgerEntry, WatchWorktrees, WORKTREES_PLUGIN } from './calls'
 
@@ -49,7 +50,7 @@ const releaseRemoved = (
   }
 }
 
-const toastLeftover = (entry: LedgerEntry): string =>
+const toastLeftover = (entry: LedgerEntry, settings: SettingsUi): string =>
   toast.add({
     title: 'Worktree folder still on disk',
     description: (
@@ -60,7 +61,7 @@ const toastLeftover = (entry: LedgerEntry): string =>
     timeout: 0,
     actionProps: {
       children: 'Open Worktrees settings',
-      onClick: () => openSettings({ plugin: WORKTREES_PLUGIN, id: 'worktrees' })
+      onClick: () => settings.open({ plugin: WORKTREES_PLUGIN, id: 'worktrees' })
     }
   })
 
@@ -68,10 +69,11 @@ const toastLeftover = (entry: LedgerEntry): string =>
  * Forks, in the surrounding scope, a follower of `WatchWorktrees` for `ctx`, and returns at once.
  * `None` emissions keep the previous list; the first `Some` list is the baseline and toasts
  * nothing. A toast closes once its worktree is no longer `Leftover`. A stream failure is logged
- * at warning level and ends the follower.
+ * at warning level and ends the follower. A toast's button opens the Worktrees page with `settings`.
  */
 export const toastNewLeftovers = (
-  ctx: Pick<PluginServices, 'name'>
+  ctx: Pick<PluginServices, 'name'>,
+  settings: SettingsUi
 ): Effect.Effect<void, never, Scope.Scope> => {
   let previous: ReadonlyArray<LedgerEntry> | undefined
   const shown = new Map<string, string>()
@@ -93,7 +95,7 @@ export const toastNewLeftovers = (
             path: entry.info.path,
             branch: entry.info.branch
           })
-          const show = () => void shown.set(entry.info.path, toastLeftover(entry))
+          const show = () => void shown.set(entry.info.path, toastLeftover(entry, settings))
           if (claimed.has(entry.info.path)) claimed.set(entry.info.path, show)
           else show()
         }

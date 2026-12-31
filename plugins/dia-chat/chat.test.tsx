@@ -2,9 +2,11 @@
 
 import type { PluginServices, PluginSetup } from '@dia/plugin'
 import { addEntry, declareList, type PaneChatState, TooltipProvider } from '@dia/renderer-plugin'
+import type { RunSummary } from '@dia-plugin/dia-run-events/summaries'
+import { RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
 import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Effect } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -197,6 +199,42 @@ describe('Chat for an open thread', () => {
     expect(composer()).toBeTruthy()
     expect(screen.queryByText('fix-anchor')).toBeNull()
     expect(screen.queryByRole('button', { name: /plugin failed/ })).toBeNull()
+  })
+
+  it('sends a permission answer to dia-runs for the thread and its request', async () => {
+    const request = {
+      _tag: 'PermissionRequest' as const,
+      requestId: 'prompt-1',
+      toolName: 'Bash',
+      input: { command: 'ls' }
+    }
+    await startRendererRegistry({
+      chat: declaresStatus,
+      'dia-run-events': (ctx) =>
+        ctx.provide(RunSummariesUiKey, {
+          summaries: Atom.make(
+            new Map([
+              [PANE, { status: { _tag: 'StatusNeedsInput', request } } as unknown as RunSummary]
+            ])
+          )
+        })
+    })
+    state.workspace = openWorkspace()
+    show()
+    const callWhenServed = vi.fn(async () => ({ _tag: 'Success', value: null }))
+    vi.stubGlobal('dia', { plugins: { callWhenServed, onStatusChanged: () => () => {} } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+
+    await vi.waitFor(() =>
+      expect(callWhenServed.mock.calls).toEqual([
+        [
+          'dia-runs',
+          'ResolvePermission',
+          { runId: PANE, requestId: 'prompt-1', response: { _tag: 'Allow' } }
+        ]
+      ])
+    )
   })
 
   it('draws every composer status entry by ascending order for the thread', async () => {

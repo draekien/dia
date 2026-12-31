@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // @effect-diagnostics newPromise:off -- the test holds the plugin list open with a Promise that never resolves.
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { addEntry, openSettings, TooltipProvider } from '@dia/renderer-plugin'
+import { addEntry, TooltipProvider } from '@dia/renderer-plugin'
 import { AdapterPanelsSlot } from '@dia-plugin/dia-agent-adapters/slots'
 import type { SettingsSection } from '@dia-plugin/dia-settings/slots'
-import { PluginListKey } from '@dia-plugin/dia-settings/ui'
+import { PluginListKey, SettingsUiKey } from '@dia-plugin/dia-settings/ui'
 import { RegistryProvider } from '@effect/atom-react'
 import type { PluginInfo } from '@shared/plugin/manifest'
 import {
@@ -15,6 +15,7 @@ import {
   screen,
   waitFor
 } from '@testing-library/react'
+import { Effect } from 'effect'
 import type { ReactElement } from 'react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -23,10 +24,7 @@ import { pluginListAtom } from '../dia-settings/plugin-list-atom'
 import { AdapterSettings } from './adapter-settings'
 import adapters from './renderer'
 
-vi.mock('@dia/renderer-plugin', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@dia/renderer-plugin')>()),
-  openSettings: vi.fn()
-}))
+const openSettings = vi.fn()
 
 const render = (ui: ReactElement) => renderWithoutAtoms(ui, { wrapper: RegistryProvider })
 
@@ -56,14 +54,17 @@ const claudeCodePanel: PluginSetup<PluginServices> = (ctx) =>
     ]
   })
 
-const pluginList: PluginSetup<PluginServices> = (ctx) =>
-  ctx.provide(PluginListKey, { plugins: pluginListAtom })
+const settingsPlugin: PluginSetup<PluginServices> = (ctx) =>
+  Effect.gen(function* () {
+    yield* ctx.provide(PluginListKey, { plugins: pluginListAtom })
+    yield* ctx.provide(SettingsUiKey, { open: openSettings, close: () => {} })
+  })
 
 const startPage = () =>
   startRendererRegistry({
     adapters,
     'claude-code-settings': claudeCodePanel,
-    'dia-settings': pluginList
+    'dia-settings': settingsPlugin
   })
 
 const pickAdapter = async (name: RegExp) => {
@@ -122,7 +123,7 @@ afterEach(() => {
   cleanup()
   Reflect.deleteProperty(window, 'dia')
   reported.section = undefined
-  vi.mocked(openSettings).mockClear()
+  openSettings.mockClear()
 })
 
 describe('AdapterSettings', () => {

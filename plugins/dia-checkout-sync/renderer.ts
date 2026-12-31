@@ -1,8 +1,9 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { addEntry, followHost, openSettings } from '@dia/renderer-plugin'
+import { addEntry, followHost } from '@dia/renderer-plugin'
 import { CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
 import { StatusBarItemsSlot } from '@dia-plugin/dia-layout/slots'
 import { SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
+import { followSettingsUi } from '@dia-plugin/dia-settings/ui'
 import { Effect } from 'effect'
 import { Atom } from 'effect/reactivity'
 import { FolderSyncIcon, SettingsIcon } from 'lucide-react'
@@ -13,6 +14,7 @@ import { CheckoutSyncEntry } from './status-entry'
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
+    const settings = yield* followSettingsUi(ctx)
     const statusAtom = Atom.make(followHost(ctx, FollowCheckoutSync, {}))
     yield* addEntry(ctx, StatusBarItemsSlot, {
       id: 'checkout-sync',
@@ -36,7 +38,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       icon: SettingsIcon,
       keywords: ['checkout', 'git', 'pull', 'fetch', 'sync'],
       searchOnly: true,
-      run: () => openSettings({ plugin: ctx.name, id: CHECKOUT_SYNC_PAGE })
+      run: () => settings.open({ plugin: ctx.name, id: CHECKOUT_SYNC_PAGE })
     })
     yield* Effect.logInfo('Checkout sync status and settings page added', { plugin: ctx.name })
   })

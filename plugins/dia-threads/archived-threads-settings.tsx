@@ -1,6 +1,5 @@
 import {
   actions,
-  closeSettings,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -21,9 +20,11 @@ import {
   toast,
   useListKeyboard,
   useListRow,
+  useProvided,
   userProjects,
   useWorkspace
 } from '@dia/renderer-plugin'
+import { type SettingsUi, SettingsUiKey, settingsUiOrAbsent } from '@dia-plugin/dia-settings/ui'
 import type { PaneId } from '@shared/domain/pane'
 import type { ProjectEntry, Tab } from '@shared/domain/project'
 import { Effect } from 'effect'
@@ -50,9 +51,9 @@ const unarchive = (tab: Tab): Promise<void> => {
   )
 }
 
-const show = (paneId: PaneId): void => {
+const show = (paneId: PaneId, settings: SettingsUi): void => {
   Effect.runFork(Effect.logDebug('Showing archived thread from Settings', { paneId }))
-  closeSettings()
+  settings.close()
   actions.selectTab(paneId)
 }
 
@@ -70,6 +71,7 @@ function ArchivedRow({
 }) {
   const row = useListRow(list, tab.config.paneId)
   const trigger = useRef<HTMLButtonElement>(null)
+  const settings = settingsUiOrAbsent(useProvided(SettingsUiKey))
   const deleting = useRetirement(tab.config.paneId) === 'delete'
   return (
     <ListRow {...row.rowProps}>
@@ -80,7 +82,7 @@ function ArchivedRow({
             type="button"
             aria-disabled={deleting || undefined}
             onClick={() => {
-              if (!deleting) show(tab.config.paneId)
+              if (!deleting) show(tab.config.paneId, settings)
             }}
           />
         }

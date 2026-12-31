@@ -2,9 +2,11 @@
 // @effect-diagnostics newPromise:off -- the test holds an archive or delete call open with a manually resolved Promise.
 
 import { Toaster } from '@dia/renderer-plugin'
+import { SettingsUiKey } from '@dia-plugin/dia-settings/ui'
 import { AgentName, ProjectId, type Tab, type Workspace } from '@shared/domain/project'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
 import { ArchivedThreadsSettings } from './archived-threads-settings'
 
 const state = vi.hoisted(() => ({
@@ -21,7 +23,6 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
       ...original.actions,
       selectTab: (paneId: string) => state.selectTab(paneId)
     },
-    closeSettings: () => state.calls.push('closeSettings'),
     useWorkspace: () => state.workspace
   }
 })
@@ -52,7 +53,14 @@ const project = (n: number, displayName: string, tabs: ReadonlyArray<Tab>) => ({
   tabs
 })
 
-beforeEach(() => {
+beforeEach(async () => {
+  await startRendererRegistry({
+    'dia-settings': (ctx) =>
+      ctx.provide(SettingsUiKey, {
+        open: () => {},
+        close: () => void state.calls.push('closeSettings')
+      })
+  })
   vi.stubGlobal(
     'ResizeObserver',
     class {

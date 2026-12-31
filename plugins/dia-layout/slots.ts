@@ -41,7 +41,7 @@ export interface WindowStatusEntry {
   readonly component: ComponentType
 }
 
-/** The header row's window status items, declared by the layout plugin and shown in `order` before the command palette hint. Add one with `addEntry(ctx, WindowStatusSlot, entry)`. */
+/** The header row's window status items, declared by the layout plugin and shown in `order` at the right end of the row. Add one with `addEntry(ctx, WindowStatusSlot, entry)`. */
 export const WindowStatusSlot = ListSlot.make<WindowStatusEntry>('layout.windowStatus')
 
 /** An item drawn after the header's breadcrumb for the thread in view. */

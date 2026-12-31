@@ -1,12 +1,12 @@
 import {
-  actions,
   Button,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  useProvided,
   useServiceAtom
 } from '@dia/renderer-plugin'
-import { PluginListKey } from '@dia-plugin/dia-settings/ui'
+import { PluginListKey, SettingsUiKey, settingsUiOrAbsent } from '@dia-plugin/dia-settings/ui'
 import { Effect } from 'effect'
 import { CircleAlertIcon } from 'lucide-react'
 import { useEffect } from 'react'
@@ -24,6 +24,7 @@ export function PluginLoadEntry() {
   const plugins = useServiceAtom(PluginListKey, (list) => list.plugins, undefined)
   const failed = (plugins ?? []).filter((plugin) => plugin.status._tag === 'Failed')
   const failedNames = failed.map((plugin) => plugin.name).join(', ')
+  const settings = settingsUiOrAbsent(useProvided(SettingsUiKey))
   useEffect(() => {
     if (failedNames === '') return
     log('Showed the failed plugins in the status bar', { plugins: failedNames })
@@ -37,7 +38,7 @@ export function PluginLoadEntry() {
             variant="ghost"
             size="sm"
             className="text-foreground"
-            onClick={actions.openPluginsPage}
+            onClick={() => settings.open({ plugin: 'dia-settings', id: 'plugins' })}
           />
         }
       >

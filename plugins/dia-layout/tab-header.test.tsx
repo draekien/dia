@@ -6,6 +6,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { Effect } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import commandPalette from '../dia-command-palette/renderer'
 import worktrees from '../dia-worktrees/renderer'
 import {
   type BreadcrumbEntry,
@@ -24,14 +25,7 @@ const shown = vi.hoisted(() => ({
 vi.mock('@dia/renderer-plugin', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dia/renderer-plugin')>()),
   useView: () => shown.view,
-  useWorkspace: () => shown.workspace,
-  WindowStatus: ({ children }: { readonly children?: React.ReactNode }) => (
-    <div>
-      <span>window status</span>
-      {children}
-      <span>commands hint</span>
-    </div>
-  )
+  useWorkspace: () => shown.workspace
 }))
 
 const PROJECT_ID = ProjectId.make('00000000-0000-4000-8000-000000000001')
@@ -125,11 +119,21 @@ describe('TabHeader', () => {
     expect(within(crumbs).queryByText('dia')).toBeNull()
   })
 
-  it('shows no breadcrumb during startup but keeps the window status', () => {
+  it('shows no breadcrumb during startup but keeps the window status', async () => {
+    await startRendererRegistry({
+      layout: (ctx) => declareList(ctx, WindowStatusSlot),
+      updater: (ctx) =>
+        addEntry(ctx, WindowStatusSlot, {
+          id: 'loading',
+          order: 0,
+          component: () => <span>loading</span>
+        })
+    })
+
     show(undefined, { projects: [entry], visibleTab: null })
 
     expect(screen.queryByRole('navigation', { name: 'breadcrumb' })).toBeNull()
-    expect(screen.getByText('window status')).toBeTruthy()
+    expect(screen.getByText('loading')).toBeTruthy()
   })
 })
 
@@ -139,7 +143,16 @@ describe('header actions', () => {
 
   it('shows the buttons of every plugin by ascending order, before the window status', async () => {
     await startRendererRegistry({
-      layout,
+      layout: (ctx) =>
+        Effect.gen(function* () {
+          yield* declareList(ctx, HeaderActionsSlot)
+          yield* declareList(ctx, WindowStatusSlot)
+          yield* addEntry(ctx, WindowStatusSlot, {
+            id: 'status',
+            order: 0,
+            component: () => <span>window status</span>
+          })
+        }),
       chat: adds(button('panel', 30), button('width', 10)),
       deploys: adds(button('deploy', 20))
     })
@@ -243,9 +256,26 @@ describe('window status entries', () => {
 
     show(undefined)
 
-    expect(screen.getByText('window status').parentElement?.textContent).toBe(
-      'window statussoonerlatercommands hint'
-    )
+    expect(screen.getByText('sooner').parentElement?.textContent).toBe('soonerlater')
+  })
+})
+
+describe('the command palette button', () => {
+  it('is the last window status entry', async () => {
+    await startRendererRegistry({
+      layout: (ctx) => declareList(ctx, WindowStatusSlot),
+      'dia-command-palette': commandPalette,
+      updater: (ctx) =>
+        addEntry(ctx, WindowStatusSlot, {
+          id: 'update',
+          order: 20,
+          component: () => <button type="button">Update</button>
+        })
+    })
+
+    show(undefined)
+
+    expect(labels().map((label) => label?.startsWith('Commands'))).toEqual([false, true])
   })
 })
 

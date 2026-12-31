@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import App from './app'
 import { startRendererRegistry } from './lib/renderer-registry.fake'
 import { setShippedPlugins, showOriginalUi } from './lib/slot-contributions'
 import { fillSlot, RootSlot } from './lib/slots'
-
-vi.mock('./components/window-status', () => ({ WindowStatus: () => null }))
 
 const SHORTCUT = { code: 'KeyO', key: 'Ø', ctrlKey: true, altKey: true, shiftKey: true }
 

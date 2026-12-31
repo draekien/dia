@@ -15,7 +15,6 @@ import {
   newThread,
   openDraft,
   openPage,
-  openPluginsPage,
   PROJECT_REGISTERED_EVENT,
   type ProjectRegistered,
   REGISTER_PROJECT_REFUSAL_TEXT,
@@ -45,7 +44,6 @@ export { PluginFailed, PluginFailedActionsSlot } from './components/plugin-faile
 export { StartupStream } from './components/startup-stream'
 export * from './components/ui/breadcrumb'
 export * from './components/ui/sidebar'
-export { WindowStatus } from './components/window-status'
 export {
   ChosenWorkspace,
   DefaultWorkspace,
@@ -115,8 +113,7 @@ export const actions = {
   resumeSelectedTab,
   removeProject,
   revealPath,
-  revealProject,
-  openPluginsPage
+  revealProject
 } as const
 
 export {
@@ -166,21 +163,8 @@ export * from './components/list'
 export { LocalImage, type LocalImageProps } from './components/local-image'
 export { mediaLabel } from './components/media-label'
 export * from './components/meter'
-export {
-  COMMAND_PALETTE_HOTKEY,
-  OPEN_COMMAND_PALETTE_EVENT,
-  openCommandPalette
-} from './components/open-command-palette'
 export * from './components/preview-card'
 export * from './components/relative-time'
-export {
-  CLAUDE_CODE_SETTINGS,
-  CLOSE_SETTINGS_EVENT,
-  closeSettings,
-  OPEN_SETTINGS_EVENT,
-  openSettings,
-  type SettingsLocation
-} from './components/settings/open-settings'
 export { SettingsRow, SettingsSectionHeading } from './components/settings-section'
 export * from './components/spinner'
 export * from './components/status'

@@ -76,6 +76,7 @@
     "plugins/dia-layout/slots.ts",
     "plugins/dia-settings/slots.ts",
     "plugins/dia-settings/ui.ts",
+    "plugins/dia-claude-code-settings/location.ts",
     "plugins/dia-threads/slots.ts"
   ]
 }

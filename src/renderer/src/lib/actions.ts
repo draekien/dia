@@ -13,7 +13,6 @@ import { tabOf, userProjects } from '@shared/domain/workspace'
 import { sameEntryKey } from '@shared/plugin/list-slot'
 import { Effect, Option, Result } from 'effect'
 import type { NonEmptyReadonlyArray } from 'effect/Array'
-import { openSettings } from '../components/settings/open-settings'
 import {
   type Draft,
   draftsAtom,
@@ -329,6 +328,3 @@ export const revealPath = (path: string): Promise<void> => window.dia.revealPath
 
 /** Shows the project directory `directory` in the system file manager. */
 export const revealProject = (directory: string): Promise<void> => revealPath(directory)
-
-/** Opens the Settings dialog on its Plugins page. */
-export const openPluginsPage = (): void => openSettings({ plugin: 'dia-settings', id: 'plugins' })

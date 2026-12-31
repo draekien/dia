@@ -1,8 +1,9 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { actions, addEntry, declareList, fillSlot, openSettings } from '@dia/renderer-plugin'
+import { actions, addEntry, declareList, fillSlot } from '@dia/renderer-plugin'
 import { CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
 import { SidebarSlot } from '@dia-plugin/dia-layout/slots'
 import { SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
+import { followSettingsUi } from '@dia-plugin/dia-settings/ui'
 import { Effect } from 'effect'
 import { ArchiveIcon, FolderIcon, SettingsIcon, SquarePenIcon } from 'lucide-react'
 import { archiveChecks } from './archive-failures'
@@ -18,6 +19,7 @@ import { ThreadsSidebar } from './threads-sidebar'
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
+    const settings = yield* followSettingsUi(ctx)
     yield* declareList(ctx, ThreadRowMenuSlot)
     yield* declareList(ctx, MetaThreadSourcesSlot)
     yield* declareList(ctx, ProjectSettingsSlot)
@@ -56,7 +58,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       icon: SettingsIcon,
       keywords: ['projects', 'directory', 'remove', 'add'],
       searchOnly: true,
-      run: () => openSettings({ plugin: 'dia-threads', id: 'projects' })
+      run: () => settings.open({ plugin: 'dia-threads', id: 'projects' })
     })
     yield* addEntry(ctx, CommandsSlot, {
       id: 'settings-archived-threads',
@@ -66,7 +68,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       icon: SettingsIcon,
       keywords: ['archived', 'threads', 'unarchive', 'restore'],
       searchOnly: true,
-      run: () => openSettings({ plugin: 'dia-threads', id: 'archived-threads' })
+      run: () => settings.open({ plugin: 'dia-threads', id: 'archived-threads' })
     })
   })
 

@@ -1,13 +1,15 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { addEntry, openSettings } from '@dia/renderer-plugin'
+import { addEntry } from '@dia/renderer-plugin'
 import { CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
 import { SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
+import { followSettingsUi } from '@dia-plugin/dia-settings/ui'
 import { Effect } from 'effect'
 import { FolderGitIcon, SettingsIcon } from 'lucide-react'
 import { MetaRepoSettings } from './meta-repo-settings'
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
+    const settings = yield* followSettingsUi(ctx)
     yield* addEntry(ctx, SettingsPagesSlot, {
       id: 'meta',
       order: 40,
@@ -24,7 +26,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       icon: SettingsIcon,
       keywords: ['meta', 'remote', 'push', 'git', 'secret'],
       searchOnly: true,
-      run: () => openSettings({ plugin: 'dia-meta', id: 'meta' })
+      run: () => settings.open({ plugin: 'dia-meta', id: 'meta' })
     })
   })
 

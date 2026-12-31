@@ -77,12 +77,19 @@ const installHost = (first: ReadonlyArray<LedgerEntry>) => {
   }
 }
 
+const openSettings = vi.fn()
+
 let follower: Fiber.Fiber<never> | undefined
 
 const follow = () => {
   render(<Toaster>{null}</Toaster>)
   follower = Effect.runFork(
-    Effect.scoped(Effect.andThen(toastNewLeftovers({ name: 'worktrees' }), Effect.never))
+    Effect.scoped(
+      Effect.andThen(
+        toastNewLeftovers({ name: 'worktrees' }, { open: openSettings, close: () => {} }),
+        Effect.never
+      )
+    )
   )
 }
 
@@ -188,9 +195,6 @@ describe('toastNewLeftovers', () => {
   })
 
   it('opens the Worktrees settings page from the toast', async () => {
-    const opened: Array<unknown> = []
-    const listener = (event: Event) => opened.push((event as CustomEvent).detail)
-    window.addEventListener('dia:open-settings', listener)
     const host = installHost([])
     follow()
     await waitFor(() => expect(host.subscribed()).toBe(true))
@@ -198,7 +202,6 @@ describe('toastNewLeftovers', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Open Worktrees settings' }))
 
-    window.removeEventListener('dia:open-settings', listener)
-    expect(opened).toEqual([{ plugin: 'dia-worktrees', id: 'worktrees' }])
+    expect(openSettings.mock.calls).toEqual([[{ plugin: 'dia-worktrees', id: 'worktrees' }]])
   })
 })

@@ -1,4 +1,3 @@
-import { Deny, FreeformResponse } from '@shared/domain/attention'
 import { ActivityNotFound } from '@shared/domain/background-activity'
 import { emptyPaneChatState } from '@shared/domain/pane-chat'
 import {
@@ -302,32 +301,6 @@ describe('makeHostApi', () => {
       ['dia-agent-adapters', 'FollowModels', { adapter: 'adapter-b' }]
     ])
     expect(received).toEqual([SNAPSHOT_JSON])
-  })
-
-  it('sends the pending prompt requestId in the payload, apart from the call id, when resolving a prompt', async () => {
-    const { client, callPlugin } = makeClient()
-    const { api } = makeApi(client)
-
-    api.resolvePermission(PANE, 'prompt-permission', Deny.make({ message: 'no' }))
-    api.resolveQuestion(
-      PANE,
-      'prompt-question',
-      FreeformResponse.make({ questions: [], response: 'skip' })
-    )
-    api.resolvePlanReview(PANE, 'prompt-plan', true)
-    await advance(0)
-
-    expect(
-      callPlugin.mock.calls.map(([payload]) => [
-        payload.tag,
-        (payload.payload as { requestId: string }).requestId,
-        payload.call.id
-      ])
-    ).toEqual([
-      ['ResolvePermission', 'prompt-permission', 'request-0'],
-      ['ResolveQuestion', 'prompt-question', 'request-1'],
-      ['ResolvePlanReview', 'prompt-plan', 'request-2']
-    ])
   })
 
   it('stops resending a session command once the resend window has passed and reports the failure', async () => {

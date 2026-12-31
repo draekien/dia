@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { addEntry, openSettings, toast } from '@dia/renderer-plugin'
+import { addEntry, toast } from '@dia/renderer-plugin'
 import { CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
 import type { PluginRegistry } from '@shared/plugin/plugin-registry'
 import { HotkeyManager } from '@tanstack/react-hotkeys'
@@ -12,6 +12,7 @@ import adapters from '../dia-agent-adapters/renderer'
 import claudeCodeSettings from '../dia-claude-code-settings/renderer'
 import meta from '../dia-meta/renderer'
 import settings from '../dia-settings/renderer'
+import { OPEN_SETTINGS_EVENT } from '../dia-settings/settings-ui'
 import updater from '../dia-updater/renderer'
 import { CommandPalette } from './command-palette'
 import commandPalette from './renderer'
@@ -20,7 +21,6 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
   const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
   return {
     ...original,
-    openSettings: vi.fn(),
     toast: { ...original.toast, add: vi.fn() }
   }
 })
@@ -52,6 +52,16 @@ const addsCommand =
   (ctx) =>
     addEntry(ctx, CommandsSlot, { id: 'sync', order: 50, group: 'Org', label, run })
 
+const stopListening: Array<() => void> = []
+
+const openedLocations = (): ReadonlyArray<unknown> => {
+  const opened: Array<unknown> = []
+  const listener = (event: Event) => opened.push((event as CustomEvent).detail)
+  window.addEventListener(OPEN_SETTINGS_EVENT, listener)
+  stopListening.push(() => window.removeEventListener(OPEN_SETTINGS_EVENT, listener))
+  return opened
+}
+
 const unload = (registry: PluginRegistry, name: string) =>
   act(() => Effect.runPromise(registry.unload(name)))
 
@@ -69,9 +79,9 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  for (const stop of stopListening.splice(0)) stop()
   HotkeyManager.resetInstance()
   vi.unstubAllGlobals()
-  vi.mocked(openSettings).mockClear()
   vi.mocked(toast.add).mockClear()
 })
 
@@ -105,23 +115,40 @@ describe('CommandPalette', () => {
 
   it('opens the Settings dialog on the last page from the Settings command', async () => {
     await openPalette()
+    const opened = openedLocations()
 
     fireEvent.click(screen.getByRole('option', { name: 'Settings' }))
 
-    expect(openSettings).toHaveBeenCalledWith()
+    expect(opened).toEqual([null])
   })
 
   it('opens the Claude Code panel from its result', async () => {
     const { input } = await openPalette()
     search(input, 'claude')
+    const opened = openedLocations()
 
     fireEvent.click(screen.getByRole('option', { name: 'Settings › Adapters › Claude Code' }))
 
-    expect(openSettings).toHaveBeenCalledWith({
-      plugin: 'dia-agent-adapters',
-      id: 'adapters',
-      section: 'dia-claude-code'
-    })
+    expect(opened).toEqual([
+      { plugin: 'dia-agent-adapters', id: 'adapters', section: 'dia-claude-code' }
+    ])
+  })
+
+  it('does nothing for a Settings command while dia-settings is not loaded', async () => {
+    const opened = openedLocations()
+    await act(() =>
+      startRendererRegistry({
+        'dia-command-palette': commandPalette,
+        'dia-claude-code-settings': claudeCodeSettings
+      })
+    )
+    render(<CommandPalette />)
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+    search(screen.getByRole('combobox'), 'claude')
+
+    fireEvent.click(screen.getByRole('option', { name: 'Settings › Adapters › Claude Code' }))
+
+    expect(opened).toEqual([])
   })
 
   it.each([

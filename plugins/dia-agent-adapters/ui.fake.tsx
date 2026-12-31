@@ -1,4 +1,4 @@
-import type { ModelCatalogState, ModelPreferences } from '@dia/plugin'
+import type { ModelCatalogState, ModelPreferences, PluginServices, PluginSetup } from '@dia/plugin'
 import type { AdapterSummary } from '@dia-plugin/dia-agent-adapters/calls'
 import { type AgentAdaptersUi, AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
 import { Effect } from 'effect'
@@ -6,9 +6,16 @@ import { Atom } from 'effect/reactivity'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
 import { PermissionModeItems } from './permission-mode-items'
 
-/** Provides `ui` under `AgentAdaptersUiKey` in a fresh renderer registry, for a component test. */
-export const provideAgentAdaptersUi = (ui: AgentAdaptersUi) =>
+/**
+ * Provides `ui` under `AgentAdaptersUiKey` in a fresh renderer registry, for a component test.
+ * `others` are loaded into the same registry, keyed by plugin name.
+ */
+export const provideAgentAdaptersUi = (
+  ui: AgentAdaptersUi,
+  others: Record<string, PluginSetup<PluginServices>> = {}
+) =>
   startRendererRegistry({
+    ...others,
     'dia-agent-adapters': (ctx) => ctx.provide(AgentAdaptersUiKey, ui)
   })
 

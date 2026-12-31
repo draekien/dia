@@ -1,4 +1,5 @@
-import { Button, openSettings, Tooltip, TooltipContent, TooltipTrigger } from '@dia/renderer-plugin'
+import { Button, Tooltip, TooltipContent, TooltipTrigger, useProvided } from '@dia/renderer-plugin'
+import { SettingsUiKey, settingsUiOrAbsent } from '@dia-plugin/dia-settings/ui'
 import { Effect } from 'effect'
 import { CircleAlertIcon, RefreshCwIcon } from 'lucide-react'
 import { useEffect } from 'react'
@@ -11,8 +12,6 @@ import { outcomeText, summarize, timeOf } from './status-text'
 
 const log = (message: string, annotations?: Record<string, unknown>) =>
   Effect.runSync(Effect.logDebug(message, annotations))
-
-const openPage = () => openSettings({ plugin: CHECKOUT_SYNC_PLUGIN, id: CHECKOUT_SYNC_PAGE })
 
 function ResultLine({ result }: { readonly result: ProjectSyncResult }) {
   return (
@@ -42,6 +41,7 @@ export function CheckoutSyncEntry({
   readonly statusAtom: CheckoutSyncStatusAtom
 }): React.JSX.Element | null {
   const status = useCheckoutSyncStatus(statusAtom)
+  const settings = settingsUiOrAbsent(useProvided(SettingsUiKey))
   const summary = status === undefined ? undefined : summarize(status)
   const label = summary?.label
   useEffect(() => {
@@ -52,7 +52,14 @@ export function CheckoutSyncEntry({
   return (
     <Tooltip>
       <TooltipTrigger
-        render={<Button variant="ghost" size="sm" className="text-foreground" onClick={openPage} />}
+        render={
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-foreground"
+            onClick={() => settings.open({ plugin: CHECKOUT_SYNC_PLUGIN, id: CHECKOUT_SYNC_PAGE })}
+          />
+        }
       >
         <Icon aria-hidden className={summary.failed ? 'text-destructive' : undefined} />
         {summary.label}

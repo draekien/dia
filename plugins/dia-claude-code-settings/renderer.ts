@@ -1,7 +1,9 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { addEntry, CLAUDE_CODE_SETTINGS, openSettings } from '@dia/renderer-plugin'
+import { addEntry } from '@dia/renderer-plugin'
 import { AdapterPanelsSlot } from '@dia-plugin/dia-agent-adapters/slots'
+import { CLAUDE_CODE_SETTINGS } from '@dia-plugin/dia-claude-code-settings/location'
 import { CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
+import { followSettingsUi } from '@dia-plugin/dia-settings/ui'
 import { Effect } from 'effect'
 import { SettingsIcon } from 'lucide-react'
 import { ClaudeCodeMarketplaces } from './marketplaces-tab'
@@ -11,6 +13,7 @@ import { ClaudeCodePlugins } from './plugins-tab'
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
+    const settings = yield* followSettingsUi(ctx)
     yield* addEntry(ctx, AdapterPanelsSlot, {
       id: 'dia-claude-code',
       order: 10,
@@ -31,7 +34,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       icon: SettingsIcon,
       keywords: ['claude', 'models', 'model', 'health', 'install', 'marketplaces'],
       searchOnly: true,
-      run: () => openSettings(CLAUDE_CODE_SETTINGS)
+      run: () => settings.open(CLAUDE_CODE_SETTINGS)
     })
   })
 

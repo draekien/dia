@@ -5,7 +5,7 @@ import { Rpc } from 'effect/rpc'
 /** The name `dia-checkout-sync` serves its calls and settings page under. */
 export const CHECKOUT_SYNC_PLUGIN = 'dia-checkout-sync'
 
-/** The id of the Settings › Checkout sync page; open it with `openSettings`. */
+/** The id of the Settings › Checkout sync page; open it with `SettingsUiKey`. */
 export const CHECKOUT_SYNC_PAGE = 'checkout-sync'
 
 /** The schedule value that turns checkout syncing off. */

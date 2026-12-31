@@ -3,6 +3,7 @@ import { addEntry } from '@dia/renderer-plugin'
 import { ComposerStatusSlot, ThreadsSettingsSectionsSlot } from '@dia-plugin/dia-chat/slots'
 import { BreadcrumbsSlot } from '@dia-plugin/dia-layout/slots'
 import { SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
+import { followSettingsUi } from '@dia-plugin/dia-settings/ui'
 import { ArchiveChecksKey, ProjectSettingsSlot } from '@dia-plugin/dia-threads/slots'
 import { Effect } from 'effect'
 import { GitBranchIcon } from 'lucide-react'
@@ -53,7 +54,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
     yield* ctx.whenProvided([ArchiveChecksKey], (services) =>
       services[ArchiveChecksKey.name].add(makeArchiveCheck(ctx))
     )
-    yield* toastNewLeftovers(ctx)
+    yield* toastNewLeftovers(ctx, yield* followSettingsUi(ctx))
   })
 
 export default setup

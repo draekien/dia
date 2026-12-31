@@ -1,13 +1,6 @@
 // @vitest-environment jsdom
 
-import {
-  declareList,
-  OPEN_SETTINGS_EVENT,
-  PluginFailed,
-  type SettingsLocation,
-  useList,
-  useServiceAtom
-} from '@dia/renderer-plugin'
+import { declareList, PluginFailed, useList, useServiceAtom } from '@dia/renderer-plugin'
 import { WindowStatusSlot } from '@dia-plugin/dia-layout/slots'
 import { RegistryProvider } from '@effect/atom-react'
 import type { PluginInfo } from '@shared/plugin/manifest'
@@ -23,7 +16,8 @@ import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
 import settings from './renderer'
-import { PluginListKey } from './ui'
+import { OPEN_SETTINGS_EVENT } from './settings-ui'
+import { PluginListKey, type SettingsLocation } from './ui'
 
 const render = (ui: ReactElement) => renderWithoutAtoms(ui, { wrapper: RegistryProvider })
 

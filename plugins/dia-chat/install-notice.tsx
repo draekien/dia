@@ -1,5 +1,7 @@
-import { Button, CLAUDE_CODE_SETTINGS, openSettings } from '@dia/renderer-plugin'
+import { Button, useProvided } from '@dia/renderer-plugin'
 import { type AdapterStatus, installProblem } from '@dia-plugin/dia-agent-adapters/models'
+import { CLAUDE_CODE_SETTINGS } from '@dia-plugin/dia-claude-code-settings/location'
+import { SettingsUiKey, settingsUiOrAbsent } from '@dia-plugin/dia-settings/ui'
 
 /**
  * A neutral one-line notice explaining why agents cannot start with the install in `status`,
@@ -7,6 +9,7 @@ import { type AdapterStatus, installProblem } from '@dia-plugin/dia-agent-adapte
  * no problem.
  */
 export function InstallNotice({ status }: { readonly status: AdapterStatus | undefined }) {
+  const settings = settingsUiOrAbsent(useProvided(SettingsUiKey))
   const problem = installProblem(status)
   if (problem === undefined) return null
   return (
@@ -16,7 +19,7 @@ export function InstallNotice({ status }: { readonly status: AdapterStatus | und
         type="button"
         size="sm"
         variant="ghost"
-        onClick={() => openSettings(CLAUDE_CODE_SETTINGS)}
+        onClick={() => settings.open(CLAUDE_CODE_SETTINGS)}
       >
         Open Settings
       </Button>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { openSettings } from '@dia/renderer-plugin'
+import { SettingsUiKey } from '@dia-plugin/dia-settings/ui'
 import type { ModelOption } from '@shared/domain/model'
 import { EMPTY_MODEL_PREFERENCES, type ModelPreferences } from '@shared/domain/model-preferences'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
@@ -40,10 +40,7 @@ const ready = (offered: readonly [ModelOption, ...Array<ModelOption>]) =>
     refreshing: false
   }) as const
 
-vi.mock('@dia/renderer-plugin', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@dia/renderer-plugin')>()),
-  openSettings: vi.fn()
-}))
+const openSettings = vi.fn()
 
 const open = () => fireEvent.click(screen.getByRole('combobox', { name: 'Model' }))
 
@@ -66,7 +63,8 @@ beforeEach(async () => {
       ],
       catalogs: { [CLAUDE]: ready(models.claude), [OTHER]: ready(models.other) },
       preferences: () => world.preferences
-    })
+    }),
+    { 'dia-settings': (ctx) => ctx.provide(SettingsUiKey, { open: openSettings, close: () => {} }) }
   )
 })
 

@@ -1,7 +1,5 @@
 import type { ModelCatalogState } from '@dia/plugin'
 import {
-  CLAUDE_CODE_SETTINGS,
-  openSettings,
   Select,
   SelectContent,
   SelectGroup,
@@ -10,6 +8,7 @@ import {
   SelectSeparator,
   SelectTrigger,
   SelectValue,
+  useProvided,
   useServiceAtom
 } from '@dia/renderer-plugin'
 import type { AdapterSummary } from '@dia-plugin/dia-agent-adapters/calls'
@@ -18,6 +17,8 @@ import {
   modelCatalogsAtom,
   modelPreferencesAtom
 } from '@dia-plugin/dia-agent-adapters/ui'
+import { CLAUDE_CODE_SETTINGS } from '@dia-plugin/dia-claude-code-settings/location'
+import { SettingsUiKey, settingsUiOrAbsent } from '@dia-plugin/dia-settings/ui'
 import {
   adapterPreferencesOf,
   EMPTY_MODEL_PREFERENCES,
@@ -62,6 +63,8 @@ export function ModelPicker({
     useServiceAtom(AgentAdaptersUiKey, (ui) => modelPreferencesAtom(ui, ids), undefined) ??
     EMPTY_MODEL_PREFERENCES
 
+  const settings = settingsUiOrAbsent(useProvided(SettingsUiKey))
+
   const groups = shown.map((adapter) => {
     const state = catalogs.get(adapter.id)
     const models = state?._tag === 'Ready' ? state.models : []
@@ -80,7 +83,7 @@ export function ModelPicker({
 
   const choose = (next: string) => {
     if (next === MANAGE_MODELS) {
-      return openSettings({
+      return settings.open({
         ...CLAUDE_CODE_SETTINGS,
         section: `${CLAUDE_CODE_SETTINGS.section}/models`
       })

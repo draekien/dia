@@ -75,6 +75,7 @@ import { cva } from 'class-variance-authority'
 import { AsyncResult } from 'effect/reactivity'
 import { AlertTriangle, ArrowUp, ListPlus, Plus, RotateCcw, SquareIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { resolvePermission, resolvePlanReview, resolveQuestion } from './answer-requests'
 import { AttachmentChip, SentAttachments } from './attachment-chips'
 import { BottomPanel } from './bottom-panel'
 import { ClarifyingQuestionCard, type ClarifyingQuestionHandle } from './clarifying-question-card'
@@ -682,19 +683,19 @@ function PaneChat({
 
   function respondToPermission(response: PermissionResponse): void {
     if (!pendingPermission) return
-    window.dia.resolvePermission(paneId, pendingPermission.requestId, response)
+    resolvePermission(paneId, pendingPermission.requestId, response)
     setAnsweredRequestId(pendingPermission.requestId)
   }
 
   function respondToQuestion(response: QuestionResponse): void {
     if (!pendingQuestion) return
-    window.dia.resolveQuestion(paneId, pendingQuestion.requestId, response)
+    resolveQuestion(paneId, pendingQuestion.requestId, response)
     setAnsweredRequestId(pendingQuestion.requestId)
   }
 
   function respondToPlanReview(approved: boolean): void {
     if (!pendingPlanReview) return
-    window.dia.resolvePlanReview(paneId, pendingPlanReview.requestId, approved)
+    resolvePlanReview(paneId, pendingPlanReview.requestId, approved)
     setAnsweredRequestId(pendingPlanReview.requestId)
   }
 

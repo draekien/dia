@@ -9,8 +9,7 @@ import {
   tabOf,
   useList,
   useView,
-  useWorkspace,
-  WindowStatus
+  useWorkspace
 } from '@dia/renderer-plugin'
 import { Result } from 'effect'
 import { type ComponentType, useMemo } from 'react'
@@ -91,7 +90,7 @@ function WindowStatusEntries() {
  * The layout plugin's own content for `HeaderSlot`: a breadcrumb for the current view
  * (`project › thread` for a thread; only the thread name when a plugin owns its project; `New thread` for the new-thread page; nothing for a page,
  * whose label the layout draws), every entry of `BreadcrumbsSlot` for a thread, and, at the right end, by every entry of `HeaderActionsSlot`
- * and `WindowStatus` with every entry of `WindowStatusSlot` inside it. A plugin that fills the slot owns the status items.
+ * and every entry of `WindowStatusSlot`. A plugin that fills the slot owns the status items.
  */
 export function TabHeader() {
   const view = useView()
@@ -121,9 +120,9 @@ export function TabHeader() {
             paneId={tab?.tab.config.paneId}
           />
         ))}
-        <WindowStatus>
+        <div className="flex items-center gap-2">
           <WindowStatusEntries />
-        </WindowStatus>
+        </div>
       </div>
     </div>
   )

@@ -8,8 +8,8 @@ export const COMMAND_PALETTE_HOTKEY = 'Mod+K'
 export const OPEN_COMMAND_PALETTE_EVENT = 'dia:open-command-palette'
 
 /**
- * Opens the command palette from anywhere in the renderer, as Cmd/Ctrl+K does. The palette
- * responds while the `command-palette` plugin is loaded.
+ * Opens the command palette, as Cmd/Ctrl+K does. It reaches the palette while this plugin's
+ * dialog is mounted.
  */
 export function openCommandPalette(): void {
   window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE_EVENT))

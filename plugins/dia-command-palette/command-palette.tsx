@@ -1,6 +1,5 @@
 import type { ListEntry } from '@dia/plugin'
 import {
-  COMMAND_PALETTE_HOTKEY,
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -8,7 +7,6 @@ import {
   CommandItem,
   CommandList,
   EntryLabelContent,
-  OPEN_COMMAND_PALETTE_EVENT,
   PluginBoundary,
   toast,
   useList
@@ -17,6 +15,7 @@ import { type CommandEntry, CommandsSlot } from '@dia-plugin/dia-command-palette
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { Effect } from 'effect'
 import { useEffect, useState } from 'react'
+import { COMMAND_PALETTE_HOTKEY, OPEN_COMMAND_PALETTE_EVENT } from './open-palette'
 
 type Command = ListEntry<CommandEntry>
 
@@ -56,7 +55,7 @@ const unlessRepeat =
   }
 
 /**
- * The command palette, opened with Cmd/Ctrl+K or `openCommandPalette`. Lists the commands in
+ * The command palette, opened with Cmd/Ctrl+K or the header's palette button. Lists the commands in
  * `CommandsSlot` by group, and the search-only commands once the user types. Add it to the
  * dialogs list.
  */

@@ -2,13 +2,7 @@ import { Schema } from 'effect'
 import type { NonEmptyReadonlyArray } from 'effect/Array'
 import { AgentEvent, InputBytes } from '../domain/agent-event'
 import type { Attachment } from '../domain/attachment'
-import {
-  AttentionState,
-  type PermissionResponse,
-  PermissionUpdate,
-  Question,
-  type QuestionResponse
-} from '../domain/attention'
+import { AttentionState, PermissionUpdate, Question } from '../domain/attention'
 import type { ActivityInfo, ActivityNotFound } from '../domain/background-activity'
 import { BackgroundTask } from '../domain/background-task'
 import { CompactionFailure, ContextUsage, TokenUsage } from '../domain/context-usage'
@@ -696,12 +690,9 @@ export interface DiaApi {
   removeQueuedMessage(paneId: string, messageId: string): void
   /** Sends queued message `messageId` now, steering the running turn; see the `SendQueuedMessageNow` call of `dia-runs`. */
   sendQueuedMessageNow(paneId: string, messageId: string): void
-  resolvePermission(paneId: string, requestId: string, response: PermissionResponse): void
-  resolveQuestion(paneId: string, requestId: string, response: QuestionResponse): void
   setThinkingLevel(paneId: string, level: ThinkingLevel): void
   setPermissionMode(paneId: string, mode: PermissionMode): void
   setModel(paneId: string, model: string): void
-  resolvePlanReview(paneId: string, requestId: string, approved: boolean): void
   interrupt(paneId: string): void
   /** Resumes the parked agent in pane `paneId`; does nothing when it is not parked. */
   resumeParkedAgent(paneId: string): void

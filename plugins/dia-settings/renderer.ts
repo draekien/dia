@@ -1,11 +1,5 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import {
-  addEntry,
-  declareList,
-  fillSlot,
-  openSettings,
-  PluginFailedActionsSlot
-} from '@dia/renderer-plugin'
+import { addEntry, declareList, fillSlot, PluginFailedActionsSlot } from '@dia/renderer-plugin'
 import { CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
 import { DialogsSlot, WindowStatusSlot } from '@dia-plugin/dia-layout/slots'
 import { PluginPageActionsSlot, SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
@@ -17,11 +11,13 @@ import { pluginListAtom } from './plugin-list-atom'
 import { PluginLoadIndicator } from './plugin-load-indicator'
 import { PluginSettings } from './plugin-settings'
 import { SettingsDialog } from './settings-dialog'
-import { PluginListKey } from './ui'
+import { settingsUi } from './settings-ui'
+import { PluginListKey, SettingsUiKey } from './ui'
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
     yield* ctx.provide(PluginListKey, { plugins: pluginListAtom })
+    yield* ctx.provide(SettingsUiKey, settingsUi)
     yield* fillSlot(ctx, PluginFailedActionsSlot, OpenPluginsAction)
     yield* addEntry(ctx, WindowStatusSlot, {
       id: 'plugin-load',
@@ -53,7 +49,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       group: 'Settings',
       label: 'Settings',
       icon: SettingsIcon,
-      run: () => openSettings()
+      run: () => settingsUi.open()
     })
     yield* addEntry(ctx, CommandsSlot, {
       id: 'general',
@@ -63,7 +59,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       icon: SettingsIcon,
       keywords: ['theme', 'dark', 'light', 'send mode', 'queue', 'steer', 'transcript width'],
       searchOnly: true,
-      run: () => openSettings({ plugin: 'dia-settings', id: 'general' })
+      run: () => settingsUi.open({ plugin: 'dia-settings', id: 'general' })
     })
     yield* addEntry(ctx, CommandsSlot, {
       id: 'plugins',
@@ -73,7 +69,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       icon: SettingsIcon,
       keywords: ['plugin', 'extensions'],
       searchOnly: true,
-      run: () => openSettings({ plugin: 'dia-settings', id: 'plugins' })
+      run: () => settingsUi.open({ plugin: 'dia-settings', id: 'plugins' })
     })
     yield* Effect.logInfo('Settings entries added', { plugin: ctx.name })
   })

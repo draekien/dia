@@ -46,7 +46,7 @@ export interface SettingsPage extends EntryLabel {
 
 /**
  * The Settings dialog's pages, declared by the settings plugin. Add a page with
- * `addEntry(ctx, SettingsPagesSlot, page)`, and open it with `openSettings({ plugin, id })`.
+ * `addEntry(ctx, SettingsPagesSlot, page)`, and open it with `SettingsUiKey`'s `open({ plugin, id })`.
  */
 export const SettingsPagesSlot = ListSlot.make<SettingsPage>('settings.pages')
 

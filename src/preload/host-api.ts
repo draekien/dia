@@ -389,10 +389,6 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
       runCommand('RemoveQueuedMessage', { runId: paneId, messageId }),
     sendQueuedMessageNow: (paneId, messageId) =>
       runCommand('SendQueuedMessageNow', { runId: paneId, messageId }),
-    resolvePermission: (paneId, requestId, response) =>
-      runCommand('ResolvePermission', { runId: paneId, requestId, response }),
-    resolveQuestion: (paneId, requestId, response) =>
-      runCommand('ResolveQuestion', { runId: paneId, requestId, response }),
     setThinkingLevel: (paneId, level) =>
       command('SetThinkingLevel', (client, commandId) =>
         client.SetThinkingLevel({ ...SetThinkingLevel.make({ paneId, level }), commandId })
@@ -405,8 +401,6 @@ export const makeHostApi = (deps: HostApiDeps): HostApi => {
       command('SetModel', (client, commandId) =>
         client.SetModel({ ...SetModel.make({ paneId, model }), commandId })
       ),
-    resolvePlanReview: (paneId, requestId, approved) =>
-      runCommand('ResolvePlanReview', { runId: paneId, requestId, approved }),
     interrupt: (paneId) => runCommand('InterruptRun', { runId: paneId }),
     resumeParkedAgent: (paneId) => runCommand('ResumeParkedRun', { runId: paneId }),
     rewindToCheckpoint: (paneId, messageUuid, resumeAnchorUuid) =>

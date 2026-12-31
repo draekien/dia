@@ -1,17 +1,12 @@
 // @vitest-environment jsdom
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import {
-  actions,
-  addEntry,
-  closeSettings,
-  openSettings,
-  TooltipProvider
-} from '@dia/renderer-plugin'
+import { addEntry, TooltipProvider } from '@dia/renderer-plugin'
 import {
   type SettingsGroup,
   type SettingsPageProps,
   SettingsPagesSlot
 } from '@dia-plugin/dia-settings/slots'
+import { type SettingsLocation, type SettingsUi, SettingsUiKey } from '@dia-plugin/dia-settings/ui'
 import type { PluginRegistry } from '@shared/plugin/plugin-registry'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Effect } from 'effect'
@@ -68,9 +63,19 @@ const addsPage =
 
 const MetaPage = () => <div>Meta repo page</div>
 
+let settingsUi: SettingsUi
+
+const readsSettingsUi: PluginSetup<PluginServices> = (ctx) =>
+  ctx.whenProvided([SettingsUiKey], (services) =>
+    Effect.sync(() => {
+      settingsUi = services.settingsUi
+    })
+  )
+
 const startWithPages = (extra: Record<string, PluginSetup<PluginServices>> = {}) =>
   act(() =>
     startRendererRegistry({
+      reader: readsSettingsUi,
       'dia-settings': settings,
       'dia-agent-adapters': addsPage('adapters', 20, 'Adapters', SectionedPage, 'agents'),
       'dia-meta': addsPage('meta', 40, 'Meta repo', MetaPage, 'plugins'),
@@ -102,7 +107,7 @@ const renderDialog = async (extra?: Record<string, PluginSetup<PluginServices>>)
 
 const unload = (registry: PluginRegistry, name: string) => Effect.runPromise(registry.unload(name))
 
-const open = (location?: Parameters<typeof openSettings>[0]) => act(() => openSettings(location))
+const open = (location?: SettingsLocation) => act(() => settingsUi.open(location))
 
 const breadcrumb = () =>
   within(screen.getByRole('navigation', { name: 'breadcrumb' }))
@@ -134,17 +139,17 @@ afterEach(() => {
 })
 
 describe('SettingsDialog navigation', () => {
-  it('stays closed until openSettings is called', async () => {
+  it('stays closed until the settings service opens it', async () => {
     await renderDialog()
 
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('closes when closeSettings is called', async () => {
+  it('closes when the settings service closes it', async () => {
     await renderDialog()
     await open()
 
-    await act(async () => closeSettings())
+    await act(async () => settingsUi.close())
 
     expect(screen.queryByRole('dialog')).toBeNull()
   })
@@ -205,14 +210,6 @@ describe('SettingsDialog navigation', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' })
     await open()
-
-    expect(screen.getByText('Plugin list')).toBeTruthy()
-  })
-
-  it('opens Plugins from openPluginsPage', async () => {
-    await renderDialog()
-
-    await act(() => actions.openPluginsPage())
 
     expect(screen.getByText('Plugin list')).toBeTruthy()
   })
