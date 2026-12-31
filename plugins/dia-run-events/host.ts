@@ -4,12 +4,11 @@ import {
   ModelsLoading,
   type PluginSetup,
   type RunEvents,
-  RunEventsKey,
-  type Runs,
-  RunsKey
+  RunEventsKey
 } from '@dia/plugin'
 import type { AgentBackend } from '@dia-plugin/dia-agent-adapters/backend'
 import { type AgentAdapters, AgentAdaptersKey } from '@dia-plugin/dia-agent-adapters/registry'
+import { type Runs, RunsKey } from '@dia-plugin/dia-runs/runs'
 import { WorkspaceKey } from '@dia-plugin/dia-workspace/service'
 import type { PaneId, Workspace } from '@dia-plugin/dia-workspace/workspace'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'

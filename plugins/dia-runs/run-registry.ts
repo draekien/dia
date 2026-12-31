@@ -2,40 +2,26 @@ import {
   type Attachment,
   Attention,
   EMPTY_MESSAGE_QUEUE,
-  type GitOps,
   PaneEvents,
   type Parking,
   type PermissionMode,
   type PermissionRules,
-  type RunAnswer,
-  type RunChange,
-  RunDeleted,
-  type RunDirectory,
-  RunEndingError,
   type RunEvents,
-  type RunHoldOptions,
-  type RunLifecycleHook,
-  RunNotFoundError,
-  RunPermissionModeChanged,
-  type RunRequest,
-  RunSessionChanged,
-  type RunSpec,
-  type Runs,
-  RunTabRequested,
   type SendMode,
   type SessionId,
   type SessionToolOptions,
-  type StartRunOptions,
-  type TabPlacement,
-  type ThinkingLevel,
-  type WorktreeCreateError,
-  type WorktreeInfo,
-  WorktreeReattachError
+  type ThinkingLevel
 } from '@dia/plugin'
 import type { AgentBackend, SessionEnd } from '@dia-plugin/dia-agent-adapters/backend'
 import type { AgentAdapter } from '@dia-plugin/dia-agent-adapters/registry'
 import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
 import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
+import {
+  type WorktreeCreateError,
+  type WorktreeInfo,
+  WorktreeReattachError,
+  type Worktrees
+} from '@dia-plugin/dia-worktrees/worktrees'
 import {
   Deferred,
   Duration,
@@ -58,6 +44,24 @@ import {
 import { type LiveRunHandle, startLiveRun } from './live-run'
 import { cwdOf, type RunRow, type RunRows, type StoredSpec } from './run-rows'
 import type { RunTools } from './run-tools'
+import {
+  type RunAnswer,
+  type RunChange,
+  RunDeleted,
+  type RunDirectory,
+  RunEndingError,
+  type RunHoldOptions,
+  type RunLifecycleHook,
+  RunNotFoundError,
+  RunPermissionModeChanged,
+  type RunRequest,
+  RunSessionChanged,
+  type RunSpec,
+  type Runs,
+  RunTabRequested,
+  type StartRunOptions,
+  type TabPlacement
+} from './runs'
 import { setUpWorktreeTab } from './tab-setup'
 
 const SESSION_NOT_FOUND_NOTICE =
@@ -74,7 +78,7 @@ export interface RunRegistryDeps {
   readonly backendOf: (id: string) => Effect.Effect<AgentBackend>
   readonly adapters: Effect.Effect<ReadonlyArray<AgentAdapter>>
   readonly runEvents: Effect.Effect<Option.Option<RunEvents>>
-  readonly gitOps: Effect.Effect<Option.Option<GitOps>>
+  readonly gitOps: Effect.Effect<Option.Option<Worktrees>>
   readonly pathExists: (path: string) => Effect.Effect<boolean>
   readonly workspacePrompt: (directory: string) => Effect.Effect<string>
   readonly additions: Effect.Effect<SessionAdditions>

@@ -1,6 +1,6 @@
-import type { WorktreeInfo } from '@dia/plugin'
 import type { Git } from '@dia-plugin/dia-git/git'
 import { Effect, FileSystem, Path, Result } from 'effect'
+import type { WorktreeInfo } from './worktrees'
 
 /**
  * Stops the `git fsmonitor--daemon` of each worktree directly under `treesRoot`, so the folder

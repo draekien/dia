@@ -1,5 +1,6 @@
-import type { PluginControl, PluginInfo, RunInfo, RunSpec, Runs, TabPlacement } from '@dia/plugin'
+import type { PluginControl, PluginInfo } from '@dia/plugin'
 import { fakeChoices, model } from '@dia-plugin/dia-agent-definitions/run-settings.fake'
+import type { RunInfo, RunSpec, Runs, TabPlacement } from '@dia-plugin/dia-runs/runs'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Exit, Option } from 'effect'
 import { CREATOR_DEFINITION, CREATOR_LABEL } from './creator-definition'

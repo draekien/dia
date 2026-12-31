@@ -1,41 +1,67 @@
-import type { PaneId, ReleaseOutcome, WorktreeInfo, WorktreeOwner } from '@shared/domain/pane'
-import { ServiceKey } from '@shared/plugin/api'
-import { Data, type Effect, type Option, Predicate } from 'effect'
+import { ServiceKey, type WorktreeInfo } from '@dia/plugin'
+import { Data, type Effect, type Option, Predicate, Schema } from 'effect'
+
+export { WorktreeInfo } from '@dia/plugin'
 
 /**
- * Failure raised when `GitOps.createWorktree` cannot create a git worktree for a pane. Carries
+ * Who a worktree serves: the pane whose session runs in it and the `label` Settings › Worktrees
+ * shows for it, such as `Tab: dia`.
+ */
+export const WorktreeOwner = Schema.Struct({
+  paneId: Schema.String,
+  label: Schema.String
+})
+export type WorktreeOwner = typeof WorktreeOwner.Type
+
+/** A released worktree whose directory is gone; its branch is kept. */
+export const WorktreeReleased = Schema.TaggedStruct('WorktreeReleased', {})
+export type WorktreeReleased = typeof WorktreeReleased.Type
+
+/**
+ * A released worktree that is still on disk because `changedFiles` files in it are modified or
+ * untracked; it waits for the user's decision on Settings › Worktrees.
+ */
+export const WorktreeKept = Schema.TaggedStruct('WorktreeKept', { changedFiles: Schema.Int })
+export type WorktreeKept = typeof WorktreeKept.Type
+
+/** What releasing a worktree did. */
+export const ReleaseOutcome = Schema.Union([WorktreeReleased, WorktreeKept])
+export type ReleaseOutcome = typeof ReleaseOutcome.Type
+
+/**
+ * Failure raised when `Worktrees.createWorktree` cannot create a git worktree for a pane. Carries
  * the pane id, source repo path, and the underlying cause so callers can log or surface the
  * failure.
  */
 export class WorktreeCreateError extends Data.TaggedError('WorktreeCreateError')<{
-  readonly paneId: PaneId
+  readonly paneId: string
   readonly sourceRepo: string
   readonly cause: unknown
 }> {}
 
 /**
  * Failure raised when a pane's previously-created worktree cannot be re-attached on resume:
- * `GitOps.reattachWorktree` failed, or the worktrees plugin is not loaded. Carries the pane id,
+ * `Worktrees.reattachWorktree` failed, or the worktrees plugin is not loaded. Carries the pane id,
  * worktree path, and a `cause` that is a failure object or a message string.
  */
 export class WorktreeReattachError extends Data.TaggedError('WorktreeReattachError')<{
-  readonly paneId: PaneId
+  readonly paneId: string
   readonly path: string
   readonly cause: unknown
 }> {}
 
 /**
- * Failure raised when `GitOps.findIncludedFiles` cannot run git to match a project's
+ * Failure raised when `Worktrees.findIncludedFiles` cannot run git to match a project's
  * `.worktreeinclude`. Carries the pane id, source repo path, and the underlying cause.
  */
 export class WorktreeIncludeError extends Data.TaggedError('WorktreeIncludeError')<{
-  readonly paneId: PaneId
+  readonly paneId: string
   readonly sourceRepo: string
   readonly cause: unknown
 }> {}
 
 /**
- * A file `GitOps.copyIncludedFiles` could not copy: its repo-relative `path` and a one-line
+ * A file `Worktrees.copyIncludedFiles` could not copy: its repo-relative `path` and a one-line
  * `reason` to show the user.
  */
 export interface IncludedFileFailure {
@@ -72,30 +98,30 @@ export interface IncludedFileFailure {
  * exists there; it never fails and returns one {@link IncludedFileFailure} per file it could not
  * copy.
  */
-export interface GitOps {
+export interface Worktrees {
   readonly createWorktree: (
     sourceRepo: string,
     owner: WorktreeOwner,
     nameHint: Option.Option<string>,
     base?: string
   ) => Effect.Effect<WorktreeInfo, WorktreeCreateError>
-  readonly releaseWorktree: (info: WorktreeInfo, paneId: PaneId) => Effect.Effect<ReleaseOutcome>
+  readonly releaseWorktree: (info: WorktreeInfo, paneId: string) => Effect.Effect<ReleaseOutcome>
   readonly reattachWorktree: (
     info: WorktreeInfo,
-    paneId: PaneId
+    paneId: string
   ) => Effect.Effect<WorktreeInfo, WorktreeReattachError>
   readonly findIncludedFiles: (
     sourceRepo: string,
-    paneId: PaneId
+    paneId: string
   ) => Effect.Effect<Option.Option<ReadonlyArray<string>>, WorktreeIncludeError>
   readonly copyIncludedFiles: (
     worktree: WorktreeInfo,
     files: ReadonlyArray<string>,
-    paneId: PaneId
+    paneId: string
   ) => Effect.Effect<ReadonlyArray<IncludedFileFailure>>
 }
 
-const gitOperations = [
+const worktreeOperations = [
   'createWorktree',
   'releaseWorktree',
   'reattachWorktree',
@@ -103,14 +129,14 @@ const gitOperations = [
   'copyIncludedFiles'
 ] as const
 
-const hasGitOperations = (value: unknown): value is GitOps =>
-  gitOperations.every(
+const hasWorktreeOperations = (value: unknown): value is Worktrees =>
+  worktreeOperations.every(
     (operation) => Predicate.hasProperty(value, operation) && Predicate.isFunction(value[operation])
   )
 
 /**
- * The key the `worktrees` plugin provides its {@link GitOps} under. It reads as `GitOps` and accepts
- * a value with every `GitOps` operation as a function; any other value reads as not provided. Read
- * it with `ctx.whenProvided`, and keep no `GitOps` once it is withdrawn (ADR-0055).
+ * The key the `worktrees` plugin provides its {@link Worktrees} under. It reads as `Worktrees` and accepts
+ * a value with every `Worktrees` operation as a function; any other value reads as not provided. Read
+ * it with `ctx.whenProvided`, and keep no `Worktrees` once it is withdrawn (ADR-0055).
  */
-export const WorktreesKey = ServiceKey.make('worktrees', hasGitOperations)
+export const WorktreesKey = ServiceKey.make('worktrees', hasWorktreeOperations)

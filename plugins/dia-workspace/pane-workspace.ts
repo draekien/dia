@@ -3,20 +3,24 @@ import {
   Attention,
   DEFAULT_PERMISSION_MODE,
   DEFAULT_THINKING_LEVEL,
-  type DiscoveredSession,
   PaneEvents,
   type PaneId,
   type PermissionMode,
-  type RunChange,
-  type RunInfo,
-  type RunSpec,
-  type RunsNotLoadedError,
   type SessionId,
   type ThinkingLevel,
-  Uuid,
-  type WorktreeCreateError,
-  type WorktreeReattachError
+  Uuid
 } from '@dia/plugin'
+import type {
+  DiscoveredSession,
+  RunChange,
+  RunInfo,
+  RunSpec,
+  RunsNotLoadedError
+} from '@dia-plugin/dia-runs/runs'
+import type {
+  WorktreeCreateError,
+  WorktreeReattachError
+} from '@dia-plugin/dia-worktrees/worktrees'
 import {
   Context,
   Crypto,

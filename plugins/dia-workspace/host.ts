@@ -4,11 +4,10 @@ import {
   type PluginSetup,
   type RunEvents,
   RunEventsKey,
-  RunEventWriteError,
-  type Runs,
-  RunsKey,
-  WorktreesKey
+  RunEventWriteError
 } from '@dia/plugin'
+import { type Runs, RunsKey } from '@dia-plugin/dia-runs/runs'
+import { WorktreesKey } from '@dia-plugin/dia-worktrees/worktrees'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Context, Effect, Layer, Option, Ref, SubscriptionRef } from 'effect'

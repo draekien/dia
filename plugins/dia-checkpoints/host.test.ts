@@ -4,16 +4,18 @@ import {
   type HostPluginContext,
   PaneEvents,
   type PluginSetup,
-  type RunChange,
-  RunDeleted,
   type RunEvents,
   RunEventsKey,
-  type RunInfo,
-  type Runs,
-  RunsKey,
   type StoredEvent
 } from '@dia/plugin'
 import { type Git, GitKey, makeGit } from '@dia-plugin/dia-git/git'
+import {
+  type RunChange,
+  RunDeleted,
+  type RunInfo,
+  type Runs,
+  RunsKey
+} from '@dia-plugin/dia-runs/runs'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
 import { ConversationCleared } from '@shared/domain/agent-event'

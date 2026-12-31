@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { WorktreesKey } from '@dia/plugin'
 import type { Draft, ThreadTarget } from '@dia/renderer-plugin'
 import { AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
 import type { ThreadTargetEntry } from '@dia-plugin/dia-chat/slots'
@@ -12,6 +11,7 @@ import {
   RepositoryDefaultBase,
   type WorkspaceSettings
 } from '@dia-plugin/dia-worktrees/calls'
+import { WorktreesKey } from '@dia-plugin/dia-worktrees/worktrees'
 import type { ModelOption } from '@shared/domain/model'
 import { EMPTY_MODEL_PREFERENCES, type ModelPreferences } from '@shared/domain/model-preferences'
 import { ProjectId } from '@shared/domain/project'

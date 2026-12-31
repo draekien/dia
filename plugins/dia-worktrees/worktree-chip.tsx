@@ -1,7 +1,7 @@
 import { tabOf, useWorkspace } from '@dia/renderer-plugin'
 import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
-import type { WorktreeInfo } from '@shared/domain/pane'
 import { Result } from 'effect'
+import type { WorktreeInfo } from './worktrees'
 
 const useThreadTab = (paneId: PaneId) => {
   const workspace = useWorkspace()

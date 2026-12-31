@@ -1,12 +1,5 @@
-import {
-  Attention,
-  type HostPluginContext,
-  type PluginSetup,
-  type RunInfo,
-  type RunRequest,
-  type Runs,
-  RunsKey
-} from '@dia/plugin'
+import { Attention, type HostPluginContext, type PluginSetup } from '@dia/plugin'
+import { type RunInfo, type RunRequest, type Runs, RunsKey } from '@dia-plugin/dia-runs/runs'
 import { assert, describe, it } from '@effect/vitest'
 import { PLUGIN_API_VERSION, type PluginManifest } from '@shared/plugin/manifest'
 import { makePluginRegistry } from '@shared/plugin/plugin-registry'

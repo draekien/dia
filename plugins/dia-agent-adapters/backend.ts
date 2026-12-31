@@ -3,7 +3,6 @@ import {
   type AttachmentType,
   type ContentAttachment,
   type ConversationMessage,
-  type DiscoveredSession,
   type MessageQueueSnapshot,
   type ModelCatalogState,
   ModelsUnavailable,
@@ -19,6 +18,7 @@ import {
   type ThinkingLevel
 } from '@dia/plugin'
 import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
+import type { DiscoveredSession } from '@dia-plugin/dia-runs/runs'
 import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
 import { DateTime, Effect, Option, Predicate, Schema, type Scope, Stream } from 'effect'
 import { type AdapterStatus, HealthError } from './models'

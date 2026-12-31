@@ -1,7 +1,5 @@
 import { NodeFileSystem, NodePath } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
-import type { ReleaseOutcome, WorktreeInfo } from '@shared/domain/pane'
-import { WorktreeKept, WorktreeReleased } from '@shared/domain/pane'
 import { Duration, Effect, FileSystem, Layer, Option, Path, Result, Stream } from 'effect'
 import { TestClock } from 'effect/testing'
 import { makePluginDatabase } from '../../src/host/services/database'
@@ -18,6 +16,8 @@ import {
 import { type GitCommands, type GitRelease, LeftOnDisk, type RemoveDirectory } from './git-ops'
 import { recordingGitOps } from './host'
 import { type Ledger, makeLedger, worktreeMigrations } from './ledger'
+import type { ReleaseOutcome, WorktreeInfo } from './worktrees'
+import { WorktreeKept, WorktreeReleased } from './worktrees'
 
 const platform = Layer.merge(NodeFileSystem.layer, NodePath.layer)
 

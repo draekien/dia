@@ -1,16 +1,10 @@
 import {
-  type GitOps,
   type HostPluginContext,
   hostSettingsOf,
-  PermissionAnswer,
-  PlanReviewAnswer,
   type PluginCallAttempt,
   type PluginSetup,
-  QuestionAnswer,
   type RunEvents,
-  RunEventsKey,
-  RunsKey,
-  WorktreesKey
+  RunEventsKey
 } from '@dia/plugin'
 import { unavailableBackend } from '@dia-plugin/dia-agent-adapters/backend'
 import {
@@ -26,6 +20,7 @@ import {
   type SessionMetaRepo
 } from '@dia-plugin/dia-meta/contract'
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'
+import { type Worktrees, WorktreesKey } from '@dia-plugin/dia-worktrees/worktrees'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import { Crypto, Effect, FileSystem, Option, Stream, SubscriptionRef } from 'effect'
@@ -59,7 +54,13 @@ import { makePluginTools } from './plugin-tools'
 import { makeRunRegistry } from './run-registry'
 import { makeRunRows, type RunRows } from './run-rows'
 import { makeRunTools } from './run-tools'
-import { SystemPromptHook } from './system-prompt'
+import {
+  PermissionAnswer,
+  PlanReviewAnswer,
+  QuestionAnswer,
+  RunsKey,
+  SystemPromptHook
+} from './runs'
 import { readWorkspacePrompt } from './workspace-prompt'
 
 const follow = <A>(
@@ -83,7 +84,7 @@ const follow = <A>(
 const followProviders = Effect.fn('Runs.followProviders')(function* (ctx: HostPluginContext) {
   const adapters = yield* SubscriptionRef.make(Option.none<AgentAdapters>())
   const runEvents = yield* SubscriptionRef.make(Option.none<RunEvents>())
-  const gitOps = yield* SubscriptionRef.make(Option.none<GitOps>())
+  const gitOps = yield* SubscriptionRef.make(Option.none<Worktrees>())
   const git = yield* SubscriptionRef.make(Option.none<Git>())
   const meta = yield* SubscriptionRef.make(Option.none<SessionMetaRepo>())
   yield* ctx.whenProvided([AgentAdaptersKey], ({ agentAdapters }) =>

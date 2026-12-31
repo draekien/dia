@@ -1,4 +1,4 @@
-import type { Runs } from '@dia/plugin'
+import type { Runs } from '@dia-plugin/dia-runs/runs'
 import { diaTool, type ToolScope, toolError, toolText } from '@dia-plugin/dia-tools/tool'
 import type { Tools } from '@dia-plugin/dia-tools/tools'
 import type { Project } from '@dia-plugin/dia-workspace/workspace'

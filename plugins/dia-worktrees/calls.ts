@@ -1,7 +1,8 @@
-import { isAbsolutePath, WorktreeInfo, WorktreeOwner } from '@dia/plugin'
+import { isAbsolutePath } from '@dia/plugin'
 import { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { Effect, Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
+import { WorktreeInfo, WorktreeOwner } from './worktrees'
 
 /** A worktree whose session runs in it now. */
 export const Active = Schema.TaggedStruct('Active', {})

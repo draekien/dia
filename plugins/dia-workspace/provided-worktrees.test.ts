@@ -1,11 +1,15 @@
-import { type GitOps, type WorktreeInfo, WorktreeReleased } from '@dia/plugin'
+import {
+  type WorktreeInfo,
+  WorktreeReleased,
+  type Worktrees
+} from '@dia-plugin/dia-worktrees/worktrees'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Exit, Option, Scope } from 'effect'
 import { makeProvidedWorktrees } from './provided-worktrees'
 
 const info: WorktreeInfo = { path: '/wt/a', branch: 'dia/calm-fox', sourceRepo: '/repo' }
 
-const gitOps: GitOps = {
+const gitOps: Worktrees = {
   createWorktree: () => Effect.succeed(info),
   releaseWorktree: () => Effect.succeed(WorktreeReleased.make({})),
   reattachWorktree: () => Effect.succeed(info),
@@ -14,7 +18,7 @@ const gitOps: GitOps = {
 }
 
 describe('makeProvidedWorktrees', () => {
-  it.effect('runs f with the GitOps the plugin provides', () =>
+  it.effect('runs f with the Worktrees the plugin provides', () =>
     Effect.gen(function* () {
       const worktrees = yield* makeProvidedWorktrees
       yield* worktrees.provide({ worktrees: gitOps })
@@ -25,7 +29,7 @@ describe('makeProvidedWorktrees', () => {
     })
   )
 
-  it.effect('returns none without running f once the GitOps are withdrawn', () =>
+  it.effect('returns none without running f once the Worktrees are withdrawn', () =>
     Effect.gen(function* () {
       const worktrees = yield* makeProvidedWorktrees
       const provider = yield* Scope.make()

@@ -45,14 +45,10 @@ export {
   PaneConfig,
   type PaneId,
   PermissionMode,
-  ReleaseOutcome,
   SessionId,
   StartupPermissionMode,
   ThinkingLevel,
-  WorktreeInfo,
-  WorktreeKept,
-  WorktreeOwner,
-  WorktreeReleased
+  WorktreeInfo
 } from '../shared/domain/pane'
 export * as PaneChat from '../shared/domain/pane-chat'
 export * as Parking from '../shared/domain/parking'
@@ -101,39 +97,4 @@ export {
   StoredEvent,
   TranscriptCursor
 } from './services/run-events-seam'
-export {
-  type DiscoveredSession,
-  PermissionAnswer,
-  PlanReviewAnswer,
-  QuestionAnswer,
-  RunAnswer,
-  RunChange,
-  RunDeleted,
-  type RunDirectory,
-  RunEndingError,
-  type RunHoldOptions,
-  type RunInfo,
-  type RunLifecycleHook,
-  RunNotFoundError,
-  RunPermissionModeChanged,
-  type RunRequest,
-  RunSessionChanged,
-  type RunSpec,
-  RunStatus,
-  type Runs,
-  RunsKey,
-  RunsNotLoadedError,
-  RunTabRequested,
-  type StartRunOptions,
-  TabPlacement,
-  type WorktreeRequest
-} from './services/runs-seam'
-export {
-  type GitOps,
-  type IncludedFileFailure,
-  WorktreeCreateError,
-  WorktreeIncludeError,
-  WorktreeReattachError,
-  WorktreesKey
-} from './services/worktrees-seam'
 export * from './session/protocol'

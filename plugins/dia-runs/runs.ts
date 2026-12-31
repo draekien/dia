@@ -1,23 +1,26 @@
-import type { Attachment } from '@shared/domain/attachment'
 import {
-  PermissionResponse,
-  QuestionResponse,
-  type UserInputRequest
-} from '@shared/domain/attention'
-import type { SendMode } from '@shared/domain/message-queue'
-import type { ModelSelection } from '@shared/domain/model-preferences'
-import {
+  AgentName,
+  type Attachment,
+  type Attention,
+  HookKey,
+  type ModelPreferences,
   type PaneConfig,
   PermissionMode,
+  PermissionResponse,
+  type PermissionRules,
+  QuestionResponse,
+  type SendMode,
+  ServiceKey,
   SessionId,
-  ThinkingLevel,
-  WorktreeInfo
-} from '@shared/domain/pane'
-import { AgentName, TabOwner } from '@shared/domain/project'
-import type { PermissionRules } from '@shared/domain/session-tools'
-import { ServiceKey } from '@shared/plugin/api'
+  TabOwner,
+  ThinkingLevel
+} from '@dia/plugin'
+import {
+  type WorktreeCreateError,
+  WorktreeInfo,
+  type WorktreeReattachError
+} from '@dia-plugin/dia-worktrees/worktrees'
 import { Data, type Effect, type Option, Predicate, Schema, type Scope, type Stream } from 'effect'
-import type { WorktreeCreateError, WorktreeReattachError } from './worktrees-seam'
 
 /**
  * How a run's worktree is obtained. `Create` provisions a new worktree recorded under `label` on
@@ -102,7 +105,7 @@ export type RunAnswer = typeof RunAnswer.Type
 /** One open request of run `runId`, as the session raised it. Answer it with `Runs.answer`. */
 export interface RunRequest {
   readonly runId: string
-  readonly request: UserInputRequest
+  readonly request: Attention.UserInputRequest
 }
 
 /** A run's status as `Runs.list` reports it; `waiting` means a request is open. */
@@ -381,7 +384,7 @@ export interface Runs {
    * else the first model of the first adapter, in registry order, whose catalog is ready with a
    * model, waiting for catalogs to load. None only when no adapter is registered.
    */
-  readonly defaultSelection: Effect.Effect<Option.Option<ModelSelection>>
+  readonly defaultSelection: Effect.Effect<Option.Option<ModelPreferences.ModelSelection>>
 }
 
 const RUNS_FUNCTIONS = [
@@ -422,3 +425,13 @@ const isRuns = (value: unknown): value is Runs =>
  * every method of {@link Runs} is a function and it has `busy` and `defaultSelection`. Read it with `ctx.whenProvided`.
  */
 export const RunsKey = ServiceKey.make('runs', isRuns)
+
+/**
+ * Adds lines to the system prompt of each session `dia-runs` opens. The input is the run's id and
+ * working directory. The result is the lines in the order they follow the meta repo's text. Add one
+ * with `ctx.intercept(SystemPromptHook, (input, next) => Effect.map(next, (lines) => [...lines, line]))`.
+ */
+export const SystemPromptHook = HookKey.make<
+  { readonly runId: string; readonly directory: string },
+  ReadonlyArray<string>
+>('runs.systemPrompt')

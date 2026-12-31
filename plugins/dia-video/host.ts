@@ -1,5 +1,5 @@
 import type { HostPluginContext, PluginSetup } from '@dia/plugin'
-import { SystemPromptHook } from '@dia-plugin/dia-runs/system-prompt'
+import { SystemPromptHook } from '@dia-plugin/dia-runs/runs'
 import { Effect } from 'effect'
 
 const VIDEO_PROMPT =

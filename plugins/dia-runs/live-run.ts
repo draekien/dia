@@ -6,7 +6,6 @@ import {
   Parking,
   type PermissionMode,
   type QuestionResponse,
-  type RunStatus,
   type SendMode,
   type SessionId,
   type ThinkingLevel
@@ -30,6 +29,7 @@ import {
   Stream,
   SubscriptionRef
 } from 'effect'
+import type { RunStatus } from './runs'
 
 type AttentionState = Attention.AttentionState
 type IpcEvent = PaneEvents.IpcEvent

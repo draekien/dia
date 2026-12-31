@@ -1,5 +1,5 @@
-import type { HostPluginContext, PluginSetup, Runs } from '@dia/plugin'
-import { RunsKey } from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
+import { type Runs, RunsKey } from '@dia-plugin/dia-runs/runs'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Config, Effect, Option, Ref } from 'effect'

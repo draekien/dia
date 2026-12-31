@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RunsKey } from './runs-seam'
+import { RunsKey } from './runs'
 
 const MEMBERS = [
   'open',

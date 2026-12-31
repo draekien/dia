@@ -1,14 +1,16 @@
+import type { PaneConfig } from '@dia/plugin'
 import {
-  type PaneConfig,
   type RunChange,
   type RunEndingError,
   type RunInfo,
   type RunSpec,
   type Runs,
-  RunsNotLoadedError,
-  type WorktreeCreateError,
-  type WorktreeReattachError
-} from '@dia/plugin'
+  RunsNotLoadedError
+} from '@dia-plugin/dia-runs/runs'
+import type {
+  WorktreeCreateError,
+  WorktreeReattachError
+} from '@dia-plugin/dia-worktrees/worktrees'
 import { Context, Effect, Layer, Option, Queue, Stream, SubscriptionRef } from 'effect'
 
 const NOT_LOADED = 'The dia-runs plugin is not loaded'

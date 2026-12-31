@@ -69,7 +69,7 @@ export default setup
 
 ## Intercept another plugin's operation
 
-A plugin declares a hook with `HookKey.make` and runs an operation through it with `ctx.runHook`. Any other plugin of the same process changes that operation with `ctx.intercept`. dia ships two hooks: `ToolCallHook` of `dia-tools`, around every call of a dia tool, and `SystemPromptHook` of `dia-runs` (`@dia-plugin/dia-runs/system-prompt`), which adds lines to a run's system prompt. A plugin in the override folder makes its own key with the same name and types:
+A plugin declares a hook with `HookKey.make` and runs an operation through it with `ctx.runHook`. Any other plugin of the same process changes that operation with `ctx.intercept`. dia ships two hooks: `ToolCallHook` of `dia-tools`, around every call of a dia tool, and `SystemPromptHook` of `dia-runs` (`@dia-plugin/dia-runs/runs`), which adds lines to a run's system prompt. A plugin in the override folder makes its own key with the same name and types:
 
 ```ts
 import { HookKey, type HostPluginContext, type PluginSetup } from '@dia/plugin'

@@ -1,4 +1,5 @@
-import { ServiceKey, type StartRunOptions } from '@dia/plugin'
+import { ServiceKey } from '@dia/plugin'
+import type { StartRunOptions } from '@dia-plugin/dia-runs/runs'
 import { type Effect, Predicate } from 'effect'
 
 /**

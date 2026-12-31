@@ -1,4 +1,4 @@
-import { type ModelCatalogState, type PermissionMode, WorktreesKey } from '@dia/plugin'
+import type { ModelCatalogState, PermissionMode } from '@dia/plugin'
 import {
   actions,
   Button,
@@ -55,6 +55,7 @@ import { PluginListKey } from '@dia-plugin/dia-settings/ui'
 import type { Project, Workspace, WorktreeStart } from '@dia-plugin/dia-workspace/workspace'
 import { DEFAULT_WORKSPACE_SETTINGS } from '@dia-plugin/dia-worktrees/calls'
 import { configuredBase, defaultWorktree } from '@dia-plugin/dia-worktrees/workspace-defaults'
+import { WorktreesKey } from '@dia-plugin/dia-worktrees/worktrees'
 import { useAtomValue } from '@effect/atom-react'
 import {
   adapterPreferencesOf,

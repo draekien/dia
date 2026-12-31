@@ -1,6 +1,7 @@
-import { type HostPluginContext, type PluginSetup, RunsKey } from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
 import { AgentAdaptersKey } from '@dia-plugin/dia-agent-adapters/registry'
 import { MetaRepoKey, type SessionAdditions } from '@dia-plugin/dia-meta/contract'
+import { RunsKey } from '@dia-plugin/dia-runs/runs'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import { PLUGIN_API_VERSION, type PluginManifest } from '@shared/plugin/manifest'

@@ -1,4 +1,4 @@
-import { type HostPluginContext, type PluginSetup, RunsKey } from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
 import { AgentAdaptersKey } from '@dia-plugin/dia-agent-adapters/registry'
 import { MetaRepoKey } from '@dia-plugin/dia-meta/contract'
 import { NodeServices } from '@effect/platform-node'
@@ -10,7 +10,7 @@ import { callPlugin, servePluginCall } from '../../src/host/plugins/plugin-messa
 import { makePluginDatabase } from '../../src/host/services/database'
 import { StartRun } from './calls'
 import setup from './host'
-import { SystemPromptHook } from './system-prompt'
+import { RunsKey, SystemPromptHook } from './runs'
 
 const NAME = 'dia-runs'
 

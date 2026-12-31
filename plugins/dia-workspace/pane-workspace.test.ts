@@ -1,20 +1,24 @@
 import {
   type AppendEntry,
-  type DiscoveredSession,
-  type GitOps,
   type PaneEvents,
   type PathsMoved,
-  type RunChange,
   RunEventWriteError,
+  SessionId
+} from '@dia/plugin'
+import {
+  type DiscoveredSession,
+  type RunChange,
   RunSessionChanged,
   type RunSpec,
-  RunTabRequested,
-  SessionId,
+  RunTabRequested
+} from '@dia-plugin/dia-runs/runs'
+import {
+  type Worktrees as ProvidedWorktrees,
   WorktreeCreateError,
   WorktreeKept,
   WorktreeReattachError,
   WorktreeReleased
-} from '@dia/plugin'
+} from '@dia-plugin/dia-worktrees/worktrees'
 import { NodeCrypto, NodePath } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import {
@@ -84,7 +88,7 @@ interface HarnessOptions {
   readonly closeRun?: (runId: string) => Effect.Effect<void>
   readonly retireRun?: (runId: string) => Effect.Effect<void>
   readonly endRun?: (runId: string) => Effect.Effect<void>
-  readonly gitOps?: (existing: Set<string>) => GitOps
+  readonly gitOps?: (existing: Set<string>) => ProvidedWorktrees
   readonly discovered?: ReadonlyArray<DiscoveredSession>
   readonly storedSessionIds?: ReadonlyArray<string>
   readonly unloadedDirectoryKeys?: ReadonlyArray<string>
@@ -188,7 +192,7 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
 
   const gitOps = options.gitOps?.(existing)
   const worktrees = Layer.succeed(Worktrees, {
-    use: <A, E>(f: (provided: GitOps) => Effect.Effect<A, E>) => {
+    use: <A, E>(f: (provided: ProvidedWorktrees) => Effect.Effect<A, E>) => {
       if (options.worktreesWithdrawn === true) return Effect.fail(withdrawn)
       return gitOps === undefined ? Effect.succeedNone : Effect.asSome(f(gitOps))
     }
@@ -1371,7 +1375,7 @@ describe('PaneWorkspace.removeProject', () => {
       Stream.runCollect(service.removeProject(projectId, force))
     )
 
-  const removingGitOps = (existing: Set<string>): GitOps => ({
+  const removingGitOps = (existing: Set<string>): ProvidedWorktrees => ({
     createWorktree: () => Effect.die('not called'),
     reattachWorktree: () => Effect.die('not called'),
     findIncludedFiles: () => Effect.die('not called'),
@@ -1441,7 +1445,7 @@ describe('PaneWorkspace.removeProject', () => {
 
   it.effect('drops the project and leaves a kept worktree on disk as handled', () =>
     Effect.gen(function* () {
-      const keepingGitOps = (): GitOps => ({
+      const keepingGitOps = (): ProvidedWorktrees => ({
         ...removingGitOps(new Set()),
         releaseWorktree: () => Effect.succeed(WorktreeKept.make({ changedFiles: 2 }))
       })
@@ -1512,7 +1516,7 @@ describe('PaneWorkspace.removeProject', () => {
 
   it.effect('drops the project when its released worktree leaves a folder on disk', () =>
     Effect.gen(function* () {
-      const leavesFolder: GitOps = {
+      const leavesFolder: ProvidedWorktrees = {
         createWorktree: () => Effect.die('not called'),
         reattachWorktree: () => Effect.die('not called'),
         findIncludedFiles: () => Effect.die('not called'),
@@ -1610,7 +1614,7 @@ describe('PaneWorkspace.archiveTab and deleteTab', () => {
     ],
     visibleTab: PANE_A
   })
-  const removingGitOps = (existing: Set<string>): GitOps => ({
+  const removingGitOps = (existing: Set<string>): ProvidedWorktrees => ({
     createWorktree: () => Effect.die('not called'),
     reattachWorktree: () => Effect.die('not called'),
     findIncludedFiles: () => Effect.die('not called'),
@@ -1618,14 +1622,14 @@ describe('PaneWorkspace.archiveTab and deleteTab', () => {
     releaseWorktree: (info) =>
       Effect.sync(() => void existing.delete(info.path)).pipe(Effect.as(WorktreeReleased.make({})))
   })
-  const leavesFolderGitOps = (): GitOps => ({
+  const leavesFolderGitOps = (): ProvidedWorktrees => ({
     createWorktree: () => Effect.die('not called'),
     reattachWorktree: () => Effect.die('not called'),
     findIncludedFiles: () => Effect.die('not called'),
     copyIncludedFiles: () => Effect.die('not called'),
     releaseWorktree: () => Effect.succeed(WorktreeReleased.make({}))
   })
-  const withWorktree = (gitOps?: (existing: Set<string>) => GitOps) =>
+  const withWorktree = (gitOps?: (existing: Set<string>) => ProvidedWorktrees) =>
     makeHarness({ persisted: persisted(), files: [worktree.path], gitOps })
   const archive = (paneId: string) => Effect.flatMap(PaneWorkspace, (s) => s.archiveTab(paneId))
   const remove = (paneId: string) => Effect.flatMap(PaneWorkspace, (s) => s.deleteTab(paneId))
@@ -1922,8 +1926,8 @@ describe('PaneWorkspace.unarchiveTab', () => {
     visibleTab: PANE_B
   })
   const reattachingGitOps =
-    (reattach: GitOps['reattachWorktree']) =>
-    (existing: Set<string>): GitOps => ({
+    (reattach: ProvidedWorktrees['reattachWorktree']) =>
+    (existing: Set<string>): ProvidedWorktrees => ({
       createWorktree: () => Effect.die('not called'),
       reattachWorktree: (info, paneId) =>
         reattach(info, paneId).pipe(Effect.tap(() => Effect.sync(() => existing.add(info.path)))),

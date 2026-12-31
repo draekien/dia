@@ -1,4 +1,4 @@
-import type { RunDirectory, RunInfo } from '@dia/plugin'
+import type { RunDirectory, RunInfo } from '@dia-plugin/dia-runs/runs'
 import { type Project, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { NodeFileSystem, NodePath } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'

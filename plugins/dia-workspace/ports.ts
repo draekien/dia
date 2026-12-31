@@ -1,4 +1,5 @@
-import type { AppendEntry, GitOps, PathsMoved, RunEventWriteError } from '@dia/plugin'
+import type { AppendEntry, PathsMoved, RunEventWriteError } from '@dia/plugin'
+import type { Worktrees as ProvidedWorktrees } from '@dia-plugin/dia-worktrees/worktrees'
 import {
   Context,
   Data,
@@ -24,7 +25,7 @@ export class RunLog extends Context.Service<
   }
 >()('dia-workspace/RunLog') {}
 
-/** The worktrees plugin closed while a call using its `GitOps` was still running. */
+/** The worktrees plugin closed while a call using its `Worktrees` was still running. */
 export class WorktreesWithdrawnError extends Data.TaggedError('WorktreesWithdrawnError')<{
   readonly message: string
 }> {}
@@ -37,7 +38,7 @@ export class Worktrees extends Context.Service<
   Worktrees,
   {
     readonly use: <A, E>(
-      f: (gitOps: GitOps) => Effect.Effect<A, E>
+      f: (gitOps: ProvidedWorktrees) => Effect.Effect<A, E>
     ) => Effect.Effect<Option.Option<A>, E | WorktreesWithdrawnError>
   }
 >()('dia-workspace/Worktrees') {}

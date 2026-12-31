@@ -1,5 +1,5 @@
-import type { Runs, StartRunOptions } from '@dia/plugin'
 import type { AgentAdapters } from '@dia-plugin/dia-agent-adapters/registry'
+import type { Runs, StartRunOptions } from '@dia-plugin/dia-runs/runs'
 import { Effect, Option, Stream } from 'effect'
 import type { AgentDefinition } from './registry'
 import { startPermissionMode } from './start-permission-mode'

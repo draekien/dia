@@ -15,7 +15,7 @@ dia removes worktrees on graceful shutdown (via the `acquireRelease` finalizer i
 the branch — with the pane's committed work — is still there.
 
 > **Update (2026-12-23):** worktree branches/dirs are now named `dia/<yymmdd>-<8 hex>` (a
-> collision-checked slug from `GitOps.createWorktree` in `plugins/dia-worktrees/git-ops.ts` — see
+> collision-checked slug from `Worktrees.createWorktree` in `plugins/dia-worktrees/git-ops.ts` — see
 > `plugins/dia-worktrees/worktree-slug.ts`), not `dia/<paneId>`. The branch string is no longer derivable from the
 > pane id, so reattach must read the **persisted** `WorktreeInfo.branch` rather than
 > reconstruct it. `PaneCreationRequest.worktree` is now a discriminated `Create`/`Reattach`
@@ -33,7 +33,7 @@ The three `git worktree add` forms are **not** interchangeable here (verified ag
   `createWorktree` uses, and why a naive "just call createWorktree again" breaks resume.
 - `git worktree add <path> dia/<paneId>` (no `-b`) — the *reattach* incantation. Checks
   out the existing branch into a fresh worktree dir, restoring the pane's committed work
-  intact. **This is the correct resume path** (`GitOps.reattachWorktree`).
+  intact. **This is the correct resume path** (`Worktrees.reattachWorktree`).
 - `git worktree add -B dia/<paneId> <path>` — **never use this.** `-B` force-*resets* the
   branch to HEAD, silently discarding every commit the pane made. It looks like a
   convenient "reattach or create" one-liner and is a data-loss trap.

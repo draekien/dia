@@ -1,4 +1,5 @@
-import type { SessionId, WorktreeInfo } from '@dia/plugin'
+import type { SessionId } from '@dia/plugin'
+import type { WorktreeInfo } from '@dia-plugin/dia-worktrees/worktrees'
 import { Clock, Context, Data, Effect, Layer, Option, Ref, Result, Schema } from 'effect'
 import { SqlClient } from 'effect/sql'
 import {

@@ -1,5 +1,5 @@
 // @effect-diagnostics asyncFunction:off -- React callbacks await Effect.runPromise; components hold no Effect runtime.
-import type { PluginServices, RunAnswer } from '@dia/plugin'
+import type { PluginServices } from '@dia/plugin'
 import {
   actions,
   Button,
@@ -21,6 +21,7 @@ import {
   ResolvePlanReview,
   ResolveQuestion
 } from '@dia-plugin/dia-runs/calls'
+import type { RunAnswer } from '@dia-plugin/dia-runs/runs'
 import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { Cause, Effect, Option, Result } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'

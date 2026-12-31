@@ -1,11 +1,6 @@
-import {
-  directoryKey,
-  type HostPluginContext,
-  type PluginSetup,
-  type Runs,
-  RunsKey
-} from '@dia/plugin'
+import { directoryKey, type HostPluginContext, type PluginSetup } from '@dia/plugin'
 import { GitKey } from '@dia-plugin/dia-git/git'
+import { type Runs, RunsKey } from '@dia-plugin/dia-runs/runs'
 import { WorkspaceKey } from '@dia-plugin/dia-workspace/service'
 import { type Project, type ProjectId, userProjects } from '@dia-plugin/dia-workspace/workspace'
 import * as NodeServices from '@effect/platform-node/NodeServices'

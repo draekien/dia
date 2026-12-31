@@ -1,4 +1,4 @@
-import type { RunInfo } from '@dia/plugin'
+import type { RunInfo } from '@dia-plugin/dia-runs/runs'
 import type { ApprovalAnswer, ApprovalRequest } from '@dia-plugin/dia-tools/tools'
 import { type Project, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { assert, describe, it } from '@effect/vitest'

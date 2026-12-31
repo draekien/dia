@@ -3,10 +3,9 @@ import {
   directoryKey,
   type HostPluginContext,
   type PluginSetup,
-  RunDeleted,
-  RunEventsKey,
-  RunsKey
+  RunEventsKey
 } from '@dia/plugin'
+import { RunDeleted, RunsKey } from '@dia-plugin/dia-runs/runs'
 import {
   TerminalOpenError,
   type Terminals,

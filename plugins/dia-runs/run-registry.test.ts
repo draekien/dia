@@ -1,22 +1,13 @@
 import {
   Attention,
   BackgroundTasksChanged,
-  type GitOps,
   type OutboundMessage,
-  PermissionAnswer,
   PermissionRequested,
-  type RunChange,
-  RunDeleted,
   type RunEvents,
-  type RunLifecycleHook,
-  type Runs,
   SessionId,
   SessionStarted,
   type SessionToolOptions,
-  type TabPlacement,
-  UserMessagesSent,
-  type WorktreeInfo,
-  WorktreeReleased
+  UserMessagesSent
 } from '@dia/plugin'
 import {
   type AgentBackend,
@@ -27,6 +18,11 @@ import {
 import { type AgentAdapter, notLoadedMessage } from '@dia-plugin/dia-agent-adapters/registry'
 import { NO_SESSION_ADDITIONS, type SessionAdditions } from '@dia-plugin/dia-meta/contract'
 import type { ToolScope } from '@dia-plugin/dia-tools/tool'
+import {
+  type WorktreeInfo,
+  WorktreeReleased,
+  type Worktrees
+} from '@dia-plugin/dia-worktrees/worktrees'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import type { IpcEvent } from '@shared/ipc/contract'
@@ -49,6 +45,14 @@ import { TurnCompleted, TurnUsageReported } from '../../src/host/session/protoco
 import { runsMigrations } from './migrations'
 import { makeRunRegistry } from './run-registry'
 import { makeRunRows, type RunRows, StoredSpec } from './run-rows'
+import {
+  PermissionAnswer,
+  type RunChange,
+  RunDeleted,
+  type RunLifecycleHook,
+  type Runs,
+  type TabPlacement
+} from './runs'
 
 const RUN = 'aaaaaaaa-0000-4000-8000-000000000001'
 const STARTED = 'bbbbbbbb-0000-4000-8000-000000000002'
@@ -79,7 +83,7 @@ const makeWorld = (
   additions: SessionAdditions = NO_SESSION_ADDITIONS,
   diaTools: Option.Option<SessionToolOptions> = Option.none(),
   registered: ReadonlyArray<string> = ['dia-claude-code'],
-  gitOps: Option.Option<GitOps> = Option.none(),
+  gitOps: Option.Option<Worktrees> = Option.none(),
   existingPaths: ReadonlySet<string> = new Set()
 ) => {
   const sessions: Array<FakeSession> = []
@@ -377,7 +381,7 @@ describe('run registry', () => {
     )
   )
 
-  const recordingGitOps = (created: WorktreeInfo, released: Array<string>): GitOps => ({
+  const recordingGitOps = (created: WorktreeInfo, released: Array<string>): Worktrees => ({
     createWorktree: () => Effect.succeed(created),
     reattachWorktree: (info) => Effect.succeed(info),
     releaseWorktree: (info) =>

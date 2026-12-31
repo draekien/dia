@@ -1,4 +1,7 @@
-import { type GitOps, WorktreesKey } from '@dia/plugin'
+import {
+  type Worktrees as ProvidedWorktrees,
+  WorktreesKey
+} from '@dia-plugin/dia-worktrees/worktrees'
 import { Deferred, Duration, Effect, Option, Ref, Semaphore } from 'effect'
 import { type Worktrees, WorktreesWithdrawnError } from './ports'
 
@@ -6,7 +9,7 @@ const MAX_CALLS = 1_000
 const DRAIN_LIMIT = Duration.seconds(30)
 
 interface Provided {
-  readonly gitOps: GitOps
+  readonly gitOps: ProvidedWorktrees
   readonly calls: Semaphore.Semaphore
   readonly withdrawn: Deferred.Deferred<never, WorktreesWithdrawnError>
 }
@@ -14,13 +17,13 @@ interface Provided {
 /**
  * The {@link Worktrees} of a plugin context. `provide` is the setup to pass to
  * `ctx.whenProvided([WorktreesKey], …)`; while it holds, `use` runs its function with the provided
- * `GitOps`. Withdrawing them waits up to 30 seconds for running calls, then fails the rest with
+ * `Worktrees`. Withdrawing them waits up to 30 seconds for running calls, then fails the rest with
  * `WorktreesWithdrawnError`.
  */
 export const makeProvidedWorktrees = Effect.gen(function* () {
   const current = yield* Ref.make(Option.none<Provided>())
 
-  const provide = ({ worktrees: gitOps }: { readonly worktrees: GitOps }) =>
+  const provide = ({ worktrees: gitOps }: { readonly worktrees: ProvidedWorktrees }) =>
     Effect.gen(function* () {
       const provided: Provided = {
         gitOps,

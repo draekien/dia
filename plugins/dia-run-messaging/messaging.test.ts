@@ -5,11 +5,9 @@ import {
   PaneChat,
   PaneEvents,
   type RunEvents,
-  type RunInfo,
-  type Runs,
-  type StartRunOptions,
   type StoredEvent
 } from '@dia/plugin'
+import type { RunInfo, Runs, StartRunOptions } from '@dia-plugin/dia-runs/runs'
 import {
   type DiaTool,
   type DiaToolResult,

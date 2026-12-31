@@ -1,4 +1,9 @@
-import { type GitOps, type PaneEvents, type WorktreeInfo, WorktreeReleased } from '@dia/plugin'
+import type { PaneEvents } from '@dia/plugin'
+import {
+  type WorktreeInfo,
+  WorktreeReleased,
+  type Worktrees
+} from '@dia-plugin/dia-worktrees/worktrees'
 import { assert, describe, it } from '@effect/vitest'
 
 import { Effect, Option } from 'effect'
@@ -12,7 +17,7 @@ const worktree: WorktreeInfo = {
   sourceRepo: '/a'
 }
 
-const gitOps: GitOps = {
+const gitOps: Worktrees = {
   createWorktree: () => Effect.die(new Error('createWorktree is not called by tab setup')),
   releaseWorktree: () => Effect.succeed(WorktreeReleased.make({})),
   reattachWorktree: () => Effect.die(new Error('reattachWorktree is not called by tab setup')),

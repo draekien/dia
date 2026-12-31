@@ -1,4 +1,4 @@
-import type { Runs, StartRunOptions } from '@dia/plugin'
+import type { Runs, StartRunOptions } from '@dia-plugin/dia-runs/runs'
 import { assert, describe, it } from '@effect/vitest'
 import {
   Duration,

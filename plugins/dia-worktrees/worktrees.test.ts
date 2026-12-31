@@ -1,11 +1,10 @@
 import { assert, describe, it } from '@effect/vitest'
-import { type WorktreeInfo, WorktreeReleased } from '@shared/domain/pane'
 import { Effect, Option } from 'effect'
-import { type GitOps, WorktreesKey } from './worktrees-seam'
+import { type WorktreeInfo, WorktreeReleased, type Worktrees, WorktreesKey } from './worktrees'
 
 const info: WorktreeInfo = { path: '/wt/a', branch: 'dia/calm-fox', sourceRepo: '/repo' }
 
-const providedGitOps: GitOps = {
+const providedWorktrees: Worktrees = {
   createWorktree: () => Effect.succeed(info),
   releaseWorktree: () => Effect.succeed(WorktreeReleased.make({})),
   reattachWorktree: () => Effect.succeed(info),
@@ -14,12 +13,12 @@ const providedGitOps: GitOps = {
 }
 
 describe('WorktreesKey', () => {
-  it('reads a value with every GitOps operation as provided', () => {
-    assert.isTrue(WorktreesKey.is(providedGitOps))
+  it('reads a value with every Worktrees operation as provided', () => {
+    assert.isTrue(WorktreesKey.is(providedWorktrees))
   })
 
   const unavailableCases: ReadonlyArray<readonly [string, unknown]> = [
-    ['the service has a non-function operation', { ...providedGitOps, createWorktree: 1 }],
+    ['the service has a non-function operation', { ...providedWorktrees, createWorktree: 1 }],
     ['the service lacks reattachWorktree', { createWorktree: () => {}, releaseWorktree: () => {} }],
     [
       'the service lacks the include operations of an older worktrees plugin',

@@ -1,4 +1,4 @@
-import type { RunDirectory, RunInfo } from '@dia/plugin'
+import type { RunDirectory, RunInfo } from '@dia-plugin/dia-runs/runs'
 import { type ShellCommand, shellCommand } from '@dia-plugin/dia-terminals/shell'
 import { Duration, Effect, Option, Stream } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
