@@ -1,5 +1,5 @@
-import { AboutDialog } from '@dia/renderer-plugin'
 import { useEffect, useState } from 'react'
+import { AboutDialog } from './about-dialog'
 
 const OPEN_ABOUT_EVENT = 'dia:open-about'
 

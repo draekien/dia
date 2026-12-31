@@ -34,6 +34,16 @@ export interface HeaderAction {
 /** The header row's buttons, declared by the layout plugin and shown in `order` before the window status. Add one with `addEntry(ctx, HeaderActionsSlot, action)`. */
 export const HeaderActionsSlot = ListSlot.make<HeaderAction>('layout.headerActions')
 
+/** An item of the window status at the right of the header row. `component` draws the whole item, or nothing while it has nothing to report. */
+export interface WindowStatusEntry {
+  readonly id: string
+  readonly order: number
+  readonly component: ComponentType
+}
+
+/** The header row's window status items, declared by the layout plugin and shown in `order` before the command palette hint. Add one with `addEntry(ctx, WindowStatusSlot, entry)`. */
+export const WindowStatusSlot = ListSlot.make<WindowStatusEntry>('layout.windowStatus')
+
 /** A page in the content area, listed in the sidebar. `label` is the sidebar entry's text, unless it has `content`, and the header's breadcrumb; `component` draws the page body and receives the `target` the page was opened with (`actions.openPage`), or undefined. */
 export interface Page extends EntryLabel {
   readonly id: string

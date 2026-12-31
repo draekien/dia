@@ -16,7 +16,7 @@ import {
 import { Result } from 'effect'
 import { useMemo } from 'react'
 import { FailedEntry } from './failed-entry'
-import { type HeaderAction, HeaderActionsSlot } from './slots'
+import { type HeaderAction, HeaderActionsSlot, WindowStatusSlot } from './slots'
 
 function Crumbs({ project, page }: { readonly project?: Project; readonly page: string }) {
   return (
@@ -60,12 +60,26 @@ function HeaderButton({
   )
 }
 
+function WindowStatusEntries() {
+  return useList(WindowStatusSlot).map((entry) => (
+    <PluginBoundary
+      key={`${entry.key.plugin}/${entry.key.id}`}
+      plugin={entry.key.plugin}
+      at={WindowStatusSlot.name}
+      resetKey={entry.component}
+      fallback={(_error, retry) => <FailedEntry plugin={entry.key.plugin} onRetry={retry} />}
+    >
+      <entry.component />
+    </PluginBoundary>
+  ))
+}
+
 /**
  * The layout plugin's own content for `HeaderSlot`: a breadcrumb for the current view
  * (`project › thread` for a thread, plus the worktree branch for an archived one; only the thread
  * name when a plugin owns its project; `New thread` for the new-thread page; nothing for a page,
  * whose label the layout draws) followed, at the right end, by every entry of `HeaderActionsSlot`
- * and `WindowStatus`. A plugin that fills the slot owns the status items.
+ * and `WindowStatus` with every entry of `WindowStatusSlot` inside it. A plugin that fills the slot owns the status items.
  */
 export function TabHeader() {
   const view = useView()
@@ -96,7 +110,9 @@ export function TabHeader() {
             paneId={tab?.tab.config.paneId}
           />
         ))}
-        <WindowStatus />
+        <WindowStatus>
+          <WindowStatusEntries />
+        </WindowStatus>
       </div>
     </div>
   )

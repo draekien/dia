@@ -1,12 +1,6 @@
-import {
-  Button,
-  Spinner,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  useUpdateStatus
-} from '@dia/renderer-plugin'
+import { Button, Spinner, Tooltip, TooltipContent, TooltipTrigger } from '@dia/renderer-plugin'
 import { DownloadIcon } from 'lucide-react'
+import { useUpdateStatus } from './hooks/use-update-status'
 
 /**
  * The status bar entry for dia's self-update. While an update downloads it shows the progress;

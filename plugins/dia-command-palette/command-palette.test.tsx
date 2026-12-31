@@ -12,6 +12,7 @@ import adapters from '../dia-agent-adapters/renderer'
 import claudeCodeSettings from '../dia-claude-code-settings/renderer'
 import meta from '../dia-meta/renderer'
 import settings from '../dia-settings/renderer'
+import updater from '../dia-updater/renderer'
 import { CommandPalette } from './command-palette'
 import commandPalette from './renderer'
 
@@ -29,7 +30,8 @@ const PLUGINS: Record<string, PluginSetup<PluginServices>> = {
   'dia-settings': settings,
   'dia-agent-adapters': adapters,
   'dia-claude-code-settings': claudeCodeSettings,
-  'dia-meta': meta
+  'dia-meta': meta,
+  'dia-updater': updater
 }
 
 const optionNames = (): ReadonlyArray<string> =>

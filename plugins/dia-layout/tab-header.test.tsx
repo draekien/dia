@@ -6,7 +6,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { Effect } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
-import { type HeaderAction, HeaderActionsSlot } from './slots'
+import { type HeaderAction, HeaderActionsSlot, WindowStatusSlot } from './slots'
 import { TabHeader } from './tab-header'
 
 const shown = vi.hoisted(() => ({
@@ -18,7 +18,13 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dia/renderer-plugin')>()),
   useView: () => shown.view,
   useWorkspace: () => shown.workspace,
-  WindowStatus: () => <div>window status</div>
+  WindowStatus: ({ children }: { readonly children?: React.ReactNode }) => (
+    <div>
+      <span>window status</span>
+      {children}
+      <span>commands hint</span>
+    </div>
+  )
 }))
 
 const PROJECT_ID = ProjectId.make('00000000-0000-4000-8000-000000000001')
@@ -222,5 +228,30 @@ describe('header actions', () => {
     await act(() => Effect.runPromise(registry.unload('deploys')))
 
     expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
+describe('window status entries', () => {
+  const status = (id: string, order: number) => ({
+    id,
+    order,
+    component: () => <span>{id}</span>
+  })
+
+  it('draws every entry by ascending order inside the window status', async () => {
+    await startRendererRegistry({
+      layout: (ctx) => declareList(ctx, WindowStatusSlot),
+      updater: (ctx) =>
+        Effect.gen(function* () {
+          yield* addEntry(ctx, WindowStatusSlot, status('later', 20))
+          yield* addEntry(ctx, WindowStatusSlot, status('sooner', 10))
+        })
+    })
+
+    show(undefined)
+
+    expect(screen.getByText('window status').parentElement?.textContent).toBe(
+      'window statussoonerlatercommands hint'
+    )
   })
 })

@@ -1,18 +1,18 @@
-import type { UpdateStatus } from '@shared/domain/update'
-import { RotateCwIcon } from 'lucide-react'
-import markOnDark from '../../../../brand/mark-on-dark.svg'
-import markOnLight from '../../../../brand/mark-on-light.svg'
-import { useAppVersion } from '../hooks/use-app-version'
-import { useUpdateStatus } from '../hooks/use-update-status'
-import { Button } from './button'
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle
-} from './ui/dialog'
+} from '@dia/renderer-plugin'
+import type { UpdateStatus } from '@shared/domain/update'
+import { RotateCwIcon } from 'lucide-react'
+import markOnDark from '../../brand/mark-on-dark.svg'
+import markOnLight from '../../brand/mark-on-light.svg'
+import { useAppVersion } from './hooks/use-app-version'
+import { useUpdateStatus } from './hooks/use-update-status'
 
 function describeUpdateStatus(status: UpdateStatus): string {
   switch (status._tag) {
@@ -37,7 +37,7 @@ const BUSY_TAGS: ReadonlySet<UpdateStatus['_tag']> = new Set([
 ])
 
 /**
- * The "About dia" dialog, opened from the command palette. Shows the running
+ * The "About dia" dialog. Shows the running
  * version and the current self-update state, with a "Check for updates" action
  * (or "Restart to update" once one is downloaded). Controlled by `open` /
  * `onOpenChange` from its host.

@@ -2,6 +2,7 @@
 
 import { TooltipProvider } from '@dia/renderer-plugin'
 import {
+  UpdateChecking,
   UpdateDownloading,
   UpdateIdle,
   UpdateReady,
@@ -12,7 +13,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AboutHost } from './about-host'
 import { UpdateEntry } from './update-entry'
+import { UpdateIndicator } from './update-indicator'
 import { VersionEntry } from './version-entry'
 
 const APP_VERSION = '0.42.0'
@@ -56,12 +59,38 @@ describe('VersionEntry', () => {
     expect(await screen.findByRole('button', { name: VERSION_LABEL })).toBeTruthy()
   })
 
-  it('opens the About dia dialog when clicked', async () => {
-    show(<VersionEntry />)
+  it('opens the one About dia dialog that AboutHost draws when clicked', async () => {
+    show(
+      <>
+        <VersionEntry />
+        <AboutHost />
+      </>
+    )
 
     fireEvent.click(await screen.findByRole('button', { name: VERSION_LABEL }))
 
     expect(await screen.findByRole('dialog', { name: 'About dia' })).toBeTruthy()
+  })
+})
+
+describe('UpdateIndicator', () => {
+  it.each([
+    [UpdateChecking.make({}), 'Checking for updates…'],
+    [UpdateDownloading.make({ percent: 41.6 }), 'Updating… 42%']
+  ])('shows the progress of %o in the header', async (status, text) => {
+    stubBridge(status)
+    show(<UpdateIndicator />)
+
+    expect(await screen.findByText(text)).toBeTruthy()
+  })
+
+  it('installs a downloaded update from its header button', async () => {
+    stubBridge(UpdateReady.make({ version: '0.43.0' }))
+    show(<UpdateIndicator />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Restart to update' }))
+
+    expect(installUpdate).toHaveBeenCalledTimes(1)
   })
 })
 
