@@ -904,6 +904,29 @@ describe('plugin registry', () => {
       }).pipe(Effect.scoped)
     )
 
+    it.effect(
+      'loads an eager plugin after the later-named eager plugin whose service it injects',
+      () =>
+        Effect.gen(function* () {
+          const log: Array<string> = []
+          const registry = yield* makeRegistry({
+            consumer: plugin(
+              manifest('consumer', { load: 'eager', inject: ['db'] }),
+              recording('consumer', log)
+            ),
+            provider: plugin(
+              manifest('provider', { load: 'eager' }),
+              recording('provider', log, (ctx) => ctx.provide('db', 'connection'))
+            )
+          })
+
+          yield* registry.start()
+
+          assert.strictEqual(yield* statusOf(registry, 'consumer'), 'Loaded')
+          assert.deepStrictEqual(log, ['provider:open', 'consumer:open'])
+        }).pipe(Effect.scoped)
+    )
+
     it.effect('reports every plugin as Loading first, then each as it settles, eager first', () =>
       Effect.gen(function* () {
         const changes = yield* recordChanges('alpha:Loaded')
