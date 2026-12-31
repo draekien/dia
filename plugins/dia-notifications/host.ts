@@ -42,7 +42,7 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
         (state, step) => step(state)
       ),
       Stream.runForEach((notification) =>
-        Effect.logInfo('Notifying about an agent', { paneId: notification.paneId }).pipe(
+        Effect.logInfo('Notifying about an agent', { paneId: notification.id }).pipe(
           Effect.andThen(ctx.window.notify(notification))
         )
       ),

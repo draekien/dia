@@ -5,7 +5,7 @@ import {
   type HtmlCaptureOutcome,
   type HtmlCaptureRequest
 } from '@shared/domain/html-capture'
-import type { AgentNotification } from '@shared/domain/notification'
+import type { PluginNotification } from '@shared/domain/notification'
 import {
   HostReadyReached,
   HostServicesStarting,
@@ -50,7 +50,7 @@ const SHUTDOWN_TIMEOUT = Duration.seconds(10)
 /**
  * Handle on the supervised Host process returned by {@link startHostProcess}. `connection`
  * completes with the Host's current {@link HostConnection}, waiting while the Host is starting or
- * restarting. `shutdown` asks the Host to end every pane's session and exit, then kills it if it
+ * restarting. `shutdown` asks the Host to end every session and exit, then kills it if it
  * does not within a timeout, and stops restarting it. `send` posts a message to the running Host,
  * and drops it while no Host runs.
  */
@@ -91,7 +91,7 @@ export const startHostProcess = Effect.fn('HostProcess.start')(function* (option
   readonly esbuildBinaryPath: string | undefined
   readonly onRestarted: Effect.Effect<void>
   readonly readyMessages: Effect.Effect<ReadonlyArray<MainToHostMessage>>
-  readonly onNotify: (notification: AgentNotification) => void
+  readonly onNotify: (plugin: string, notification: PluginNotification) => void
   readonly onStartup: (event: StartupEvent) => void
   readonly onCaptureHtml: (request: HtmlCaptureRequest) => Effect.Effect<HtmlCaptureOutcome>
 }): Effect.fn.Return<HostProcess, never, Scope.Scope> {
@@ -160,7 +160,7 @@ export const startHostProcess = Effect.fn('HostProcess.start')(function* (option
         }
         const message = decoded.success
         if (message._tag === 'Notify') {
-          options.onNotify(message.notification)
+          options.onNotify(message.plugin, message.notification)
           return
         }
         if (message._tag === 'StartupProgress') {

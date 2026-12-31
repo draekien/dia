@@ -1,10 +1,11 @@
 import { NodeFileSystem, NodePath } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import { AgentName } from '@shared/domain/project'
+import type { HostToMainMessage } from '@shared/ipc/host-process'
 import type { HostPluginContext } from '@shared/plugin/api'
 import { PLUGIN_API_VERSION } from '@shared/plugin/manifest'
 import { Effect, Fiber, FileSystem, Layer, Option, Path, Ref, Stream } from 'effect'
-import { makeAppWindowLive } from '../services/app-window'
+import { AppWindow, makeAppWindowLive } from '../services/app-window'
 import { BackgroundActivitiesLive } from '../services/background-activities'
 import { makeHostDatabaseLive } from '../services/database'
 import { EventHub } from '../services/event-hub'
@@ -45,7 +46,12 @@ const writePlugin = (root: string, name: string, extra: Record<string, unknown>)
     )
   })
 
-const hostPluginsFor = (root: string, shippedRoot = root) => {
+const hostPluginsFor = (
+  root: string,
+  shippedRoot = root,
+  post: (message: HostToMainMessage) => Effect.Effect<void> = () => Effect.void
+) => {
+  const appWindow = makeAppWindowLive(post)
   const sources = Layer.provide(
     makePluginSourcesLive(root),
     Layer.mergeAll(settings, NodeFileSystem.layer, NodePath.layer)
@@ -60,11 +66,11 @@ const hostPluginsFor = (root: string, shippedRoot = root) => {
       Layer.provide(BackgroundActivitiesLive, hub),
       WorkspaceFeedLive,
       TabRenamerLive,
-      makeAppWindowLive(() => Effect.void),
+      appWindow,
       Layer.provide(PathMovesLive, makeHostDatabaseLive(root))
     )
   )
-  return Layer.provideMerge(plugins, Layer.merge(hub, TabRenamerLive))
+  return Layer.provideMerge(plugins, Layer.mergeAll(hub, TabRenamerLive, appWindow))
 }
 
 describe('HostPlugins', () => {
@@ -152,6 +158,69 @@ describe('HostPlugins', () => {
       )
     }).pipe(Effect.scoped, Effect.provide(platform))
   )
+
+  describe('ctx.window notifications', () => {
+    it.effect('names the calling plugin and returns a click to that plugin alone', () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const root = yield* fs.makeTempDirectoryScoped()
+        for (const name of ['first-plugin', 'second-plugin']) {
+          yield* writePlugin(root, name, { load: 'eager', host: 'host.mjs' })
+          yield* fs.writeFileString(
+            path.join(root, name, 'host.mjs'),
+            'export default (ctx) => globalThis.__diaNotificationSetup(ctx)'
+          )
+        }
+        const contexts = new Map<string, HostPluginContext>()
+        const g = globalThis as unknown as { __diaNotificationSetup?: unknown }
+        g.__diaNotificationSetup = (ctx: HostPluginContext) =>
+          Effect.sync(() => void contexts.set(ctx.name, ctx))
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            delete g.__diaNotificationSetup
+          })
+        )
+        const posted: Array<HostToMainMessage> = []
+        const notification = { id: 'same', title: 'title', body: 'body' }
+
+        const received = yield* Effect.gen(function* () {
+          yield* Effect.flatMap(HostPlugins, (plugins) => plugins.start())
+          const appWindow = yield* AppWindow
+          const clicks = []
+          for (const name of ['first-plugin', 'second-plugin']) {
+            const ctx = contexts.get(name)
+            if (ctx === undefined) return yield* Effect.die(`${name} did not run`)
+            yield* ctx.window.notify(notification)
+            clicks.push(
+              yield* ctx.window.notificationClicked.pipe(
+                Stream.take(1),
+                Stream.runCollect,
+                Effect.forkScoped({ startImmediately: true })
+              )
+            )
+          }
+          yield* appWindow.clickNotification('second-plugin', 'for-second')
+          yield* appWindow.clickNotification('first-plugin', 'for-first')
+          return yield* Effect.forEach(clicks, Fiber.join)
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(
+            hostPluginsFor(root, root, (message) => Effect.sync(() => void posted.push(message)))
+          )
+        )
+
+        assert.deepStrictEqual(received, [['for-first'], ['for-second']])
+        assert.deepStrictEqual(
+          posted.filter((message) => message._tag === 'Notify'),
+          [
+            { _tag: 'Notify', plugin: 'first-plugin', notification },
+            { _tag: 'Notify', plugin: 'second-plugin', notification }
+          ]
+        )
+      }).pipe(Effect.scoped, Effect.provide(platform))
+    )
+  })
 
   describe('ctx.renameTab', () => {
     const captureContext = (root: string) =>

@@ -1,6 +1,5 @@
-import type { PaneId } from '@dia/plugin'
+import type { PaneId, PluginNotification } from '@dia/plugin'
 import type { RunSummary, RunSummaryStatus } from '@dia-plugin/dia-run-events/summaries'
-import type { AgentNotification } from '@shared/domain/notification'
 import type { Workspace } from '@shared/domain/project'
 import { Equal } from 'effect'
 
@@ -22,7 +21,7 @@ export const INITIAL_RULE_STATE: RuleState = {
 }
 
 /** One observation applied to the rule: the next state and the notifications to show now. */
-export type RuleStep = (state: RuleState) => readonly [RuleState, ReadonlyArray<AgentNotification>]
+export type RuleStep = (state: RuleState) => readonly [RuleState, ReadonlyArray<PluginNotification>]
 
 /** The step for a new workspace: it names the agents and the visible tab. Shows nothing. */
 export const workspaceChanged =
@@ -75,7 +74,7 @@ export const summaryChanged =
     if (reason === undefined) return [next, []]
     const title = state.workspace === null ? undefined : agentTitle(state.workspace, summary.paneId)
     if (title === undefined || isOnScreen(state, summary.paneId)) return [next, []]
-    return [next, [{ paneId: summary.paneId, title, body: reason }]]
+    return [next, [{ id: summary.paneId, title, body: reason }]]
   }
 
 /**
@@ -95,7 +94,7 @@ export const summariesChanged =
   (summaries: ReadonlyMap<PaneId, RunSummary>): RuleStep =>
   (state) => {
     let next = state
-    const notifications: Array<AgentNotification> = []
+    const notifications: Array<PluginNotification> = []
     for (const summary of summaries.values()) {
       const [after, shown] = summaryChanged(summary)(next)
       next = after

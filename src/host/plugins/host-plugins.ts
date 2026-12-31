@@ -135,7 +135,8 @@ export const makeHostPluginsLive = (pluginApiPath: string, userDataPath: string)
                 }),
               window: {
                 attended: appWindow.attended,
-                notify: appWindow.notify,
+                notify: (notification) => appWindow.notify(services.name, notification),
+                notificationClicked: appWindow.notificationClicked(services.name),
                 captureHtml: appWindow.captureHtml
               },
               plugins: makePluginControl({

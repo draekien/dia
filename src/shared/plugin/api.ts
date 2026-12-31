@@ -6,7 +6,7 @@ import type {
   HtmlCaptureFailureReason,
   HtmlCaptureRequest
 } from '../domain/html-capture'
-import type { AgentNotification } from '../domain/notification'
+import type { PluginNotification } from '../domain/notification'
 import type { AgentName, TabNotFoundError, Workspace } from '../domain/project'
 import type { EventFrame } from '../ipc/rpc'
 import type { HookKey } from './hook-key'
@@ -195,10 +195,16 @@ export interface PluginWindow {
    */
   readonly attended: Stream.Stream<boolean>
   /**
-   * Shows `notification` as an OS notification. Clicking it brings the window forward and shows
-   * the tab of its `paneId`. A newer notification for the same `paneId` replaces the older one.
+   * Shows `notification` as an OS notification. A newer one with the same `id` from the same
+   * plugin replaces it.
    */
-  readonly notify: (notification: AgentNotification) => Effect.Effect<void>
+  readonly notify: (notification: PluginNotification) => Effect.Effect<void>
+  /**
+   * The `id` of each notification of this plugin the user clicks. The window is already in front.
+   * Clicks made while the stream is not running are not replayed. Consume it in a fiber forked
+   * into the plugin's scope.
+   */
+  readonly notificationClicked: Stream.Stream<string>
   /**
    * Renders `request.html` in a hidden window that loads nothing from the network and cannot
    * navigate or open windows, and returns a PNG of its top `request.maxHeight` CSS pixels with the

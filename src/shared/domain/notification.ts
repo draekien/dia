@@ -1,12 +1,13 @@
 import { Schema } from 'effect'
 
 /**
- * An OS notification about one agent. `title` and `body` are the text the OS shows; clicking the
- * notification shows the tab of `paneId`. Plugins pass one to `ctx.window.notify`.
+ * An OS notification a plugin shows. `title` and `body` are the text the OS shows. `id` is the
+ * plugin's own name for the notification: a newer one with the same `id` replaces it, and a click
+ * reports it. Pass one to `ctx.window.notify`.
  */
-export const AgentNotification = Schema.Struct({
-  paneId: Schema.String,
+export const PluginNotification = Schema.Struct({
+  id: Schema.String,
   title: Schema.String,
   body: Schema.String
 })
-export type AgentNotification = typeof AgentNotification.Type
+export type PluginNotification = typeof PluginNotification.Type

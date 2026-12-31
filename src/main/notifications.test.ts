@@ -30,9 +30,7 @@ vi.mock('electron', () => ({
   }
 }))
 
-const { isWindowAttended, makeAgentNotifier, watchWindowAttention } = await import(
-  './agent-notifications'
-)
+const { isWindowAttended, makeNotifier, watchWindowAttention } = await import('./notifications')
 
 const fakeWindow = (state: { visible: boolean; minimized: boolean; focused: boolean }) => {
   const calls: Array<string> = []
@@ -47,7 +45,8 @@ const fakeWindow = (state: { visible: boolean; minimized: boolean; focused: bool
   return { window, calls }
 }
 
-const NOTIFICATION = { paneId: 'pane-1', title: 'brave-otter in dia', body: 'Failed: boom' }
+const PLUGIN = 'dia-notifications'
+const NOTIFICATION = { id: 'first', title: 'brave-otter in dia', body: 'Failed: boom' }
 
 beforeEach(() => {
   toasts.length = 0
@@ -86,41 +85,53 @@ describe('watchWindowAttention', () => {
   })
 })
 
-describe('makeAgentNotifier', () => {
-  it('shows the notification with its title and body', () => {
-    const notify = makeAgentNotifier(
-      fakeWindow({ visible: true, minimized: false, focused: false }).window,
-      () => {}
-    )
+describe('makeNotifier', () => {
+  const unfocused = () => fakeWindow({ visible: true, minimized: false, focused: false }).window
 
-    notify(NOTIFICATION)
+  it('shows the notification with its title and body', () => {
+    const notify = makeNotifier(unfocused(), () => {})
+
+    notify(PLUGIN, NOTIFICATION)
 
     expect(toasts.map((toast) => [toast.options, toast.shown])).toEqual([
       [{ title: 'brave-otter in dia', body: 'Failed: boom' }, true]
     ])
   })
 
-  it('restores, shows and focuses a minimised window on click, then reports the pane', () => {
+  it('restores, shows and focuses a minimised window on click, then reports plugin and id', () => {
     const { window, calls } = fakeWindow({ visible: true, minimized: true, focused: false })
-    const clicked: Array<string> = []
-    makeAgentNotifier(window, (paneId) => clicked.push(paneId))(NOTIFICATION)
+    const clicked: Array<[string, string]> = []
+    makeNotifier(window, (plugin, id) => clicked.push([plugin, id]))(PLUGIN, NOTIFICATION)
 
     toasts[0]?.listeners.get('click')?.()
 
     expect(calls).toEqual(['restore', 'show', 'focus'])
-    expect(clicked).toEqual(['pane-1'])
+    expect(clicked).toEqual([[PLUGIN, 'first']])
   })
 
-  it("replaces an agent's earlier notification with its newer one", () => {
-    const notify = makeAgentNotifier(
-      fakeWindow({ visible: true, minimized: false, focused: false }).window,
-      () => {}
-    )
+  it("replaces a plugin's earlier notification with its newer one of the same id", () => {
+    const notify = makeNotifier(unfocused(), () => {})
 
-    notify(NOTIFICATION)
-    notify({ ...NOTIFICATION, body: 'Needs input: Allow Bash ls?' })
-    notify({ ...NOTIFICATION, paneId: 'pane-2' })
+    notify(PLUGIN, NOTIFICATION)
+    notify(PLUGIN, { ...NOTIFICATION, body: 'Needs input: Allow Bash ls?' })
+    notify(PLUGIN, { ...NOTIFICATION, id: 'second' })
 
     expect(toasts.map((toast) => toast.closed)).toEqual([true, false, false])
+  })
+
+  it('shows two notifications for one id sent by two plugins, each reporting its own', () => {
+    const clicked: Array<[string, string]> = []
+    const notify = makeNotifier(unfocused(), (plugin, id) => clicked.push([plugin, id]))
+
+    notify(PLUGIN, NOTIFICATION)
+    notify('other-plugin', NOTIFICATION)
+    const closed = toasts.map((toast) => toast.closed)
+    for (const toast of toasts) toast.listeners.get('click')?.()
+
+    expect(closed).toEqual([false, false])
+    expect(clicked).toEqual([
+      [PLUGIN, 'first'],
+      ['other-plugin', 'first']
+    ])
   })
 })

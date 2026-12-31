@@ -82,6 +82,20 @@ const mainMessages = Stream.callback<unknown>((queue) =>
   Stream.filterMap((decoded) => decoded)
 )
 
+const selectTabOfClickedNotification = Effect.fn('Host.selectTabOfClickedNotification')(function* (
+  paneId: string,
+  hostScope: Scope.Scope
+) {
+  const hub = yield* EventHub
+  yield* Effect.logInfo('Showing the tab of a clicked notification', { paneId })
+  yield* (yield* PaneWorkspace).selectTab(paneId, hub.publish).pipe(
+    Effect.catch((error) =>
+      Effect.logWarning('Could not show the tab of a notification', { paneId, error })
+    ),
+    Effect.forkIn(hostScope)
+  )
+})
+
 const handleMainMessage = Effect.fn('Host.handleMainMessage')(function* (
   message: MainToHostMessage,
   hostScope: Scope.Scope
@@ -89,20 +103,9 @@ const handleMainMessage = Effect.fn('Host.handleMainMessage')(function* (
   switch (message._tag) {
     case 'WindowAttention':
       return yield* (yield* AppWindow).setAttended(message.attended)
-    case 'ShowAgent': {
-      const hub = yield* EventHub
-      yield* Effect.logInfo('Showing an agent from its notification', { paneId: message.paneId })
-      yield* (yield* PaneWorkspace).selectTab(message.paneId, hub.publish).pipe(
-        Effect.catch((error) =>
-          Effect.logWarning('Could not show the agent of a notification', {
-            paneId: message.paneId,
-            error
-          })
-        ),
-        Effect.forkIn(hostScope)
-      )
-      return
-    }
+    case 'NotificationClicked':
+      yield* (yield* AppWindow).clickNotification(message.plugin, message.id)
+      return yield* selectTabOfClickedNotification(message.id, hostScope)
     default:
       return
   }

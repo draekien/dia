@@ -1,4 +1,4 @@
-import type { AgentNotification } from '@shared/domain/notification'
+import type { PluginNotification } from '@shared/domain/notification'
 import { type BrowserWindow, Notification } from 'electron'
 
 /** Whether the user can see `window`: it is shown, not minimised and focused. */
@@ -29,26 +29,27 @@ export const watchWindowAttention = (
 }
 
 /**
- * Returns a function that shows an {@link AgentNotification} as an OS notification. Clicking it
- * restores, shows and focuses `window`, then calls `onClick` with the notification's `paneId`.
- * Each agent has at most one notification: a newer one closes the older one.
+ * Returns a function that shows `plugin`'s {@link PluginNotification} as an OS notification.
+ * Clicking it restores, shows and focuses `window`, then calls `onClick` with that plugin and the
+ * notification's `id`. A newer notification with the same plugin and `id` closes the older one.
  */
-export const makeAgentNotifier = (
+export const makeNotifier = (
   window: BrowserWindow,
-  onClick: (paneId: string) => void
-): ((notification: AgentNotification) => void) => {
+  onClick: (plugin: string, id: string) => void
+): ((plugin: string, notification: PluginNotification) => void) => {
   const shown = new Map<string, Notification>()
-  return ({ paneId, title, body }) => {
-    shown.get(paneId)?.close()
+  return (plugin, { id, title, body }) => {
+    const key = JSON.stringify([plugin, id])
+    shown.get(key)?.close()
     const toast = new Notification({ title, body })
     toast.on('click', () => {
-      if (shown.get(paneId) === toast) shown.delete(paneId)
+      if (shown.get(key) === toast) shown.delete(key)
       if (window.isMinimized()) window.restore()
       window.show()
       window.focus()
-      onClick(paneId)
+      onClick(plugin, id)
     })
-    shown.set(paneId, toast)
+    shown.set(key, toast)
     toast.show()
   }
 }

@@ -115,7 +115,7 @@ describe('with a temp directory', () => {
 
   describe('settleProfile', () => {
     it('moves the earlier folder with its files when the new folder is missing', () => {
-      write(at('dia-dev', 'host.db'), 'threads')
+      write(at('dia-dev', 'host.db'), 'rows')
 
       const settled = settleProfile(profile())
 
@@ -130,8 +130,8 @@ describe('with a temp directory', () => {
     })
 
     it('keeps worktree profiles that were created in the new folder before the move', () => {
-      write(at('dia-dev', 'host.db'), 'threads')
-      write(at('dia', 'dev', 'profiles', 't3', 'host.db'), 'worktree threads')
+      write(at('dia-dev', 'host.db'), 'rows')
+      write(at('dia', 'dev', 'profiles', 't3', 'host.db'), 'worktree rows')
 
       const settled = settleProfile(profile())
 
@@ -142,7 +142,7 @@ describe('with a temp directory', () => {
     })
 
     it('moves the earlier folder into an empty new folder', () => {
-      write(at('dia-dev', 'host.db'), 'threads')
+      write(at('dia-dev', 'host.db'), 'rows')
       mkdirSync(at('dia', 'dev'), { recursive: true })
 
       expect(settleProfile(profile())._tag).toBe('ProfileMoved')
@@ -183,7 +183,7 @@ describe('with a temp directory', () => {
     })
 
     it('uses the earlier folder when the move fails, and keeps it', () => {
-      write(at('dia-dev', 'host.db'), 'threads')
+      write(at('dia-dev', 'host.db'), 'rows')
       write(at('blocked'), 'a file where the new folder parent must be')
 
       const settled = settleProfile(profile({ userData: at('blocked', 'dev') }))
@@ -195,8 +195,8 @@ describe('with a temp directory', () => {
     })
 
     it('puts back worktree profiles that a stopped move left aside', () => {
-      write(at('dia', 'dev', 'host.db'), 'moved threads')
-      write(at('dia', 'dev.profiles-moving', 't3', 'host.db'), 'worktree threads')
+      write(at('dia', 'dev', 'host.db'), 'moved rows')
+      write(at('dia', 'dev.profiles-moving', 't3', 'host.db'), 'worktree rows')
 
       settleProfile(profile({ legacy: null }))
 
@@ -205,8 +205,8 @@ describe('with a temp directory', () => {
     })
 
     it('puts back worktree profiles left aside before a worktree build creates its own folder', () => {
-      write(at('dia', 'dev', 'host.db'), 'moved threads')
-      write(at('dia', 'dev.profiles-moving', 't3', 'host.db'), 'worktree threads')
+      write(at('dia', 'dev', 'host.db'), 'moved rows')
+      write(at('dia', 'dev.profiles-moving', 't3', 'host.db'), 'worktree rows')
 
       settleProfile(profile({ userData: at('dia', 'dev', 'profiles', 't3'), legacy: null }))
 
@@ -215,7 +215,7 @@ describe('with a temp directory', () => {
     })
 
     it('takes over a lock last touched in 1970, older than 60 seconds, and releases it', () => {
-      write(at('dia-dev', 'host.db'), 'threads')
+      write(at('dia-dev', 'host.db'), 'rows')
       mkdirSync(at('dia', '.profile.lock'), { recursive: true })
       utimesSync(at('dia', '.profile.lock'), 0, 0)
 

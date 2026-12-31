@@ -8,7 +8,7 @@ import {
   StatusNeedsInput
 } from '@dia-plugin/dia-run-events/summaries'
 import { assert, describe, it } from '@effect/vitest'
-import type { AgentNotification } from '@shared/domain/notification'
+import type { PluginNotification } from '@shared/domain/notification'
 import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
 import { PLUGIN_API_VERSION, type PluginManifest } from '@shared/plugin/manifest'
 import { makePluginRegistry } from '@shared/plugin/plugin-registry'
@@ -72,7 +72,7 @@ const harness = Effect.fnUntraced(function* (
   initial: ReadonlyMap<string, RunSummary> = new Map()
 ) {
   const attended = yield* SubscriptionRef.make(attendedAtStart)
-  const notified = yield* Queue.unbounded<AgentNotification>()
+  const notified = yield* Queue.unbounded<PluginNotification>()
   const starting = yield* Ref.make(initial)
   const current = yield* Ref.make(yield* SubscriptionRef.make(initial))
   const runEvents: PluginSetup<HostPluginContext> = (ctx) =>
@@ -105,7 +105,7 @@ const harness = Effect.fnUntraced(function* (
         workspace: Stream.make(WORKSPACE),
         window: {
           attended: SubscriptionRef.changes(attended),
-          notify: (notification: AgentNotification) => Queue.offer(notified, notification)
+          notify: (notification: PluginNotification) => Queue.offer(notified, notification)
         }
       } as unknown as HostPluginContext)
   })
@@ -120,7 +120,7 @@ const harness = Effect.fnUntraced(function* (
   const reloadRunEvents = (next: ReadonlyMap<string, RunSummary>) =>
     Ref.set(starting, next).pipe(Effect.andThen(registry.load(RUN_EVENTS)), Effect.andThen(settle))
   const bodies = Effect.map(Queue.clear(notified), (shown) =>
-    shown.map((notification) => `${notification.paneId}: ${notification.body}`)
+    shown.map((notification) => `${notification.id}: ${notification.body}`)
   )
 
   return { publish, reloadRunEvents, notified, bodies }
@@ -140,7 +140,7 @@ describe('notifications plugin', () => {
       yield* publish(summary(BACKGROUND, failed))
 
       assert.deepStrictEqual(first, {
-        paneId: BACKGROUND,
+        id: BACKGROUND,
         title: 'brave-otter in dia',
         body: 'Needs input: Allow Bash npm test?'
       })

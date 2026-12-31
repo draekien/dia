@@ -42,6 +42,7 @@ export {
   ModelsUnavailable
 } from '../shared/domain/model'
 export * as ModelPreferences from '../shared/domain/model-preferences'
+export { PluginNotification } from '../shared/domain/notification'
 export {
   ConversationMessage,
   EffortLevel,
