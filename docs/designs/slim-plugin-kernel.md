@@ -163,10 +163,10 @@ Kept: the shared UI library, slots, hooks, `callHost`, `followHost`, `atomRegist
 | --- | --- | --- |
 | `WorkspaceUiKey` | `dia-workspace` | atoms `workspace`, `view`, `drafts`, `problems`, `saveProblem`, `projectsFolder`; `actions` |
 | `RunSummariesUiKey` | `dia-run-events` | atom `summaries` |
-| `AgentAdaptersUiKey` | `dia-agent-adapters` | atoms `adapters`, `status(adapter)`, `models(adapter)`, `preferences(adapter)`, `disabledPermissionModes(adapter)`; `setPreferences`; component `PermissionModeItems` |
+| `AgentAdaptersUiKey` | `dia-agent-adapters` | atoms `adapters`, `status(adapter)`, `models(adapter)`, `preferences(adapter)`, `disabledPermissionModes(adapter, cwd)`; `setPreferences`; component `PermissionModeItems`. The module also exports `modelCatalogsAtom` and `modelPreferencesAtom`, which build one atom over several adapters |
 | `SettingsUiKey` | `dia-settings` | `open(location?)`, `close()` |
 | `PluginListKey` | `dia-settings` | atom `plugins` |
-| `VideoKey` | `dia-video` | component `Video` with props `{ path, label }` |
+| `VideoKey` | `dia-video` | component `Video` with props `{ path, alt?, size }` |
 
 A service carries atoms because atoms made in an exported module would exist twice when a user overrides the provider with a folder (the bundled copy and the folder's copy).
 
@@ -241,9 +241,9 @@ The theme provider reads `localStorage` before the first paint. The control stay
 
 ## Commit order
 
-206, 475, 477, 478, 476, 486, 485, 480, 481, 482, 483, 484, 487, 488, 489, 490, 479, 491, 492, 493. #479 follows #490 because the projects folder moves to `dia-workspace`. Each commit passes `pnpm typecheck`, `pnpm lint` and `pnpm test`, so a type leaves `src/` in the commit that removes its last importer in `src/`, whichever issue names it: the session vocabulary moves in #492's commit with the protocol, and `project.ts` and `model-preferences.ts` in #491's commit with `runs-seam.ts`.
+488, 206, 483, 477, 478, 476, 475, 486, 485, 481, 480, 487, 484, 493, 482, 479, 489, 490, 491, 492. #479's commit moves theme, send mode, transcript width and the usage limit row; the projects folder follows in a second commit after #490, because it moves to `dia-workspace`. Each commit passes `pnpm typecheck`, `pnpm lint` and `pnpm test`, so a type leaves `src/` in the commit that removes its last importer in `src/`, whichever issue names it: the session vocabulary moves in #492's commit with the protocol, and `project.ts` and `model-preferences.ts` in #491's commit with `runs-seam.ts`.
 
-#489's commit also adds `Notify { plugin, notification }`, `NotificationClicked { plugin, id }` and `notificationClicked`, and moves `dia-notifications` onto them, because it removes the only target of `ShowAgent`. #493's commit keeps the renames in `src/main` and the comments.
+#493 comes before #489 and holds every change to the notification messages: `Notify { plugin, notification }`, `NotificationClicked { plugin, id }` and `notificationClicked`. #489's commit then makes `dia-notifications` select the tab of a clicked notification.
 
 ## ADRs
 
@@ -286,6 +286,10 @@ A visual redesign; new features; any capability ADR-0116 keeps in the kernel.
 - With no layout plugin loaded, the notice no longer shows the update button, the plugin loading indicator or the palette button.
 - A thread that an agent opens while `dia-workspace` reloads does not get a tab. Today the workspace cannot reload.
 - On the first start after the update a light theme shows as dark until the Host answers, as on every start today. Later starts show the right theme at once.
+- When the stored theme cannot be read, the window follows the system theme. Before, it stayed dark.
+- With `dia-settings` not loaded, the status bar does not show "N plugins failed to load", and a button that opens Settings does nothing.
+- Reloading `dia-run-events` by hand sets every thread status to idle until that thread's next event.
+- A stored `PaneCreateFailed` run event no longer decodes; it is logged and left out of the transcript.
 
 ## Refinement Record
 
