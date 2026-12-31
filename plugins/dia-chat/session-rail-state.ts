@@ -139,7 +139,7 @@ export const holdRailPeek = (): (() => void) => {
   return () => {
     if (!held) return
     held = false
-    atomRegistry.update(railHoldsAtom, (holds) => Math.max(0, holds - 1))
+    atomRegistry.update(railHoldsAtom, (holds) => holds - 1)
     log('Released the temporary session rail')
   }
 }

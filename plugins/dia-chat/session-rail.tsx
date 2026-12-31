@@ -241,7 +241,7 @@ function CardActions({
             {label}
           </TooltipContent>
         </Tooltip>
-        <DropdownMenuContent data-session-rail align="end" className="w-auto">
+        <DropdownMenuContent align="end" className="w-auto">
           <DropdownMenuGroup>
             {actions.map((action, index) => (
               <PluginBoundary
@@ -267,7 +267,7 @@ function CardActions({
           if (!next) setAsked((current) => current && { ...current, open: false })
         }}
       >
-        <AlertDialogContent data-session-rail className="sm:max-w-md" finalFocus={trigger}>
+        <AlertDialogContent className="sm:max-w-md" finalFocus={trigger}>
           <AlertDialogHeader>
             <AlertDialogTitle>{asked?.confirmation.title}</AlertDialogTitle>
             <AlertDialogDescription>{asked?.confirmation.description}</AlertDialogDescription>
@@ -304,7 +304,7 @@ function CategoryCard({
       <CardSubject className="col-span-full! flex-row items-center justify-between rounded-lg bg-card px-3 py-2 inset-ring inset-ring-border">
         <CardName id={titleId}>{category.title}</CardName>
         {actions.length > 0 && (
-          <CardActions title={category.title} actions={actions} paneId={paneId} />
+          <CardActions key={paneId} title={category.title} actions={actions} paneId={paneId} />
         )}
       </CardSubject>
       <CardFacts layout="labelled" className="px-3 py-2">
@@ -392,7 +392,7 @@ export function SessionRail({
         <>
           {cards.map((card) => (
             <CategoryCard
-              key={`${paneId}|${card.category.key}`}
+              key={card.category.key}
               category={card.category}
               rows={card.rows}
               actions={card.actions}
