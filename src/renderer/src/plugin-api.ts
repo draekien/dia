@@ -145,7 +145,12 @@ export {
 export { awaitsUser, statusRank } from '@shared/domain/run-summary'
 export { tabOf, userProjects } from '@shared/domain/workspace'
 export { formatResetTime } from '@shared/format-reset-time'
-export { isImagePath, isVideoPath, resolveLocalPath } from '@shared/local-media'
+export {
+  isImagePath,
+  isVideoPath,
+  localMediaUrl,
+  resolveLocalPath
+} from '@shared/local-media'
 export { formatByteSize } from '@shared/plugin/manifest'
 /**
  * Kernel UI, state, hooks and helpers a renderer plugin renders from, so that a plugin file imports
@@ -171,7 +176,7 @@ export {
 export { InstallNotice, installProblem } from './components/install-notice'
 export * from './components/list'
 export { LocalImage, type LocalImageProps } from './components/local-image'
-export { LocalVideo, type LocalVideoProps } from './components/local-video'
+export { mediaLabel } from './components/media-label'
 export * from './components/meter'
 export {
   COMMAND_PALETTE_HOTKEY,

@@ -1,15 +1,19 @@
 import {
+  actions,
   Button,
   isImagePath,
   isVideoPath,
   LocalImage,
-  LocalVideo,
-  resolveLocalPath
+  mediaLabel,
+  resolveLocalPath,
+  useProvided
 } from '@dia/renderer-plugin'
+import { VideoKey } from '@dia-plugin/dia-video/ui'
 import { ImageIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { defaultUrlTransform, type ExtraProps, type UrlTransform } from 'react-markdown'
 import type { Options as SanitizeSchema } from 'rehype-sanitize'
+import { FileLink, FileOpenerContext, fileUrlOf } from './file-link'
 
 type ImageProps = React.ComponentProps<'img'> & ExtraProps
 
@@ -90,16 +94,42 @@ function RemoteImage({
   )
 }
 
+function MarkdownVideo({ path, alt }: { readonly path: string; readonly alt: string | undefined }) {
+  const video = useProvided(VideoKey)
+  const { onOpenFile } = useContext(FileOpenerContext)
+  if (video !== undefined) return <video.Video path={path} alt={alt} size="inline" />
+  const label = mediaLabel(path, alt)
+  const href = fileUrlOf(path)
+  if (onOpenFile !== undefined) {
+    const target = { reference: { path, line: undefined }, href, onOpenFile }
+    return <FileLink target={target}>{label}</FileLink>
+  }
+  return (
+    <a
+      href={href}
+      data-file-link=""
+      title={`Reveal ${path} in File Explorer`}
+      onClick={(event) => {
+        event.preventDefault()
+        void actions.revealPath(path)
+      }}
+    >
+      {label}
+    </a>
+  )
+}
+
 /**
  * react-markdown's `img` component for a source {@link urlTransformFor} has already checked: a
  * remote image waits for a click before it loads, a local image file is drawn inline, a local video
- * file is drawn as a player, and an image whose source was removed shows its alt text.
+ * file is drawn as a player, or as a link to the file while no plugin provides a player, and an image
+ * whose source was removed shows its alt text.
  */
 export function MarkdownImage({ src, alt, title }: ImageProps): React.JSX.Element {
   if (typeof src !== 'string' || src === '') return <>{alt}</>
   const host = remoteHost(src)
   if (host !== undefined)
     return <RemoteImage key={src} src={src} host={host} alt={alt} title={title} />
-  if (isVideoPath(src)) return <LocalVideo key={src} path={src} alt={alt} size="inline" />
+  if (isVideoPath(src)) return <MarkdownVideo key={src} path={src} alt={alt} />
   return <LocalImage key={src} path={src} alt={alt} size="inline" />
 }

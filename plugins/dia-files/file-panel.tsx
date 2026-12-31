@@ -4,7 +4,7 @@ import {
   Button,
   formatByteSize,
   LocalImage,
-  LocalVideo,
+  mediaLabel,
   resolveLocalPath,
   ToggleGroup,
   ToggleGroupItem,
@@ -14,6 +14,7 @@ import {
   useWorkspace
 } from '@dia/renderer-plugin'
 import { MarkdownKey } from '@dia-plugin/dia-markdown/markdown'
+import { VideoKey } from '@dia-plugin/dia-video/ui'
 import { Duration, Result } from 'effect'
 import { FolderOpenIcon } from 'lucide-react'
 import { useState } from 'react'
@@ -68,6 +69,20 @@ function RenderedMarkdown({
   )
 }
 
+function VideoFile({ path }: { readonly path: string }): React.JSX.Element {
+  const video = useProvided(VideoKey)
+  if (video !== undefined) return <video.Video path={path} size="panel" />
+  return (
+    <Button
+      variant="inline"
+      title={`Reveal ${path} in File Explorer`}
+      onClick={() => void actions.revealPath(path)}
+    >
+      {mediaLabel(path, undefined)}
+    </Button>
+  )
+}
+
 function Body({
   state,
   shown,
@@ -91,7 +106,7 @@ function Body({
     case 'Video':
       return (
         <div className="p-3">
-          <LocalVideo path={absolute} size="panel" />
+          <VideoFile path={absolute} />
         </div>
       )
     case 'Unavailable':
@@ -191,7 +206,8 @@ const paneDirectoryOf = (workspace: ReturnType<typeof useWorkspace>, paneId: Pan
 /**
  * The File panel of pane `paneId`: the file `openFile` last showed there, read-only, with its path,
  * size and a Reveal in File Explorer action. Text shows with line numbers, Markdown rendered with a
- * Source toggle, an image as the image, a video as a player; a file that cannot be read shows why.
+ * Source toggle, an image as the image, a video as a player
+ * (a link that reveals it while no plugin provides one); a file that cannot be read shows why.
  */
 export function FilePanel({
   paneId,

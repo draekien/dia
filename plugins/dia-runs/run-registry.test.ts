@@ -150,6 +150,7 @@ const makeWorld = (
     gitOps: Effect.succeed(gitOps),
     pathExists: (path) => Effect.sync(() => existingPaths.has(path)),
     additions: Effect.succeed(additions),
+    promptLines: () => Effect.succeed([]),
     workspacePrompt: (directory) => Effect.succeed(`Workspace ${directory}.`),
     sessionTools: (scope) =>
       Effect.sync(() => {

@@ -23,7 +23,6 @@ import { type Git, GitKey } from '@dia-plugin/dia-git/git'
 import {
   MetaRepoKey,
   NO_SESSION_ADDITIONS,
-  type SessionAdditions,
   type SessionMetaRepo
 } from '@dia-plugin/dia-meta/contract'
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'
@@ -57,18 +56,11 @@ import { makeFeeds } from './feeds'
 import { handOverSettings, storeUsageLimitResume, usageLimitResumeOf } from './handover'
 import { runsMigrations } from './migrations'
 import { makePluginTools } from './plugin-tools'
-import { appendedPrompt, makeRunRegistry } from './run-registry'
+import { makeRunRegistry } from './run-registry'
 import { makeRunRows, type RunRows } from './run-rows'
 import { makeRunTools } from './run-tools'
+import { SystemPromptHook } from './system-prompt'
 import { readWorkspacePrompt } from './workspace-prompt'
-
-const VIDEO_PROMPT =
-  'To show the user a video file on this computer, write ![title](<path/to/video.webm>) in your reply, with forward slashes in the path. .webm and .mp4 files play inline.'
-
-const withVideoPrompt = (additions: SessionAdditions): SessionAdditions => ({
-  ...additions,
-  systemPromptAppend: appendedPrompt(additions.systemPromptAppend, VIDEO_PROMPT)
-})
 
 const follow = <A>(
   ctx: HostPluginContext,
@@ -193,7 +185,7 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
             )
           )
       })
-    ).pipe(Effect.map(withVideoPrompt))
+    )
 
     const feeds = yield* makeFeeds({ models: modelsOf, rows })
     const defaultSelection = makeDefaultSelection({
@@ -216,6 +208,7 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
           Effect.orElseSucceed(() => true)
         ),
       additions: sessionAdditions,
+      promptLines: (input) => ctx.runHook(SystemPromptHook, input, Effect.succeed([])),
       workspacePrompt: (directory) =>
         Effect.flatMap(SubscriptionRef.get(providers.git), (git) =>
           readWorkspacePrompt(git, directory)

@@ -46,6 +46,8 @@
     "plugins/dia-creator/threads.ts",
     "plugins/dia-text-generation/calls.ts",
     "plugins/dia-runs/calls.ts",
+    "plugins/dia-runs/system-prompt.ts",
+    "plugins/dia-video/ui.ts",
     "plugins/dia-tools/tool.ts",
     "plugins/dia-tools/tools.ts",
     "plugins/dia-tools/calls.ts",

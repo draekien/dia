@@ -78,6 +78,10 @@ export interface RunRegistryDeps {
   readonly pathExists: (path: string) => Effect.Effect<boolean>
   readonly workspacePrompt: (directory: string) => Effect.Effect<string>
   readonly additions: Effect.Effect<SessionAdditions>
+  readonly promptLines: (input: {
+    readonly runId: string
+    readonly directory: string
+  }) => Effect.Effect<ReadonlyArray<string>>
   readonly sessionTools: RunTools['sessionTools']
   readonly usageLimitResume: Effect.Effect<Parking.UsageLimitResume>
   readonly newRunId: Effect.Effect<string>
@@ -487,6 +491,7 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
               ...additions,
               systemPromptAppend: appendedPrompt(
                 additions.systemPromptAppend,
+                ...(yield* deps.promptLines({ runId, directory: config.cwd })),
                 spec.systemPromptAppend,
                 yield* deps.workspacePrompt(config.cwd)
               ),
