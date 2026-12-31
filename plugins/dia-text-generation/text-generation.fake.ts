@@ -1,10 +1,11 @@
-import { type AgentName, PaneChat } from '@dia/plugin'
 import type { AgentBackend } from '@dia-plugin/dia-agent-adapters/backend'
 import {
   type AgentAdapter,
   TextGenerationFailed,
   type TextGenerationRequest
 } from '@dia-plugin/dia-agent-adapters/registry'
+import * as PaneChat from '@dia-plugin/dia-run-events/chat'
+import type { AgentName } from '@dia-plugin/dia-workspace/workspace'
 import { Effect, Logger, Option } from 'effect'
 
 /** One log line a test captured: its level and its message parts as JSON text. */

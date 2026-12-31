@@ -1,9 +1,9 @@
-import type { ToolScope } from '@dia/plugin'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Exit, Fiber, Option, Scope, Stream } from 'effect'
 import { type Approvals, makeApprovals } from './approvals'
 import type { PendingApproval } from './calls'
+import type { ToolScope } from './tool'
 
 const RUN: ToolScope = { runId: 'run-1', project: 'C:/work/dia', labels: ['assistant'], context: 1 }
 const CHANGE = { title: 'Change the Builder job title', before: '{}', after: '{"allow":[]}' }

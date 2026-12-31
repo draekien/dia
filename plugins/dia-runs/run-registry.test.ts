@@ -1,36 +1,33 @@
 import {
-  Attention,
-  BackgroundTasksChanged,
-  type GitOps,
-  NO_SESSION_ADDITIONS,
-  type OutboundMessage,
-  PermissionAnswer,
-  PermissionRequested,
-  type RunChange,
-  RunDeleted,
-  type RunEvents,
-  type RunLifecycleHook,
-  type Runs,
-  type SessionAdditions,
-  SessionId,
-  SessionStarted,
-  type SessionToolOptions,
-  type TabPlacement,
-  type ToolScope,
-  UserMessagesSent,
-  type WorktreeInfo,
-  WorktreeReleased
-} from '@dia/plugin'
-import {
   type AgentBackend,
   type AgentSession,
   type SessionEnd,
   unavailableBackend
 } from '@dia-plugin/dia-agent-adapters/backend'
 import { type AgentAdapter, notLoadedMessage } from '@dia-plugin/dia-agent-adapters/registry'
+import {
+  Attention,
+  BackgroundTasksChanged,
+  type OutboundMessage,
+  PermissionRequested,
+  SessionId,
+  SessionStarted,
+  type SessionToolOptions,
+  TurnCompleted,
+  TurnUsageReported,
+  UserMessagesSent
+} from '@dia-plugin/dia-agent-adapters/session'
+import { NO_SESSION_ADDITIONS, type SessionAdditions } from '@dia-plugin/dia-meta/contract'
+import type * as PaneEvents from '@dia-plugin/dia-run-events/events'
+import type { RunEvents } from '@dia-plugin/dia-run-events/run-events'
+import type { ToolScope } from '@dia-plugin/dia-tools/tool'
+import {
+  type WorktreeInfo,
+  WorktreeReleased,
+  type Worktrees
+} from '@dia-plugin/dia-worktrees/worktrees'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
-import type { IpcEvent } from '@shared/ipc/contract'
 import {
   Deferred,
   Duration,
@@ -46,10 +43,17 @@ import {
 } from 'effect'
 import { SqlClient } from 'effect/sql'
 import { openDatabase } from '../../src/host/services/database'
-import { TurnCompleted, TurnUsageReported } from '../../src/host/session/protocol'
 import { runsMigrations } from './migrations'
 import { makeRunRegistry } from './run-registry'
 import { makeRunRows, type RunRows, StoredSpec } from './run-rows'
+import {
+  PermissionAnswer,
+  type RunChange,
+  RunDeleted,
+  type RunLifecycleHook,
+  type Runs,
+  type TabPlacement
+} from './runs'
 
 const RUN = 'aaaaaaaa-0000-4000-8000-000000000001'
 const STARTED = 'bbbbbbbb-0000-4000-8000-000000000002'
@@ -80,11 +84,11 @@ const makeWorld = (
   additions: SessionAdditions = NO_SESSION_ADDITIONS,
   diaTools: Option.Option<SessionToolOptions> = Option.none(),
   registered: ReadonlyArray<string> = ['dia-claude-code'],
-  gitOps: Option.Option<GitOps> = Option.none(),
+  gitOps: Option.Option<Worktrees> = Option.none(),
   existingPaths: ReadonlySet<string> = new Set()
 ) => {
   const sessions: Array<FakeSession> = []
-  const appended: Array<IpcEvent> = []
+  const appended: Array<PaneEvents.PaneEvent> = []
   const logOrder: Array<string> = []
   const toolScopes: Array<ToolScope> = []
   const backend: AgentBackend = {
@@ -120,7 +124,7 @@ const makeWorld = (
       })
   }
   const runEvents = {
-    append: (_runId: string, entries: ReadonlyArray<{ readonly event: IpcEvent }>) =>
+    append: (_runId: string, entries: ReadonlyArray<{ readonly event: PaneEvents.PaneEvent }>) =>
       Effect.sync(() => {
         appended.push(...entries.map((entry) => entry.event))
         logOrder.push(...entries.map((entry) => entry.event._tag))
@@ -151,6 +155,7 @@ const makeWorld = (
     gitOps: Effect.succeed(gitOps),
     pathExists: (path) => Effect.sync(() => existingPaths.has(path)),
     additions: Effect.succeed(additions),
+    promptLines: () => Effect.succeed([]),
     workspacePrompt: (directory) => Effect.succeed(`Workspace ${directory}.`),
     sessionTools: (scope) =>
       Effect.sync(() => {
@@ -377,7 +382,7 @@ describe('run registry', () => {
     )
   )
 
-  const recordingGitOps = (created: WorktreeInfo, released: Array<string>): GitOps => ({
+  const recordingGitOps = (created: WorktreeInfo, released: Array<string>): Worktrees => ({
     createWorktree: () => Effect.succeed(created),
     reattachWorktree: (info) => Effect.succeed(info),
     releaseWorktree: (info) =>
@@ -1307,7 +1312,7 @@ const worktreeWorld = (rows: RunRows, existingPaths: ReadonlySet<string> = new S
 
 const CALM_OTTER = { path: '/trees/calm-otter', branch: 'dia/calm-otter', sourceRepo: '/repo' }
 
-const attentionsOf = (appended: ReadonlyArray<IpcEvent>) =>
+const attentionsOf = (appended: ReadonlyArray<PaneEvents.PaneEvent>) =>
   appended.flatMap((event) =>
     event._tag === 'PaneAttentionChanged'
       ? [

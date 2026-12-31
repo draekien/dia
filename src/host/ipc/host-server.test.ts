@@ -2,7 +2,7 @@
 import { createServer } from 'node:http'
 import { NodeHttpServer, NodeSocket } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
-import { PaneTurnStatusChanged } from '@shared/ipc/contract'
+import { PluginStatusChanged } from '@shared/ipc/contract'
 import {
   CLOSE_PROTOCOL_MISMATCH,
   DiaRpcs,
@@ -15,34 +15,18 @@ import { HttpServer } from 'effect/http'
 import { RpcClient, RpcSerialization } from 'effect/rpc'
 import { Socket } from 'effect/socket'
 import WS from 'ws'
-import { RunEventStore } from '../../../plugins/dia-run-events/store'
-import { EventHub } from '../services/event-hub'
-import { EventHubTestLayer } from '../services/event-hub-test-layer'
+import { EventHub, EventHubLive } from '../services/event-hub'
 import { makeHostServerLive } from './host-server'
 
 const TOKEN = 'a'.repeat(64)
 const ORIGIN = 'dia://app'
-const PANE_ID = '00000000-0000-0000-0000-00000000000a'
-
 const unused = () => Effect.die(new Error('handler not used by this test'))
 
 const handlersLayer = Layer.unwrap(
   Effect.gen(function* () {
     const hub = yield* EventHub
     return DiaRpcs.toLayer({
-      SendMessage: unused,
-      ResolvePermission: unused,
-      ResolveQuestion: unused,
-      ResolvePlanReview: unused,
-      CreateTab: unused,
-      MoveProject: unused,
-      RenameTab: unused,
-      SelectTab: unused,
       ResetAttachedSession: unused,
-      SetTranscriptWidth: unused,
-      SetThinkingLevel: unused,
-      SetPermissionMode: unused,
-      SetModel: unused,
       GetAdapterStatus: unused,
       CheckAdapterHealth: unused,
       SetInstallPath: unused,
@@ -51,34 +35,10 @@ const handlersLayer = Layer.unwrap(
       SetAgentDefaults: unused,
       GetDisabledPermissionModes: unused,
       GetAttachmentTypes: unused,
-      ListProjectEntries: unused,
-      InterruptPane: unused,
-      ResumeParkedAgent: unused,
-      RewindToCheckpoint: unused,
-      EditQueuedMessage: unused,
-      RemoveQueuedMessage: unused,
-      SendQueuedMessageNow: unused,
-      GetSendMode: unused,
-      SetSendMode: unused,
-      GetProjectsFolder: unused,
-      SetProjectsFolder: unused,
-      ClearProjectsFolder: unused,
       GetUsageLimitResume: unused,
       SetUsageLimitResume: unused,
-      GetWorkspace: unused,
-      RegisterProject: unused,
-      ListImportableSessions: unused,
-      ImportSessions: unused,
-      RemoveProject: unused,
-      ArchiveTab: unused,
-      DeleteTab: unused,
-      UnarchiveTab: unused,
-      GetRunSummaries: unused,
       GetAttachedSessions: unused,
-      GetTranscriptWidth: unused,
-      GetPaneChat: unused,
-      GetTheme: () => Effect.succeed('dark' as const),
-      SetTheme: unused,
+      GetStoredSettings: () => Effect.succeed({ theme: 'dark' }),
       ListPlugins: unused,
       LoadPlugin: unused,
       UnloadPlugin: unused,
@@ -89,22 +49,16 @@ const handlersLayer = Layer.unwrap(
       RefreshModels: unused,
       ListActivities: unused,
       RunActivity: unused,
-      GetMetaRepo: unused,
-      SetMetaRemote: unused,
-      PushMetaRepo: unused,
-      ListWorkspaceProblems: unused,
-      DeleteUnreadableRow: unused,
-      ResolveImportConflict: unused,
       CallPlugin: unused,
       SubscribePlugin: unused,
-      SubscribeEvents: ({ cursors }) => hub.subscribe(cursors)
+      SubscribeEvents: () => hub.events
     })
   })
 )
 
 const serverLayer = makeHostServerLive({ token: TOKEN, allowedOrigins: [ORIGIN] }).pipe(
   Layer.provide(handlersLayer),
-  Layer.provideMerge(EventHubTestLayer),
+  Layer.provideMerge(EventHubLive),
   Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { host: '127.0.0.1', port: 0 }))
 )
 
@@ -142,32 +96,23 @@ describe('Host server', () => {
     Effect.gen(function* () {
       const client = yield* connect({})
 
-      const theme = yield* client.GetTheme()
+      const stored = yield* client.GetStoredSettings()
 
-      assert.strictEqual(theme, 'dark')
+      assert.deepStrictEqual(stored, { theme: 'dark' })
     }).pipe(Effect.scoped, Effect.provide(serverLayer))
   )
 
-  it.live('replays stored events to a client that subscribes with a cursor', () =>
+  it.live('streams platform events to a subscribed client', () =>
     Effect.gen(function* () {
       const hub = yield* EventHub
-      const store = yield* RunEventStore
-      yield* hub.publish(PaneTurnStatusChanged.make({ paneId: PANE_ID, label: 'Thinking' }))
-      const seq = yield* store.lastSequence(PANE_ID)
       const client = yield* connect({})
+      yield* hub
+        .publish(PluginStatusChanged.make({ name: 'dia-example' }))
+        .pipe(Effect.andThen(Effect.sleep('10 millis')), Effect.forever, Effect.forkScoped)
 
-      const frames = yield* client
-        .SubscribeEvents({ cursors: { [PANE_ID]: 0 } })
-        .pipe(Stream.take(1), Stream.runCollect)
+      const events = yield* client.SubscribeEvents().pipe(Stream.take(1), Stream.runCollect)
 
-      assert.deepStrictEqual(frames, [
-        {
-          _tag: 'PaneEvent',
-          paneId: PANE_ID,
-          seq,
-          event: { _tag: 'PaneTurnStatusChanged', paneId: PANE_ID, label: 'Thinking' }
-        }
-      ])
+      assert.deepStrictEqual(events, [PluginStatusChanged.make({ name: 'dia-example' })])
     }).pipe(Effect.scoped, Effect.provide(serverLayer))
   )
 
@@ -175,7 +120,7 @@ describe('Host server', () => {
     Effect.gen(function* () {
       const client = yield* connect({ token: 'b'.repeat(64) })
 
-      const result = yield* client.GetTheme().pipe(Effect.result)
+      const result = yield* client.GetStoredSettings().pipe(Effect.result)
 
       assert.isTrue(result._tag === 'Failure')
     }).pipe(Effect.scoped, Effect.provide(serverLayer))
@@ -185,7 +130,7 @@ describe('Host server', () => {
     Effect.gen(function* () {
       const client = yield* connect({ origin: 'http://evil.example' })
 
-      const result = yield* client.GetTheme().pipe(Effect.result)
+      const result = yield* client.GetStoredSettings().pipe(Effect.result)
 
       assert.isTrue(result._tag === 'Failure')
     }).pipe(Effect.scoped, Effect.provide(serverLayer))

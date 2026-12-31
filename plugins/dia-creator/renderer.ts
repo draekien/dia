@@ -1,16 +1,11 @@
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import {
-  actions,
-  addEntry,
-  callHost,
-  closeSettings,
-  followHost,
-  PluginThreadTarget
-} from '@dia/renderer-plugin'
+import { addEntry, callHost, followHost } from '@dia/renderer-plugin'
 import { ThreadTargetsSlot, TurnFootersSlot } from '@dia-plugin/dia-chat/slots'
 import { OpenRunInTab } from '@dia-plugin/dia-runs/calls'
 import { PluginPageActionsSlot } from '@dia-plugin/dia-settings/slots'
+import { followSettingsUi } from '@dia-plugin/dia-settings/ui'
 import { MetaThreadSourcesSlot } from '@dia-plugin/dia-threads/slots'
+import { followWorkspaceActions, PluginThreadTarget } from '@dia-plugin/dia-workspace/ui'
 import { Effect } from 'effect'
 import { Atom } from 'effect/reactivity'
 import { HammerIcon } from 'lucide-react'
@@ -54,10 +49,12 @@ const showRun = (runId: string) =>
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
+    const settings = yield* followSettingsUi(ctx)
+    const workspaceActions = yield* followWorkspaceActions(ctx)
     const threads = Atom.family((runId: string) =>
       Atom.make(followHost(ctx, FollowCreatorThread, { runId }))
     )
-    const newCreatorThread = () => actions.newThread(CREATOR_TARGET)
+    const newCreatorThread = () => workspaceActions().newThread(CREATOR_TARGET)
     yield* addEntry(ctx, ThreadTargetsSlot, {
       id: 'creator',
       order: 20,
@@ -82,7 +79,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       label: 'Create a plugin…',
       icon: HammerIcon,
       run: () => {
-        closeSettings()
+        settings.close()
         newCreatorThread()
       }
     })

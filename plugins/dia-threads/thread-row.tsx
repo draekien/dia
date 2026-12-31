@@ -1,5 +1,4 @@
 import {
-  actions,
   ContextMenu,
   ContextMenuContent,
   ContextMenuGroup,
@@ -10,24 +9,25 @@ import {
   cn,
   EntryLabelContent,
   formatResetTime,
-  permissionModeLabel,
   SidebarMenuButton,
   SidebarMenuItem,
   Slot,
-  StatusIndicator,
-  statusLabel,
   useList,
+  useProvided,
   useSidebar
 } from '@dia/renderer-plugin'
-import type { PermissionMode } from '@shared/domain/pane'
-import { AgentName } from '@shared/domain/project'
-import { type RunSummary, subagentsRunningAfterTurn } from '@shared/domain/run-summary'
+import { permissionModeLabel } from '@dia-plugin/dia-agent-adapters/models'
+import type { PermissionMode } from '@dia-plugin/dia-agent-adapters/session'
+import { type RunSummary, subagentsRunningAfterTurn } from '@dia-plugin/dia-run-events/summaries'
+import { WorkspaceUiKey, workspaceActionsOrAbsent } from '@dia-plugin/dia-workspace/ui'
+import { AgentName } from '@dia-plugin/dia-workspace/workspace'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import { Effect, Option, Schema } from 'effect'
 import { useEffect, useRef, useState } from 'react'
 import { RETIREMENT_COPY, type Retirement, useRetirement } from './background-retirement'
 import { type OverviewRow, rowKey } from './overview'
 import { type ThreadRowMenuEntry, ThreadRowMenuSlot, ThreadRowSlot } from './slots'
+import { StatusIndicator, statusLabel } from './status-indicator'
 
 const decodeName = Schema.decodeUnknownOption(AgentName)
 
@@ -108,6 +108,7 @@ export const modeMarker = (mode: PermissionMode): string | null =>
   mode === 'bypassPermissions' ? permissionModeLabel(mode) : null
 
 function RenameField({ row, onDone }: { readonly row: OverviewRow; readonly onDone: () => void }) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const [value, setValue] = useState<string>(row.name)
   const field = useRef<HTMLInputElement>(null)
   const decoded = decodeName(value.trim())
@@ -192,6 +193,7 @@ export function ThreadRow({
   onSelectClick,
   bulkArchive
 }: AgentRowProps) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const collapsed = useSidebar().state === 'collapsed'
   const retirement = useRetirement(row.paneId)
   const menuEntries = useList(ThreadRowMenuSlot)

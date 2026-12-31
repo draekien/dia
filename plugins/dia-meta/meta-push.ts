@@ -1,15 +1,13 @@
+import { type Git, type GitError, redactUrlCredentials } from '@dia-plugin/dia-git/git'
+import { Duration, Effect, Option, Result, Semaphore } from 'effect'
 import {
-  type Git,
-  type GitError,
   MetaRepoFailed,
   MetaRepoPushed,
   MetaRepoPushRefused,
   type MetaRepoPushResult,
   MetaRepoState,
   type MetaRepoStateResult
-} from '@dia/plugin'
-import { redactUrlCredentials } from '@dia-plugin/dia-git/git'
-import { Duration, Effect, Option, Result, Semaphore } from 'effect'
+} from './contract'
 import { SCAN_LOG_OPTIONS, scanPatchLog } from './push-scan'
 
 const REMOTE = 'origin'

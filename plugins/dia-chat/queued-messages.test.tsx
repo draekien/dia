@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
 import { TooltipProvider } from '@dia/renderer-plugin'
-import { ContentAttachment, PathAttachment } from '@shared/domain/attachment'
-import type { OutgoingMessage } from '@shared/domain/message-queue'
+import type { OutgoingMessage } from '@dia-plugin/dia-agent-adapters/session'
+import { ContentAttachment, PathAttachment } from '@dia-plugin/dia-agent-adapters/session'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueuedMessages } from './queued-messages'

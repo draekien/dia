@@ -2,7 +2,7 @@
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import { HostInit, ShowAgent, WindowAttention } from '@shared/ipc/host-process'
+import { HostInit, NotificationClicked, WindowAttention } from '@shared/ipc/host-process'
 import { LOCAL_MEDIA_SCHEME } from '@shared/local-media'
 import { Config, Effect, type FileSystem, Layer, Option, References } from 'effect'
 import {
@@ -16,7 +16,6 @@ import {
   shell
 } from 'electron'
 import electronUpdater from 'electron-updater'
-import { isWindowAttended, makeAgentNotifier, watchWindowAttention } from './agent-notifications'
 import { isAppNavigation, isExternalUrl } from './external-url'
 import { resolveEsbuildBinaryPath, startHostProcess } from './host-process'
 import { makeHtmlCapturer } from './html-capture'
@@ -34,6 +33,7 @@ import {
 } from './ipc/window-ipc'
 import { serveLocalMedia } from './local-media-protocol'
 import { DEFAULT_LOG_RETENTION, makeLoggerLive, pruneOldLogEntries } from './logger'
+import { isWindowAttended, makeNotifier, watchWindowAttention } from './notifications'
 import { isLinkedWorktree, logProfileSettled, profileOf, settleProfile } from './profile'
 import { makeStartupRecorder } from './services/startup-recorder'
 import { makeUpdaterBridge, type UpdaterSignal } from './services/updater'
@@ -250,21 +250,24 @@ app.whenReady().then(async () => {
           readyMessages: Effect.sync(() => [
             WindowAttention.make({ attended: isWindowAttended(mainWindow) })
           ]),
-          onNotify: (notification) => {
+          onNotify: (plugin, notification) => {
             if (!Notification.isSupported()) {
               runLog(
-                Effect.logWarning('OS notifications are not supported; dropped one', notification)
+                Effect.logWarning('OS notifications are not supported; dropped one', {
+                  plugin,
+                  ...notification
+                })
               )
               return
             }
-            runLog(Effect.logInfo('Showing an agent notification', notification))
-            showNotification(notification)
+            runLog(Effect.logInfo('Showing a notification', { plugin, ...notification }))
+            showNotification(plugin, notification)
           },
           onStartup: (event) => Effect.runSyncWith(services)(startupRecorder.record(event)),
           onCaptureHtml: captureHtml
         })
-        const showNotification = makeAgentNotifier(mainWindow, (paneId) =>
-          runLog(host.send(ShowAgent.make({ paneId })))
+        const showNotification = makeNotifier(mainWindow, (plugin, id) =>
+          runLog(host.send(NotificationClicked.make({ plugin, id })))
         )
         watchWindowAttention(mainWindow, (attended) =>
           runLog(host.send(WindowAttention.make({ attended })))

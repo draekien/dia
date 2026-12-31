@@ -1,4 +1,4 @@
-import { PathAttachment } from '@shared/domain/attachment'
+import { PathAttachment } from '@dia-plugin/dia-agent-adapters/session'
 import { describe, expect, it } from 'vitest'
 import {
   DispatchAction,

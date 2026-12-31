@@ -1,5 +1,5 @@
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { useAtom } from '@effect/atom-react'
-import type { PaneId } from '@shared/domain/pane'
 import { Effect } from 'effect'
 import { Atom } from 'effect/reactivity'
 import { openRightPanel } from '../right-panel-state'

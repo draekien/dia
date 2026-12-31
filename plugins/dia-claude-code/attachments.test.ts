@@ -1,5 +1,5 @@
+import { ContentAttachment, PathAttachment } from '@dia-plugin/dia-agent-adapters/session'
 import { describe, expect, it } from '@effect/vitest'
-import { ContentAttachment, PathAttachment } from '@shared/domain/attachment'
 import { outsideDirectories, toUserContent } from './attachments'
 
 const image = ContentAttachment.make({ name: 'a.png', mediaType: 'image/png', data: 'AAA' })

@@ -1,5 +1,5 @@
-import type { HostPluginContext, PluginSetup, RunRequest, Runs } from '@dia/plugin'
-import { RunsKey } from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
+import { type RunRequest, type Runs, RunsKey } from '@dia-plugin/dia-runs/runs'
 import { Effect, Option, Stream, SubscriptionRef } from 'effect'
 import { FollowInbox, type InboxItem } from './calls'
 

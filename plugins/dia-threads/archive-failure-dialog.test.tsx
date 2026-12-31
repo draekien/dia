@@ -2,14 +2,21 @@
 // @effect-diagnostics newPromise:off -- the test holds an archive call open with a manually resolved Promise.
 
 import { Toaster } from '@dia/renderer-plugin'
-import type { PaneId } from '@shared/domain/pane'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Effect, Exit, Option, Scope } from 'effect'
 import { afterEach, describe, expect, it } from 'vitest'
+import { bridgedActions } from '../dia-workspace/ui.fake'
 import { ArchiveFailureDialog } from './archive-failure-dialog'
 import { archiveChecks, clearArchiveFailure, hideArchiveFailures } from './archive-failures'
-import { archiveAllInBackground, retireInBackground } from './background-retirement'
+import {
+  archiveAllInBackground,
+  bindRetirementActions,
+  retireInBackground
+} from './background-retirement'
 import type { ArchiveLeftover, ArchiveLeftoverProps } from './slots'
+
+bindRetirementActions(() => bridgedActions())
 
 const pane = (n: number) => `00000000-0000-4000-8000-00000000040${n}` as PaneId
 const target = (n: number, worktreePath?: string) => ({

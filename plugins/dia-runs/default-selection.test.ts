@@ -1,5 +1,5 @@
-import type { ModelCatalogState } from '@dia/plugin'
 import { unavailableBackend } from '@dia-plugin/dia-agent-adapters/backend'
+import type { ModelCatalogState } from '@dia-plugin/dia-agent-adapters/models'
 import type { AgentAdapter } from '@dia-plugin/dia-agent-adapters/registry'
 import { assert, describe, it } from '@effect/vitest'
 import { DateTime, Effect, Fiber, Option, Stream, SubscriptionRef } from 'effect'

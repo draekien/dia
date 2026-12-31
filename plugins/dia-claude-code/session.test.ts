@@ -1,10 +1,11 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- the test yields to Node's event loop so the plugin's non-Effect callbacks run.
 import { setImmediate } from 'node:timers/promises'
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
-import { makePendingUserInput, type OutboundMessage } from '@dia/plugin'
+import type { OutboundMessage } from '@dia-plugin/dia-agent-adapters/session'
+import { Allow, Deny } from '@dia-plugin/dia-agent-adapters/session'
 import { assert, describe, it } from '@effect/vitest'
-import { Allow, Deny } from '@shared/domain/attention'
 import { Deferred, Effect, Fiber, Queue } from 'effect'
+import { makePendingUserInput } from './pending-user-input'
 import { makeCanUseTool, openPromptInput, type PromptInput } from './session'
 
 const options = (toolUseID: string) =>

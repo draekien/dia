@@ -1,4 +1,5 @@
-import { LEGACY_ADAPTER_ID, ModelPreferences, Parking } from '@dia/plugin'
+import { LEGACY_ADAPTER_ID, ModelPreferences } from '@dia-plugin/dia-agent-adapters/models'
+import { Parking } from '@dia-plugin/dia-agent-adapters/session'
 import { Effect, FileSystem, Option, Schema } from 'effect'
 import { PREFERENCES_KEY } from './feeds'
 import type { RunRows } from './run-rows'

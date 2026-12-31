@@ -1,12 +1,8 @@
-import {
-  type Attention,
-  type ListEntryKey,
-  ListSlot,
-  type PaneChat,
-  type PaneId,
-  type RunAnswer,
-  ServiceKey
-} from '@dia/plugin'
+import { type ListEntryKey, ListSlot, ServiceKey } from '@dia/plugin'
+import type { Attention } from '@dia-plugin/dia-agent-adapters/session'
+import type * as PaneChat from '@dia-plugin/dia-run-events/chat'
+import type { RunAnswer } from '@dia-plugin/dia-runs/runs'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { type Effect, Predicate } from 'effect'
 import type { ComponentType } from 'react'
 
@@ -26,6 +22,17 @@ export interface RailRow {
 
 /** The session rail's rows, declared by the chat plugin. Add a row with `addEntry(ctx, RailRowsSlot, row)`. */
 export const RailRowsSlot = ListSlot.make<RailRow>('chat.railRows')
+
+/** An item of the status row under a thread's composer, at its right end. */
+export interface ComposerStatusEntry {
+  readonly id: string
+  readonly order: number
+  /** Draws the whole item for the thread `paneId`, or null while it has nothing to show. */
+  readonly component: ComponentType<{ readonly paneId: PaneId }>
+}
+
+/** The composer's status items, declared by the chat plugin and shown in `order`. Add one with `addEntry(ctx, ComposerStatusSlot, entry)`. */
+export const ComposerStatusSlot = ListSlot.make<ComposerStatusEntry>('chat.composerStatus')
 
 /** A section of the Settings › Threads page, below Session details. `component` draws the whole section. */
 export interface ThreadsSettingsSection {

@@ -24,10 +24,28 @@ const host = (overrides: Partial<PluginControlHost> = {}): PluginControlHost => 
   load: () => Effect.succeed(notes),
   peek: () => Effect.die('peek not expected'),
   setOverride: () => Effect.succeed(PluginOverrideApplied.make({})),
+  clearOverride: () => Effect.die('clearOverride not expected'),
   ...overrides
 })
 
 describe('makePluginControl', () => {
+  it.effect('clearOverride removes the override of the named plugin and does not reload it', () =>
+    Effect.gen(function* () {
+      const cleared: Array<string> = []
+      const control = makePluginControl(
+        host({
+          clearOverride: (name) => Effect.sync(() => void cleared.push(name)),
+          load: () => Effect.die('load not expected')
+        })
+      )
+
+      const result = yield* control.clearOverride('notes')
+
+      assert.deepStrictEqual(result, PluginOverrideApplied.make({}))
+      assert.deepStrictEqual(cleared, ['notes'])
+    })
+  )
+
   it.effect('inspect fails with PluginNotFound for a name the Host does not list', () =>
     Effect.gen(function* () {
       const control = makePluginControl(host())

@@ -1,6 +1,4 @@
 import {
-  actions,
-  closeSettings,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -21,18 +19,28 @@ import {
   toast,
   useListKeyboard,
   useListRow,
-  userProjects,
-  useWorkspace
+  useProvided,
+  useServiceAtom
 } from '@dia/renderer-plugin'
-import type { PaneId } from '@shared/domain/pane'
-import type { ProjectEntry, Tab } from '@shared/domain/project'
+import { type SettingsUi, SettingsUiKey, settingsUiOrAbsent } from '@dia-plugin/dia-settings/ui'
+import {
+  type WorkspaceActions,
+  WorkspaceUiKey,
+  workspaceActionsOrAbsent
+} from '@dia-plugin/dia-workspace/ui'
+import {
+  type PaneId,
+  type ProjectEntry,
+  type Tab,
+  userProjects
+} from '@dia-plugin/dia-workspace/workspace'
 import { Effect } from 'effect'
 import { EllipsisIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { RETIREMENT_COPY, useRetirement } from './background-retirement'
 import { RetireThreadDialog } from './retire-thread-dialog'
 
-const unarchive = (tab: Tab): Promise<void> => {
+const unarchive = (tab: Tab, actions: WorkspaceActions): Promise<void> => {
   Effect.runFork(Effect.logDebug('Unarchiving thread from Settings', { paneId: tab.config.paneId }))
   return actions.unarchiveTab(tab.config.paneId).then(
     (reason) => {
@@ -50,9 +58,9 @@ const unarchive = (tab: Tab): Promise<void> => {
   )
 }
 
-const show = (paneId: PaneId): void => {
+const show = (paneId: PaneId, settings: SettingsUi, actions: WorkspaceActions): void => {
   Effect.runFork(Effect.logDebug('Showing archived thread from Settings', { paneId }))
-  closeSettings()
+  settings.close()
   actions.selectTab(paneId)
 }
 
@@ -68,8 +76,10 @@ function ArchivedRow({
   readonly tab: Tab
   readonly onDelete: (trigger: HTMLElement | null) => void
 }) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const row = useListRow(list, tab.config.paneId)
   const trigger = useRef<HTMLButtonElement>(null)
+  const settings = settingsUiOrAbsent(useProvided(SettingsUiKey))
   const deleting = useRetirement(tab.config.paneId) === 'delete'
   return (
     <ListRow {...row.rowProps}>
@@ -80,7 +90,7 @@ function ArchivedRow({
             type="button"
             aria-disabled={deleting || undefined}
             onClick={() => {
-              if (!deleting) show(tab.config.paneId)
+              if (!deleting) show(tab.config.paneId, settings, actions)
             }}
           />
         }
@@ -100,7 +110,9 @@ function ArchivedRow({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => void unarchive(tab)}>Unarchive</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => void unarchive(tab, actions)}>
+              Unarchive
+            </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onClick={() => onDelete(trigger.current)}>
               Delete…
             </DropdownMenuItem>
@@ -144,7 +156,7 @@ function ArchivedList({
  * nothing until the workspace has loaded. Render it inside a scrolling container.
  */
 export function ArchivedThreadsSettings() {
-  const workspace = useWorkspace()
+  const workspace = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)
   const [deleting, setDeleting] = useState<{
     readonly paneId: PaneId
     readonly trigger: HTMLElement | null

@@ -1,12 +1,12 @@
-import {
-  errorMessage,
-  type GitOps,
-  type IncludedFileFailure,
-  PaneEvents,
-  type PaneId,
-  TabSetup,
-  type WorktreeInfo
-} from '@dia/plugin'
+import { errorMessage } from '@dia/plugin'
+import { TabSetup } from '@dia-plugin/dia-agent-adapters/session'
+import * as PaneEvents from '@dia-plugin/dia-run-events/events'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
+import type {
+  IncludedFileFailure,
+  WorktreeInfo,
+  Worktrees
+} from '@dia-plugin/dia-worktrees/worktrees'
 import { Duration, Effect, Exit, Option, Predicate, Ref } from 'effect'
 
 const { CopySetupStep, SessionSetupStep, WorktreeSetupStep } = TabSetup
@@ -69,9 +69,9 @@ export interface WorktreeTabSetupOptions<E> {
   readonly paneId: PaneId
   readonly sourceRepo: string
   readonly reattach: boolean
-  readonly gitOps: GitOps
+  readonly gitOps: Worktrees
   readonly acquire: Effect.Effect<WorktreeInfo, E>
-  readonly emit: (event: PaneEvents.IpcEvent) => Effect.Effect<void>
+  readonly emit: (event: PaneEvents.PaneEvent) => Effect.Effect<void>
 }
 
 /**

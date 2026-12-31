@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import type { RewindRowState } from '@dia/renderer-plugin'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RewindRowState } from './pane-rewind'
 import { RewindAction } from './rewind-action'
 
 const HOLD_MS = 1000

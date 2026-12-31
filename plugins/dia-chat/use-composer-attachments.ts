@@ -1,14 +1,15 @@
+import { callHost } from '@dia/renderer-plugin'
 import {
   type Attachment,
   type AttachmentType,
-  ContentAttachment,
-  type ProjectEntry
-} from '@shared/domain/attachment'
+  ContentAttachment
+} from '@dia-plugin/dia-agent-adapters/session'
 import { useQuery } from '@tanstack/react-query'
-import { Duration } from 'effect'
+import { Duration, Effect } from 'effect'
 import { Base64 } from 'effect/encoding'
 import { useRef, useState } from 'react'
 import { type DraftAttachment, planFile, readyAttachments } from './attachment-draft'
+import { ListProjectEntries, type ProjectEntry } from './calls'
 
 /** A file from a drop, paste or file input, and whether it is a directory. */
 export interface DroppedFile {
@@ -111,9 +112,19 @@ export function useComposerAttachments(types: ReadonlyArray<AttachmentType>) {
 
 const PROJECT_ENTRIES_STALE = Duration.toMillis(Duration.seconds(10))
 
+const readProjectEntries = (cwd: string) =>
+  callHost('dia-chat', ListProjectEntries, { cwd }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning('Could not read the project entries', { cwd, cause }).pipe(
+        Effect.as<ReadonlyArray<ProjectEntry>>([])
+      )
+    ),
+    Effect.runPromise
+  )
+
 /**
- * The `@` menu's entries for a session working in `cwd`, read through
- * `window.dia.listProjectEntries` when `active` turns true and the last read for `cwd` is more than
+ * The `@` menu's entries for a session working in `cwd`, read through dia-chat's
+ * `ListProjectEntries` when `active` turns true and the last read for `cwd` is more than
  * 10 seconds old. While `active` is false the list is empty. `loading` is true until the first
  * read for `cwd` finishes. A failed read gives an empty list.
  */
@@ -123,11 +134,7 @@ export function useProjectEntries(
 ): { readonly entries: ReadonlyArray<ProjectEntry>; readonly loading: boolean } {
   const { data, isPending } = useQuery({
     queryKey: ['projectEntries', cwd],
-    queryFn: () =>
-      window.dia.listProjectEntries(cwd).then(
-        (entries) => entries,
-        (): ReadonlyArray<ProjectEntry> => []
-      ),
+    queryFn: () => readProjectEntries(cwd),
     enabled: active,
     staleTime: PROJECT_ENTRIES_STALE
   })

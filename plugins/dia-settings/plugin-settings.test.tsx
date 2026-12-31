@@ -1,18 +1,31 @@
 // @vitest-environment jsdom
 // @effect-diagnostics newPromise:off -- the test holds a bridge call open with a manually resolved Promise.
+
 import { addEntry, changeEntry, fillSlot, SingleSlot, Slot, wrapSlot } from '@dia/renderer-plugin'
 import { SidebarSlot } from '@dia-plugin/dia-layout/slots'
+import { RegistryProvider } from '@effect/atom-react'
 import type { ActivityInfoJson } from '@shared/ipc/contract'
 import type { PluginInfo } from '@shared/plugin/manifest'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render as renderWithoutAtoms,
+  screen,
+  waitFor,
+  within
+} from '@testing-library/react'
 import { Effect } from 'effect'
 import { HammerIcon } from 'lucide-react'
+import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
 import { setShippedPlugins } from '../../src/renderer/src/lib/slot-contributions'
 import { PluginSettings } from './plugin-settings'
 import settings from './renderer'
 import { PluginPageActionsSlot } from './slots'
+
+const render = (ui: ReactElement) => renderWithoutAtoms(ui, { wrapper: RegistryProvider })
 
 const info = (name: string, overrides: Partial<PluginInfo> = {}): PluginInfo => ({
   name,
@@ -70,6 +83,7 @@ const installBridge = (
   Object.assign(window, { dia: bridge })
   return {
     bridge,
+    listenerCount: () => listeners.size,
     replaceList: (next: ReadonlyArray<PluginInfo>) => {
       current = next
     },
@@ -492,14 +506,14 @@ describe('PluginSettings', () => {
   })
 
   it('stops listening for status changes when the page closes', async () => {
-    const { bridge } = installBridge([info('chat')])
+    const { listenerCount } = installBridge([info('chat')])
     const { unmount } = render(<PluginSettings />)
     await screen.findByText('chat')
-    const unsubscribe = bridge.plugins.onStatusChanged.mock.results[0]?.value as () => boolean
+    expect(listenerCount()).toBe(1)
 
     unmount()
 
-    expect(unsubscribe()).toBe(false)
+    await waitFor(() => expect(listenerCount()).toBe(0))
   })
 
   it('shows a failed background activity under its plugin with the reason', async () => {

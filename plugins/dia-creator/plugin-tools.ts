@@ -1,12 +1,6 @@
-import {
-  type DiaTool,
-  diaTool,
-  type PluginControl,
-  type PluginInfo,
-  toolError,
-  toolText
-} from '@dia/plugin'
+import type { PluginControl, PluginInfo } from '@dia/plugin'
 import type { ReportedRailCategories } from '@dia-plugin/dia-chat/rail-categories'
+import { type DiaTool, diaTool, toolError, toolText } from '@dia-plugin/dia-tools/tool'
 import { Effect, Option, Schema } from 'effect'
 
 const problemOf = (info: PluginInfo): string | undefined => {

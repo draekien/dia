@@ -1,8 +1,12 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- pure path arithmetic on the session's cwd, with no I/O.
 import { dirname, isAbsolute, relative, sep } from 'node:path'
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
-import type { Attachment, AttachmentType, PathAttachment } from '@shared/domain/attachment'
-import type { OutgoingMessage } from '@shared/domain/message-queue'
+import type {
+  Attachment,
+  AttachmentType,
+  OutgoingMessage,
+  PathAttachment
+} from '@dia-plugin/dia-agent-adapters/session'
 
 const IMAGE_MAX_BYTES = 3.75 * 1024 * 1024
 const IMAGE_MEDIA_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const

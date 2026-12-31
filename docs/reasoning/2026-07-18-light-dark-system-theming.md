@@ -26,16 +26,12 @@ choices here are non-obvious and were deliberate.
   switch recolours code without tokenizing again. Only `--syntax-fg` (plain code
   text), `--syntax-addition` and `--syntax-deletion` (diff line backgrounds) remain
   as dia-owned role vars in the `:root`/`.dark` blocks.
-- **No-flash is an accepted tradeoff, not solved.** The preference persists in the
-  main-process `SettingsStore` (per the user's choice) and is read over async IPC,
-  so it isn't known at first paint. `index.html` hard-codes `class="dark"` as the
-  pre-hydration default and the `ThemeProvider` reconciles once `getTheme()`
-  resolves — applying the stored theme exactly once (the provider leaves the class
-  untouched until it loads, to avoid flipping through an interim value). A
-  light-preference user therefore sees a brief dark flash on cold start. The
-  zero-flash fix (read the theme before `createWindow` and pass it via
-  `webPreferences.additionalArguments`, then apply in an inline `<head>` script)
-  was deferred as out of scope.
+- **The theme is read before the first render.** The renderer keeps the choice in
+  `localStorage` (`dia.theme`), and `main.tsx` calls `applyStoredTheme()` before
+  the app renders. `index.html` hard-codes `class="dark"` as the default. While the
+  key is absent, the `ThemeProvider` asks the Host for the value an earlier
+  version stored in `settings.json` and leaves the class untouched until the
+  answer arrives, so a light-preference user sees a dark window until then.
 - **White-alpha literals don't survive a theme flip.** The code-block inline-code
   background, line-number border, and scrollbar thumb were `oklch(1 0 0 / …)`
   (white tints, fine on dark). They're now
@@ -49,5 +45,3 @@ CSS), prefer mapping it onto `--*` role vars that live in the `:root`/`.dark`
 blocks over importing a mode-specific stylesheet you can't scope. Code is the
 exception: its colours are the two Shiki themes' values, carried per token as
 CSS variables and chosen by the `.dark` class.
-If the startup theme flash becomes annoying, the `additionalArguments` +
-inline-script path above is the fix.

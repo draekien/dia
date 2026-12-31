@@ -1,13 +1,12 @@
 import type { Query } from '@anthropic-ai/claude-agent-sdk'
+import { ActivityRunFailed, type HostPluginContext } from '@dia/plugin'
 import {
-  ActivityRunFailed,
-  type HostPluginContext,
   type ModelCatalogState,
   ModelOption,
   ModelsLoading,
   ModelsReady,
   ModelsUnavailable
-} from '@dia/plugin'
+} from '@dia-plugin/dia-agent-adapters/models'
 import {
   Data,
   DateTime,

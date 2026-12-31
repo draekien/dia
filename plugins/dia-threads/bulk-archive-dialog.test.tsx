@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
 
-import { AgentName, type Tab } from '@shared/domain/project'
+import type { Tab } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName } from '@dia-plugin/dia-workspace/workspace'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { bridgedActions } from '../dia-workspace/ui.fake'
+import { bindRetirementActions } from './background-retirement'
 import { BulkArchiveDialog } from './bulk-archive-dialog'
+
+bindRetirementActions(() => bridgedActions())
 
 const pane = (n: number) => `00000000-0000-4000-8000-0000000004${String(n).padStart(2, '0')}`
 

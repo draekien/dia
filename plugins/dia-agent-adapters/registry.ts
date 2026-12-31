@@ -1,6 +1,8 @@
-import { type EffortLevel, type ModelCatalogState, ServiceKey } from '@dia/plugin'
+import { ServiceKey } from '@dia/plugin'
 import { Data, type Effect, type Option, Predicate, type Scope, Stream } from 'effect'
 import type { AgentBackend } from './backend'
+import type { ModelCatalogState } from './models'
+import type { EffortLevel } from './session'
 
 /** One text generation call: the model follows `instructions` and answers `input` with text only. */
 export interface TextGenerationRequest {

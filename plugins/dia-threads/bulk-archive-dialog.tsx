@@ -8,7 +8,7 @@ import {
   AlertDialogTitle,
   Button
 } from '@dia/renderer-plugin'
-import type { Tab } from '@shared/domain/project'
+import type { Tab } from '@dia-plugin/dia-workspace/workspace'
 import { Array as Arr } from 'effect'
 import { archiveAllInBackground, retirementTargetOf } from './background-retirement'
 

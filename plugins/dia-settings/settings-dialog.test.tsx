@@ -1,17 +1,12 @@
 // @vitest-environment jsdom
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import {
-  actions,
-  addEntry,
-  closeSettings,
-  openSettings,
-  TooltipProvider
-} from '@dia/renderer-plugin'
+import { addEntry, TooltipProvider } from '@dia/renderer-plugin'
 import {
   type SettingsGroup,
   type SettingsPageProps,
   SettingsPagesSlot
 } from '@dia-plugin/dia-settings/slots'
+import { type SettingsLocation, type SettingsUi, SettingsUiKey } from '@dia-plugin/dia-settings/ui'
 import type { PluginRegistry } from '@shared/plugin/plugin-registry'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Effect } from 'effect'
@@ -19,6 +14,8 @@ import { BlocksIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import chat from '../dia-chat/renderer'
+import claudeCodeSettings from '../dia-claude-code-settings/renderer'
 import settings from './renderer'
 import { SettingsDialog } from './settings-dialog'
 
@@ -68,9 +65,19 @@ const addsPage =
 
 const MetaPage = () => <div>Meta repo page</div>
 
+let settingsUi: SettingsUi
+
+const readsSettingsUi: PluginSetup<PluginServices> = (ctx) =>
+  ctx.whenProvided([SettingsUiKey], (services) =>
+    Effect.sync(() => {
+      settingsUi = services.settingsUi
+    })
+  )
+
 const startWithPages = (extra: Record<string, PluginSetup<PluginServices>> = {}) =>
   act(() =>
     startRendererRegistry({
+      reader: readsSettingsUi,
       'dia-settings': settings,
       'dia-agent-adapters': addsPage('adapters', 20, 'Adapters', SectionedPage, 'agents'),
       'dia-meta': addsPage('meta', 40, 'Meta repo', MetaPage, 'plugins'),
@@ -80,10 +87,13 @@ const startWithPages = (extra: Record<string, PluginSetup<PluginServices>> = {})
 
 const installBridge = () => {
   const bridge = {
-    getSendMode: vi.fn(async () => 'queue'),
-    setSendMode: vi.fn(),
-    getTranscriptWidth: vi.fn(async () => 'default'),
-    setTranscriptWidth: vi.fn()
+    storedSettings: vi.fn(async () => ({})),
+    plugins: {
+      callWhenServed: vi.fn(async (_plugin: string, tag: string, _payload: unknown) => ({
+        _tag: 'Success' as const,
+        value: tag === 'GetUsageLimitResume' ? 'automatic' : null
+      }))
+    }
   }
   Object.assign(window, { dia: bridge })
   return bridge
@@ -102,12 +112,17 @@ const renderDialog = async (extra?: Record<string, PluginSetup<PluginServices>>)
 
 const unload = (registry: PluginRegistry, name: string) => Effect.runPromise(registry.unload(name))
 
-const open = (location?: Parameters<typeof openSettings>[0]) => act(() => openSettings(location))
+const open = (location?: SettingsLocation) => act(() => settingsUi.open(location))
 
 const breadcrumb = () =>
   within(screen.getByRole('navigation', { name: 'breadcrumb' }))
     .getAllByRole('listitem')
     .map((item) => item.textContent)
+
+const rowLabels = () =>
+  within(screen.getByRole('region', { name: 'Settings page' }))
+    .getAllByRole('group')
+    .map((group) => group.getAttribute('aria-label'))
 
 const NAV_GROUP_LABELS = /^(App|Agents|Projects|Plugins)$/
 
@@ -125,6 +140,7 @@ const navItems = () => navGroups().flatMap(([, items]) => items as ReadonlyArray
 
 beforeEach(() => {
   theme.setTheme.mockClear()
+  localStorage.clear()
 })
 
 afterEach(() => {
@@ -134,17 +150,17 @@ afterEach(() => {
 })
 
 describe('SettingsDialog navigation', () => {
-  it('stays closed until openSettings is called', async () => {
+  it('stays closed until the settings service opens it', async () => {
     await renderDialog()
 
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('closes when closeSettings is called', async () => {
+  it('closes when the settings service closes it', async () => {
     await renderDialog()
     await open()
 
-    await act(async () => closeSettings())
+    await act(async () => settingsUi.close())
 
     expect(screen.queryByRole('dialog')).toBeNull()
   })
@@ -209,14 +225,6 @@ describe('SettingsDialog navigation', () => {
     expect(screen.getByText('Plugin list')).toBeTruthy()
   })
 
-  it('opens Plugins from openPluginsPage', async () => {
-    await renderDialog()
-
-    await act(() => actions.openPluginsPage())
-
-    expect(screen.getByText('Plugin list')).toBeTruthy()
-  })
-
   it('opens the first page when the location names no page', async () => {
     await renderDialog()
 
@@ -256,8 +264,11 @@ describe('SettingsDialog sections', () => {
 })
 
 describe('SettingsDialog General page', () => {
+  const renderGeneral = () =>
+    renderDialog({ 'dia-chat': chat, 'dia-claude-code-settings': claudeCodeSettings })
+
   it('changes the theme', async () => {
-    await renderDialog()
+    await renderGeneral()
     await open()
 
     fireEvent.click(screen.getByRole('button', { name: 'Dark' }))
@@ -265,22 +276,58 @@ describe('SettingsDialog General page', () => {
     expect(theme.setTheme).toHaveBeenCalledWith('dark')
   })
 
+  it('shows its rows in order', async () => {
+    await renderGeneral()
+    await open()
+
+    expect(rowLabels()).toEqual([
+      'Theme',
+      'Send mode',
+      'When the usage limit resets',
+      'Transcript width'
+    ])
+  })
+
+  it('drops the rows of dia-chat when it unloads', async () => {
+    const { registry } = await renderGeneral()
+    await open()
+
+    await act(() => unload(registry, 'dia-chat'))
+
+    expect(rowLabels()).toEqual(['Theme', 'When the usage limit resets'])
+  })
+
   it('changes the send mode', async () => {
-    const { bridge } = await renderDialog()
+    await renderGeneral()
     await open()
 
     fireEvent.click(screen.getByRole('button', { name: 'Steer' }))
 
-    expect(bridge.setSendMode).toHaveBeenCalledWith('steer')
+    expect(localStorage.getItem('dia.sendMode')).toBe('steer')
   })
 
   it('changes the transcript width', async () => {
-    const { bridge } = await renderDialog()
+    await renderGeneral()
     await open()
 
     fireEvent.click(screen.getByRole('button', { name: 'Wide' }))
 
-    expect(bridge.setTranscriptWidth).toHaveBeenCalledWith('wide')
+    expect(localStorage.getItem('dia.transcriptWidth')).toBe('wide')
+  })
+
+  it('changes what happens when the usage limit resets', async () => {
+    const { bridge } = await renderGeneral()
+    await open()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Wait for me' }))
+
+    await vi.waitFor(() =>
+      expect(bridge.plugins.callWhenServed).toHaveBeenCalledWith(
+        'dia-runs',
+        'SetUsageLimitResume',
+        { mode: 'manual' }
+      )
+    )
   })
 })
 

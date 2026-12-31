@@ -66,6 +66,9 @@ export const wrapSlot = <Props extends object>(
     component: wrapper as Wrap['component']
   })
 
+/** The registry given to {@link setPluginRegistry}, or `undefined` before that. */
+export const currentPluginRegistry = (): PluginRegistry | undefined => pluginRegistry
+
 const providedValue = (key: AnyServiceKey): unknown => {
   if (pluginRegistry === undefined) return undefined
   // biome-ignore lint/plugin/noRegistryInject: a renderer reads a provided value again each time `changes` emits its key (ADR-0055)

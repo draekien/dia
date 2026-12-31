@@ -39,8 +39,7 @@ const start = (setups: Record<string, PluginSetup<PluginServices>>) =>
 beforeEach(async () => {
   Object.assign(window, {
     dia: {
-      workspaceProblems: { list: async () => [] },
-      onWorkspaceSaveStatusChanged: () => () => {}
+      workspaceProblems: { list: async () => [] }
     }
   })
   localStorage.clear()

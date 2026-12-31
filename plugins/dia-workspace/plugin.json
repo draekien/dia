@@ -1,0 +1,9 @@
+{
+  "name": "dia-workspace",
+  "api": "0.3.0",
+  "category": "feature",
+  "host": "host.ts",
+  "renderer": "renderer.ts",
+  "load": "eager",
+  "exports": ["calls.ts", "service.ts", "workspace.ts", "ui.ts"]
+}

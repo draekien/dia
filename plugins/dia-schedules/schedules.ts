@@ -1,11 +1,6 @@
-import {
-  ActivityId,
-  LEGACY_ADAPTER_ID,
-  ModelPreferences,
-  PermissionMode,
-  ServiceKey,
-  ThinkingLevel
-} from '@dia/plugin'
+import { ActivityId, ServiceKey } from '@dia/plugin'
+import { LEGACY_ADAPTER_ID, ModelPreferences } from '@dia-plugin/dia-agent-adapters/models'
+import { PermissionMode, ThinkingLevel } from '@dia-plugin/dia-agent-adapters/session'
 import { type Effect, Predicate, Schema, SchemaTransformation, Struct } from 'effect'
 import { Rpc } from 'effect/rpc'
 

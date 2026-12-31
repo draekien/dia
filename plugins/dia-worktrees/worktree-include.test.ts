@@ -1,7 +1,7 @@
 import { makeGit } from '@dia-plugin/dia-git/git'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
-import type { PaneId } from '@shared/domain/pane'
 import { Effect, FileSystem, Option, Path } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 import { makeGitOps } from './git-ops'

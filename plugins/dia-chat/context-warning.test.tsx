@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
 import { atomRegistry } from '@dia/renderer-plugin'
+import type { ContextUsage } from '@dia-plugin/dia-agent-adapters/session'
 import { RegistryContext } from '@effect/atom-react'
-import type { ContextUsage } from '@shared/domain/context-usage'
 import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ContextWarning } from './context-warning'

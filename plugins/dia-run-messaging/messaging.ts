@@ -1,14 +1,13 @@
+import type { RunEvents } from '@dia-plugin/dia-run-events/run-events'
+import type { RunInfo, Runs } from '@dia-plugin/dia-runs/runs'
 import {
   type DiaTool,
   type DiaToolResult,
   diaTool,
-  type RunEvents,
-  type RunInfo,
-  type Runs,
   type ToolScope,
   toolError,
   toolText
-} from '@dia/plugin'
+} from '@dia-plugin/dia-tools/tool'
 import { Data, Deferred, Duration, Effect, Exit, Option, Schema, Scope, Stream } from 'effect'
 import {
   type Finish,

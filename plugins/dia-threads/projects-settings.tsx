@@ -1,5 +1,4 @@
 import {
-  actions,
   Button,
   DropdownMenu,
   DropdownMenuContent,
@@ -21,18 +20,25 @@ import {
   ListRowSubject,
   PluginBoundary,
   PluginFailed,
-  projectsFolderAtom,
-  REGISTER_PROJECT_REFUSAL_TEXT,
   SettingsSectionHeading,
   useList,
   useListKeyboard,
   useListRow,
-  userProjects,
-  useWorkspace
+  useProvided,
+  useServiceAtom
 } from '@dia/renderer-plugin'
 import type { SettingsPageProps } from '@dia-plugin/dia-settings/slots'
-import { useAtomSet, useAtomValue } from '@effect/atom-react'
-import type { Project, ProjectEntry, ProjectId } from '@shared/domain/project'
+import {
+  REGISTER_PROJECT_REFUSAL_TEXT,
+  WorkspaceUiKey,
+  workspaceActionsOrAbsent
+} from '@dia-plugin/dia-workspace/ui'
+import {
+  type Project,
+  type ProjectEntry,
+  type ProjectId,
+  userProjects
+} from '@dia-plugin/dia-workspace/workspace'
 import { Effect } from 'effect'
 import { ChevronLeftIcon, EllipsisIcon, FolderPlusIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -41,6 +47,7 @@ import { RemoveProjectDialog } from './remove-project-dialog'
 import { ProjectSettingsSlot } from './slots'
 
 function NoProjects() {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const [refusal, setRefusal] = useState<string | null>(null)
   const addProject = () =>
     void actions
@@ -64,8 +71,8 @@ function NoProjects() {
 }
 
 function ProjectsFolder() {
-  const projectsFolder = useAtomValue(projectsFolderAtom)
-  const setProjectsFolder = useAtomSet(projectsFolderAtom)
+  const projectsFolder = useServiceAtom(WorkspaceUiKey, (ui) => ui.projectsFolder, null)
+  const { setProjectsFolder } = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const choose = () =>
     void window.dia
       .pickDirectory(projectsFolder)
@@ -147,7 +154,7 @@ function ProjectRow({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => void actions.revealProject(project.directory)}>
+            <DropdownMenuItem onClick={() => void window.dia.revealPath(project.directory)}>
               Reveal in Explorer
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => onImport(trigger.current)}>
@@ -224,7 +231,7 @@ export function ProjectsSettings({
   lastSection,
   onSectionShown
 }: SettingsPageProps) {
-  const workspace = useWorkspace()
+  const workspace = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)
   const list = useListKeyboard()
   const [removing, setRemoving] = useState<{
     readonly projectId: ProjectId

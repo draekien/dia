@@ -1,18 +1,10 @@
-import {
-  directoryKey,
-  type Git,
-  GitKey,
-  type HostPluginContext,
-  type PluginSetup,
-  ProjectId,
-  type RunInfo,
-  type Runs,
-  RunsKey
-} from '@dia/plugin'
-import { makeGit } from '@dia-plugin/dia-git/git'
+import { directoryKey, type HostPluginContext, type PluginSetup } from '@dia/plugin'
+import { type Git, GitKey, makeGit } from '@dia-plugin/dia-git/git'
+import { type RunInfo, type Runs, RunsKey } from '@dia-plugin/dia-runs/runs'
+import { WorkspaceKey } from '@dia-plugin/dia-workspace/service'
+import { ProjectId, type Workspace } from '@dia-plugin/dia-workspace/workspace'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
-import type { Workspace } from '@shared/domain/project'
 import { PLUGIN_API_VERSION, type PluginManifest } from '@shared/plugin/manifest'
 import { makePluginRegistry } from '@shared/plugin/plugin-registry'
 import {
@@ -158,7 +150,16 @@ const start = (workspaceArrives: Effect.Effect<void> = Effect.void) =>
           ...services,
           serve,
           dataDir,
-          workspace: Stream.fromEffect(Effect.as(workspaceArrives, workspace))
+          whenProvided: ((keys, inner) =>
+            (keys[0] as unknown) === WorkspaceKey
+              ? inner({
+                  workspace: {
+                    changes: Stream.fromEffect(Effect.as(workspaceArrives, workspace)),
+                    renameTab: () => Effect.die('not called'),
+                    selectTab: () => Effect.die('not called')
+                  }
+                } as never)
+              : services.whenProvided(keys, inner)) as HostPluginContext['whenProvided']
         } as unknown as HostPluginContext)
       }
     })

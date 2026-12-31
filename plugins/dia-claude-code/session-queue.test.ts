@@ -2,19 +2,21 @@
 import { setImmediate } from 'node:timers/promises'
 import type { Options, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import {
-  type OutboundMessage,
-  RewindFailed,
-  type SessionAdditions,
-  type SessionToolOptions
-} from '@dia/plugin'
-import {
   type AgentSessionOptions,
   SessionFailed,
   SessionNotFound
 } from '@dia-plugin/dia-agent-adapters/backend'
+import type { SessionId } from '@dia-plugin/dia-agent-adapters/session'
+import {
+  ContentAttachment,
+  type OutboundMessage,
+  PathAttachment,
+  RewindFailed,
+  type SessionToolOptions
+} from '@dia-plugin/dia-agent-adapters/session'
+import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
+import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
 import { assert, describe, it } from '@effect/vitest'
-import { ContentAttachment, PathAttachment } from '@shared/domain/attachment'
-import type { PaneConfig, SessionId } from '@shared/domain/pane'
 import { Effect, Exit, Option, Queue, Scope } from 'effect'
 import { vi } from 'vitest'
 import {

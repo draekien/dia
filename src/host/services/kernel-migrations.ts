@@ -7,7 +7,7 @@ const runEach = (statements: ReadonlyArray<string>) =>
     for (const statement of statements) yield* sql.unsafe(statement)
   })
 
-const workspaceTables = runEach([
+const projectTables = runEach([
   `CREATE TABLE projects (
     project_id    TEXT    PRIMARY KEY,
     position      INTEGER NOT NULL,
@@ -131,16 +131,22 @@ const agentBackend = runEach([
   `ALTER TABLE agents ADD COLUMN backend TEXT NOT NULL DEFAULT 'dia-claude-code'`
 ])
 
+const pathAckOwner = runEach([
+  `INSERT OR IGNORE INTO path_move_acks (owner, sequence)
+    SELECT 'dia-workspace', sequence FROM path_move_acks WHERE owner = 'host:workspace'`
+])
+
 /**
  * The migrations of `<userData>/host.db`, keyed `<id>_<name>` and applied in id order by
  * `makeHostDatabaseLive`. Add a migration as a new key; never change an applied one.
  */
 export const kernelMigrations = {
-  '1_workspace': workspaceTables,
+  '1_workspace': projectTables,
   '2_import_resolutions': importResolutions,
   '3_agent_events': agentEvents,
   '4_agent_event_cleanup': agentEventCleanup,
   '5_path_moves': pathMoves,
   '6_owners': owners,
-  '7_agent_backend': agentBackend
+  '7_agent_backend': agentBackend,
+  '8_path_ack_owner': pathAckOwner
 }

@@ -1,4 +1,4 @@
-import { GitFileChange } from '@dia/plugin'
+import { GitFileChange } from '@dia-plugin/dia-git/git'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 

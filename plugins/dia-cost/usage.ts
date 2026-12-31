@@ -1,4 +1,5 @@
-import type { StoredEvent, TokenUsage } from '@dia/plugin'
+import type { TokenUsage } from '@dia-plugin/dia-agent-adapters/session'
+import type { StoredEvent } from '@dia-plugin/dia-run-events/events'
 import type { Array as Arr } from 'effect'
 import type { RunUsage } from './calls'
 

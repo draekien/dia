@@ -1,9 +1,9 @@
-import type { MetaRepoPushResult } from '@dia/plugin'
 import { makeGit } from '@dia-plugin/dia-git/git'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, FileSystem, Option, Path, type Scope } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
+import type { MetaRepoPushResult } from './contract'
 import { makeMetaPush } from './meta-push'
 import { ensureMetaRepo } from './meta-repo'
 

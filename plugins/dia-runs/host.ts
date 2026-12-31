@@ -1,22 +1,8 @@
 import {
-  type Git,
-  GitKey,
-  type GitOps,
   type HostPluginContext,
   hostSettingsOf,
-  MetaRepoKey,
-  NO_SESSION_ADDITIONS,
-  PermissionAnswer,
-  PlanReviewAnswer,
   type PluginCallAttempt,
-  type PluginSetup,
-  QuestionAnswer,
-  type RunEvents,
-  RunEventsKey,
-  RunsKey,
-  type SessionAdditions,
-  type SessionMetaRepo,
-  WorktreesKey
+  type PluginSetup
 } from '@dia/plugin'
 import { unavailableBackend } from '@dia-plugin/dia-agent-adapters/backend'
 import {
@@ -25,7 +11,15 @@ import {
   AgentAdaptersKey,
   notLoadedMessage
 } from '@dia-plugin/dia-agent-adapters/registry'
+import { type Git, GitKey } from '@dia-plugin/dia-git/git'
+import {
+  MetaRepoKey,
+  NO_SESSION_ADDITIONS,
+  type SessionMetaRepo
+} from '@dia-plugin/dia-meta/contract'
+import { type RunEvents, RunEventsKey } from '@dia-plugin/dia-run-events/run-events'
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'
+import { type Worktrees, WorktreesKey } from '@dia-plugin/dia-worktrees/worktrees'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import { Crypto, Effect, FileSystem, Option, Stream, SubscriptionRef } from 'effect'
@@ -55,18 +49,18 @@ import { makeDefaultSelection } from './default-selection'
 import { makeFeeds } from './feeds'
 import { handOverSettings, storeUsageLimitResume, usageLimitResumeOf } from './handover'
 import { runsMigrations } from './migrations'
-import { appendedPrompt, makeRunRegistry } from './run-registry'
+import { makePluginTools } from './plugin-tools'
+import { makeRunRegistry } from './run-registry'
 import { makeRunRows, type RunRows } from './run-rows'
 import { makeRunTools } from './run-tools'
+import {
+  PermissionAnswer,
+  PlanReviewAnswer,
+  QuestionAnswer,
+  RunsKey,
+  SystemPromptHook
+} from './runs'
 import { readWorkspacePrompt } from './workspace-prompt'
-
-const VIDEO_PROMPT =
-  'To show the user a video file on this computer, write ![title](<path/to/video.webm>) in your reply, with forward slashes in the path. .webm and .mp4 files play inline.'
-
-const withVideoPrompt = (additions: SessionAdditions): SessionAdditions => ({
-  ...additions,
-  systemPromptAppend: appendedPrompt(additions.systemPromptAppend, VIDEO_PROMPT)
-})
 
 const follow = <A>(
   ctx: HostPluginContext,
@@ -89,7 +83,7 @@ const follow = <A>(
 const followProviders = Effect.fn('Runs.followProviders')(function* (ctx: HostPluginContext) {
   const adapters = yield* SubscriptionRef.make(Option.none<AgentAdapters>())
   const runEvents = yield* SubscriptionRef.make(Option.none<RunEvents>())
-  const gitOps = yield* SubscriptionRef.make(Option.none<GitOps>())
+  const gitOps = yield* SubscriptionRef.make(Option.none<Worktrees>())
   const git = yield* SubscriptionRef.make(Option.none<Git>())
   const meta = yield* SubscriptionRef.make(Option.none<SessionMetaRepo>())
   yield* ctx.whenProvided([AgentAdaptersKey], ({ agentAdapters }) =>
@@ -191,7 +185,7 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
             )
           )
       })
-    ).pipe(Effect.map(withVideoPrompt))
+    )
 
     const feeds = yield* makeFeeds({ models: modelsOf, rows })
     const defaultSelection = makeDefaultSelection({
@@ -214,6 +208,7 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
           Effect.orElseSucceed(() => true)
         ),
       additions: sessionAdditions,
+      promptLines: (input) => ctx.runHook(SystemPromptHook, input, Effect.succeed([])),
       workspacePrompt: (directory) =>
         Effect.flatMap(SubscriptionRef.get(providers.git), (git) =>
           readWorkspacePrompt(git, directory)
@@ -227,7 +222,10 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     const sessionCall = once(rows)
 
     yield* ctx.whenProvided([ToolsKey], ({ tools }) =>
-      runTools.follow(tools, ctx.pluginTools(runs.awaitIdle))
+      runTools.follow(
+        tools,
+        makePluginTools(ctx.plugins, { plugin: ctx.name, turnEnded: runs.awaitIdle })
+      )
     )
     yield* ctx.provide(RunsKey, runs)
 

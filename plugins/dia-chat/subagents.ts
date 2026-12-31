@@ -1,12 +1,13 @@
-import { formatElapsed, isSubagentCall } from '@dia/renderer-plugin'
 import type {
   MessagePart,
   PaneChatState,
   SubagentStep,
   SubagentToolCallPart,
   ToolCallPart
-} from '@shared/domain/pane-chat'
+} from '@dia-plugin/dia-run-events/chat'
+import { isSubagentCall } from '@dia-plugin/dia-run-events/chat'
 import { Duration } from 'effect'
+import { formatElapsed } from './elapsed'
 
 /** How a subagent stands: still working, failed, or finished. */
 export type SubagentStatus = 'running' | 'failed' | 'done'

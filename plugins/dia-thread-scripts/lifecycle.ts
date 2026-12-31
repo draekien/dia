@@ -1,5 +1,6 @@
-import type { Project, ProjectId, RunDirectory, RunLifecycleHook, Runs } from '@dia/plugin'
+import type { RunDirectory, RunLifecycleHook, Runs } from '@dia-plugin/dia-runs/runs'
 import { TerminalOpenError } from '@dia-plugin/dia-terminals/terminals'
+import type { Project, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import {
   Array as Arr,
   Duration,

@@ -1,6 +1,6 @@
-import { actions, toast } from '@dia/renderer-plugin'
-import type { PaneId } from '@shared/domain/pane'
-import type { Tab } from '@shared/domain/project'
+import { toast } from '@dia/renderer-plugin'
+import { type WorkspaceActions, workspaceActionsOrAbsent } from '@dia-plugin/dia-workspace/ui'
+import type { PaneId, Tab } from '@dia-plugin/dia-workspace/workspace'
 import { Array as Arr, Effect, Option, Semaphore } from 'effect'
 import { useSyncExternalStore } from 'react'
 import {
@@ -100,8 +100,19 @@ const resolveFailure = (paneId: PaneId) => {
   releaseToast(paneId)
 }
 
+let workspaceActions: () => WorkspaceActions = () => workspaceActionsOrAbsent(undefined)
+
+/**
+ * Sets where retirements get the actions that archive and delete threads. `dia-threads` calls it in
+ * its setup; until then every retirement fails as a lost connection does.
+ */
+export const bindRetirementActions = (actions: () => WorkspaceActions): void => {
+  workspaceActions = actions
+}
+
 const callChange = (paneId: PaneId, retirement: Retirement): Promise<string | null> => {
-  const change = retirement === 'archive' ? actions.archiveTab : actions.deleteTab
+  const { archiveTab, deleteTab } = workspaceActions()
+  const change = retirement === 'archive' ? archiveTab : deleteTab
   return change(paneId).catch(() => LOST_CONNECTION)
 }
 

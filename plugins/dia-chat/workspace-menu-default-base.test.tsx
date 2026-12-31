@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { BranchList } from '@dia-plugin/dia-git/calls'
-import type { WorktreeStart } from '@shared/domain/project'
+import type { WorktreeStart } from '@dia-plugin/dia-workspace/workspace'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WorkspaceMenu } from './workspace-menu'

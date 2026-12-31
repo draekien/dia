@@ -1,10 +1,11 @@
 import { cn, resolveLocalPath } from '@dia/renderer-plugin'
-import { createContext, memo, useContext, useMemo } from 'react'
+import { memo, useContext, useMemo } from 'react'
 import ReactMarkdown, { type Components, type ExtraProps, type Options } from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
-import { type FileReference, fileReferenceOf } from './file-references'
+import { FileLink, FileOpenerContext, type FileTarget, fileUrlOf, type OpenFile } from './file-link'
+import { fileReferenceOf } from './file-references'
 import { MarkdownCodeBlock } from './markdown-code-block'
 import { MarkdownImage, urlTransformFor } from './markdown-images'
 import { remarkFenceMeta } from './remark-fence-meta'
@@ -25,27 +26,6 @@ const clobberPrefix = sanitizeSchema.clobberPrefix ?? ''
 
 const rehypePlugins: Options['rehypePlugins'] = [rehypeRaw, [rehypeSanitize, sanitizeSchema]]
 
-type OpenFile = (path: string, line: number | undefined) => void
-
-interface FileOpener {
-  readonly baseDirectory: string
-  readonly onOpenFile: OpenFile | undefined
-}
-
-const FileOpenerContext = createContext<FileOpener>({ baseDirectory: '', onOpenFile: undefined })
-
-interface FileTarget {
-  readonly reference: FileReference
-  readonly href: string
-  readonly onOpenFile: OpenFile
-}
-
-const fileUrlOf = (absolutePath: string): string => {
-  const forward = absolutePath.replaceAll('\\', '/')
-  const rooted = forward.startsWith('/') ? forward : `/${forward}`
-  return `file://${encodeURI(rooted).replace(/[?#]/g, encodeURIComponent)}`
-}
-
 const useFileTarget = (node: ExtraProps['node']): FileTarget | undefined => {
   const { baseDirectory, onOpenFile } = useContext(FileOpenerContext)
   const written = node?.properties.dataFileReference
@@ -54,28 +34,6 @@ const useFileTarget = (node: ExtraProps['node']): FileTarget | undefined => {
   const absolutePath = reference && resolveLocalPath(baseDirectory, reference.path)
   if (reference === undefined || absolutePath === undefined) return undefined
   return { reference, href: fileUrlOf(absolutePath), onOpenFile }
-}
-
-function FileLink({
-  target: { reference, href, onOpenFile },
-  children
-}: {
-  readonly target: FileTarget
-  readonly children: React.ReactNode
-}): React.JSX.Element {
-  return (
-    <a
-      href={href}
-      data-file-link=""
-      title={`Open ${reference.path} in the File panel`}
-      onClick={(event) => {
-        event.preventDefault()
-        onOpenFile(reference.path, reference.line)
-      }}
-    >
-      {children}
-    </a>
-  )
 }
 
 function MarkdownLink({

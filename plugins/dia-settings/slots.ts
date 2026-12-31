@@ -46,7 +46,7 @@ export interface SettingsPage extends EntryLabel {
 
 /**
  * The Settings dialog's pages, declared by the settings plugin. Add a page with
- * `addEntry(ctx, SettingsPagesSlot, page)`, and open it with `openSettings({ plugin, id })`.
+ * `addEntry(ctx, SettingsPagesSlot, page)`, and open it with `SettingsUiKey`'s `open({ plugin, id })`.
  */
 export const SettingsPagesSlot = ListSlot.make<SettingsPage>('settings.pages')
 
@@ -63,3 +63,16 @@ export interface PluginPageAction extends EntryLabel {
  * `addEntry(ctx, PluginPageActionsSlot, action)`; they show in `order`.
  */
 export const PluginPageActionsSlot = ListSlot.make<PluginPageAction>('settings.pluginActions')
+
+/** A row of Settings › General: `label` names the setting and `component` is its control. */
+export interface GeneralSettingsRow extends EntryLabel {
+  readonly id: string
+  readonly order: number
+  readonly component: ComponentType
+}
+
+/**
+ * The rows of Settings › General, declared by the settings plugin. Add one with
+ * `addEntry(ctx, GeneralSettingsSlot, row)`; they show in `order`.
+ */
+export const GeneralSettingsSlot = ListSlot.make<GeneralSettingsRow>('settings.general')

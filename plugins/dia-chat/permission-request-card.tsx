@@ -4,7 +4,7 @@ import {
   Deny,
   type PermissionRequest,
   type PermissionResponse
-} from '@shared/domain/attention'
+} from '@dia-plugin/dia-agent-adapters/session'
 import { useMemo, useState } from 'react'
 
 type FieldKind = 'text' | 'number' | 'boolean' | 'json'

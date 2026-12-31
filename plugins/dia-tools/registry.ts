@@ -1,5 +1,5 @@
-import type { DiaTool, ToolScope } from '@dia/plugin'
 import { Effect, Option, PubSub, Ref, type Scope, Stream } from 'effect'
+import type { DiaTool, ToolScope } from './tool'
 import type { ToolRegistration } from './tools'
 
 interface Registered {

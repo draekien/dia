@@ -37,7 +37,7 @@ weather/
 | Key | Rule |
 | --- | --- |
 | `name` | Lowercase letters, digits and hyphens, starting with a letter. dia refuses a plugin whose `name` differs from the name it is loaded under. Do not start a new plugin's name with `dia-`: the plugins dia ships use that prefix, and an override under a shipped plugin's name replaces that plugin. |
-| `api` | The plugin API version stated at the top of `references/api.md`. dia `0.2.3` loads a plugin whose `api` is `0.2.0` to `0.2.3`, and refuses `0.2.4` and `0.1.9`: the first two numbers must be equal and the last at most dia's. |
+| `api` | The plugin API version stated at the top of `references/api.md`. dia `0.3.3` loads a plugin whose `api` is `0.3.0` to `0.3.3`, and refuses `0.3.4` and `0.2.9`: the first two numbers must be equal and the last at most dia's. |
 | `category` | `feature` for a plugin you write. `adapter` is for plugins that connect dia to an agent. |
 | `host` | Path of the host entry module, relative to the plugin folder. |
 | `renderer` | Path of a renderer entry module (`.ts` or `.tsx`). See the "Renderer entry" section. An override of a plugin dia ships runs the renderer entry built into dia, not the folder's. |
@@ -62,24 +62,18 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
 export default setup
 ```
 
-- Import dia's types and values from `@dia/plugin` only. A plugin cannot import dia's `src/` files.
+- Import dia's types and values from `@dia/plugin` and the `@dia-plugin/<plugin>/<file>` exports of the plugins dia ships. A plugin cannot import dia's `src/` files.
 - Acquire every resource in the setup `Scope` (`Effect.acquireRelease`, `Effect.addFinalizer`, `Effect.forkScoped`), so closing the `Scope` releases it. A timer or listener created outside the `Scope` keeps running after a reload.
 - `ctx.dataDir` is a directory for the plugin's own files. It survives reloads and restarts.
 - `HostPluginContext` in `references/api.md` lists the rest of the context: `ctx.provide`, `ctx.inject`, `ctx.whenProvided`, `ctx.runHook`, `ctx.intercept`, `ctx.serve`, `ctx.events`, `ctx.activities`, `ctx.database` and others.
 
 ## Intercept another plugin's operation
 
-A plugin declares a hook with `HookKey.make` and runs an operation through it with `ctx.runHook`. Any other plugin of the same process changes that operation with `ctx.intercept`. dia ships one hook: `ToolCallHook` of `dia-tools`, around every call of a dia tool. A plugin in the override folder makes its own key with the same name and types:
+A plugin declares a hook with `HookKey.make` and runs an operation through it with `ctx.runHook`. Any other plugin of the same process changes that operation with `ctx.intercept`. dia ships two hooks: `ToolCallHook` of `dia-tools`, around every call of a dia tool, and `SystemPromptHook` of `dia-runs` (`@dia-plugin/dia-runs/runs`), which adds lines to a run's system prompt. A plugin in the override folder makes its own key with the same name and types:
 
 ```ts
-import {
-  type DiaToolResult,
-  HookKey,
-  type HostPluginContext,
-  type PluginSetup,
-  type ToolScope,
-  toolError
-} from '@dia/plugin'
+import { HookKey, type HostPluginContext, type PluginSetup } from '@dia/plugin'
+import { type DiaToolResult, type ToolScope, toolError } from '@dia-plugin/dia-tools/tool'
 import { Effect } from 'effect'
 
 interface ToolCall {
@@ -159,9 +153,10 @@ export default setup
 The header row is the row along the top of dia's content area. A plugin adds a button to its right end from the renderer entry with `addEntry` (see the "Renderer entry" section). This button copies the id of the thread in view:
 
 ```tsx
-import type { PaneId, PluginServices, PluginSetup } from '@dia/plugin'
+import type { PluginServices, PluginSetup } from '@dia/plugin'
 import { addEntry, Button } from '@dia/renderer-plugin'
 import { HeaderActionsSlot } from '@dia-plugin/dia-layout/slots'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 
 function CopyThreadId({ paneId }: { readonly paneId: PaneId | undefined }) {
   if (paneId === undefined) return null

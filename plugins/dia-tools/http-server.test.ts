@@ -1,4 +1,3 @@
-import { type DiaTool, diaTool, type ToolScope, toolError, toolImage, toolText } from '@dia/plugin'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import { assert, describe, it } from '@effect/vitest'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -12,6 +11,7 @@ import { Deferred, Effect, Fiber, Option, Schema, Stream } from 'effect'
 import { type Approvals, makeApprovals } from './approvals'
 import { MCP_HOST, MCP_PATH, serveMcp } from './http-server'
 import { makeToolRegistry } from './registry'
+import { type DiaTool, diaTool, type ToolScope, toolError, toolImage, toolText } from './tool'
 import { newToken } from './tools'
 
 const ISSUE_RUN: ToolScope = {

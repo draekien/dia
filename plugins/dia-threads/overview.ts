@@ -1,14 +1,19 @@
-import { type PaneId, PermissionMode } from '@shared/domain/pane'
-import { Project, ProjectId, type Workspace } from '@shared/domain/project'
+import { PermissionMode } from '@dia-plugin/dia-agent-adapters/session'
 import {
   idleSummary,
   NoActivity,
   RunSummary,
   RunSummaryStatus,
   statusRank
-} from '@shared/domain/run-summary'
+} from '@dia-plugin/dia-run-events/summaries'
+import {
+  type PaneId,
+  Project,
+  ProjectId,
+  userProjects,
+  type Workspace
+} from '@dia-plugin/dia-workspace/workspace'
 import { Uuid } from '@shared/domain/uuid'
-import { userProjects } from '@shared/domain/workspace'
 import { Schema } from 'effect'
 
 /** The `_tag` of an {@link RunSummaryStatus}, as a status filter names it. */

@@ -1,4 +1,4 @@
-import { ContentAttachment, PathAttachment, type ProjectEntry } from '@shared/domain/attachment'
+import { ContentAttachment, PathAttachment } from '@dia-plugin/dia-agent-adapters/session'
 import { describe, expect, it } from 'vitest'
 import {
   activeMentionToken,
@@ -9,6 +9,7 @@ import {
   planFile,
   removeToken
 } from './attachment-draft'
+import type { ProjectEntry } from './calls'
 
 const MiB = 1024 * 1024
 const png = { mediaType: 'image/png', block: 'image' as const, maxBytes: 3.75 * MiB }

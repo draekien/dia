@@ -1,4 +1,4 @@
-import { EffortLevel } from '@dia/plugin'
+import { EffortLevel } from '@dia-plugin/dia-agent-adapters/session'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 

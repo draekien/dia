@@ -11,14 +11,28 @@ import {
   type SDKUserMessage
 } from '@anthropic-ai/claude-agent-sdk'
 import {
+  type AgentSession,
+  type AgentSessionOptions,
+  type SessionEnd,
+  SessionFailed,
+  SessionNotFound
+} from '@dia-plugin/dia-agent-adapters/backend'
+import type {
+  Attachment,
+  OutgoingMessage,
+  QuestionResponse,
+  RewindFailureCause,
+  SendMode,
+  SessionId,
+  ThinkingLevel
+} from '@dia-plugin/dia-agent-adapters/session'
+import {
   BackgroundTasksChanged,
   ContextUsageChanged,
   MessageQueueChanged,
   ModelChanged,
-  makePendingUserInput,
   type OutboundMessage,
   PathAttachment,
-  type PendingUserInput,
   PermissionModeChanged,
   PermissionRequested,
   PlanReviewRequested,
@@ -28,25 +42,13 @@ import {
   RESUME_TEXT,
   RewindFailed,
   RewoundToCheckpoint,
-  type SessionAdditions,
   SlashCommandsAvailable,
   SlashCommandsWarming,
   TurnCompleted,
-  type UserInputResolution,
   UserMessagesSent
-} from '@dia/plugin'
-import {
-  type AgentSession,
-  type AgentSessionOptions,
-  type SessionEnd,
-  SessionFailed,
-  SessionNotFound
-} from '@dia-plugin/dia-agent-adapters/backend'
-import type { Attachment } from '@shared/domain/attachment'
-import type { QuestionResponse } from '@shared/domain/attention'
-import type { OutgoingMessage, SendMode } from '@shared/domain/message-queue'
-import type { PaneConfig, SessionId, ThinkingLevel } from '@shared/domain/pane'
-import type { RewindFailureCause } from '@shared/domain/rewind'
+} from '@dia-plugin/dia-agent-adapters/session'
+import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
+import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
 import {
   Cause,
   Clock,
@@ -95,6 +97,11 @@ import {
   stopRequested,
   turnEnded
 } from './message-queue'
+import {
+  makePendingUserInput,
+  type PendingUserInput,
+  type UserInputResolution
+} from './pending-user-input'
 import {
   makePermissionModeController,
   type PermissionModeController

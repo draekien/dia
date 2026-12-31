@@ -1,15 +1,5 @@
-import {
-  type Git,
-  type GitOps,
-  type IncludedFileFailure,
-  type ReleaseOutcome,
-  WorktreeCreateError,
-  WorktreeIncludeError,
-  WorktreeKept,
-  WorktreeReattachError,
-  WorktreeReleased
-} from '@dia/plugin'
-import type { PaneId, WorktreeInfo, WorktreeOwner } from '@shared/domain/pane'
+import type { Git } from '@dia-plugin/dia-git/git'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import {
   Data,
   Duration,
@@ -26,6 +16,17 @@ import {
 } from 'effect'
 import { LeftoverDeletionRefused, LeftoverNotDeleted, WorktreeNotDiscarded } from './calls'
 import { generateWorktreeSlug } from './worktree-slug'
+import type { WorktreeInfo, WorktreeOwner } from './worktrees'
+import {
+  type IncludedFileFailure,
+  type ReleaseOutcome,
+  WorktreeCreateError,
+  WorktreeIncludeError,
+  WorktreeKept,
+  WorktreeReattachError,
+  WorktreeReleased,
+  type Worktrees
+} from './worktrees'
 
 const INCLUDE_FILE = '.worktreeinclude'
 
@@ -99,11 +100,11 @@ export const slugify = (text: string): string =>
     .replace(/^-+|-+$/g, '')
 
 /**
- * The {@link GitOps} operations the `worktrees` plugin runs against git, with a release that also
+ * The {@link Worktrees} operations the `worktrees` plugin runs against git, with a release that also
  * reports files left on disk, plus the user's Discard and the deletion of a released worktree's
  * directory. None of them deletes a branch.
  */
-export interface GitCommands extends Omit<GitOps, 'releaseWorktree'> {
+export interface GitCommands extends Omit<Worktrees, 'releaseWorktree'> {
   /**
    * Removes a worktree without `--force`. `WorktreeKept` when git refused or the files' origin is
    * unknown; `LeftOnDisk` when git unregistered it but its files could not all be deleted.

@@ -1,4 +1,3 @@
-import type { PaneId } from '@dia/plugin'
 import {
   Button,
   Card,
@@ -17,6 +16,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from '@dia/renderer-plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { useAtomValue } from '@effect/atom-react'
 import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { GalleryVerticalEndIcon } from 'lucide-react'

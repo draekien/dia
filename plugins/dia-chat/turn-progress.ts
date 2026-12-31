@@ -3,7 +3,7 @@ import {
   type PaneChatState,
   type SubagentStep,
   type ToolCallPart
-} from '@shared/domain/pane-chat'
+} from '@dia-plugin/dia-run-events/chat'
 
 const runningStepProgress = (steps: ReadonlyArray<SubagentStep>) =>
   steps.flatMap((step) =>

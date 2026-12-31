@@ -1,5 +1,5 @@
-import { PermissionAnswer, PlanReviewAnswer, QuestionAnswer } from '@dia/plugin'
 import type { RequestCardProps } from '@dia-plugin/dia-chat/slots'
+import { PermissionAnswer, PlanReviewAnswer, QuestionAnswer } from '@dia-plugin/dia-runs/runs'
 import { ClarifyingQuestionCard } from './clarifying-question-card'
 import { PermissionRequestCard } from './permission-request-card'
 import { PlanReviewCard } from './plan-review-card'

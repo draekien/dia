@@ -1,16 +1,14 @@
-import type { HostPluginContext } from '@dia/plugin'
-import { type CommittedEvent, isGeneratedAgentName, tabOf } from '@dia/plugin'
+import type { CommittedEvent } from '@dia-plugin/dia-run-events/events'
+import { isGeneratedAgentName, tabOf, type Workspace } from '@dia-plugin/dia-workspace/workspace'
 import { Effect, Result, type Scope, Stream } from 'effect'
 import { conversationText } from './conversation'
 import type { TitleDeps } from './titling'
-
-type Workspace = Stream.Success<HostPluginContext['workspace']>
 
 /** What {@link startAutoTitle} reads and writes; each member is a seam to the Host. */
 export interface AutoTitleDeps extends TitleDeps {
   /** Subscribes to the events committed from now on, as `RunEvents.subscribe` does. */
   readonly events: Effect.Effect<Stream.Stream<CommittedEvent>, never, Scope.Scope>
-  /** The workspace as it is when read, as the latest value of `ctx.workspace`. */
+  /** The workspace as it is when read, as the latest value of `WorkspaceService.changes`. */
   readonly workspace: Effect.Effect<Workspace>
 }
 

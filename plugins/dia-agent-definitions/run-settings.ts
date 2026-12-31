@@ -1,7 +1,8 @@
-import { type Runs, type StartRunOptions, startPermissionMode } from '@dia/plugin'
 import type { AgentAdapters } from '@dia-plugin/dia-agent-adapters/registry'
+import type { Runs, StartRunOptions } from '@dia-plugin/dia-runs/runs'
 import { Effect, Option, Stream } from 'effect'
 import type { AgentDefinition } from './registry'
+import { startPermissionMode } from './start-permission-mode'
 
 /** The run options {@link runSettings} chooses; the caller adds `cwd`, the prompt and the rest. */
 export type RunSettings = Pick<

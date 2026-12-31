@@ -4,7 +4,7 @@
 
 ## Context
 
-The startup stream (ADR-0089) classes its log lines `animate-stream-enter motion-reduce:animate-none` and its pinned dot `animate-pulse-slow motion-reduce:animate-none`, as `StatusWorking` in `src/renderer/src/components/status-indicator.tsx` does. In a packaged build with `prefers-reduced-motion: reduce` emulated over CDP (`Emulation.setEmulatedMedia`), `matchMedia('(prefers-reduced-motion: reduce)').matches` was `true`, yet `getComputedStyle` still returned `animation-name: stream-enter` for a line and `pulse-slow` for the dot.
+The startup stream (ADR-0089) classes its log lines `animate-stream-enter motion-reduce:animate-none` and its pinned dot `animate-pulse-slow motion-reduce:animate-none`, as `StatusWorking` in `plugins/dia-threads/status-indicator.tsx` does. In a packaged build with `prefers-reduced-motion: reduce` emulated over CDP (`Emulation.setEmulatedMedia`), `matchMedia('(prefers-reduced-motion: reduce)').matches` was `true`, yet `getComputedStyle` still returned `animation-name: stream-enter` for a line and `pulse-slow` for the dot.
 
 ## Reasoning / Learning
 

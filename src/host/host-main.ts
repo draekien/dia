@@ -37,26 +37,11 @@ import { makePluginSourcesLive } from './plugins/plugin-sources'
 import { makeRendererBundlesLive } from './plugins/renderer-bundles'
 import { AppWindow, makeAppWindowLive } from './services/app-window'
 import { BackgroundActivitiesLive } from './services/background-activities'
-import { makeCommandDeduperLive } from './services/command-deduper'
 import { makeHostDatabaseLive } from './services/database'
-import { EventHub, EventHubLive } from './services/event-hub'
-import { PaneWorkspace, PaneWorkspaceLive } from './services/pane-workspace'
+import { EventHubLive } from './services/event-hub'
 import { PathMovesLive } from './services/path-moves'
-import { makePersistenceServiceLive } from './services/persistence'
 import { recordProfileMove } from './services/profile-move'
-import { ProjectEntriesLive } from './services/project-entries'
-import {
-  RunEventLogConnectLive,
-  RunEventLogLive,
-  RunEventLogRegistryLive
-} from './services/run-event-log'
-import { RunSummariesLive } from './services/run-summaries'
-import { RunsClientLive } from './services/runs-client'
 import { makeSettingsStoreLive } from './services/settings-store'
-import { TabRenamerLive } from './services/tab-renamer'
-import { WorkspaceFeedLive } from './services/workspace-feed'
-import { makeWorkspaceProblemsLive } from './services/workspace-problems'
-import { makeWorkspaceStoreLive } from './services/workspace-store'
 
 const encodeToMain = Schema.encodeSync(HostToMainMessage)
 const decodeFromMain = Schema.decodeUnknownResult(MainToHostMessage)
@@ -86,26 +71,13 @@ const mainMessages = Stream.callback<unknown>((queue) =>
 )
 
 const handleMainMessage = Effect.fn('Host.handleMainMessage')(function* (
-  message: MainToHostMessage,
-  hostScope: Scope.Scope
+  message: MainToHostMessage
 ) {
   switch (message._tag) {
     case 'WindowAttention':
       return yield* (yield* AppWindow).setAttended(message.attended)
-    case 'ShowAgent': {
-      const hub = yield* EventHub
-      yield* Effect.logInfo('Showing an agent from its notification', { paneId: message.paneId })
-      yield* (yield* PaneWorkspace).selectTab(message.paneId, hub.publish).pipe(
-        Effect.catch((error) =>
-          Effect.logWarning('Could not show the agent of a notification', {
-            paneId: message.paneId,
-            error
-          })
-        ),
-        Effect.forkIn(hostScope)
-      )
-      return
-    }
+    case 'NotificationClicked':
+      return yield* (yield* AppWindow).clickNotification(message.plugin, message.id)
     default:
       return
   }
@@ -114,10 +86,7 @@ const handleMainMessage = Effect.fn('Host.handleMainMessage')(function* (
 const buildHostLayer = (init: HostInit, token: string) => {
   const settings = Layer.provide(makeSettingsStoreLive(init.userDataPath), NodeServices.layer)
   const hostDatabase = makeHostDatabaseLive(init.userDataPath)
-  const runEventRegistry = RunEventLogRegistryLive
-  const runEventLog = Layer.provide(RunEventLogLive, runEventRegistry)
   const pathMoves = Layer.provide(PathMovesLive, hostDatabase)
-  const eventHub = Layer.provide(EventHubLive, runEventLog)
   const appWindow = makeAppWindowLive(post)
   const pluginSources = Layer.provide(
     makePluginSourcesLive(init.pluginsRoot),
@@ -127,56 +96,19 @@ const buildHostLayer = (init: HostInit, token: string) => {
     makeRendererBundlesLive(init.pluginsRoot),
     Layer.merge(NodeFileSystem.layer, NodePath.layer)
   )
-  const backgroundActivities = Layer.provide(BackgroundActivitiesLive, eventHub)
+  const backgroundActivities = Layer.provide(BackgroundActivitiesLive, EventHubLive)
   const hostPlugins = Layer.provide(
     makeHostPluginsLive(init.pluginApiPath, init.userDataPath),
     Layer.mergeAll(
       pluginSources,
       rendererBundles,
-      eventHub,
+      EventHubLive,
       backgroundActivities,
-      WorkspaceFeedLive,
-      TabRenamerLive,
       appWindow,
       pathMoves,
       NodeFileSystem.layer,
       NodePath.layer
     )
-  )
-  const persistence = Layer.provide(
-    makePersistenceServiceLive(init.userDataPath),
-    NodeServices.layer
-  )
-  const workspaceStore = Layer.provide(
-    makeWorkspaceStoreLive(init.userDataPath),
-    Layer.merge(hostDatabase, NodeServices.layer)
-  )
-  const runEventConnect = Layer.provide(
-    RunEventLogConnectLive,
-    Layer.merge(runEventRegistry, hostPlugins)
-  )
-  const runs = Layer.provide(RunsClientLive, hostPlugins)
-  const workspace = Layer.provide(
-    PaneWorkspaceLive,
-    Layer.mergeAll(
-      runs,
-      workspaceStore,
-      runEventLog,
-      eventHub,
-      hostPlugins,
-      pathMoves,
-      WorkspaceFeedLive,
-      TabRenamerLive,
-      NodeServices.layer
-    )
-  )
-  const workspaceProblems = Layer.provide(
-    makeWorkspaceProblemsLive(init.userDataPath),
-    Layer.mergeAll(workspace, workspaceStore, NodeServices.layer)
-  )
-  const summaries = Layer.provide(
-    RunSummariesLive,
-    Layer.mergeAll(workspace, persistence, eventHub)
   )
   const profileMove = Layer.provide(
     Layer.effectDiscard(recordProfileMove(init.profileMove)),
@@ -184,20 +116,13 @@ const buildHostLayer = (init: HostInit, token: string) => {
   )
   const state = Layer.mergeAll(
     profileMove,
-    workspace,
-    runEventLog,
-    runEventConnect,
-    workspaceProblems,
-    summaries,
     settings,
-    eventHub,
+    EventHubLive,
     pluginSources,
     rendererBundles,
     hostPlugins,
     backgroundActivities,
     appWindow,
-    makeCommandDeduperLive(),
-    Layer.provide(ProjectEntriesLive, Layer.mergeAll(hostPlugins, NodeServices.layer)),
     hostDatabase,
     NodeFileSystem.layer,
     NodePath.layer
@@ -223,7 +148,7 @@ const buildHostLayer = (init: HostInit, token: string) => {
 
 /**
  * The Host process program. Announces itself to main, waits for its {@link HostInit}, starts the
- * pane workspace and the authenticated loopback WebSocket, reports the port and token to main,
+ * plugins and the authenticated loopback WebSocket, reports the port and token to main,
  * and then runs until main asks it to shut down. Run it once as the Host's entry point.
  */
 export const runHost = Effect.scoped(
@@ -274,7 +199,7 @@ export const runHost = Effect.scoped(
       while (true) {
         const message = yield* Queue.take(inbox)
         if (message._tag === 'Shutdown') break
-        yield* handleMainMessage(message, hostScope)
+        yield* handleMainMessage(message)
       }
       yield* Effect.logInfo('Host shutting down')
       yield* Scope.close(hostScope, Exit.void)

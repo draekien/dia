@@ -1,17 +1,16 @@
 import {
   cn,
-  formatElapsed,
   LocalImage,
   Marker,
   MarkerContent,
   MarkerIcon,
-  type MessagePart,
   PluginBoundary,
-  StepStatusIcon,
-  type ToolCallPart
+  StepStatusIcon
 } from '@dia/renderer-plugin'
 import { ToolCallViewsSlot } from '@dia-plugin/dia-chat/slots'
+import type { MessagePart, ToolCallPart } from '@dia-plugin/dia-run-events/chat'
 import { Brain } from 'lucide-react'
+import { formatElapsed } from './elapsed'
 import { useToolCallViews } from './hooks/use-tool-call-views'
 import { Markdown } from './markdown'
 import { summaryFocus } from './steps-section'

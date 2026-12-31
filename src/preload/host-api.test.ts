@@ -1,111 +1,26 @@
-import { type AdapterStatusSnapshot, HealthNotChecked } from '@shared/domain/adapter-status'
-import { Deny, FreeformResponse } from '@shared/domain/attention'
 import { ActivityNotFound } from '@shared/domain/background-activity'
-import {
-  EMPTY_MODEL_PREFERENCES,
-  type ModelPreferencesSnapshot
-} from '@shared/domain/model-preferences'
-import { emptyPaneChatState } from '@shared/domain/pane-chat'
-import {
-  AgentName,
-  DirectoryNotFoundError,
-  EMPTY_WORKSPACE,
-  ProjectId,
-  ProjectNotFoundError
-} from '@shared/domain/project'
-import {
-  AgentItem,
-  ProjectRemoved,
-  type RemovalProgress,
-  Removed,
-  Removing
-} from '@shared/domain/project-removal'
-import { NoActivity, type RunSummary, StatusIdle } from '@shared/domain/run-summary'
-import { WorkspaceProblemError } from '@shared/domain/workspace-problem'
-import {
-  type IpcEvent,
-  type ModelCatalogSnapshotJson,
-  PaneTurnStatusChanged,
-  type RunSummariesReplaced,
-  type WorkspaceChanged
-} from '@shared/ipc/contract'
-import type { EventFrame } from '@shared/ipc/rpc'
+import { type HostEvent, PluginStatusChanged } from '@shared/ipc/contract'
 import { PluginCallFailed, PluginNotServing } from '@shared/plugin/messages'
-import { Data, Deferred, Effect, Stream } from 'effect'
+import { Data, Effect, Stream } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type DiaRpcClient, makeHostApi } from './host-api'
-
-const PANE = '00000000-0000-4000-8000-00000000000a'
-const PROJECT = ProjectId.make('00000000-0000-4000-8000-000000000001')
-const SUMMARY: RunSummary = {
-  paneId: PANE,
-  status: StatusIdle.make({}),
-  activity: NoActivity.make({})
-}
-
-const statusEvent = (label: string): IpcEvent => PaneTurnStatusChanged.make({ paneId: PANE, label })
-const paneFrame = (seq: number, text: string): EventFrame => ({
-  _tag: 'PaneEvent',
-  paneId: PANE,
-  seq,
-  event: statusEvent(text)
-})
-const reloadFrame: EventFrame = { _tag: 'ReloadHistory', paneId: PANE }
-
-const SNAPSHOT_JSON: ModelCatalogSnapshotJson = {
-  revision: 7,
-  state: {
-    _tag: 'Ready',
-    models: [
-      {
-        value: 'sonnet',
-        displayName: 'Sonnet',
-        description: 'Everyday tasks',
-        adaptiveThinking: true,
-        effortLevels: ['low', 'medium', 'high'],
-        autoMode: true,
-        fastMode: false
-      }
-    ],
-    fetchedAt: '2026-10-25T15:00:00.000Z',
-    refreshing: false
-  }
-}
-
-const ADAPTER_STATUS: AdapterStatusSnapshot = {
-  revision: 3,
-  status: { health: HealthNotChecked.make({}), checking: false, installPathOverride: null }
-}
-const PREFERENCES: ModelPreferencesSnapshot = {
-  revision: 5,
-  preferences: EMPTY_MODEL_PREFERENCES
-}
 
 class ConnectionError extends Data.TaggedError('ConnectionError')<{ readonly reason: string }> {}
 
 const dropped = Stream.fail(new ConnectionError({ reason: 'connection dropped' }))
 
-const afterListenersAttach = (stream: Stream.Stream<EventFrame, ConnectionError>) =>
-  Stream.fromEffect(Effect.promise(() => Promise.resolve())).pipe(
-    Stream.drain,
-    Stream.concat(stream)
-  )
-
 interface ClientScript {
-  readonly subscriptions?: ReadonlyArray<Stream.Stream<EventFrame, ConnectionError>>
-  readonly registerProject?: Effect.Effect<void, DirectoryNotFoundError>
-  readonly removeProject?: Stream.Stream<RemovalProgress, ProjectNotFoundError>
+  readonly subscriptions?: ReadonlyArray<Stream.Stream<HostEvent, ConnectionError>>
   readonly runActivity?: Effect.Effect<void, ActivityNotFound>
-  readonly resolveImportConflict?: Effect.Effect<void, WorkspaceProblemError>
-  readonly paneChatSeq?: number
   readonly pluginSubscriptions?: ReadonlyArray<Stream.Stream<unknown, unknown>>
   readonly callPluginFailures?: number
+  readonly notServingCalls?: number
   readonly callPluginResult?: Effect.Effect<unknown, PluginCallFailed>
 }
 
 const makeClient = (script: ClientScript = {}) => {
   let subscribeAttempts = 0
-  const subscribeEvents = vi.fn((_payload: { cursors: Record<string, number> }) => {
+  const subscribeEvents = vi.fn(() => {
     const next = script.subscriptions?.[subscribeAttempts++]
     return next ?? Stream.never
   })
@@ -124,15 +39,11 @@ const makeClient = (script: ClientScript = {}) => {
     }) =>
       ++callPluginAttempts <= (script.callPluginFailures ?? 0)
         ? Effect.fail(new ConnectionError({ reason: 'connection down' }))
-        : (script.callPluginResult ?? Effect.succeed('done'))
-  )
-  const getWorkspace = vi.fn(() => Effect.succeed(EMPTY_WORKSPACE))
-  const getRunSummaries = vi.fn(() => Effect.succeed([SUMMARY]))
-  const registerProject = vi.fn(
-    (_payload: { projectId: string; directory: string }) => script.registerProject ?? Effect.void
-  )
-  const removeProject = vi.fn(
-    (_payload: { projectId: string; force: boolean }) => script.removeProject ?? Stream.empty
+        : callPluginAttempts <= (script.notServingCalls ?? 0)
+          ? Effect.fail(
+              new PluginNotServing({ plugin: 'dia-other', tag: 'Count', message: 'loading' })
+            )
+          : (script.callPluginResult ?? Effect.succeed('done'))
   )
   const loadPlugin = vi.fn((payload: { name: string }) =>
     Effect.succeed({
@@ -147,45 +58,25 @@ const makeClient = (script: ClientScript = {}) => {
   const runActivity = vi.fn(
     (_payload: { plugin: string; id: string }) => script.runActivity ?? Effect.void
   )
-  const setMetaRemote = vi.fn((payload: { url: string }) =>
-    Effect.succeed({ _tag: 'MetaRepoState' as const, remoteUrl: payload.url, branch: 'main' })
-  )
   const setPluginOverride = vi.fn((_payload: { name: string; directory: string }) =>
     Effect.succeed({ _tag: 'Rejected' as const, message: 'no plugin.json' })
   )
-  const resolveImportConflict = vi.fn(
-    (_payload: { agentId: string; resolution: string }) =>
-      script.resolveImportConflict ?? Effect.void
-  )
   const client = {
-    GetPaneChat: () => Effect.succeed({ state: emptyPaneChatState, seq: script.paneChatSeq ?? 0 }),
-    ResolveImportConflict: resolveImportConflict,
     LoadPlugin: loadPlugin,
     SetPluginOverride: setPluginOverride,
     SubscribeEvents: subscribeEvents,
     SubscribePlugin: subscribePlugin,
     CallPlugin: callPlugin,
-    GetWorkspace: getWorkspace,
-    GetRunSummaries: getRunSummaries,
-    RegisterProject: registerProject,
-    RemoveProject: removeProject,
-    RunActivity: runActivity,
-    SetMetaRemote: setMetaRemote
+    RunActivity: runActivity
   } as unknown as DiaRpcClient
   return {
     client,
     subscribeEvents,
     subscribePlugin,
     callPlugin,
-    getWorkspace,
-    getRunSummaries,
-    registerProject,
-    removeProject,
     loadPlugin,
     setPluginOverride,
-    runActivity,
-    setMetaRemote,
-    resolveImportConflict
+    runActivity
   }
 }
 
@@ -212,21 +103,6 @@ describe('makeHostApi', () => {
     vi.useRealTimers()
   })
 
-  it('resends a session command that failed while the connection was down under the one call id it was issued', async () => {
-    const { client, callPlugin } = makeClient({ callPluginFailures: 2 })
-    const { api, issuedRequestIds } = makeApi(client)
-
-    api.sendMessage(PANE, 'hello', 'queue')
-    await advance(1200)
-
-    expect(callPlugin.mock.calls.map(([payload]) => payload.call)).toEqual([
-      { id: 'request-0', resent: false },
-      { id: 'request-0', resent: true },
-      { id: 'request-0', resent: true }
-    ])
-    expect(issuedRequestIds()).toBe(1)
-  })
-
   it('resends a plugin call under its one call id, marking every attempt after the first a resend', async () => {
     const { client, callPlugin } = makeClient({ callPluginFailures: 2 })
     const { api } = makeApi(client)
@@ -240,6 +116,31 @@ describe('makeHostApi', () => {
       { id: 'request-0', resent: true },
       { id: 'request-0', resent: true }
     ])
+  })
+
+  it('sends a callWhenServed again under its one call id until the plugin serves it', async () => {
+    const { client, callPlugin } = makeClient({ notServingCalls: 2 })
+    const { api } = makeApi(client)
+
+    const result = api.plugins.callWhenServed('dia-other', 'Count', { n: 1 })
+    await advance(1200)
+
+    expect(await result).toEqual({ _tag: 'Success', value: 'done' })
+    expect(callPlugin.mock.calls.map(([payload]) => payload.call)).toEqual([
+      { id: 'request-0', resent: false },
+      { id: 'request-0', resent: true },
+      { id: 'request-0', resent: true }
+    ])
+  })
+
+  it('answers a call the plugin does not serve at once, without sending it again', async () => {
+    const { client, callPlugin } = makeClient({ notServingCalls: 2 })
+    const { api } = makeApi(client)
+
+    const result = await api.plugins.call('dia-other', 'Count', { n: 1 })
+
+    expect(result).toMatchObject({ _tag: 'Failure', error: { _tag: 'PluginNotServing' } })
+    expect(callPlugin).toHaveBeenCalledTimes(1)
   })
 
   it('gives each plugin call its own call id', async () => {
@@ -268,258 +169,37 @@ describe('makeHostApi', () => {
     ])
   })
 
-  it('sends SendMessage to dia-runs with the pane as the run and the text and mode unchanged', async () => {
-    const { client, callPlugin } = makeClient()
-    const { api } = makeApi(client)
-
-    api.sendMessage(PANE, 'change course', 'steer')
-    await advance(0)
-
-    expect(
-      callPlugin.mock.calls.map(([payload]) => [payload.plugin, payload.tag, payload.payload])
-    ).toEqual([['dia-runs', 'SendMessage', { runId: PANE, text: 'change course', mode: 'steer' }]])
-  })
-
-  it('sends the adapter calls to dia-agent-adapters with the adapter id in the payload and the slash command call to dia-runs', async () => {
-    const { client, callPlugin } = makeClient()
-    const { api } = makeApi(client)
-
-    void api.models.get('adapter-b')
-    void api.adapter.getDisabledPermissionModes('adapter-b', '/repo')
-    void api.adapter.getAttachmentTypes('adapter-b')
-    void api.adapter.setInstallPath('adapter-b', '/bin/agent')
-    void api.adapter.getSlashCommands('adapter-b', '/repo')
-    await advance(0)
-
-    expect(
-      callPlugin.mock.calls.map(([payload]) => [payload.plugin, payload.tag, payload.payload])
-    ).toEqual([
-      ['dia-agent-adapters', 'GetModels', { adapter: 'adapter-b' }],
-      ['dia-agent-adapters', 'GetDisabledPermissionModes', { adapter: 'adapter-b', cwd: '/repo' }],
-      ['dia-agent-adapters', 'GetAttachmentTypes', { adapter: 'adapter-b' }],
-      ['dia-agent-adapters', 'SetInstallPath', { adapter: 'adapter-b', path: '/bin/agent' }],
-      ['dia-runs', 'GetSlashCommands', { adapter: 'adapter-b', cwd: '/repo' }]
-    ])
-  })
-
-  it('subscribes to the adapter list and to the models of one adapter by its id', async () => {
-    const { client, subscribePlugin } = makeClient({
-      pluginSubscriptions: [
-        Stream.make([{ id: 'adapter-b', label: 'B' }]),
-        Stream.make(SNAPSHOT_JSON)
-      ]
-    })
-    const { api } = makeApi(client)
-    const received: Array<unknown> = []
-    api.adapters.onChanged((adapters) => received.push(adapters))
-    api.models.onChanged('adapter-b', (snapshot) => received.push(snapshot))
-
-    await advance(10)
-
-    expect(
-      subscribePlugin.mock.calls.map(([payload]) => [payload.plugin, payload.tag, payload.payload])
-    ).toEqual([
-      ['dia-agent-adapters', 'FollowAdapters', {}],
-      ['dia-agent-adapters', 'FollowModels', { adapter: 'adapter-b' }]
-    ])
-    expect(received).toEqual([[{ id: 'adapter-b', label: 'B' }], SNAPSHOT_JSON])
-  })
-
-  it('sends the pending prompt requestId in the payload, apart from the call id, when resolving a prompt', async () => {
-    const { client, callPlugin } = makeClient()
-    const { api } = makeApi(client)
-
-    api.resolvePermission(PANE, 'prompt-permission', Deny.make({ message: 'no' }))
-    api.resolveQuestion(
-      PANE,
-      'prompt-question',
-      FreeformResponse.make({ questions: [], response: 'skip' })
-    )
-    api.resolvePlanReview(PANE, 'prompt-plan', true)
-    await advance(0)
-
-    expect(
-      callPlugin.mock.calls.map(([payload]) => [
-        payload.tag,
-        (payload.payload as { requestId: string }).requestId,
-        payload.call.id
-      ])
-    ).toEqual([
-      ['ResolvePermission', 'prompt-permission', 'request-0'],
-      ['ResolveQuestion', 'prompt-question', 'request-1'],
-      ['ResolvePlanReview', 'prompt-plan', 'request-2']
-    ])
-  })
-
-  it('stops resending a session command once the resend window has passed and reports the failure', async () => {
+  it('stops resending a plugin call once the resend window has passed and rejects', async () => {
     const { client, callPlugin } = makeClient({ callPluginFailures: Number.MAX_SAFE_INTEGER })
-    const { api, warn } = makeApi(client)
+    const { api } = makeApi(client)
 
-    api.sendMessage(PANE, 'hello', 'queue')
+    const rejected = expect(api.plugins.callWhenServed('dia-other', 'Count', {})).rejects.toThrow()
     await advance(31_000)
+    await rejected
     const attemptsAtWindowEnd = callPlugin.mock.calls.length
     await advance(5_000)
 
     expect(callPlugin.mock.calls.length).toBe(attemptsAtWindowEnd)
-    expect(warn).toHaveBeenCalledWith('Command SendMessage failed', expect.any(ConnectionError))
   })
 
-  it('resolves a refused model preference as the encoded error dia-runs failed with', async () => {
-    const refusal = { _tag: 'LastVisibleModel', message: 'At least one model must stay visible' }
-    const { client } = makeClient({
-      callPluginResult: Effect.fail(new PluginCallFailed({ error: refusal }))
-    })
-    const { api } = makeApi(client)
-
-    expect(await api.adapter.setModelPreference('dia-claude-code', 'opus', 'hidden')).toEqual(
-      refusal
+  it('delivers platform events from the stream it subscribes to after a drop', async () => {
+    const reconnected = Stream.make(PluginStatusChanged.make({ name: 'dia-other' })).pipe(
+      Stream.concat(Stream.never)
     )
-  })
-
-  it('subscribes with no cursors at first and resumes from the last received sequence number after a drop', async () => {
-    const { client, subscribeEvents } = makeClient({
-      subscriptions: [
-        afterListenersAttach(
-          Stream.make(paneFrame(1, 'a'), paneFrame(2, 'b')).pipe(Stream.concat(dropped))
-        )
-      ]
-    })
+    const { client, subscribeEvents } = makeClient({ subscriptions: [dropped, reconnected] })
     const { api } = makeApi(client)
-    const received: Array<string> = []
-    api.onPaneEvent((frame) => {
-      if (frame.event._tag === 'PaneTurnStatusChanged') received.push(frame.event.label ?? '')
+    const changed: Array<string> = []
+    let activityChanges = 0
+    api.plugins.onStatusChanged((event) => changed.push(event.name))
+    api.activities.onChanged(() => {
+      activityChanges += 1
     })
 
     await advance(1500)
 
-    expect(subscribeEvents.mock.calls.map(([payload]) => payload.cursors)).toEqual([
-      {},
-      { [PANE]: 2 }
-    ])
-    expect(received).toEqual(['a', 'b'])
-  })
-
-  it('hands each pane event to onPaneEvent with its sequence number', async () => {
-    const { client } = makeClient({
-      subscriptions: [
-        afterListenersAttach(
-          Stream.make(paneFrame(1, 'a'), paneFrame(2, 'b')).pipe(Stream.concat(dropped))
-        )
-      ]
-    })
-    const { api } = makeApi(client)
-    const received: Array<[number, string]> = []
-    api.onPaneEvent((frame) => {
-      if (frame.event._tag === 'PaneTurnStatusChanged')
-        received.push([frame.seq, frame.event.label ?? ''])
-    })
-
-    await advance(1500)
-
-    expect(received).toEqual([
-      [1, 'a'],
-      [2, 'b']
-    ])
-  })
-
-  it('resubscribes from a fetched chat snapshot when no later event arrived for its pane', async () => {
-    const snapshotFetched = Deferred.makeUnsafe<void>()
-    const { client, subscribeEvents } = makeClient({
-      paneChatSeq: 40,
-      subscriptions: [
-        Stream.fromEffect(Deferred.await(snapshotFetched)).pipe(
-          Stream.drain,
-          Stream.concat(dropped)
-        )
-      ]
-    })
-    const { api } = makeApi(client)
-
-    await api.getPaneChat(PANE)
-    Deferred.doneUnsafe(snapshotFetched, Effect.void)
-    await advance(1500)
-
-    expect(subscribeEvents.mock.calls[1][0].cursors).toEqual({ [PANE]: 40 })
-  })
-
-  it('keeps a pane cursor that is ahead of a fetched chat snapshot', async () => {
-    const snapshotFetched = Deferred.makeUnsafe<void>()
-    const { client, subscribeEvents } = makeClient({
-      paneChatSeq: 3,
-      subscriptions: [
-        Stream.make(paneFrame(5, 'a')).pipe(
-          Stream.concat(Stream.fromEffect(Deferred.await(snapshotFetched)).pipe(Stream.drain)),
-          Stream.concat(dropped)
-        )
-      ]
-    })
-    const { api } = makeApi(client)
-    await advance(0)
-
-    await api.getPaneChat(PANE)
-    Deferred.doneUnsafe(snapshotFetched, Effect.void)
-    await advance(1500)
-
-    expect(subscribeEvents.mock.calls[1][0].cursors).toEqual({ [PANE]: 5 })
-  })
-
-  it('asks the renderer to reload a pane history on ReloadHistory and forgets that pane cursor', async () => {
-    const { client, subscribeEvents } = makeClient({
-      subscriptions: [
-        afterListenersAttach(
-          Stream.make(paneFrame(4, 'a'), reloadFrame).pipe(Stream.concat(dropped))
-        )
-      ]
-    })
-    const { api } = makeApi(client)
-    const reloads: Array<string> = []
-    api.onHistoryReloadRequested((paneId) => reloads.push(paneId))
-
-    await advance(1500)
-
-    expect(reloads).toEqual([PANE])
-    expect(subscribeEvents.mock.calls[1][0].cursors).toEqual({})
-  })
-
-  it('re-reads the workspace and every agent summary after a reconnect but not on the first connection', async () => {
-    const { client, getWorkspace } = makeClient({ subscriptions: [dropped] })
-    const { api } = makeApi(client)
-    const workspaces: Array<WorkspaceChanged> = []
-    const replaced: Array<RunSummariesReplaced> = []
-    api.onWorkspaceChanged((event) => workspaces.push(event))
-    api.onRunSummariesReplaced((event) => replaced.push(event))
-
-    await advance(10)
-    expect(getWorkspace).not.toHaveBeenCalled()
-
-    await advance(1500)
-
-    expect(workspaces.map((event) => event.workspace)).toEqual([EMPTY_WORKSPACE])
-    expect(replaced.map((event) => event.summaries)).toEqual([[SUMMARY]])
-  })
-
-  it('follows the model list and adapter status through dia-agent-adapters and the model preferences through dia-runs', async () => {
-    const { client, subscribePlugin } = makeClient({
-      pluginSubscriptions: [
-        Stream.make(SNAPSHOT_JSON),
-        Stream.make(ADAPTER_STATUS),
-        Stream.make(PREFERENCES)
-      ]
-    })
-    const { api } = makeApi(client)
-    const received: Array<unknown> = []
-    api.models.onChanged('dia-claude-code', (snapshot) => received.push(snapshot))
-    api.adapter.onStatusChanged('dia-claude-code', (snapshot) => received.push(snapshot))
-    api.adapter.onPreferencesChanged((snapshot) => received.push(snapshot))
-
-    await advance(10)
-
-    expect(subscribePlugin.mock.calls.map(([payload]) => [payload.plugin, payload.tag])).toEqual([
-      ['dia-agent-adapters', 'FollowModels'],
-      ['dia-agent-adapters', 'FollowAdapterStatus'],
-      ['dia-runs', 'FollowModelPreferences']
-    ])
-    expect(received).toEqual([SNAPSHOT_JSON, ADAPTER_STATUS, PREFERENCES])
+    expect(subscribeEvents).toHaveBeenCalledTimes(2)
+    expect(changed).toEqual(['dia-other'])
+    expect(activityChanges).toBe(1)
   })
 
   it('re-reads the activities after a reconnect', async () => {
@@ -547,45 +227,6 @@ describe('makeHostApi', () => {
     expect(result).toBeNull()
   })
 
-  it('sends the remote URL to SetMetaRemote unchanged and resolves its state', async () => {
-    const { client, setMetaRemote } = makeClient()
-    const { api } = makeApi(client)
-
-    const result = await api.metaRepo.setRemote('git@github.com:me/meta.git')
-
-    expect(setMetaRemote.mock.calls.map(([payload]) => payload)).toEqual([
-      { url: 'git@github.com:me/meta.git' }
-    ])
-    expect(result).toStrictEqual({
-      _tag: 'MetaRepoState',
-      remoteUrl: 'git@github.com:me/meta.git',
-      branch: 'main'
-    })
-  })
-
-  it('sends the agent id and resolution to ResolveImportConflict unchanged and resolves null', async () => {
-    const { client, resolveImportConflict } = makeClient()
-    const { api } = makeApi(client)
-
-    const result = await api.workspaceProblems.resolveImportConflict('pane-b', 'import')
-
-    expect(resolveImportConflict.mock.calls.map(([payload]) => payload)).toEqual([
-      { agentId: 'pane-b', resolution: 'import' }
-    ])
-    expect(result).toBeNull()
-  })
-
-  it('resolves a refused import conflict resolution as its reason', async () => {
-    const { client } = makeClient({
-      resolveImportConflict: Effect.fail(new WorkspaceProblemError({ reason: 'project removing' }))
-    })
-    const { api } = makeApi(client)
-
-    expect(await api.workspaceProblems.resolveImportConflict('pane-b', 'discard')).toBe(
-      'project removing'
-    )
-  })
-
   it('resolves running an unknown activity as the plain refusal', async () => {
     const { client } = makeClient({
       runActivity: Effect.fail(new ActivityNotFound({ plugin: 'claude-code', id: 'gone' }))
@@ -597,53 +238,45 @@ describe('makeHostApi', () => {
     expect(result).toStrictEqual({ _tag: 'ActivityNotFound', plugin: 'claude-code', id: 'gone' })
   })
 
-  it('sends the project id and directory to RegisterProject and resolves null once registered', async () => {
-    const { client, registerProject } = makeClient()
+  it('hands each value of plugins.stream to onValue in order, then resolves Done', async () => {
+    const { client, subscribePlugin } = makeClient({ pluginSubscriptions: [Stream.make(1, 2)] })
     const { api } = makeApi(client)
+    const received: Array<unknown> = []
 
-    const result = await api.registerProject(PROJECT, '/repo')
+    const end = await api.plugins.stream('dia-other', 'Count', { force: true }, (value) =>
+      received.push(value)
+    )
 
-    expect(registerProject.mock.calls.map(([payload]) => payload)).toEqual([
-      { projectId: PROJECT, directory: '/repo' }
+    expect(subscribePlugin.mock.calls.map(([payload]) => payload)).toEqual([
+      { plugin: 'dia-other', tag: 'Count', payload: { force: true } }
     ])
-    expect(result).toBeNull()
+    expect(received).toEqual([1, 2])
+    expect(end).toEqual({ _tag: 'PluginSubscriptionDone' })
   })
 
-  it('resolves a refused registration as the plain refusal, so it survives contextBridge', async () => {
-    const error = new DirectoryNotFoundError({ directory: '/missing' })
-    const { client } = makeClient({ registerProject: Effect.fail(error) })
+  it('rejects a plugins.stream whose connection drops, without sending it again', async () => {
+    const { client, subscribePlugin } = makeClient({
+      pluginSubscriptions: [Stream.fail(new ConnectionError({ reason: 'connection dropped' }))]
+    })
     const { api } = makeApi(client)
 
-    const result = await api.registerProject(PROJECT, '/missing')
+    await expect(api.plugins.stream('dia-other', 'Count', {}, () => undefined)).rejects.toThrow()
+    await advance(5_000)
 
-    expect(result).toStrictEqual({ _tag: 'DirectoryNotFoundError', directory: '/missing' })
+    expect(subscribePlugin).toHaveBeenCalledTimes(1)
   })
 
-  it('forwards every removal progress step in order and sends the force flag unchanged', async () => {
-    const item = AgentItem.make({ paneId: PANE, name: AgentName.make('heron') })
-    const steps: Array<RemovalProgress> = [
-      Removing.make({ item }),
-      Removed.make({ item }),
-      ProjectRemoved.make({})
-    ]
-    const { client, removeProject } = makeClient({ removeProject: Stream.fromIterable(steps) })
-    const { api } = makeApi(client)
-    const received: Array<RemovalProgress> = []
-
-    await api.removeProject(PROJECT, true, (progress) => received.push(progress))
-
-    expect(removeProject.mock.calls.map(([payload]) => payload)).toEqual([
-      { projectId: PROJECT, force: true }
-    ])
-    expect(received).toEqual(steps)
-  })
-
-  it('resolves removing a project that is already gone instead of rejecting', async () => {
-    const error = new ProjectNotFoundError({ projectId: PROJECT })
-    const { client } = makeClient({ removeProject: Stream.fail(error) })
+  it('resolves a plugins.stream the Host refuses with its error as data', async () => {
+    const error = new PluginCallFailed({ error: { _tag: 'ProjectNotFoundError' } })
+    const { client } = makeClient({ pluginSubscriptions: [Stream.fail(error)] })
     const { api } = makeApi(client)
 
-    await expect(api.removeProject(PROJECT, false, () => undefined)).resolves.toBeUndefined()
+    const end = await api.plugins.stream('dia-other', 'Count', {}, () => undefined)
+
+    expect(end).toMatchObject({
+      _tag: 'PluginSubscriptionFailure',
+      error: { _tag: 'PluginCallFailed', error: { _tag: 'ProjectNotFoundError' } }
+    })
   })
 
   it('sends the plugin name to LoadPlugin and resolves with the plugin state the Host returned', async () => {
@@ -826,48 +459,5 @@ describe('pickDirectory', () => {
     await api.pickDirectory()
 
     expect(pickDirectory).toHaveBeenCalledWith(null)
-  })
-})
-
-describe('projects folder', () => {
-  const apiStoring = (stored: string | null) => {
-    const calls: Array<string> = []
-    let folder = stored
-    const client = {
-      GetProjectsFolder: () => Effect.sync(() => folder),
-      SetProjectsFolder: (payload: { readonly folder: string }) =>
-        Effect.sync(() => {
-          calls.push(`set:${payload.folder}`)
-          folder = payload.folder
-        }),
-      ClearProjectsFolder: () =>
-        Effect.sync(() => {
-          calls.push('clear')
-          folder = null
-        })
-    } as unknown as DiaRpcClient
-    return { api: makeApi(client).api, calls }
-  }
-
-  it('resolves the projects folder the Host reports', async () => {
-    const { api } = apiStoring('F:/Dev')
-
-    expect(await api.getProjectsFolder()).toBe('F:/Dev')
-  })
-
-  it('sends the chosen folder to the Host', async () => {
-    const { api, calls } = apiStoring(null)
-
-    await api.setProjectsFolder('F:/Dev')
-
-    expect(calls).toEqual(['set:F:/Dev'])
-  })
-
-  it('asks the Host to clear the projects folder', async () => {
-    const { api, calls } = apiStoring('F:/Dev')
-
-    await api.clearProjectsFolder()
-
-    expect(calls).toEqual(['clear'])
   })
 })

@@ -1,12 +1,22 @@
 // @vitest-environment jsdom
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { addEntry, declareList, type View } from '@dia/renderer-plugin'
-import { AgentName, type ProjectEntry, ProjectId, type Workspace } from '@shared/domain/project'
+import { addEntry, declareList } from '@dia/renderer-plugin'
+import type { View } from '@dia-plugin/dia-workspace/ui'
+import type { ProjectEntry, Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { Effect } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
-import { type HeaderAction, HeaderActionsSlot } from './slots'
+import commandPalette from '../dia-command-palette/renderer'
+import worktrees from '../dia-worktrees/renderer'
+import {
+  type BreadcrumbEntry,
+  BreadcrumbsSlot,
+  type HeaderAction,
+  HeaderActionsSlot,
+  WindowStatusSlot
+} from './slots'
 import { TabHeader } from './tab-header'
 
 const shown = vi.hoisted(() => ({
@@ -16,9 +26,8 @@ const shown = vi.hoisted(() => ({
 
 vi.mock('@dia/renderer-plugin', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dia/renderer-plugin')>()),
-  useView: () => shown.view,
-  useWorkspace: () => shown.workspace,
-  WindowStatus: () => <div>window status</div>
+  useServiceAtom: (_key: unknown, select: (ui: unknown) => unknown) =>
+    select({ view: shown.view, workspace: shown.workspace })
 }))
 
 const PROJECT_ID = ProjectId.make('00000000-0000-4000-8000-000000000001')
@@ -101,20 +110,6 @@ describe('TabHeader', () => {
     expect(within(crumbs).getByText('fix-anchor').getAttribute('aria-current')).toBe('page')
   })
 
-  it('shows the worktree branch for an archived tab, which has no composer', () => {
-    const archived = { ...entry, tabs: entry.tabs.map((tab) => ({ ...tab, archived: true })) }
-    show({ _tag: 'TabView', paneId: PANE }, { projects: [archived], visibleTab: PANE })
-
-    expect(screen.getByTitle('F:/Dev/dia-worktrees/fix').textContent).toBe('fix-anchor')
-  })
-
-  it('leaves the branch of an open tab to the composer', () => {
-    show({ _tag: 'TabView', paneId: PANE }, { projects: [entry], visibleTab: PANE })
-
-    expect(screen.getByRole('navigation', { name: 'breadcrumb' })).toBeTruthy()
-    expect(screen.queryByTitle('F:/Dev/dia-worktrees/fix')).toBeNull()
-  })
-
   it('shows New thread for the new-thread page', () => {
     show(
       { _tag: 'NewThreadView', draftId: '00000000-0000-4000-8000-0000000000aa' },
@@ -126,11 +121,21 @@ describe('TabHeader', () => {
     expect(within(crumbs).queryByText('dia')).toBeNull()
   })
 
-  it('shows no breadcrumb during startup but keeps the window status', () => {
+  it('shows no breadcrumb during startup but keeps the window status', async () => {
+    await startRendererRegistry({
+      layout: (ctx) => declareList(ctx, WindowStatusSlot),
+      updater: (ctx) =>
+        addEntry(ctx, WindowStatusSlot, {
+          id: 'loading',
+          order: 0,
+          component: () => <span>loading</span>
+        })
+    })
+
     show(undefined, { projects: [entry], visibleTab: null })
 
     expect(screen.queryByRole('navigation', { name: 'breadcrumb' })).toBeNull()
-    expect(screen.getByText('window status')).toBeTruthy()
+    expect(screen.getByText('loading')).toBeTruthy()
   })
 })
 
@@ -140,7 +145,16 @@ describe('header actions', () => {
 
   it('shows the buttons of every plugin by ascending order, before the window status', async () => {
     await startRendererRegistry({
-      layout,
+      layout: (ctx) =>
+        Effect.gen(function* () {
+          yield* declareList(ctx, HeaderActionsSlot)
+          yield* declareList(ctx, WindowStatusSlot)
+          yield* addEntry(ctx, WindowStatusSlot, {
+            id: 'status',
+            order: 0,
+            component: () => <span>window status</span>
+          })
+        }),
       chat: adds(button('panel', 30), button('width', 10)),
       deploys: adds(button('deploy', 20))
     })
@@ -221,6 +235,131 @@ describe('header actions', () => {
 
     await act(() => Effect.runPromise(registry.unload('deploys')))
 
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
+describe('window status entries', () => {
+  const status = (id: string, order: number) => ({
+    id,
+    order,
+    component: () => <span>{id}</span>
+  })
+
+  it('draws every entry by ascending order inside the window status', async () => {
+    await startRendererRegistry({
+      layout: (ctx) => declareList(ctx, WindowStatusSlot),
+      updater: (ctx) =>
+        Effect.gen(function* () {
+          yield* addEntry(ctx, WindowStatusSlot, status('later', 20))
+          yield* addEntry(ctx, WindowStatusSlot, status('sooner', 10))
+        })
+    })
+
+    show(undefined)
+
+    expect(screen.getByText('sooner').parentElement?.textContent).toBe('soonerlater')
+  })
+})
+
+describe('the command palette button', () => {
+  it('is the last window status entry', async () => {
+    await startRendererRegistry({
+      layout: (ctx) => declareList(ctx, WindowStatusSlot),
+      'dia-command-palette': commandPalette,
+      updater: (ctx) =>
+        addEntry(ctx, WindowStatusSlot, {
+          id: 'update',
+          order: 20,
+          component: () => <button type="button">Update</button>
+        })
+    })
+
+    show(undefined)
+
+    expect(labels().map((label) => label?.startsWith('Commands'))).toEqual([false, true])
+  })
+})
+
+describe('breadcrumb entries', () => {
+  const crumb = (id: string, order: number): BreadcrumbEntry => ({
+    id,
+    order,
+    component: ({ paneId }) => <span>{`${id} ${paneId};`}</span>
+  })
+  const start = () =>
+    startRendererRegistry({
+      layout: (ctx) => declareList(ctx, BreadcrumbsSlot),
+      tags: (ctx) =>
+        Effect.gen(function* () {
+          yield* addEntry(ctx, BreadcrumbsSlot, crumb('later', 20))
+          yield* addEntry(ctx, BreadcrumbsSlot, crumb('sooner', 10))
+        })
+    })
+
+  it('draws every entry by ascending order after the breadcrumb, for the tab in view', async () => {
+    await start()
+
+    show({ _tag: 'TabView', paneId: PANE }, { projects: [entry], visibleTab: PANE })
+
+    const first = screen.getByText(`sooner ${PANE};`)
+    expect(first.previousElementSibling).toBe(
+      screen.getByRole('navigation', { name: 'breadcrumb' })
+    )
+    expect(first.nextElementSibling).toBe(screen.getByText(`later ${PANE};`))
+  })
+
+  it('draws no entry on the new-thread page, which has no tab', async () => {
+    await start()
+
+    show(
+      { _tag: 'NewThreadView', draftId: '00000000-0000-4000-8000-0000000000aa' },
+      { projects: [entry], visibleTab: null }
+    )
+
+    expect(screen.queryByText(/sooner/)).toBeNull()
+  })
+})
+
+describe('worktree chip in the header', () => {
+  const layoutWithBreadcrumbs: PluginSetup<PluginServices> = (ctx) =>
+    declareList(ctx, BreadcrumbsSlot)
+  const archived = { ...entry, tabs: entry.tabs.map((tab) => ({ ...tab, archived: true })) }
+  const open = (project: ProjectEntry) =>
+    show({ _tag: 'TabView', paneId: PANE }, { projects: [project], visibleTab: PANE })
+
+  beforeEach(() => {
+    const silent: () => unknown = new Proxy(() => {}, {
+      get: () => silent,
+      apply: () => silent
+    })
+    vi.stubGlobal('dia', silent)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows the worktree branch for an archived tab, which has no composer', async () => {
+    await startRendererRegistry({ layout: layoutWithBreadcrumbs, 'dia-worktrees': worktrees })
+
+    open(archived)
+
+    expect(screen.getByTitle('F:/Dev/dia-worktrees/fix').textContent).toBe('fix-anchor')
+  })
+
+  it('leaves the branch of an open tab to the composer', async () => {
+    await startRendererRegistry({ layout: layoutWithBreadcrumbs, 'dia-worktrees': worktrees })
+
+    open(entry)
+
+    expect(screen.getByRole('navigation', { name: 'breadcrumb' })).toBeTruthy()
+    expect(screen.queryByTitle('F:/Dev/dia-worktrees/fix')).toBeNull()
+  })
+
+  it('shows no chip and no error while dia-worktrees is not loaded', async () => {
+    await startRendererRegistry({ layout: layoutWithBreadcrumbs })
+
+    open(archived)
+
+    expect(screen.queryByText('fix-anchor', { selector: '[title]' })).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
   })
 })

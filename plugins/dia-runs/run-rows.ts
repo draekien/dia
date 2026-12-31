@@ -1,14 +1,14 @@
+import { LEGACY_ADAPTER_ID } from '@dia-plugin/dia-agent-adapters/models'
 import {
-  LEGACY_ADAPTER_ID,
   PermissionMode,
   PermissionRules,
-  RunStatus,
   SessionId,
-  ThinkingLevel,
-  WorktreeInfo
-} from '@dia/plugin'
+  ThinkingLevel
+} from '@dia-plugin/dia-agent-adapters/session'
+import { WorktreeInfo } from '@dia-plugin/dia-worktrees/worktrees'
 import { Clock, Effect, Option, Schema } from 'effect'
 import { SqlClient } from 'effect/sql'
+import { RunStatus } from './runs'
 
 /**
  * What a run opens with, as its row stores it; `cwd` is the worktree path when it has one.

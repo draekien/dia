@@ -1,4 +1,3 @@
-import { diaTool, type ToolScope, toolText } from '@dia/plugin'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
@@ -8,6 +7,7 @@ import { Effect, FileSystem, Layer, Path, Schema } from 'effect'
 import { serveMcp } from './http-server'
 import { makeToolRegistry } from './registry'
 import { ENDPOINT_FILE, writePort } from './store'
+import { diaTool, type ToolScope, toolText } from './tool'
 import { newToken } from './tools'
 
 const OUTSIDE: ToolScope = { labels: [], context: undefined }

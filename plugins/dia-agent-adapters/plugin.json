@@ -1,9 +1,18 @@
 {
   "name": "dia-agent-adapters",
-  "api": "0.2.0",
+  "api": "0.3.0",
   "category": "feature",
   "host": "host.ts",
   "renderer": "renderer.ts",
   "load": "eager",
-  "exports": ["registry.ts", "backend.ts", "calls.ts", "plan-usage.ts", "slots.ts"]
+  "exports": [
+    "registry.ts",
+    "backend.ts",
+    "calls.ts",
+    "plan-usage.ts",
+    "slots.ts",
+    "models.ts",
+    "ui.ts",
+    "session.ts"
+  ]
 }

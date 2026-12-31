@@ -1,41 +1,29 @@
-import {
-  type Attachment,
-  Attention,
-  EMPTY_MESSAGE_QUEUE,
-  type GitOps,
-  type PaneConfig,
-  PaneEvents,
-  type Parking,
-  type PermissionMode,
-  type PermissionRules,
-  type RunAnswer,
-  type RunChange,
-  RunDeleted,
-  type RunDirectory,
-  RunEndingError,
-  type RunEvents,
-  type RunHoldOptions,
-  type RunLifecycleHook,
-  RunNotFoundError,
-  RunPermissionModeChanged,
-  type RunRequest,
-  RunSessionChanged,
-  type RunSpec,
-  type Runs,
-  RunTabRequested,
-  type SendMode,
-  type SessionAdditions,
-  type SessionId,
-  type SessionToolOptions,
-  type StartRunOptions,
-  type TabPlacement,
-  type ThinkingLevel,
-  type WorktreeCreateError,
-  type WorktreeInfo,
-  WorktreeReattachError
-} from '@dia/plugin'
 import type { AgentBackend, SessionEnd } from '@dia-plugin/dia-agent-adapters/backend'
 import type { AgentAdapter } from '@dia-plugin/dia-agent-adapters/registry'
+import type {
+  Attachment,
+  PermissionMode,
+  SessionId,
+  ThinkingLevel
+} from '@dia-plugin/dia-agent-adapters/session'
+import {
+  Attention,
+  EMPTY_MESSAGE_QUEUE,
+  type Parking,
+  type PermissionRules,
+  type SendMode,
+  type SessionToolOptions
+} from '@dia-plugin/dia-agent-adapters/session'
+import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
+import * as PaneEvents from '@dia-plugin/dia-run-events/events'
+import type { RunEvents } from '@dia-plugin/dia-run-events/run-events'
+import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
+import {
+  type WorktreeCreateError,
+  type WorktreeInfo,
+  WorktreeReattachError,
+  type Worktrees
+} from '@dia-plugin/dia-worktrees/worktrees'
 import {
   Deferred,
   Duration,
@@ -58,6 +46,24 @@ import {
 import { type LiveRunHandle, startLiveRun } from './live-run'
 import { cwdOf, type RunRow, type RunRows, type StoredSpec } from './run-rows'
 import type { RunTools } from './run-tools'
+import {
+  type RunAnswer,
+  type RunChange,
+  RunDeleted,
+  type RunDirectory,
+  RunEndingError,
+  type RunHoldOptions,
+  type RunLifecycleHook,
+  RunNotFoundError,
+  RunPermissionModeChanged,
+  type RunRequest,
+  RunSessionChanged,
+  type RunSpec,
+  type Runs,
+  RunTabRequested,
+  type StartRunOptions,
+  type TabPlacement
+} from './runs'
 import { setUpWorktreeTab } from './tab-setup'
 
 const SESSION_NOT_FOUND_NOTICE =
@@ -74,10 +80,14 @@ export interface RunRegistryDeps {
   readonly backendOf: (id: string) => Effect.Effect<AgentBackend>
   readonly adapters: Effect.Effect<ReadonlyArray<AgentAdapter>>
   readonly runEvents: Effect.Effect<Option.Option<RunEvents>>
-  readonly gitOps: Effect.Effect<Option.Option<GitOps>>
+  readonly gitOps: Effect.Effect<Option.Option<Worktrees>>
   readonly pathExists: (path: string) => Effect.Effect<boolean>
   readonly workspacePrompt: (directory: string) => Effect.Effect<string>
   readonly additions: Effect.Effect<SessionAdditions>
+  readonly promptLines: (input: {
+    readonly runId: string
+    readonly directory: string
+  }) => Effect.Effect<ReadonlyArray<string>>
   readonly sessionTools: RunTools['sessionTools']
   readonly usageLimitResume: Effect.Effect<Parking.UsageLimitResume>
   readonly newRunId: Effect.Effect<string>
@@ -174,7 +184,7 @@ const withPermissions = (
 }
 
 /** The parts in order, separated by a blank line; an empty or absent part is left out. */
-export const appendedPrompt = (...parts: ReadonlyArray<string | undefined>): string =>
+const appendedPrompt = (...parts: ReadonlyArray<string | undefined>): string =>
   parts.filter(Boolean).join('\n\n')
 
 /**
@@ -200,7 +210,7 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
   const endingRef = yield* Ref.make(HashSet.empty<string>())
   const isEnding = (runId: string) => Effect.map(Ref.get(endingRef), HashSet.has(runId))
 
-  const appendSignal = Effect.fnUntraced(function* (runId: string, event: PaneEvents.IpcEvent) {
+  const appendSignal = Effect.fnUntraced(function* (runId: string, event: PaneEvents.PaneEvent) {
     if (!isPaneSignal(event)) {
       return yield* Effect.logWarning('Dropped a run event that is not a pane signal', {
         runId,
@@ -487,6 +497,7 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
               ...additions,
               systemPromptAppend: appendedPrompt(
                 additions.systemPromptAppend,
+                ...(yield* deps.promptLines({ runId, directory: config.cwd })),
                 spec.systemPromptAppend,
                 yield* deps.workspacePrompt(config.cwd)
               ),

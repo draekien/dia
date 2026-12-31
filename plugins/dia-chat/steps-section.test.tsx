@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import type { StepsSection as StepsSectionBlock, ToolCallPart } from '@dia/renderer-plugin'
+import type { ToolCallPart } from '@dia-plugin/dia-run-events/chat'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { StepsSection } from './steps-section'
+import type { StepsSection as StepsSectionBlock } from './turn-steps'
 
 afterEach(cleanup)
 

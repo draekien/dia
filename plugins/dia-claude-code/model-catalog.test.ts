@@ -1,6 +1,10 @@
+import {
+  ModelsLoading,
+  ModelsReady,
+  ModelsUnavailable
+} from '@dia-plugin/dia-agent-adapters/models'
 import { NodeFileSystem, NodePath } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
-import { ModelsLoading, ModelsReady, ModelsUnavailable } from '@shared/domain/model'
 import type { ActivitySpec } from '@shared/plugin/api'
 import { DateTime, Duration, Effect, Fiber, FileSystem, Layer, Option, Path, Stream } from 'effect'
 import { TestClock } from 'effect/testing'

@@ -1,12 +1,5 @@
-import {
-  WorktreeCreateError,
-  WorktreeKept,
-  WorktreeReattachError,
-  WorktreeReleased
-} from '@dia/plugin'
 import { makeGit } from '@dia-plugin/dia-git/git'
 import { assert, describe, it } from '@effect/vitest'
-import type { WorktreeInfo } from '@shared/domain/pane'
 import {
   Context,
   Duration,
@@ -27,6 +20,13 @@ import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 import { TestClock } from 'effect/testing'
 import { LeftoverDeletionRefused, WorktreeNotDiscarded } from './calls'
 import { type GitCommands, LeftOnDisk, makeGitOps, slugify } from './git-ops'
+import type { WorktreeInfo } from './worktrees'
+import {
+  WorktreeCreateError,
+  WorktreeKept,
+  WorktreeReattachError,
+  WorktreeReleased
+} from './worktrees'
 
 class TestGitOps extends Context.Service<TestGitOps, GitCommands>()('TestGitOps') {}
 

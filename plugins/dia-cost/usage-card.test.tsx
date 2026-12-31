@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { TokenUsage } from '@dia/plugin'
+import type { TokenUsage } from '@dia-plugin/dia-agent-adapters/session'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { followed, RUN } from './usage.fake'

@@ -1,6 +1,7 @@
-import type { PaneId, PluginServices, PluginSetup } from '@dia/plugin'
+import type { PluginServices, PluginSetup } from '@dia/plugin'
 import { addEntry } from '@dia/renderer-plugin'
 import { PanelsSlot, RailRowsSlot } from '@dia-plugin/dia-chat/slots'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { Effect } from 'effect'
 import { createElement } from 'react'
 import { makePullRequestAtoms } from './atoms'

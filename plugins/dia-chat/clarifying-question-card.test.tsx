@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { ClarifyingQuestion } from '@shared/domain/attention'
+import { ClarifyingQuestion } from '@dia-plugin/dia-agent-adapters/session'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'

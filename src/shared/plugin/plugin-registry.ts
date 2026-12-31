@@ -169,6 +169,11 @@ export interface PluginRegistry {
     ): Effect.Effect<Option.Option<A>, E | ServiceWithdrawnError, R>
   }
   readonly changes: Stream.Stream<string>
+  /**
+   * The name of each plugin whose `PluginInfo` differs from the last one reported, from the time
+   * the stream is run; read the new state with `list`.
+   */
+  readonly statusChanges: Stream.Stream<string>
 }
 
 /**
@@ -325,6 +330,7 @@ export const makePluginRegistry = <Context extends PluginServices>(deps: {
     const watchers = new Set<Watcher>()
     const hooks = makePluginHooks(SERVICE_USE_TIME_LIMIT)
     const providedKeys = yield* PubSub.unbounded<string>()
+    const changedPlugins = yield* PubSub.unbounded<string>()
 
     const memoryOf = (name: string): Effect.Effect<number> =>
       deps.memory === undefined ? Effect.succeed(0) : deps.memory.used(name)
@@ -386,7 +392,6 @@ export const makePluginRegistry = <Context extends PluginServices>(deps: {
     const queuedByStart = new Set<string>()
 
     const publishChanges = Effect.fnUntraced(function* () {
-      if (deps.onChange === undefined) return
       const changed: Array<PluginInfo> = []
       for (const [name, entry] of entries) {
         const info = yield* infoOf(name, entry)
@@ -395,7 +400,12 @@ export const makePluginRegistry = <Context extends PluginServices>(deps: {
         reported.set(name, info)
         changed.push(info)
       }
-      if (changed.length > 0) yield* deps.onChange(changed)
+      if (changed.length === 0) return
+      yield* PubSub.publishAll(
+        changedPlugins,
+        changed.map((info) => info.name)
+      )
+      if (deps.onChange !== undefined) yield* deps.onChange(changed)
     })
 
     const entryFor = (name: string, source: PluginSource): Entry<Context> => {
@@ -1165,5 +1175,14 @@ export const makePluginRegistry = <Context extends PluginServices>(deps: {
     )
     yield* Effect.addFinalizer(() => closeAll)
 
-    return { list, start, load, unload, inject, use, changes: Stream.fromPubSub(providedKeys) }
+    return {
+      list,
+      start,
+      load,
+      unload,
+      inject,
+      use,
+      changes: Stream.fromPubSub(providedKeys),
+      statusChanges: Stream.fromPubSub(changedPlugins)
+    }
   })

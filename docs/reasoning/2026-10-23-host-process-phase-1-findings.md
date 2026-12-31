@@ -43,7 +43,7 @@ Verification that needs no log file: main prints `Asking the Host to shut down` 
 
 ### `window.dia` listeners attach after the first events
 
-`makeHostApi` starts consuming `SubscribeEvents` when the preload runs, with no cursors, so a pane event published before the renderer registers its listener is not replayed. A reconnect resumes from cursors and replays; the first connection does not. The window between preload and the first React mount was not measured, and no change was made for it.
+`makeHostApi` starts consuming `SubscribeEvents` when the preload runs, and the stream replays nothing, so a platform event published before the renderer registers its listener is lost. The reader of a value that such an event announces reads the current value when it starts.
 
 ### Running a dev build touches the real profile
 

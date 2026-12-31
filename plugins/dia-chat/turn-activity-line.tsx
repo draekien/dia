@@ -1,5 +1,6 @@
-import { Button, cn, Marker, MarkerIcon, type TurnActivity } from '@dia/renderer-plugin'
+import { Button, cn, Marker, MarkerIcon } from '@dia/renderer-plugin'
 import type { ReactNode } from 'react'
+import type { TurnActivity } from './turn-activity'
 
 /** What {@link TurnActivityLine} shows. `label` replaces the activity's own label. */
 export interface TurnActivityLineProps {

@@ -1,16 +1,10 @@
-import {
-  formatElapsed,
-  LocalImage,
-  Marker,
-  MarkerContent,
-  MarkerIcon,
-  type StepsSection as StepsSectionBlock,
-  sectionDurationMs,
-  type ToolCallPart
-} from '@dia/renderer-plugin'
+import { LocalImage, Marker, MarkerContent, MarkerIcon } from '@dia/renderer-plugin'
+import type { ToolCallPart } from '@dia-plugin/dia-run-events/chat'
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { formatElapsed } from './elapsed'
 import { StallActions, TurnActivityLine, type TurnActivityLineProps } from './turn-activity-line'
+import { type StepsSection as StepsSectionBlock, sectionDurationMs } from './turn-steps'
 
 /**
  * The running turn's state, shown on the summary line of the section it is still adding to.

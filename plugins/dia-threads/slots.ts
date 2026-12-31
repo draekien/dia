@@ -2,11 +2,10 @@ import {
   type EntryLabel,
   type ListEntryFields,
   ListSlot,
-  type PaneId,
-  type Project,
   ServiceKey,
   SingleSlot
 } from '@dia/plugin'
+import type { PaneId, Project } from '@dia-plugin/dia-workspace/workspace'
 import { type Effect, type Option, Predicate, type Scope } from 'effect'
 import type { ComponentType, ReactNode } from 'react'
 

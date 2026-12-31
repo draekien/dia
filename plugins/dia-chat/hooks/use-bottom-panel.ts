@@ -1,4 +1,4 @@
-import type { PaneId } from '@dia/plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { useAtomValue } from '@effect/atom-react'
 import {
   type BottomPanelState,

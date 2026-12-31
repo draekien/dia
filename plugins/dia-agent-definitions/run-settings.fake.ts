@@ -1,5 +1,10 @@
-import { LEGACY_ADAPTER_ID, type ModelOption, ModelsReady, ModelsUnavailable } from '@dia/plugin'
 import { unavailableBackend } from '@dia-plugin/dia-agent-adapters/backend'
+import {
+  LEGACY_ADAPTER_ID,
+  type ModelOption,
+  ModelsReady,
+  ModelsUnavailable
+} from '@dia-plugin/dia-agent-adapters/models'
 import { DateTime, Effect, Option, Stream } from 'effect'
 import type { RunChoices } from './run-settings'
 

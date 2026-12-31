@@ -1,31 +1,54 @@
 // @vitest-environment jsdom
 
+import type { ProjectEntry, Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { RegistryProvider } from '@effect/atom-react'
-import type { ProjectEntry, Workspace } from '@shared/domain/project'
-import { AgentName, ProjectId } from '@shared/domain/project'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { bridgedActions } from '../dia-workspace/ui.fake'
 import { ProjectsSettings as Page } from './projects-settings'
 
 const state = vi.hoisted(() => ({
   workspace: undefined as Workspace | undefined,
   revealProject: (_directory: string) => {},
-  sections: [] as Array<unknown>
+  sections: [] as Array<unknown>,
+  folder: null as string | null,
+  folderListeners: new Set<() => void>()
 }))
+
+const showFolder = (folder: string | null) => {
+  state.folder = folder
+  for (const listener of state.folderListeners) listener()
+}
 
 vi.mock('@dia/renderer-plugin', async (importOriginal) => {
   const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
+  const { useServiceAtom: readServiceAtom, useProvided: readProvided } = original
+  const { useSyncExternalStore } = await import('react')
+  const subscribe = (listener: () => void) => {
+    state.folderListeners.add(listener)
+    return () => void state.folderListeners.delete(listener)
+  }
   return {
     ...original,
-    actions: {
-      ...original.actions,
-      revealProject: (directory: string) => state.revealProject(directory)
+    useServiceAtom: (
+      key: { readonly name: string },
+      select: (ui: unknown) => unknown,
+      fallback: never
+    ) => {
+      const projectsFolder = useSyncExternalStore(subscribe, () => state.folder)
+      return key.name === 'workspaceUi'
+        ? select({ workspace: state.workspace, projectsFolder })
+        : readServiceAtom(key as never, select as never, fallback)
     },
-    useWorkspace: () => state.workspace,
+    useProvided: (key: { readonly name: string }) =>
+      key.name === 'workspaceUi' ? { actions } : readProvided(key as never),
     useList: () => state.sections
   }
 })
+
+const actions = bridgedActions()
 
 function ProjectsSettings({ initialSection }: { readonly initialSection?: string }) {
   const [section, setSection] = useState<{ id: string; label: string } | undefined>(
@@ -78,10 +101,10 @@ const entry = (n: number, displayName: string, withThread: boolean): ProjectEntr
 })
 
 const stubDia = (stored: string | null, picked: string | null = null) => {
+  state.folder = stored
   const dia = {
-    getProjectsFolder: vi.fn(async () => stored),
-    setProjectsFolder: vi.fn(async (_folder: string) => {}),
-    clearProjectsFolder: vi.fn(async () => {}),
+    setProjectsFolder: vi.fn((folder: string | null) => showFolder(folder)),
+    revealPath: (directory: string) => state.revealProject(directory),
     pickDirectory: vi.fn(async (_startIn?: string | null) => picked)
   }
   Object.assign(window, { dia })
@@ -155,7 +178,6 @@ describe('ProjectsSettings', () => {
     state.workspace = { projects: [], visibleTab: null }
     Object.assign(window, {
       dia: {
-        getProjectsFolder: async () => null,
         pickDirectory: vi.fn(async () => 'F:/Dev/dia'),
         registerProject: vi.fn(async () => ({ _tag: 'ProjectAlreadyRegisteredError' }))
       }
@@ -267,6 +289,6 @@ describe('ProjectsSettings projects folder', () => {
     fireEvent.click(within(folderSection()).getByRole('button', { name: 'Clear' }))
 
     expect(await within(folderSection()).findByText('Not set')).toBeTruthy()
-    expect(dia.clearProjectsFolder).toHaveBeenCalledTimes(1)
+    expect(dia.setProjectsFolder.mock.calls).toEqual([[null]])
   })
 })

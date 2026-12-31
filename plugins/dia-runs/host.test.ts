@@ -1,20 +1,16 @@
-import {
-  type HostPluginContext,
-  MetaRepoKey,
-  type PluginSetup,
-  RunsKey,
-  type SessionAdditions
-} from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
 import { AgentAdaptersKey } from '@dia-plugin/dia-agent-adapters/registry'
+import { MetaRepoKey } from '@dia-plugin/dia-meta/contract'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import { PLUGIN_API_VERSION, type PluginManifest } from '@shared/plugin/manifest'
 import { makePluginRegistry } from '@shared/plugin/plugin-registry'
-import { Effect, FileSystem, Option, Stream } from 'effect'
+import { Deferred, Effect, FileSystem, Option, Stream } from 'effect'
 import { callPlugin, servePluginCall } from '../../src/host/plugins/plugin-messages'
 import { makePluginDatabase } from '../../src/host/services/database'
-import { GetSlashCommands, StartRun } from './calls'
+import { StartRun } from './calls'
 import setup from './host'
+import { RunsKey, SystemPromptHook } from './runs'
 
 const NAME = 'dia-runs'
 
@@ -92,20 +88,15 @@ describe('dia-runs host entry', () => {
   )
 })
 
-const VIDEO_LINE =
-  'To show the user a video file on this computer, write ![title](<path/to/video.webm>) in your reply, with forward slashes in the path. .webm and .mp4 files play inline.'
-
-const additionsSent = (metaAppend: string | undefined) =>
+const sessionPromptWith = (interceptors: ReadonlyArray<string>) =>
   Effect.gen(function* () {
-    const sent: Array<SessionAdditions> = []
+    const prompt = yield* Deferred.make<string>()
+    const inputs: Array<{ readonly runId: string; readonly directory: string }> = []
     const adapter = {
       id: 'fake',
       backend: {
-        slashCommands: (_cwd: string, additions: SessionAdditions) =>
-          Effect.sync(() => {
-            sent.push(additions)
-            return []
-          })
+        openSession: ({ systemPromptAppend }: { readonly systemPromptAppend: string }) =>
+          Deferred.succeed(prompt, systemPromptAppend).pipe(Effect.andThen(Effect.never))
       }
     }
     const agentAdapters = {
@@ -117,34 +108,54 @@ const additionsSent = (metaAppend: string | undefined) =>
     const registry = yield* startPlugins((ctx) =>
       Effect.gen(function* () {
         yield* ctx.provide(AgentAdaptersKey, agentAdapters as never)
-        if (metaAppend !== undefined) {
-          yield* ctx.provide(MetaRepoKey, {
-            forNewSession: Effect.succeed({ systemPromptAppend: metaAppend, pluginPaths: [] })
-          })
+        yield* ctx.provide(MetaRepoKey, {
+          forNewSession: Effect.succeed({ systemPromptAppend: 'From meta.', pluginPaths: [] })
+        })
+        for (const line of interceptors) {
+          yield* ctx.intercept(SystemPromptHook, (input, next) =>
+            Effect.map(next, (lines) => {
+              inputs.push(input)
+              return [...lines, line]
+            })
+          )
         }
       })
     )
 
     yield* callPlugin(registry, {
       plugin: NAME,
-      tag: 'GetSlashCommands',
-      payload: GetSlashCommands.payloadSchema.make({ adapter: 'fake', cwd: '/repo' }),
+      tag: 'StartRun',
+      payload: StartRun.payloadSchema.make({
+        cwd: '/repo',
+        model: 'm',
+        backend: 'fake',
+        thinkingLevel: 'adaptive',
+        permissionMode: 'default',
+        text: 'tidy the README'
+      }),
       call: { id: 'call-1', resent: false }
-    })
+    }).pipe(Effect.forkScoped)
 
-    return sent.map((additions) => additions.systemPromptAppend)
+    return { prompt: yield* Deferred.await(prompt), inputs }
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
 
 describe('dia-runs session system prompt', () => {
-  it.live('tells the agent how to show a video when no meta repo is loaded', () =>
+  it.live('holds only the meta repo text while no plugin intercepts the hook', () =>
     Effect.gen(function* () {
-      assert.deepStrictEqual(yield* additionsSent(undefined), [VIDEO_LINE])
+      assert.strictEqual((yield* sessionPromptWith([])).prompt, 'From meta.')
     })
   )
 
-  it.live('keeps the meta repo text before the video line', () =>
+  it.live('adds the line of every interceptor after the meta repo text', () =>
     Effect.gen(function* () {
-      assert.deepStrictEqual(yield* additionsSent('From meta.'), [`From meta.\n\n${VIDEO_LINE}`])
+      const { prompt, inputs } = yield* sessionPromptWith(['First line.', 'Second line.'])
+
+      assert.sameMembers(prompt.split('\n\n').slice(1), ['First line.', 'Second line.'])
+      assert.isTrue(prompt.startsWith('From meta.'))
+      assert.deepStrictEqual(
+        inputs.map((input) => input.directory),
+        ['/repo', '/repo']
+      )
     })
   )
 })

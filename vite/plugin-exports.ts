@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- a Vite plugin's resolveId runs at build time, not inside any Effect.
 import { join } from 'node:path'
 import { Schema } from 'effect'
-import type { Plugin } from 'vite'
+import { normalizePath, type Plugin } from 'vite'
 import { PluginManifest } from '../src/shared/plugin/manifest.ts'
 import { resolvePluginExport } from '../src/shared/plugin/plugin-export.ts'
 
@@ -30,7 +30,7 @@ export const diaPluginExports = (pluginsDir: string): Plugin => {
       const target = resolvePluginExport(source, exportsOf)
       if (target === undefined) return null
       if ('message' in target) this.error(target.message)
-      return join(pluginsDir, target.plugin, target.file)
+      return normalizePath(join(pluginsDir, target.plugin, target.file))
     }
   }
 }

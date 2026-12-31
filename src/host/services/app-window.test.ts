@@ -4,8 +4,13 @@ import {
   HtmlCaptureFailed,
   HtmlCaptureSucceeded
 } from '@shared/domain/html-capture'
-import type { CaptureHtml, HostToMainMessage } from '@shared/ipc/host-process'
-import { Duration, Effect, Exit, Fiber, Stream } from 'effect'
+import {
+  type CaptureHtml,
+  type HostToMainMessage,
+  MainToHostMessage,
+  NotificationClicked
+} from '@shared/ipc/host-process'
+import { Duration, Effect, Exit, Fiber, Schema, Stream } from 'effect'
 import { TestClock } from 'effect/testing'
 import { AppWindow, makeAppWindowLive } from './app-window'
 
@@ -36,18 +41,81 @@ describe('AppWindow', () => {
     })
   )
 
-  it.effect('asks main to show each notification', () =>
+  it.effect('asks main to show each notification under the sending plugin', () =>
     Effect.gen(function* () {
       const { posted, layer } = harness()
-      const notification = { paneId: 'pane-1', title: 'otter in dia', body: 'Failed: boom' }
+      const notification = { id: 'first', title: 'otter in dia', body: 'Failed: boom' }
 
-      yield* Effect.flatMap(AppWindow, (window) => window.notify(notification)).pipe(
+      yield* Effect.flatMap(AppWindow, (window) => window.notify('mine', notification)).pipe(
         Effect.provide(layer)
       )
 
-      assert.deepStrictEqual(posted, [{ _tag: 'Notify', notification }])
+      assert.deepStrictEqual(posted, [{ _tag: 'Notify', plugin: 'mine', notification }])
     })
   )
+
+  describe('notification clicks', () => {
+    const collect = (window: AppWindow['Service'], plugin: string) =>
+      window
+        .notificationClicked(plugin)
+        .pipe(Stream.take(1), Stream.runCollect, Effect.forkScoped({ startImmediately: true }))
+
+    it.effect('reach only the plugin that sent the notification', () =>
+      Effect.gen(function* () {
+        const { layer } = harness()
+
+        const received = yield* Effect.gen(function* () {
+          const window = yield* AppWindow
+          const mine = yield* collect(window, 'mine')
+          const other = yield* collect(window, 'other')
+          yield* window.clickNotification('mine', 'first')
+          yield* window.clickNotification('other', 'second')
+          return [yield* Fiber.join(mine), yield* Fiber.join(other)]
+        }).pipe(Effect.scoped, Effect.provide(layer))
+
+        assert.deepStrictEqual(received, [['first'], ['second']])
+      })
+    )
+
+    it.effect('are not replayed to a late subscriber', () =>
+      Effect.gen(function* () {
+        const { layer } = harness()
+
+        const received = yield* Effect.gen(function* () {
+          const window = yield* AppWindow
+          yield* window.clickNotification('mine', 'before')
+          const late = yield* collect(window, 'mine')
+          yield* window.clickNotification('mine', 'after')
+          return yield* Fiber.join(late)
+        }).pipe(Effect.scoped, Effect.provide(layer))
+
+        assert.deepStrictEqual(received, ['after'])
+      })
+    )
+
+    it.effect('are decoded and routed by a Host that did not send the notification', () =>
+      Effect.gen(function* () {
+        const { layer } = harness()
+        const posted = structuredClone(
+          Schema.encodeSync(MainToHostMessage)(
+            NotificationClicked.make({ plugin: 'mine', id: 'first' })
+          )
+        )
+
+        const received = yield* Effect.gen(function* () {
+          const window = yield* AppWindow
+          const clicks = yield* collect(window, 'mine')
+          const message = yield* Schema.decodeUnknownEffect(MainToHostMessage)(posted)
+          if (message._tag === 'NotificationClicked') {
+            yield* window.clickNotification(message.plugin, message.id)
+          }
+          return yield* Fiber.join(clicks)
+        }).pipe(Effect.scoped, Effect.provide(layer))
+
+        assert.deepStrictEqual(received, ['first'])
+      })
+    )
+  })
 
   describe('captureHtml', () => {
     const request = { html: '<p>hi</p>', width: 720, maxHeight: 4000 }

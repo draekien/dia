@@ -2,28 +2,51 @@
 import { codeBlockFor } from '@dia-plugin/dia-highlight/code-block'
 import { HighlightKey } from '@dia-plugin/dia-highlight/highlight'
 import { makeInProcessTokenizerClient } from '@dia-plugin/dia-highlight/in-process-client'
+import { VideoKey } from '@dia-plugin/dia-video/ui'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Effect, Exit, Scope } from 'effect'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LocalVideo } from '../dia-video/local-video'
 import { Markdown } from './markdown-view'
 
-const provided = vi.hoisted(() => ({ highlight: undefined as unknown }))
-
-vi.mock('@dia/renderer-plugin', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@dia/renderer-plugin')>()),
-  useProvided: (key: unknown) => (key === HighlightKey ? provided.highlight : undefined)
+const provided = vi.hoisted(() => ({
+  highlight: undefined as unknown,
+  video: undefined as unknown,
+  revealed: [] as Array<string>
 }))
+
+vi.mock('@dia/renderer-plugin', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
+  return {
+    ...original,
+    useProvided: (key: unknown) =>
+      key === HighlightKey ? provided.highlight : key === VideoKey ? provided.video : undefined
+  }
+})
 
 const clientScope = Effect.runSync(Scope.make())
 
 afterAll(() => Effect.runPromise(Scope.close(clientScope, Exit.void)))
 
 beforeAll(async () => {
+  Object.assign(window, {
+    dia: {
+      revealPath: (path: string) => {
+        provided.revealed.push(path)
+        return Promise.resolve()
+      }
+    }
+  })
   provided.highlight = {
     CodeBlock: codeBlockFor(
       await Effect.runPromise(makeInProcessTokenizerClient.pipe(Scope.provide(clientScope)))
     )
   }
+})
+
+beforeEach(() => {
+  provided.video = { Video: LocalVideo }
+  provided.revealed.length = 0
 })
 
 afterEach(cleanup)
@@ -197,6 +220,38 @@ describe('Markdown local videos', () => {
     const { container } = render(<Markdown content="![run](//host/share/run.webm)" />)
 
     expect(container.querySelector('video')).toBeNull()
+  })
+})
+
+describe('Markdown local videos while no plugin provides a player', () => {
+  beforeEach(() => {
+    provided.video = undefined
+  })
+
+  it('draws a link named by the alt text that opens the file', () => {
+    const onOpenFile = vi.fn()
+    const { container } = render(
+      <Markdown
+        content="![login flow](test-results/video.webm)"
+        baseDirectory="C:/repo"
+        onOpenFile={onOpenFile}
+      />
+    )
+
+    const link = screen.getByRole('link', { name: 'login flow' })
+    fireEvent.click(link)
+
+    expect(container.querySelector('video')).toBeNull()
+    expect(link.getAttribute('href')).toBe('file:///C:/repo/test-results/video.webm')
+    expect(onOpenFile).toHaveBeenCalledWith('C:/repo/test-results/video.webm', undefined)
+  })
+
+  it('names the link by the file and reveals it where Markdown opens no files', () => {
+    render(<Markdown content="![](C:/out/run.mp4)" />)
+
+    fireEvent.click(screen.getByRole('link', { name: 'run.mp4' }))
+
+    expect(provided.revealed).toEqual(['C:/out/run.mp4'])
   })
 })
 

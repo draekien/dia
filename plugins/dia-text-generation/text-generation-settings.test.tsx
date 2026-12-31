@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { TooltipProvider } from '@dia/renderer-plugin'
-import type { ModelOption } from '@shared/domain/model'
-import type { AdapterSummaryJson, ModelCatalogSnapshotJson } from '@shared/ipc/contract'
+import type { AdapterSummary } from '@dia-plugin/dia-agent-adapters/calls'
+import type { ModelCatalogSnapshot, ModelOption } from '@dia-plugin/dia-agent-adapters/models'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { provideAgentAdaptersUi } from '../dia-agent-adapters/ui.fake'
+import { makeAgentAdaptersUi } from '../dia-agent-adapters/ui-atoms'
 import type { TextGenerationSettings } from './calls'
 import { TextGenerationSettingsForm } from './text-generation-settings'
 
@@ -22,7 +24,7 @@ const SONNET = model('sonnet', 'Sonnet', ['medium', 'high'])
 const PLAIN = model('plain', 'Plain', [])
 const OTHER_FIRST = model('other-first', 'Other first', ['high', 'max'])
 
-const adapters: ReadonlyArray<AdapterSummaryJson> = [
+const adapters: ReadonlyArray<AdapterSummary> = [
   { id: 'claude', label: 'Claude Code', textGeneration: true },
   { id: 'other', label: 'Other', textGeneration: true },
   { id: 'no-text', label: 'No text', textGeneration: false }
@@ -33,7 +35,7 @@ const catalogs: Readonly<Record<string, ReadonlyArray<ModelOption>>> = {
   other: [OTHER_FIRST]
 }
 
-const snapshot = (id: string): ModelCatalogSnapshotJson => {
+const snapshot = (id: string): typeof ModelCatalogSnapshot.Encoded => {
   const [first, ...rest] = catalogs[id] ?? [HAIKU]
   return {
     revision: 1,
@@ -49,28 +51,38 @@ const snapshot = (id: string): ModelCatalogSnapshotJson => {
 const installBridge = () => {
   Object.assign(window, {
     dia: {
-      adapters: {
-        onChanged: vi.fn((listener: (list: ReadonlyArray<AdapterSummaryJson>) => void) => {
-          listener(adapters)
+      plugins: {
+        subscribe: (
+          _plugin: string,
+          tag: string,
+          payload: { readonly adapter: string },
+          onValue: (value: unknown) => void
+        ) => {
+          if (tag === 'FollowAdapters') queueMicrotask(() => onValue(adapters))
+          if (tag === 'FollowModels') queueMicrotask(() => onValue(snapshot(payload.adapter)))
           return () => undefined
-        })
-      },
-      models: {
-        get: vi.fn(async (id: string) => snapshot(id)),
-        refresh: vi.fn(async () => undefined),
-        onChanged: vi.fn(() => () => undefined)
+        },
+        onStatusChanged: () => () => undefined
       }
     }
   })
 }
 
-const renderForm = (settings: TextGenerationSettings) => {
+const displayNameOf = ({ adapter, model: chosen }: TextGenerationSettings) =>
+  (catalogs[adapter] ?? []).find((option) => option.value === chosen)?.displayName ?? chosen
+
+const renderForm = async (settings: TextGenerationSettings) => {
   installBridge()
   const onChange = vi.fn()
   render(
     <TooltipProvider>
       <TextGenerationSettingsForm settings={settings} onChange={onChange} />
     </TooltipProvider>
+  )
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: 'Model' }).textContent).toContain(
+      displayNameOf(settings)
+    )
   )
   return onChange
 }
@@ -84,6 +96,10 @@ const choose = async (select: string, option: string | RegExp) => {
   fireEvent.click(item)
 }
 
+beforeEach(async () => {
+  await provideAgentAdaptersUi(makeAgentAdaptersUi())
+})
+
 afterEach(() => {
   cleanup()
   Reflect.deleteProperty(window, 'dia')
@@ -91,7 +107,7 @@ afterEach(() => {
 
 describe('TextGenerationSettingsForm', () => {
   it('offers only adapters with text generation', async () => {
-    renderForm({ adapter: 'claude', model: 'haiku', effort: 'low' })
+    await renderForm({ adapter: 'claude', model: 'haiku', effort: 'low' })
 
     fireEvent.click(await screen.findByRole('combobox', { name: 'Adapter' }))
 
@@ -100,7 +116,7 @@ describe('TextGenerationSettingsForm', () => {
   })
 
   it("lists the selected model's effort levels only", async () => {
-    renderForm({ adapter: 'claude', model: 'sonnet', effort: 'high' })
+    await renderForm({ adapter: 'claude', model: 'sonnet', effort: 'high' })
 
     fireEvent.click(await screen.findByRole('combobox', { name: 'Effort' }))
 
@@ -110,7 +126,7 @@ describe('TextGenerationSettingsForm', () => {
   })
 
   it('disables the effort select when the model lists no effort level', async () => {
-    renderForm({ adapter: 'claude', model: 'plain', effort: 'low' })
+    await renderForm({ adapter: 'claude', model: 'plain', effort: 'low' })
 
     const effort = await screen.findByRole('combobox', { name: 'Effort' })
 
@@ -120,7 +136,7 @@ describe('TextGenerationSettingsForm', () => {
   })
 
   it("resets effort to the new model's first listed level when the model changes", async () => {
-    const onChange = renderForm({ adapter: 'claude', model: 'haiku', effort: 'medium' })
+    const onChange = await renderForm({ adapter: 'claude', model: 'haiku', effort: 'medium' })
 
     await choose('Model', 'Sonnet')
 
@@ -129,7 +145,7 @@ describe('TextGenerationSettingsForm', () => {
   })
 
   it('resets effort to low when the new model lists no effort level', async () => {
-    const onChange = renderForm({ adapter: 'claude', model: 'sonnet', effort: 'high' })
+    const onChange = await renderForm({ adapter: 'claude', model: 'sonnet', effort: 'high' })
 
     await choose('Model', 'Plain')
 
@@ -138,7 +154,7 @@ describe('TextGenerationSettingsForm', () => {
   })
 
   it("sets the model to the new adapter's first model and effort to its first level when the adapter changes", async () => {
-    const onChange = renderForm({ adapter: 'claude', model: 'haiku', effort: 'low' })
+    const onChange = await renderForm({ adapter: 'claude', model: 'haiku', effort: 'low' })
 
     await choose('Adapter', 'Other')
 
@@ -151,7 +167,7 @@ describe('TextGenerationSettingsForm', () => {
   })
 
   it('sends the chosen effort with the saved adapter and model', async () => {
-    const onChange = renderForm({ adapter: 'claude', model: 'haiku', effort: 'low' })
+    const onChange = await renderForm({ adapter: 'claude', model: 'haiku', effort: 'low' })
 
     await choose('Effort', /medium/i)
 

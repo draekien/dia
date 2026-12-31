@@ -1,9 +1,9 @@
 import {
   type Attachment,
   type AttachmentType,
-  PathAttachment,
-  type ProjectEntry
-} from '@shared/domain/attachment'
+  PathAttachment
+} from '@dia-plugin/dia-agent-adapters/session'
+import type { ProjectEntry } from './calls'
 import { activeTriggerToken, type TriggerToken } from './slash-command-filter'
 
 /**

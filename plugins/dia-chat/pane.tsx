@@ -1,14 +1,8 @@
 import {
-  actions,
-  awaitsUser,
   Bubble,
   BubbleContent,
   Button,
   cn,
-  disabledPermissionModesFor,
-  findModelOption,
-  fitThinkingLevel,
-  formatElapsed,
   formatResetTime,
   ImageAttribution,
   ImageGallery,
@@ -16,49 +10,39 @@ import {
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
-  InstallNotice,
-  isParkNotice,
-  lastConversationMessage,
-  lastUserText,
-  liveSection,
   Marker,
   MarkerContent,
   MarkerIcon,
   Message,
   MessageContent,
-  type MessagePart,
-  type PaneMessage,
   PluginBoundary,
-  paneChatAtom,
-  paneEditQueuedAtom,
-  paneInterruptAtom,
-  paneRemoveQueuedAtom,
-  paneRewindAtom,
-  paneSendAtom,
-  paneSendQueuedNowAtom,
-  rewindRowState,
-  rewindTargets,
   Spinner,
-  type StepsSection as StepsSectionBlock,
-  sendModeAtom,
-  sendModeForEnter,
-  showsSetup,
-  TabSetupSteps,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  thinkingLevelsFor,
-  turnActivity,
-  turnBlocks,
-  useAdapterStatus,
-  useAttachmentTypes,
-  useDisabledPermissionModes,
   useList,
-  useModelCatalog,
-  useRunSummaries,
-  useTranscriptWidth,
-  WorktreeChip
+  useProvided,
+  useServiceAtom
 } from '@dia/renderer-plugin'
+import {
+  disabledPermissionModesFor,
+  findModelOption,
+  fitThinkingLevel,
+  thinkingLevelsFor
+} from '@dia-plugin/dia-agent-adapters/models'
+import type {
+  PermissionResponse,
+  QuestionResponse,
+  SendMode,
+  UserInputRequest
+} from '@dia-plugin/dia-agent-adapters/session'
+import {
+  DEFAULT_PERMISSION_MODE,
+  DEFAULT_THINKING_LEVEL,
+  type PermissionMode,
+  type ThinkingLevel
+} from '@dia-plugin/dia-agent-adapters/session'
+import { AgentAdaptersUiKey, NO_PERMISSION_MODES } from '@dia-plugin/dia-agent-adapters/ui'
 import {
   BottomPanelsSlot,
   PanelsSlot,
@@ -66,26 +50,23 @@ import {
   type TurnFooter,
   TurnFootersSlot
 } from '@dia-plugin/dia-chat/slots'
-import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
-import type {
-  PermissionResponse,
-  QuestionResponse,
-  UserInputRequest
-} from '@shared/domain/attention'
-import type { SendMode } from '@shared/domain/message-queue'
 import {
-  DEFAULT_PERMISSION_MODE,
-  DEFAULT_THINKING_LEVEL,
-  type PermissionMode,
-  type ThinkingLevel,
-  type WorktreeInfo
-} from '@shared/domain/pane'
-import type { RunSummary } from '@shared/domain/run-summary'
+  isParkNotice,
+  lastConversationMessage,
+  lastUserText,
+  type MessagePart,
+  type PaneMessage
+} from '@dia-plugin/dia-run-events/chat'
+import { awaitsUser, type RunSummary } from '@dia-plugin/dia-run-events/summaries'
+import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
+import { WorkspaceUiKey, workspaceActionsOrAbsent } from '@dia-plugin/dia-workspace/ui'
+import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
 import { useForm, useStore } from '@tanstack/react-form'
 import { cva } from 'class-variance-authority'
 import { AsyncResult } from 'effect/reactivity'
 import { AlertTriangle, ArrowUp, ListPlus, Plus, RotateCcw, SquareIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { resolvePermission, resolvePlanReview, resolveQuestion } from './answer-requests'
 import { AttachmentChip, SentAttachments } from './attachment-chips'
 import { BottomPanel } from './bottom-panel'
 import { ClarifyingQuestionCard, type ClarifyingQuestionHandle } from './clarifying-question-card'
@@ -98,20 +79,35 @@ import {
 } from './composer-action'
 import { useComposerCompletion } from './composer-completion'
 import { PermissionModeSelect, ThinkingLevelSelect } from './composer-setting-selects'
+import { ComposerStatusEntries } from './composer-status'
 import { CONTEXT_ROW_ID } from './context-card'
 import { contextNeedsAttention } from './context-meter'
 import { ContextWarning } from './context-warning'
+import { formatElapsed } from './elapsed'
+import { useAttachmentTypes } from './hooks/use-attachment-types'
 import { useRightPanelShows } from './hooks/use-right-panel'
 import { useRailLayout } from './hooks/use-session-rail'
 import { SUBAGENTS_PANEL, useShownSubagent } from './hooks/use-shown-subagent'
 import { useToolCallViews } from './hooks/use-tool-call-views'
+import { InstallNotice } from './install-notice'
 import { Markdown } from './markdown'
 import { ModelPicker } from './model-picker'
+import {
+  paneChatAtom,
+  paneEditQueuedAtom,
+  paneInterruptAtom,
+  paneRemoveQueuedAtom,
+  paneRewindAtom,
+  paneSendAtom,
+  paneSendQueuedNowAtom
+} from './pane-chat-atoms'
 import { PaneDirectoryContext } from './pane-directory'
 import { PaneIdContext } from './pane-id'
+import { rewindRowState, rewindTargets } from './pane-rewind'
 import { PermissionRequestCard } from './permission-request-card'
 import { PlanReviewCard } from './plan-review-card'
 import { PluginItemView } from './plugin-item-view'
+import { sendModeAtom, sendModeForEnter, transcriptWidthAtom } from './preferences'
 import { QueuedMessages } from './queued-messages'
 import { RewindAction, type RewindActionProps } from './rewind-action'
 import { RightPanel } from './right-panel'
@@ -119,14 +115,17 @@ import { SessionRail } from './session-rail'
 import { railRowKey } from './session-rail-state'
 import { type LiveSteps, StepsSection } from './steps-section'
 import { anySubagentRunning } from './subagents'
+import { showsSetup, TabSetupSteps } from './tab-setup-steps'
 import { ThreadHeading } from './thread-heading'
 import { approximateTokens, exactTokens } from './token-count'
 import { ToolCallLabel } from './tool-call-label'
 import { PartView, type SubagentCardsProps } from './transcript-parts'
 import { TranscriptItem, TranscriptScroller } from './transcript-scroller'
+import { turnActivity } from './turn-activity'
 import { StallActions, TurnActivityLine } from './turn-activity-line'
 import { turnEnds } from './turn-ends'
 import { turnProgressSignature } from './turn-progress'
+import { liveSection, type StepsSection as StepsSectionBlock, turnBlocks } from './turn-steps'
 import { filesOf, useComposerAttachments } from './use-composer-attachments'
 import { useElapsedClock } from './use-elapsed-clock'
 import { usePaneChat } from './use-pane-chat'
@@ -140,12 +139,24 @@ interface PaneProps {
   permissionMode?: PermissionMode
   focusComposer?: boolean
   projectName?: string
-  worktree?: Pick<WorktreeInfo, 'path' | 'branch'>
   /** The session's owner sets its model, thinking level and permission mode; hides their pickers and rewind. */
   fixedSettings?: boolean
 }
 
 const CONTEXT_ROW_KEY = `dia-chat.${CONTEXT_ROW_ID}`
+
+function NoticeLinkButton({ link }: { readonly link: NonNullable<PaneMessage['link']> }) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
+  return (
+    <Button
+      variant="inline"
+      className="px-1"
+      onClick={() => actions.openPage({ plugin: link.plugin, id: link.page, target: link.target })}
+    >
+      {link.label}
+    </Button>
+  )
+}
 
 /** The classes of the centred transcript column, capped at the app-wide transcript `width`. */
 export const transcriptColumn = cva('mx-auto w-full', {
@@ -327,17 +338,7 @@ export function MessageView({
       <Marker variant="separator" className="py-1 text-xs">
         <MarkerContent>
           {text}
-          {link !== undefined && (
-            <Button
-              variant="inline"
-              className="px-1"
-              onClick={() =>
-                actions.openPage({ plugin: link.plugin, id: link.page, target: link.target })
-              }
-            >
-              {link.label}
-            </Button>
-          )}
+          {link !== undefined && <NoticeLinkButton link={link} />}
           {compaction?.postTokens !== undefined && (
             <>
               {' — '}
@@ -524,7 +525,6 @@ function PaneChat({
   columnMax,
   focusComposer,
   projectName,
-  worktree,
   fixedSettings
 }: {
   paneId: string
@@ -542,9 +542,9 @@ function PaneChat({
   onPermissionModeChange: (mode: PermissionMode) => void
   focusComposer: boolean
   projectName: string | undefined
-  worktree: PaneProps['worktree']
   fixedSettings: boolean
 }): React.JSX.Element {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const chat = usePaneChat(paneId)
   const attention = chat.attention
   const sendMessage = useAtomSet(paneSendAtom(paneId))
@@ -567,7 +567,7 @@ function PaneChat({
     }
   }
 
-  const adapterStatus = useAdapterStatus(backend)
+  const adapterStatus = useServiceAtom(AgentAdaptersUiKey, (ui) => ui.status(backend), undefined)
   const [modifierHeld, setModifierHeld] = useState(false)
   const [dragging, setDragging] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -580,7 +580,7 @@ function PaneChat({
     if (focusComposer) textareaRef.current?.focus()
   }, [])
 
-  const summary = useRunSummaries().get(paneId)
+  const summary = useServiceAtom(RunSummariesUiKey, (ui) => ui.summaries, NO_SUMMARIES).get(paneId)
   const [answeredRequestId, setAnsweredRequestId] = useState<string | null>(null)
   const pendingRequest = unansweredRequest(summary, answeredRequestId)
   const pendingPermission = pendingRequest?._tag === 'PermissionRequest' ? pendingRequest : null
@@ -688,19 +688,19 @@ function PaneChat({
 
   function respondToPermission(response: PermissionResponse): void {
     if (!pendingPermission) return
-    window.dia.resolvePermission(paneId, pendingPermission.requestId, response)
+    resolvePermission(paneId, pendingPermission.requestId, response)
     setAnsweredRequestId(pendingPermission.requestId)
   }
 
   function respondToQuestion(response: QuestionResponse): void {
     if (!pendingQuestion) return
-    window.dia.resolveQuestion(paneId, pendingQuestion.requestId, response)
+    resolveQuestion(paneId, pendingQuestion.requestId, response)
     setAnsweredRequestId(pendingQuestion.requestId)
   }
 
   function respondToPlanReview(approved: boolean): void {
     if (!pendingPlanReview) return
-    window.dia.resolvePlanReview(paneId, pendingPlanReview.requestId, approved)
+    resolvePlanReview(paneId, pendingPlanReview.requestId, approved)
     setAnsweredRequestId(pendingPlanReview.requestId)
   }
 
@@ -941,7 +941,7 @@ function PaneChat({
                             compactFailed={compactFailed}
                           />
                         )}
-                        {worktree !== undefined && <WorktreeChip worktree={worktree} />}
+                        <ComposerStatusEntries paneId={paneId} />
                       </div>
                     </div>
                   </div>
@@ -1027,22 +1027,26 @@ function Pane({
   permissionMode,
   focusComposer = false,
   projectName,
-  worktree,
   fixedSettings = false
 }: PaneProps) {
-  const [width] = useTranscriptWidth()
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
+  const width = useAtomValue(transcriptWidthAtom)
 
   const [level, setLevel] = useState<ThinkingLevel>(thinkingLevel ?? DEFAULT_THINKING_LEVEL)
   const [mode, setMode] = useState<PermissionMode>(permissionMode ?? DEFAULT_PERMISSION_MODE)
 
   const [chosenModel, setChosenModel] = useState(model)
-  const { state: catalogState } = useModelCatalog(backend)
-  const settingsDisabledModes = useDisabledPermissionModes(backend, cwd)
+  const catalogState = useServiceAtom(AgentAdaptersUiKey, (ui) => ui.models(backend), undefined)
+  const settingsDisabledModes = useServiceAtom(
+    AgentAdaptersUiKey,
+    (ui) => ui.disabledPermissionModes(backend, cwd),
+    NO_PERMISSION_MODES
+  )
   const modelOption = (value: string) => findModelOption(catalogState, value)
 
   function changeModel(next: string): void {
     setChosenModel(next)
-    window.dia.setModel(paneId, next)
+    actions.setModel(paneId, next)
     const nextOption = modelOption(next)
     const fitted = fitThinkingLevel(level, thinkingLevelsFor(nextOption))
     if (fitted !== level) changeThinkingLevel(fitted)
@@ -1059,12 +1063,12 @@ function Pane({
 
   function changeThinkingLevel(next: ThinkingLevel): void {
     setLevel(next)
-    window.dia.setThinkingLevel(paneId, next)
+    actions.setThinkingLevel(paneId, next)
   }
 
   function changePermissionMode(next: PermissionMode): void {
     setMode(next)
-    window.dia.setPermissionMode(paneId, next)
+    actions.setPermissionMode(paneId, next)
   }
 
   const [shownModeProp, setShownModeProp] = useState(permissionMode)
@@ -1108,7 +1112,6 @@ function Pane({
             columnMax={COLUMN_MAX_PX[width]}
             focusComposer={focusComposer}
             projectName={projectName}
-            worktree={worktree}
             fixedSettings={fixedSettings}
           />
         </PaneIdContext>

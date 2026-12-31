@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 // @effect-diagnostics newPromise:off -- the test holds an archive or delete call open with a manually resolved Promise.
 
-import { actions, SidebarProvider, TooltipProvider, wrapSlot } from '@dia/renderer-plugin'
-import { AgentName, ProjectId, type Tab, type Workspace } from '@shared/domain/project'
+import { SidebarProvider, TooltipProvider, wrapSlot } from '@dia/renderer-plugin'
 import {
   NoActivity,
   type RunSummary,
@@ -10,7 +9,9 @@ import {
   StatusNeedsInput,
   StatusWorking,
   ToolUse
-} from '@shared/domain/run-summary'
+} from '@dia-plugin/dia-run-events/summaries'
+import type { Tab, Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { HotkeyManager, HotkeysProvider } from '@tanstack/react-hotkeys'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Effect } from 'effect'
@@ -18,6 +19,8 @@ import { Atom } from 'effect/reactivity'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import { bridgedActions } from '../dia-workspace/ui.fake'
+import { bindRetirementActions } from './background-retirement'
 import { ThreadRowSlot } from './slots'
 import { ThreadsSidebar } from './threads-sidebar'
 
@@ -31,18 +34,25 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@dia/renderer-plugin', async (importOriginal) => {
   const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
+  const { useProvided: readProvided } = original
   return {
     ...original,
-    actions: {
-      ...original.actions,
-      selectTab: (paneId: string) => state.selectTab(paneId),
-      openPage: (key: unknown) => state.openPage(key)
-    },
     useList: (slot: { readonly name: string }) => state.lists.get(slot.name) ?? [],
-    useWorkspace: () => state.workspace,
-    useRunSummaries: () => state.summaries
+    useServiceAtom: (key: { readonly name: string }, select: (ui: unknown) => unknown) =>
+      key.name === 'workspaceUi'
+        ? select({ workspace: state.workspace, view: undefined, drafts: [] })
+        : state.summaries,
+    useProvided: (key: { readonly name: string }) =>
+      key.name === 'workspaceUi' ? { actions } : readProvided(key as never)
   }
 })
+
+const actions = bridgedActions({
+  selectTab: (paneId) => state.selectTab(paneId),
+  openPage: (key) => state.openPage(key)
+})
+
+bindRetirementActions(() => actions)
 
 const paneId = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`
 

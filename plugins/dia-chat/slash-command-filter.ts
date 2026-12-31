@@ -1,4 +1,4 @@
-import type { SlashCommandInfo } from '@shared/domain/slash-command'
+import type { SlashCommandInfo } from '@dia-plugin/dia-agent-adapters/session'
 
 /** A trigger-character token at the caret: its filter `query` and the input range
  * (`start`..`end`) it occupies, used to splice in a completion. */

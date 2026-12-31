@@ -1,6 +1,4 @@
 import {
-  CLAUDE_CODE_SETTINGS,
-  openSettings,
   Select,
   SelectContent,
   SelectGroup,
@@ -9,16 +7,24 @@ import {
   SelectSeparator,
   SelectTrigger,
   SelectValue,
-  useAdapters,
-  useModelCatalogs,
-  useModelPreferences
+  useProvided,
+  useServiceAtom
 } from '@dia/renderer-plugin'
 import {
   adapterPreferencesOf,
   EMPTY_MODEL_PREFERENCES,
   type ModelSelection,
   pickerModels
-} from '@shared/domain/model-preferences'
+} from '@dia-plugin/dia-agent-adapters/models'
+import {
+  AgentAdaptersUiKey,
+  modelCatalogsAtom,
+  modelPreferencesAtom,
+  NO_ADAPTERS,
+  NO_CATALOGS
+} from '@dia-plugin/dia-agent-adapters/ui'
+import { CLAUDE_CODE_SETTINGS } from '@dia-plugin/dia-claude-code-settings/location'
+import { SettingsUiKey, settingsUiOrAbsent } from '@dia-plugin/dia-settings/ui'
 import { composerSettingTrigger } from './composer-settings'
 
 const MANAGE_MODELS = 'dia:manage-models'
@@ -43,10 +49,19 @@ export function ModelPicker({
   readonly only?: string
   readonly onChange: (selection: ModelSelection) => void
 }) {
-  const adapters = useAdapters()
+  const adapters = useServiceAtom(AgentAdaptersUiKey, (ui) => ui.adapters, NO_ADAPTERS)
   const shown = only === undefined ? adapters : adapters.filter(({ id }) => id === only)
-  const catalogs = useModelCatalogs(shown)
-  const preferences = useModelPreferences() ?? EMPTY_MODEL_PREFERENCES
+  const ids = shown.map(({ id }) => id)
+  const catalogs = useServiceAtom(
+    AgentAdaptersUiKey,
+    (ui) => modelCatalogsAtom(ui, ids),
+    NO_CATALOGS
+  )
+  const preferences =
+    useServiceAtom(AgentAdaptersUiKey, (ui) => modelPreferencesAtom(ui, ids), undefined) ??
+    EMPTY_MODEL_PREFERENCES
+
+  const settings = settingsUiOrAbsent(useProvided(SettingsUiKey))
 
   const groups = shown.map((adapter) => {
     const state = catalogs.get(adapter.id)
@@ -66,7 +81,7 @@ export function ModelPicker({
 
   const choose = (next: string) => {
     if (next === MANAGE_MODELS) {
-      return openSettings({
+      return settings.open({
         ...CLAUDE_CODE_SETTINGS,
         section: `${CLAUDE_CODE_SETTINGS.section}/models`
       })

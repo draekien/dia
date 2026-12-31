@@ -30,7 +30,7 @@ pure `plugins/dia-claude-code/thinking-options.ts` (part of the `claude-code` ad
 
 **Thinking always precedes the answer in one turn, so the reasoning→text transition is a
 one-way close.** In the renderer reducer `reducePaneChat`
-(`src/renderer/src/lib/pane-chat.ts`), `PaneAssistantThinkingDelta` extends the trailing
+(`plugins/dia-run-events/chat.ts`), `PaneAssistantThinkingDelta` extends the trailing
 `thinking` part of the streaming assistant message; the first subsequent
 `PaneAssistantTextDelta` finds a non-text trailing part and starts a separate `text` part, so
 thinking text is never appended to the answer. The session reducer keeps thinking and text on separate outbound

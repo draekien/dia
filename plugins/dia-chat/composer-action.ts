@@ -1,5 +1,5 @@
-import { sendModeForEnter } from '@dia/renderer-plugin'
-import type { SendMode } from '@shared/domain/message-queue'
+import type { SendMode } from '@dia-plugin/dia-agent-adapters/session'
+import { sendModeForEnter } from './preferences'
 
 /**
  * What the composer's action button does. `stop` stops the running turn. `submit` sends the text

@@ -7,13 +7,14 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  tabOf,
   useNow,
-  useWorkspace
+  useServiceAtom
 } from '@dia/renderer-plugin'
 import { FollowPlanUsage } from '@dia-plugin/dia-agent-adapters/calls'
 import type { PlanLimits, PlanUsage, PlanWindow } from '@dia-plugin/dia-agent-adapters/plan-usage'
 import { fractionColor } from '@dia-plugin/dia-chat/meter-color'
+import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
+import { tabOf } from '@dia-plugin/dia-workspace/workspace'
 import { useAtomValue } from '@effect/atom-react'
 import { DateTime, Duration, Option, Result } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
@@ -151,7 +152,7 @@ export function PlanLimitsRow({
   readonly planUsageAtoms: PlanUsageAtoms
   readonly refresh: (adapter: string) => void
 }): React.JSX.Element | null {
-  const workspace = useWorkspace()
+  const workspace = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)
   if (workspace === undefined) return null
   const found = Result.getOrUndefined(tabOf(workspace, paneId))
   if (found === undefined) return null

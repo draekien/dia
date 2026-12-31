@@ -1,4 +1,4 @@
-import type { PaneChat } from '@dia/plugin'
+import type * as PaneChat from '@dia-plugin/dia-run-events/chat'
 
 /** How many characters of a conversation a title call receives: the last ones. */
 export const CONVERSATION_MAX_CHARACTERS = 8000

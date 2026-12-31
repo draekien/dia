@@ -1,4 +1,5 @@
-import { type EntryLabel, ListSlot, type PaneId, SingleSlot } from '@dia/plugin'
+import { type EntryLabel, ListSlot, SingleSlot } from '@dia/plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import type { Atom } from 'effect/reactivity'
 import type { ComponentType } from 'react'
 
@@ -13,7 +14,7 @@ export const HeaderSlot = SingleSlot.make('layout.header')
 
 /**
  * The visible thread, or the new thread being written. The chat plugin fills it. Read what is
- * visible with `useView` and `useWorkspace`. `openedFromNewThread` is true for a thread the user
+ * visible with the `view` and `workspace` atoms of `WorkspaceUi`. `openedFromNewThread` is true for a thread the user
  * started on the new-thread page just before, so its filler can focus the composer.
  */
 export const ThreadSlot = SingleSlot.make<{ readonly openedFromNewThread: boolean }>(
@@ -34,7 +35,28 @@ export interface HeaderAction {
 /** The header row's buttons, declared by the layout plugin and shown in `order` before the window status. Add one with `addEntry(ctx, HeaderActionsSlot, action)`. */
 export const HeaderActionsSlot = ListSlot.make<HeaderAction>('layout.headerActions')
 
-/** A page in the content area, listed in the sidebar. `label` is the sidebar entry's text, unless it has `content`, and the header's breadcrumb; `component` draws the page body and receives the `target` the page was opened with (`actions.openPage`), or undefined. */
+/** An item of the window status at the right of the header row. `component` draws the whole item, or nothing while it has nothing to report. */
+export interface WindowStatusEntry {
+  readonly id: string
+  readonly order: number
+  readonly component: ComponentType
+}
+
+/** The header row's window status items, declared by the layout plugin and shown in `order` at the right end of the row. Add one with `addEntry(ctx, WindowStatusSlot, entry)`. */
+export const WindowStatusSlot = ListSlot.make<WindowStatusEntry>('layout.windowStatus')
+
+/** An item drawn after the header's breadcrumb for the thread in view. */
+export interface BreadcrumbEntry {
+  readonly id: string
+  readonly order: number
+  /** Draws the whole item for the thread `paneId`, or null while it has nothing to show. */
+  readonly component: ComponentType<{ readonly paneId: PaneId }>
+}
+
+/** The items after the header's breadcrumb, declared by the layout plugin and shown in `order` while a thread is in view. Add one with `addEntry(ctx, BreadcrumbsSlot, entry)`. */
+export const BreadcrumbsSlot = ListSlot.make<BreadcrumbEntry>('layout.breadcrumbs')
+
+/** A page in the content area, listed in the sidebar. `label` is the sidebar entry's text, unless it has `content`, and the header's breadcrumb; `component` draws the page body and receives the `target` the page was opened with (`WorkspaceActions.openPage`), or undefined. */
 export interface Page extends EntryLabel {
   readonly id: string
   readonly order: number

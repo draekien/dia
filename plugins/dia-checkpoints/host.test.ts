@@ -1,24 +1,18 @@
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
+import { AgentEvents, Attention } from '@dia-plugin/dia-agent-adapters/session'
+import { type Git, GitKey, makeGit } from '@dia-plugin/dia-git/git'
+import type { CommittedEvent, StoredEvent } from '@dia-plugin/dia-run-events/events'
+import * as PaneEvents from '@dia-plugin/dia-run-events/events'
+import { type RunEvents, RunEventsKey } from '@dia-plugin/dia-run-events/run-events'
 import {
-  Attention,
-  type CommittedEvent,
-  type Git,
-  GitKey,
-  type HostPluginContext,
-  PaneEvents,
-  type PluginSetup,
   type RunChange,
   RunDeleted,
-  type RunEvents,
-  RunEventsKey,
   type RunInfo,
   type Runs,
-  RunsKey,
-  type StoredEvent
-} from '@dia/plugin'
-import { makeGit } from '@dia-plugin/dia-git/git'
+  RunsKey
+} from '@dia-plugin/dia-runs/runs'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
-import { ConversationCleared } from '@shared/domain/agent-event'
 import { PLUGIN_API_VERSION, type PluginManifest } from '@shared/plugin/manifest'
 import { makePluginRegistry } from '@shared/plugin/plugin-registry'
 import {
@@ -55,6 +49,8 @@ import {
   WorkingTreeView
 } from './calls'
 import setup from './host'
+
+const { ConversationCleared } = AgentEvents
 
 const CHECKPOINTS = 'dia-checkpoints'
 const FAKES = 'fake-services'
@@ -118,7 +114,6 @@ const fakeRunEvents = (committed: PubSub.PubSub<CommittedEvent>): RunEvents => (
   append: () => Effect.die('not used'),
   committed: Stream.fromPubSub(committed),
   subscribe: Effect.map(PubSub.subscribe(committed), Stream.fromSubscription),
-  readAfter: () => Effect.die('not used'),
   readTagged: () => Effect.die('not used'),
   highestSequence: Effect.succeed(0),
   startSequence: 0,

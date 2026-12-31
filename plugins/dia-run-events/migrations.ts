@@ -72,15 +72,35 @@ const allowPluginItems = Effect.gen(function* () {
   yield* Effect.logInfo('Allowed plugin items in the run item projection')
 })
 
+const createActivityLines = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+  for (const statement of [
+    `CREATE TABLE activity_lines (
+      pane_id       TEXT PRIMARY KEY,
+      activity_json TEXT NOT NULL
+    )`,
+    `CREATE TABLE activity_handover (
+      id        INTEGER PRIMARY KEY CHECK (id = 1),
+      copied_at INTEGER NOT NULL
+    )`
+  ]) {
+    yield* sql.unsafe(statement)
+  }
+  yield* Effect.logInfo('Created the activity line tables')
+})
+
 /**
  * The `dia-run-events` plugin's migrations, passed to `ctx.database`. `1_create_run_events` creates
  * the run event log (`run_events`), its item projection (`run_items`), the transcript cursors and
  * the `handover` row that records the one-time copy from `host.db`. No trigger deletes an event.
  * `2_index_run_events_by_type` indexes a run's events by type. `3_run_items_plugin_kind` lets
- * `run_items` hold plugin items.
+ * `run_items` hold plugin items. `4_create_activity_lines` creates each pane's activity line
+ * (`activity_lines`) and the `activity_handover` row that records the one-time copy from
+ * `activity.json`.
  */
 export const runEventsMigrations: PluginMigrations = {
   '1_create_run_events': createTables,
   '2_index_run_events_by_type': indexEventTypes,
-  '3_run_items_plugin_kind': allowPluginItems
+  '3_run_items_plugin_kind': allowPluginItems,
+  '4_create_activity_lines': createActivityLines
 }

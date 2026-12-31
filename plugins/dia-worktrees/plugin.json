@@ -1,11 +1,11 @@
 {
   "name": "dia-worktrees",
-  "api": "0.2.0",
+  "api": "0.3.0",
   "category": "feature",
   "host": "host.ts",
   "renderer": "renderer.ts",
   "load": "eager",
-  "exports": ["calls.ts", "workspace-defaults.ts"],
+  "exports": ["calls.ts", "worktrees.ts", "workspace-defaults.ts"],
   "dataMigrations": [
     { "id": "1_dia_prefix", "from": "plugins/worktrees", "before": "data-migration.ts" }
   ]

@@ -2,10 +2,8 @@ import type { ListEntry } from '@dia/plugin'
 import {
   Button,
   cn,
-  openSettings,
   PluginBoundary,
   PluginFailed,
-  pluginStatusLabel,
   Select,
   SelectContent,
   SelectGroup,
@@ -18,10 +16,17 @@ import {
   TabsList,
   TabsTrigger,
   useList,
-  usePluginList
+  useProvided,
+  useServiceAtom
 } from '@dia/renderer-plugin'
 import { type AdapterPanel, AdapterPanelsSlot } from '@dia-plugin/dia-agent-adapters/slots'
 import type { SettingsPageProps } from '@dia-plugin/dia-settings/slots'
+import {
+  PluginListKey,
+  pluginStatusLabel,
+  SettingsUiKey,
+  settingsUiOrAbsent
+} from '@dia-plugin/dia-settings/ui'
 import { useEffect } from 'react'
 
 type Panel = ListEntry<AdapterPanel>
@@ -85,8 +90,9 @@ export function AdapterSettings({
   lastSection,
   onSectionShown
 }: SettingsPageProps) {
-  const { plugins } = usePluginList()
+  const plugins = useServiceAtom(PluginListKey, (list) => list.plugins, undefined)
   const panels = useList(AdapterPanelsSlot)
+  const settings = settingsUiOrAbsent(useProvided(SettingsUiKey))
   const adapters = plugins?.filter((plugin) => plugin.category === 'adapter')
   const names = adapters?.map((plugin) => plugin.name) ?? []
   const section = [requestedSection, lastSection].find(
@@ -126,7 +132,7 @@ export function AdapterSettings({
         <Button
           size="sm"
           variant="outline"
-          onClick={() => openSettings({ plugin: 'dia-settings', id: 'plugins' })}
+          onClick={() => settings.open({ plugin: 'dia-settings', id: 'plugins' })}
         >
           Open Plugins
         </Button>

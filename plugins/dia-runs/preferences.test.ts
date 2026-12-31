@@ -1,4 +1,4 @@
-import { ModelPreferences } from '@dia/plugin'
+import { ModelPreferences } from '@dia-plugin/dia-agent-adapters/models'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, FileSystem, Option, Schema, type Scope } from 'effect'

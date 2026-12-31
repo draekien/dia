@@ -1,5 +1,4 @@
-import type { PermissionMode } from '@shared/domain/pane'
-import { AgentName, ProjectId, type Tab, type Workspace } from '@shared/domain/project'
+import type { PermissionMode } from '@dia-plugin/dia-agent-adapters/session'
 import {
   NoActivity,
   type RunSummary,
@@ -9,10 +8,12 @@ import {
   StatusIdle,
   StatusNeedsInput,
   StatusWorking
-} from '@shared/domain/run-summary'
-import { addTab, archiveTab } from '@shared/domain/workspace'
+} from '@dia-plugin/dia-run-events/summaries'
+import type { Tab, Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { Result } from 'effect'
 import { describe, expect, it } from 'vitest'
+import { addTab, archiveTab } from '../dia-workspace/operations'
 import {
   buildMetaRows,
   buildOverview,

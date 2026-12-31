@@ -1,6 +1,6 @@
 import { FactLine } from '@dia/renderer-plugin'
-import type { BackgroundTask } from '@shared/domain/background-task'
-import type { PaneId } from '@shared/domain/pane'
+import type { BackgroundTask } from '@dia-plugin/dia-agent-adapters/session'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { usePaneChat } from './use-pane-chat'
 
 /**

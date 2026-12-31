@@ -1,4 +1,4 @@
-import type { GitFileChange, PluginServices } from '@dia/plugin'
+import type { PluginServices } from '@dia/plugin'
 import {
   Button,
   callHost,
@@ -21,6 +21,7 @@ import {
   TooltipTrigger,
   useDelayElapsed
 } from '@dia/renderer-plugin'
+import type { GitFileChange } from '@dia-plugin/dia-git/git'
 import { useAtom, useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { Duration, Option } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'

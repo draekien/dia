@@ -1,4 +1,5 @@
 import type { SDKMessage, SlashCommand } from '@anthropic-ai/claude-agent-sdk'
+import type { ConversationMessage, SlashCommandInfo } from '@dia-plugin/dia-agent-adapters/session'
 import {
   AssistantMessageReceived,
   AssistantTextDelta,
@@ -25,9 +26,7 @@ import {
   TurnStatusChanged,
   TurnUsageReported,
   UsageLimit
-} from '@dia/plugin'
-import type { ConversationMessage } from '@shared/domain/pane'
-import type { SlashCommandInfo } from '@shared/domain/slash-command'
+} from '@dia-plugin/dia-agent-adapters/session'
 import { Option, Predicate, Schema } from 'effect'
 import { toolResultImagePaths } from './tool-result-images'
 

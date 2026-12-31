@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { ToolCallPart } from '@dia/renderer-plugin'
+import type { ToolCallPart } from '@dia-plugin/dia-run-events/chat'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SubagentCard } from './subagent-card'

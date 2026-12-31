@@ -1,18 +1,19 @@
+import type { AgentSession } from '@dia-plugin/dia-agent-adapters/backend'
+import type {
+  Attachment,
+  PermissionMode,
+  SessionId,
+  ThinkingLevel
+} from '@dia-plugin/dia-agent-adapters/session'
 import {
-  type Attachment,
   Attention,
   type OutboundMessage,
-  type PaneConfig,
-  PaneEvents,
   Parking,
-  type PermissionMode,
   type QuestionResponse,
-  type RunStatus,
-  type SendMode,
-  type SessionId,
-  type ThinkingLevel
-} from '@dia/plugin'
-import type { AgentSession } from '@dia-plugin/dia-agent-adapters/backend'
+  type SendMode
+} from '@dia-plugin/dia-agent-adapters/session'
+import * as PaneEvents from '@dia-plugin/dia-run-events/events'
+import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
 import {
   type Cause,
   Clock,
@@ -30,9 +31,10 @@ import {
   Stream,
   SubscriptionRef
 } from 'effect'
+import type { RunStatus } from './runs'
 
 type AttentionState = Attention.AttentionState
-type IpcEvent = PaneEvents.IpcEvent
+type IpcEvent = PaneEvents.PaneEvent
 type PermissionResponse = Attention.PermissionResponse
 type UserInputRequest = Attention.UserInputRequest
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { type Project, ProjectId } from '@dia/plugin'
 import type { BranchList } from '@dia-plugin/dia-git/calls'
+import { type Project, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Effect, Option, Stream } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

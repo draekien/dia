@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import type { ListEntryKey, PaneId, PluginServices, PluginSetup } from '@dia/plugin'
+import type { ListEntryKey, PluginServices, PluginSetup } from '@dia/plugin'
 import { declareList } from '@dia/renderer-plugin'
 import { PanelsSlot, RightPanelKey } from '@dia-plugin/dia-chat/slots'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import type { PluginRegistry } from '@shared/plugin/plugin-registry'
 import { Effect, Option } from 'effect'
 import { beforeEach, describe, expect, it } from 'vitest'

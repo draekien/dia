@@ -57,7 +57,7 @@ export const pruneOldLogEntries = Effect.fn('Logger.pruneOldLogEntries')(functio
  * Builds the logger layer for a process: pretty console output in dev (no
  * console output in production), plus JSON file logging to `logFilePath` in
  * both. Provide the same `logFilePath` across the main process and any
- * forked pane-process children so their logs land in one shared file.
+ * forked child processes so their logs land in one shared file.
  */
 export function makeLoggerLive(
   isDev: boolean,

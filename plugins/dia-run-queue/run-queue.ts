@@ -1,4 +1,4 @@
-import type { Runs } from '@dia/plugin'
+import type { Runs } from '@dia-plugin/dia-runs/runs'
 import {
   Deferred,
   Effect,

@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
 
-import { OPEN_SETTINGS_EVENT, type SettingsLocation, TooltipProvider } from '@dia/renderer-plugin'
+import { TooltipProvider } from '@dia/renderer-plugin'
+import { PluginListKey, type SettingsLocation, SettingsUiKey } from '@dia-plugin/dia-settings/ui'
 import {
   PluginFailed,
   type PluginInfo,
   PluginLoaded,
   type PluginStatus
 } from '@shared/plugin/manifest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { Effect } from 'effect'
+import { Atom } from 'effect/reactivity'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
 import { PluginLoadEntry } from './plugin-load-entry'
 
 const plugin = (name: string, status: PluginStatus): PluginInfo => ({
@@ -24,25 +28,29 @@ const plugin = (name: string, status: PluginStatus): PluginInfo => ({
 const failed = (name: string) => plugin(name, PluginFailed.make({ message: 'boom' }))
 const loaded = (name: string) => plugin(name, PluginLoaded.make({}))
 
-const showWith = async (plugins: ReadonlyArray<PluginInfo>) => {
-  vi.stubGlobal('dia', {
-    plugins: {
-      list: () => Promise.resolve(plugins),
-      onStatusChanged: () => () => {}
-    }
+const opened = vi.fn<(location?: SettingsLocation) => void>()
+
+const showWith = async (
+  plugins: ReadonlyArray<PluginInfo>,
+  { settingsUi = true }: { readonly settingsUi?: boolean } = {}
+) => {
+  await startRendererRegistry({
+    'dia-settings': (ctx) =>
+      Effect.gen(function* () {
+        yield* ctx.provide(PluginListKey, { plugins: Atom.make(plugins) })
+        if (settingsUi) yield* ctx.provide(SettingsUiKey, { open: opened, close: () => {} })
+      })
   })
-  const view = render(
+  return render(
     <TooltipProvider>
       <PluginLoadEntry />
     </TooltipProvider>
   )
-  await act(async () => {})
-  return view
 }
 
 afterEach(() => {
   cleanup()
-  vi.unstubAllGlobals()
+  opened.mockClear()
 })
 
 describe('PluginLoadEntry', () => {
@@ -81,18 +89,30 @@ describe('PluginLoadEntry', () => {
   })
 
   it('opens Settings at the plugins page when clicked', async () => {
-    const opened: Array<SettingsLocation | undefined> = []
-    const listener = (event: Event) =>
-      opened.push((event as CustomEvent<SettingsLocation | undefined>).detail)
-    window.addEventListener(OPEN_SETTINGS_EVENT, listener)
-    try {
-      await showWith([failed('dia-cost')])
+    await showWith([failed('dia-cost')])
 
-      fireEvent.click(screen.getByRole('button', { name: '1 plugin failed to load' }))
-    } finally {
-      window.removeEventListener(OPEN_SETTINGS_EVENT, listener)
-    }
+    fireEvent.click(screen.getByRole('button', { name: '1 plugin failed to load' }))
 
-    expect(opened).toEqual([{ plugin: 'dia-settings', id: 'plugins' }])
+    expect(opened.mock.calls).toEqual([[{ plugin: 'dia-settings', id: 'plugins' }]])
+  })
+
+  it('does nothing when clicked while no plugin can open Settings', async () => {
+    const events: Array<Event> = []
+    const listener = (event: Event) => events.push(event)
+    window.addEventListener('dia:open-settings', listener)
+    await showWith([failed('dia-cost')], { settingsUi: false })
+
+    fireEvent.click(screen.getByRole('button', { name: '1 plugin failed to load' }))
+
+    window.removeEventListener('dia:open-settings', listener)
+    expect(events).toEqual([])
+  })
+
+  it('renders nothing while dia-settings is not loaded', async () => {
+    await startRendererRegistry({})
+
+    const { container } = render(<PluginLoadEntry />)
+
+    expect(container.textContent).toBe('')
   })
 })

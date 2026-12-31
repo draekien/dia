@@ -1,5 +1,4 @@
 import {
-  actions,
   ContextMenu,
   ContextMenuContent,
   ContextMenuGroup,
@@ -7,21 +6,25 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
   cn,
-  ProjectTarget,
   SidebarGroup,
   SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
-  StatusIndicator,
-  statusLabel
+  useProvided
 } from '@dia/renderer-plugin'
+import {
+  ProjectTarget,
+  WorkspaceUiKey,
+  workspaceActionsOrAbsent
+} from '@dia-plugin/dia-workspace/ui'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import type { PaneId } from '@shared/domain/pane'
 import { ChevronRightIcon, PlusIcon } from 'lucide-react'
 import type { Retirement } from './background-retirement'
 import { headerKey, type OverviewGroup, type OverviewRow, rowKey } from './overview'
+import { StatusIndicator, statusLabel } from './status-indicator'
 import { type SelectClick, ThreadRow } from './thread-row'
 
 interface ProjectGroupProps {
@@ -75,6 +78,7 @@ export function ProjectGroup({
   onArchiveSelection,
   onArchiveAll
 }: ProjectGroupProps) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const { project } = group
   const {
     setNodeRef,
@@ -173,7 +177,7 @@ export function ProjectGroup({
             >
               New thread
             </ContextMenuItem>
-            <ContextMenuItem onClick={() => void actions.revealProject(project.directory)}>
+            <ContextMenuItem onClick={() => void window.dia.revealPath(project.directory)}>
               Reveal in Explorer
             </ContextMenuItem>
             <ContextMenuItem onClick={onImport}>Import existing sessions…</ContextMenuItem>

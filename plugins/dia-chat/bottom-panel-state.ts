@@ -1,5 +1,5 @@
-import type { PaneId } from '@dia/plugin'
 import { atomRegistry } from '@dia/renderer-plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { Effect } from 'effect'
 import { Atom } from 'effect/reactivity'
 

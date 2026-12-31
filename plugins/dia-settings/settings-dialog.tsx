@@ -5,17 +5,13 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-  CLOSE_SETTINGS_EVENT,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
   EntryLabelContent,
-  OPEN_SETTINGS_EVENT,
-  type PageKey,
   PluginBoundary,
   PluginFailed,
-  type SettingsLocation,
   Sidebar,
   SidebarContent,
   SidebarGroup,
@@ -34,6 +30,8 @@ import {
   SettingsPagesSlot,
   type SettingsSection
 } from '@dia-plugin/dia-settings/slots'
+import type { SettingsLocation } from '@dia-plugin/dia-settings/ui'
+import type { PageKey } from '@dia-plugin/dia-workspace/ui'
 import { Effect } from 'effect'
 import {
   type CSSProperties,
@@ -44,6 +42,7 @@ import {
   useRef,
   useState
 } from 'react'
+import { CLOSE_SETTINGS_EVENT, OPEN_SETTINGS_EVENT } from './settings-ui'
 
 const pageId = (key: PageKey): string => `${key.plugin}/${key.id}`
 
@@ -87,7 +86,7 @@ function useUnknownGroupWarnings(pages: ReadonlyArray<SettingsPage & { readonly 
 /**
  * The Settings dialog: a nav of the pages in `SettingsPagesSlot`, under their `SETTINGS_GROUPS`, beside the selected page under a
  * breadcrumb of `Settings`, the page label and the section the page reports. Add it to the dialogs
- * list; it opens when `openSettings` is called and reopens on the page and section last viewed.
+ * list; it opens when `SettingsUiKey` is asked to and reopens on the page and section last viewed.
  */
 export function SettingsDialog() {
   const pages = useList(SettingsPagesSlot)

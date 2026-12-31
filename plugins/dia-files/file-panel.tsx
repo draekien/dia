@@ -1,19 +1,19 @@
-import type { PaneId } from '@dia/plugin'
 import {
-  actions,
   Button,
   formatByteSize,
   LocalImage,
-  LocalVideo,
+  mediaLabel,
   resolveLocalPath,
   ToggleGroup,
   ToggleGroupItem,
-  tabOf,
   useDelayElapsed,
   useProvided,
-  useWorkspace
+  useServiceAtom
 } from '@dia/renderer-plugin'
 import { MarkdownKey } from '@dia-plugin/dia-markdown/markdown'
+import { VideoKey } from '@dia-plugin/dia-video/ui'
+import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
+import { type PaneId, tabOf, type Workspace } from '@dia-plugin/dia-workspace/workspace'
 import { Duration, Result } from 'effect'
 import { FolderOpenIcon } from 'lucide-react'
 import { useState } from 'react'
@@ -68,6 +68,20 @@ function RenderedMarkdown({
   )
 }
 
+function VideoFile({ path }: { readonly path: string }): React.JSX.Element {
+  const video = useProvided(VideoKey)
+  if (video !== undefined) return <video.Video path={path} size="panel" />
+  return (
+    <Button
+      variant="inline"
+      title={`Reveal ${path} in File Explorer`}
+      onClick={() => void window.dia.revealPath(path)}
+    >
+      {mediaLabel(path, undefined)}
+    </Button>
+  )
+}
+
 function Body({
   state,
   shown,
@@ -91,7 +105,7 @@ function Body({
     case 'Video':
       return (
         <div className="p-3">
-          <LocalVideo path={absolute} size="panel" />
+          <VideoFile path={absolute} />
         </div>
       )
     case 'Unavailable':
@@ -169,7 +183,7 @@ function ShownFilePanel({
             variant="ghost"
             size="sm"
             className="ms-auto"
-            onClick={() => void actions.revealPath(absolute)}
+            onClick={() => void window.dia.revealPath(absolute)}
           >
             <FolderOpenIcon data-icon="inline-start" aria-hidden="true" />
             Reveal in File Explorer
@@ -183,7 +197,7 @@ function ShownFilePanel({
   )
 }
 
-const paneDirectoryOf = (workspace: ReturnType<typeof useWorkspace>, paneId: PaneId): string => {
+const paneDirectoryOf = (workspace: Workspace | undefined, paneId: PaneId): string => {
   const found = workspace === undefined ? undefined : tabOf(workspace, paneId)
   return found !== undefined && Result.isSuccess(found) ? found.success.tab.config.cwd : ''
 }
@@ -191,7 +205,8 @@ const paneDirectoryOf = (workspace: ReturnType<typeof useWorkspace>, paneId: Pan
 /**
  * The File panel of pane `paneId`: the file `openFile` last showed there, read-only, with its path,
  * size and a Reveal in File Explorer action. Text shows with line numbers, Markdown rendered with a
- * Source toggle, an image as the image, a video as a player; a file that cannot be read shows why.
+ * Source toggle, an image as the image, a video as a player
+ * (a link that reveals it while no plugin provides one); a file that cannot be read shows why.
  */
 export function FilePanel({
   paneId,
@@ -201,7 +216,10 @@ export function FilePanel({
   readonly shownFiles: ShownFiles
 }): React.JSX.Element {
   const shown = useShownFile(shownFiles, paneId)
-  const directory = paneDirectoryOf(useWorkspace(), paneId)
+  const directory = paneDirectoryOf(
+    useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined),
+    paneId
+  )
   if (shown === undefined) return <Message>No file open.</Message>
   const absolute = resolveLocalPath(directory, shown.path)
   if (absolute === undefined) return <Message>Cannot open {shown.path}</Message>

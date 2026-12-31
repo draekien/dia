@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 
-import { PROJECT_REGISTERED_EVENT, type ProjectRegistered, Toaster } from '@dia/renderer-plugin'
-import { SessionId } from '@shared/domain/pane'
-import { type ImportableSession, ProjectId } from '@shared/domain/project'
+import { Toaster } from '@dia/renderer-plugin'
+import { SessionId } from '@dia-plugin/dia-agent-adapters/session'
+import { PROJECT_REGISTERED_EVENT, type ProjectRegistered } from '@dia-plugin/dia-workspace/ui'
+import type { ImportableSession } from '@dia-plugin/dia-workspace/workspace'
+import { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { bridgedActions, fakeWorkspaceUi, provideWorkspaceUi } from '../../dia-workspace/ui.fake'
 import { useImportOffer } from './use-import-offer'
 
 const PROJECT_ID = ProjectId.make('00000000-0000-4000-8000-000000000001')
@@ -52,6 +55,10 @@ const toastTitles = () => {
         .queryAllByRole('heading')
         .map((title) => title.textContent)
 }
+
+beforeEach(async () => {
+  await provideWorkspaceUi({ ...fakeWorkspaceUi({}), actions: bridgedActions() })
+})
 
 afterEach(() => {
   cleanup()

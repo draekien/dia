@@ -1,5 +1,5 @@
-import { OutgoingMessage } from '@dia/plugin'
-import type { Attachment } from '@shared/domain/attachment'
+import type { Attachment } from '@dia-plugin/dia-agent-adapters/session'
+import { OutgoingMessage } from '@dia-plugin/dia-agent-adapters/session'
 import { Schema } from 'effect'
 
 const Messages = Schema.Array(OutgoingMessage)

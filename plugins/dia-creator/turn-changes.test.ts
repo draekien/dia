@@ -1,13 +1,8 @@
-import {
-  AgentEvents,
-  Attention,
-  type CommittedEvent,
-  PaneEvents,
-  type PluginControl,
-  type PluginInfo,
-  type StoredEvent
-} from '@dia/plugin'
+import type { PluginControl, PluginInfo } from '@dia/plugin'
+import { AgentEvents, Attention } from '@dia-plugin/dia-agent-adapters/session'
 import { makeGit } from '@dia-plugin/dia-git/git'
+import type { CommittedEvent, StoredEvent } from '@dia-plugin/dia-run-events/events'
+import * as PaneEvents from '@dia-plugin/dia-run-events/events'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Exit, FileSystem, Path, type Scope } from 'effect'
@@ -35,6 +30,7 @@ const fakePlugins = (list: Array<PluginInfo>) => {
   const plugins: PluginControl = {
     list: Effect.sync(() => [...list]),
     inspect: () => Effect.die('not used'),
+    clearOverride: () => Effect.die('not used'),
     setOverride: (name, directory) =>
       Effect.sync(() => {
         overrides.push({ name, directory })

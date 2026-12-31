@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { SlashCommandInfo } from '@shared/domain/slash-command'
+import type { SlashCommandInfo } from '@dia-plugin/dia-agent-adapters/session'
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
@@ -17,7 +17,11 @@ const getSlashCommands = vi.fn()
 
 beforeEach(() => {
   getSlashCommands.mockReset()
-  vi.stubGlobal('dia', { adapter: { getSlashCommands } })
+  vi.stubGlobal('dia', {
+    plugins: {
+      callWhenServed: async () => ({ _tag: 'Success', value: await getSlashCommands() })
+    }
+  })
 })
 afterEach(() => {
   cleanup()

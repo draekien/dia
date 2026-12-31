@@ -1,4 +1,5 @@
-import type { ListEntryKey, PaneId } from '@dia/plugin'
+import type { ListEntryKey } from '@dia/plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { useAtomValue } from '@effect/atom-react'
 import {
   panelKey,

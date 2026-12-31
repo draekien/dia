@@ -1,5 +1,6 @@
-import type { PluginControl, PluginInfo, RunInfo, RunSpec, Runs, TabPlacement } from '@dia/plugin'
+import type { PluginControl, PluginInfo } from '@dia/plugin'
 import { fakeChoices, model } from '@dia-plugin/dia-agent-definitions/run-settings.fake'
+import type { RunInfo, RunSpec, Runs, TabPlacement } from '@dia-plugin/dia-runs/runs'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Exit, Option } from 'effect'
 import { CREATOR_DEFINITION, CREATOR_LABEL } from './creator-definition'
@@ -67,6 +68,7 @@ const threadsWith = (options: Options = {}) => {
     list: Effect.succeed(options.plugins ?? []),
     inspect: () => Effect.die('not used'),
     setOverride: () => Effect.die('not used'),
+    clearOverride: () => Effect.die('not used'),
     reload: (name) =>
       Effect.sync(() => {
         reloaded.push(name)

@@ -1,4 +1,3 @@
-import type { Project } from '@dia/plugin'
 import {
   Button,
   callHost,
@@ -40,6 +39,7 @@ import {
   useListKeyboard,
   useListRow
 } from '@dia/renderer-plugin'
+import type { Project } from '@dia-plugin/dia-workspace/workspace'
 import { useAtomValue } from '@effect/atom-react'
 import { Effect, Option } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'

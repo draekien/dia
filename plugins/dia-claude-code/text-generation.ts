@@ -1,10 +1,11 @@
 import { type Query, query } from '@anthropic-ai/claude-agent-sdk'
-import type { EffortLevel, ModelCatalogState } from '@dia/plugin'
+import type { ModelCatalogState } from '@dia-plugin/dia-agent-adapters/models'
 import {
   type TextGeneration,
   TextGenerationFailed,
   type TextGenerationRequest
 } from '@dia-plugin/dia-agent-adapters/registry'
+import type { EffortLevel } from '@dia-plugin/dia-agent-adapters/session'
 import { Effect, Option, Stream } from 'effect'
 import { type ClaudeInstall, installQueryOptions } from './claude-install'
 import { messageOf } from './idle-query'

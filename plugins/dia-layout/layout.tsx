@@ -1,6 +1,5 @@
 import { type ListEntry, sameEntryKey } from '@dia/plugin'
 import {
-  AccountBanner,
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbList,
@@ -13,9 +12,7 @@ import {
   SidebarTrigger,
   Slot,
   useList,
-  useView,
-  WorkspaceProblemsBanner,
-  WorkspaceSaveBanner
+  useServiceAtom
 } from '@dia/renderer-plugin'
 import {
   DialogsSlot,
@@ -26,12 +23,15 @@ import {
   type StatusBarItem,
   StatusBarItemsSlot
 } from '@dia-plugin/dia-layout/slots'
+import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { Effect } from 'effect'
 import { useEffect, useState } from 'react'
-import { FailedEntry } from './failed-entry'
+import { AccountBanner } from './account-banner'
 import { TabContent } from './tab-content'
 import { TabHeader } from './tab-header'
+import { WorkspaceProblemsBanner } from './workspace-problems'
+import { WorkspaceSaveBanner } from './workspace-save-banner'
 
 const TOGGLE_SIDEBAR = 'Mod+B'
 const OPEN_KEY = 'dia.sidebar.open'
@@ -86,7 +86,7 @@ function PageCrumb({ label }: { readonly label: string }) {
 }
 
 function useOpenPage() {
-  const view = useView()
+  const view = useServiceAtom(WorkspaceUiKey, (ui) => ui.view, undefined)
   const pages = useList(PagesSlot)
   if (view?._tag !== 'PageView') return { page: undefined, target: undefined }
   return { page: pages.find((page) => sameEntryKey(page.key, view)), target: view.target }
@@ -206,7 +206,9 @@ function statusBarEntry(item: ListEntry<StatusBarItem>) {
       plugin={item.key.plugin}
       at={StatusBarItemsSlot.name}
       resetKey={item.component}
-      fallback={(_error, retry) => <FailedEntry plugin={item.key.plugin} onRetry={retry} />}
+      fallback={(error, retry) => (
+        <PluginFailed plugin={item.key.plugin} error={error} onRetry={retry} size="line" />
+      )}
     >
       <item.component />
     </PluginBoundary>

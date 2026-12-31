@@ -1,4 +1,4 @@
-import type { PaneId } from '@dia/plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 
 /** The example plugin's right panel body: names the pane it is shown for. */
 export function ExamplePanel({ paneId }: { readonly paneId: PaneId }) {

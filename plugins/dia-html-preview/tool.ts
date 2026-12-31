@@ -1,13 +1,10 @@
-import {
-  type CapturedConsoleMessage,
-  type DiaToolResult,
-  diaTool,
-  type HtmlCapture,
-  type HtmlCaptureError,
-  type PluginWindow,
-  toolImage,
-  toolText
+import type {
+  CapturedConsoleMessage,
+  HtmlCapture,
+  HtmlCaptureError,
+  PluginWindow
 } from '@dia/plugin'
+import { type DiaToolResult, diaTool, toolImage, toolText } from '@dia-plugin/dia-tools/tool'
 import { Effect } from 'effect'
 import { previewDocument } from './document'
 import { HtmlPreviewInput } from './input'

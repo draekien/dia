@@ -26,7 +26,7 @@ import {
   type CheckoutHead,
   SwitchBranch
 } from '@dia-plugin/dia-git/calls'
-import type { WorktreeStart } from '@shared/domain/project'
+import type { WorktreeStart } from '@dia-plugin/dia-workspace/workspace'
 import { Effect } from 'effect'
 import { CheckIcon, ChevronDownIcon, GitBranchIcon } from 'lucide-react'
 import { useId, useState } from 'react'

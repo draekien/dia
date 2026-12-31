@@ -1,4 +1,6 @@
-import { userProjects, useWorkspace } from '@dia/renderer-plugin'
+import { useServiceAtom } from '@dia/renderer-plugin'
+import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
+import { userProjects } from '@dia-plugin/dia-workspace/workspace'
 import { useAtomValue } from '@effect/atom-react'
 import { Atom } from 'effect/reactivity'
 
@@ -11,7 +13,7 @@ export const selectedDirectoryAtom = Atom.make<string | null>(null).pipe(Atom.ke
  */
 export function useProjects() {
   const chosen = useAtomValue(selectedDirectoryAtom)
-  const workspace = useWorkspace()
+  const workspace = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)
   const projects = workspace === undefined ? [] : userProjects(workspace)
   return { projects, selected: projects.find((entry) => entry.project.directory === chosen) }
 }

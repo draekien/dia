@@ -1,8 +1,9 @@
-import { Button, type RewindRowState, Spinner } from '@dia/renderer-plugin'
+import { Button, Spinner } from '@dia/renderer-plugin'
 import { cva } from 'class-variance-authority'
 import { Duration } from 'effect'
 import { AlertTriangle, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import type { RewindRowState } from './pane-rewind'
 
 /** How long the rewind control must be held before the rewind starts. */
 export const HOLD_DURATION = Duration.seconds(1)

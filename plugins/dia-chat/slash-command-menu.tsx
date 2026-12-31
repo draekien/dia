@@ -1,5 +1,5 @@
 import { cn, ScrollArea } from '@dia/renderer-plugin'
-import type { SlashCommandInfo } from '@shared/domain/slash-command'
+import type { SlashCommandInfo } from '@dia-plugin/dia-agent-adapters/session'
 import { useEffect, useRef } from 'react'
 import { splitCommandName } from './slash-command-filter'
 

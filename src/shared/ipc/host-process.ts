@@ -1,6 +1,6 @@
 import { Schema } from 'effect'
 import { HtmlCaptureOutcome, HtmlCaptureRequest } from '../domain/html-capture'
-import { AgentNotification } from '../domain/notification'
+import { PluginNotification } from '../domain/notification'
 import { PluginStartupEvent } from '../domain/startup'
 import { PathsMoved } from '../plugin/paths-moved'
 
@@ -38,9 +38,9 @@ export const HostInit = Schema.TaggedStruct('Init', {
 export type HostInit = typeof HostInit.Type
 
 /**
- * Message main sends to the Host to ask it to end every pane's session, remove worktrees and
- * reply with {@link HostShutdownComplete}, so quitting never leaves a pane to be killed and
- * reported as a crash.
+ * Message main sends to the Host to ask it to end every session, remove worktrees and reply with
+ * {@link HostShutdownComplete}, so quitting never leaves a session to be killed and reported as a
+ * crash.
  */
 export const HostShutdown = Schema.TaggedStruct('Shutdown', {})
 export type HostShutdown = typeof HostShutdown.Type
@@ -53,9 +53,12 @@ export type HostShutdown = typeof HostShutdown.Type
 export const WindowAttention = Schema.TaggedStruct('WindowAttention', { attended: Schema.Boolean })
 export type WindowAttention = typeof WindowAttention.Type
 
-/** Message main sends to the Host when the user clicks an agent's notification: show `paneId`'s tab. */
-export const ShowAgent = Schema.TaggedStruct('ShowAgent', { paneId: Schema.String })
-export type ShowAgent = typeof ShowAgent.Type
+/** Message main sends to the Host when the user clicks the notification `id` of `plugin`. */
+export const NotificationClicked = Schema.TaggedStruct('NotificationClicked', {
+  plugin: Schema.String,
+  id: Schema.String
+})
+export type NotificationClicked = typeof NotificationClicked.Type
 
 /** Message main sends to the Host with the `outcome` of the {@link CaptureHtml} with `requestId`. */
 export const HtmlCaptured = Schema.TaggedStruct('HtmlCaptured', {
@@ -69,7 +72,7 @@ export const MainToHostMessage = Schema.Union([
   HostInit,
   HostShutdown,
   WindowAttention,
-  ShowAgent,
+  NotificationClicked,
   HtmlCaptured
 ])
 export type MainToHostMessage = typeof MainToHostMessage.Type
@@ -88,8 +91,11 @@ export type HostReady = typeof HostReady.Type
 export const HostShutdownComplete = Schema.TaggedStruct('ShutdownComplete', {})
 export type HostShutdownComplete = typeof HostShutdownComplete.Type
 
-/** Message the Host sends to have main show `notification` as an OS notification. */
-export const Notify = Schema.TaggedStruct('Notify', { notification: AgentNotification })
+/** Message the Host sends to have main show `plugin`'s `notification` as an OS notification. */
+export const Notify = Schema.TaggedStruct('Notify', {
+  plugin: Schema.String,
+  notification: PluginNotification
+})
 export type Notify = typeof Notify.Type
 
 /** Message the Host sends with one step of the plugin kernel's startup, for main's startup log. */

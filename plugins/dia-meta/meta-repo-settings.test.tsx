@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import type { MetaRepoPushResult, MetaRepoStateResult } from '@shared/domain/meta-repo'
+
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { MetaRepoPushResult, MetaRepoStateResult } from './contract'
 import { MetaRepoSettings } from './meta-repo-settings'
 
 const WITH_REMOTE: MetaRepoStateResult = {
@@ -21,8 +22,19 @@ const installBridge = (bridge: {
   const push = vi.fn(
     bridge.push ?? (async () => ({ _tag: 'MetaRepoFailed', message: '' }) as const)
   )
+  const answer = async (tag: string, payload: { readonly url: string }) => {
+    if (tag === 'SetMetaRemote') return setRemote(payload.url)
+    return tag === 'PushMetaRepo' ? push() : bridge.state
+  }
   Object.assign(window, {
-    dia: { metaRepo: { getState: async () => bridge.state, setRemote, push } }
+    dia: {
+      plugins: {
+        call: async (_plugin: string, tag: string, payload: { readonly url: string }) => ({
+          _tag: 'Success',
+          value: await answer(tag, payload)
+        })
+      }
+    }
   })
   return { setRemote, push }
 }
@@ -161,6 +173,24 @@ describe('MetaRepoSettings', () => {
 
     expect(screen.getByText('The meta plugin is not loaded.')).toBeTruthy()
     expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('says the plugin is not loaded when nothing serves the calls', async () => {
+    Object.assign(window, {
+      dia: {
+        plugins: {
+          call: async (plugin: string, tag: string) => ({
+            _tag: 'Failure',
+            error: { _tag: 'PluginNotServing', plugin, tag, message: 'not serving' }
+          })
+        }
+      }
+    })
+
+    await renderPage()
+
+    expect(screen.getByText('The meta plugin is not loaded.')).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
   })
 })

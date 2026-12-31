@@ -2,7 +2,9 @@
 import type { Highlight } from '@dia-plugin/dia-highlight/highlight'
 import { HighlightKey } from '@dia-plugin/dia-highlight/highlight'
 import { MarkdownKey, type MarkdownProps } from '@dia-plugin/dia-markdown/markdown'
-import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
+import { VideoKey } from '@dia-plugin/dia-video/ui'
+import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Effect, Exit, Schema, Scope } from 'effect'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -10,6 +12,7 @@ import { codeBlockFor } from '../dia-highlight/code-block'
 import { makeHighlightDocument } from '../dia-highlight/highlight-document'
 import { CodeLine } from '../dia-highlight/highlighted-line'
 import { makeInProcessTokenizerClient } from '../dia-highlight/in-process-client'
+import { LocalVideo } from '../dia-video/local-video'
 import {
   FileHeader,
   FileIsBinary,
@@ -28,23 +31,31 @@ const host = vi.hoisted(() => ({
   workspace: undefined as Workspace | undefined,
   highlight: undefined as unknown,
   markdown: undefined as unknown,
+  video: undefined as unknown,
   revealed: [] as Array<string>
 }))
 
 vi.mock('@dia/renderer-plugin', async (importOriginal) => {
   const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
+  const { useServiceAtom: readServiceAtom } = original
   return {
     ...original,
-    actions: {
-      ...original.actions,
-      revealPath: (path: string) => {
-        host.revealed.push(path)
-        return Promise.resolve()
-      }
-    },
-    useWorkspace: () => host.workspace,
+    useServiceAtom: (
+      key: { readonly name: string },
+      select: (ui: unknown) => unknown,
+      fallback: never
+    ) =>
+      key.name === 'workspaceUi'
+        ? select({ workspace: host.workspace })
+        : readServiceAtom(key as never, select as never, fallback),
     useProvided: (key: unknown) =>
-      key === MarkdownKey ? host.markdown : key === HighlightKey ? host.highlight : undefined
+      key === MarkdownKey
+        ? host.markdown
+        : key === HighlightKey
+          ? host.highlight
+          : key === VideoKey
+            ? host.video
+            : undefined
   }
 })
 
@@ -95,7 +106,13 @@ const installHost = (answers: Readonly<Record<string, Answer>>) => {
     return () => {}
   }
   Object.assign(window, {
-    dia: { plugins: { call: vi.fn(), subscribe, onStatusChanged: () => () => {} } }
+    dia: {
+      plugins: { call: vi.fn(), subscribe, onStatusChanged: () => () => {} },
+      revealPath: (path: string) => {
+        host.revealed.push(path)
+        return Promise.resolve()
+      }
+    }
   })
 }
 
@@ -162,6 +179,7 @@ beforeAll(async () => {
   host.highlight = highlight
   const { Markdown } = await import('../dia-markdown/markdown-view')
   host.markdown = (props: MarkdownProps) => <Markdown {...props} />
+  host.video = { Video: LocalVideo }
 })
 
 afterEach(() => {
@@ -246,6 +264,19 @@ describe('FilePanel', () => {
     const video = await screen.findByLabelText('run.webm')
     expect(video.getAttribute('src')).toBe('dia-media://file/?path=F%3A%2Frepo%2Frun.webm')
     expect(screen.getByText('2.0 KB')).toBeTruthy()
+  })
+
+  it('draws a link that reveals a video file while no plugin provides a player', async () => {
+    host.video = undefined
+    installHost({
+      'F:/repo/run.webm': { parts: [FileHeader.make({ size: 2_000, kind: 'video' })] }
+    })
+    showFile('run.webm')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'run.webm' }))
+
+    expect(document.querySelector('video')).toBeNull()
+    expect(host.revealed).toEqual(['F:/repo/run.webm'])
   })
 
   it('shows a Markdown file rendered by default', async () => {

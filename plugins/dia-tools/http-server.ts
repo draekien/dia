@@ -1,6 +1,5 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- the MCP SDK's server transports take Node's request and response objects.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import type { ToolScope } from '@dia/plugin'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
@@ -18,6 +17,7 @@ import {
 } from 'effect'
 import { makeMcpServer, type RunHook } from './mcp-server'
 import type { ToolRegistry } from './registry'
+import type { ToolScope } from './tool'
 import { hashToken } from './tools'
 
 /** The host address the MCP endpoint listens on; it is never reachable from another machine. */

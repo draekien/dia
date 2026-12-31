@@ -1,4 +1,5 @@
-import { type HostPluginContext, isRunScope, type PluginSetup } from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
+import { isRunScope } from '@dia-plugin/dia-tools/tool'
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'
 import { Effect } from 'effect'
 import { htmlPreviewTool } from './tool'

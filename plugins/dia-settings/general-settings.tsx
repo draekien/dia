@@ -1,31 +1,14 @@
 import {
-  sendModeAtom,
-  ToggleGroup,
-  ToggleGroupItem,
-  TranscriptWidthToggle,
-  usageLimitResumeAtom,
+  type ChoiceItem,
+  ChoiceToggle,
+  EntryLabelContent,
+  PluginBoundary,
+  useList,
   useTheme
 } from '@dia/renderer-plugin'
-import { useAtomSet, useAtomValue } from '@effect/atom-react'
-import type { SendMode } from '@shared/domain/message-queue'
-import type { UsageLimitResume } from '@shared/domain/parking'
+import { GeneralSettingsSlot } from '@dia-plugin/dia-settings/slots'
 import type { ThemePreference } from '@shared/domain/theme'
-import {
-  CornerDownRightIcon,
-  HandIcon,
-  ListEndIcon,
-  MonitorIcon,
-  MoonIcon,
-  PlayIcon,
-  SunIcon
-} from 'lucide-react'
-import type { ComponentType, ReactNode } from 'react'
-
-interface ChoiceItem<Value extends string> {
-  readonly value: Value
-  readonly label: string
-  readonly icon: ComponentType
-}
+import { MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
 
 const THEME_ITEMS: ReadonlyArray<ChoiceItem<ThemePreference>> = [
   { value: 'light', label: 'Light', icon: SunIcon },
@@ -33,98 +16,40 @@ const THEME_ITEMS: ReadonlyArray<ChoiceItem<ThemePreference>> = [
   { value: 'system', label: 'System', icon: MonitorIcon }
 ]
 
-const SEND_MODE_ITEMS: ReadonlyArray<ChoiceItem<SendMode>> = [
-  { value: 'queue', label: 'Queue', icon: ListEndIcon },
-  { value: 'steer', label: 'Steer', icon: CornerDownRightIcon }
-]
-
-const USAGE_LIMIT_RESUME_ITEMS: ReadonlyArray<ChoiceItem<UsageLimitResume>> = [
-  { value: 'automatic', label: 'Resume automatically', icon: PlayIcon },
-  { value: 'manual', label: 'Wait for me', icon: HandIcon }
-]
-
-function SettingRow({ label, children }: { readonly label: string; readonly children: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-4 py-3">
-      <span className="text-sm text-foreground">{label}</span>
-      {children}
-    </div>
-  )
+/**
+ * The colour theme choice (light / dark / system): the control of the Theme row. Render it within
+ * a {@link ThemeProvider}.
+ */
+export function ThemeToggle() {
+  const { theme, setTheme } = useTheme()
+  return <ChoiceToggle label="Theme" items={THEME_ITEMS} value={theme} onChange={setTheme} />
 }
 
 /**
- * The General settings page: the colour theme (light / dark / system), the default send mode
- * (queue / steer: what Enter does while a turn runs), what dia does when a usage limit resets
- * (resume the parked agents, or wait for the user) and the app-wide transcript width. Each
- * control shows the stored value and stores the one the user picks. Render it inside a scrolling
- * container within a {@link ThemeProvider}.
+ * The General settings page: one row per `GeneralSettingsSlot` entry, in `order`, with the entry's
+ * label beside its control. Render it inside a scrolling container.
  */
 export function GeneralSettings() {
-  const { theme, setTheme } = useTheme()
-  const sendMode = useAtomValue(sendModeAtom)
-  const setSendMode = useAtomSet(sendModeAtom)
-  const usageLimitResume = useAtomValue(usageLimitResumeAtom)
-  const setUsageLimitResume = useAtomSet(usageLimitResumeAtom)
-
+  const rows = useList(GeneralSettingsSlot)
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col divide-y px-4 py-3">
-      <SettingRow label="Theme">
-        <ToggleGroup
-          value={[theme]}
-          onValueChange={([value]) => {
-            if (value !== undefined) setTheme(value as ThemePreference)
-          }}
-          variant="outline"
-          size="sm"
-          aria-label="Theme"
+      {rows.map((row) => (
+        <div
+          key={`${row.key.plugin}.${row.key.id}`}
+          className="flex items-center justify-between gap-4 py-3"
         >
-          {THEME_ITEMS.map((item) => (
-            <ToggleGroupItem key={item.value} value={item.value} aria-label={item.label}>
-              <item.icon />
-              <span>{item.label}</span>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </SettingRow>
-      <SettingRow label="Send mode">
-        <ToggleGroup
-          value={[sendMode]}
-          onValueChange={([value]) => {
-            if (value !== undefined) setSendMode(value as SendMode)
-          }}
-          variant="outline"
-          size="sm"
-          aria-label="Send mode"
-        >
-          {SEND_MODE_ITEMS.map((item) => (
-            <ToggleGroupItem key={item.value} value={item.value} aria-label={item.label}>
-              <item.icon />
-              <span>{item.label}</span>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </SettingRow>
-      <SettingRow label="When the usage limit resets">
-        <ToggleGroup
-          value={[usageLimitResume]}
-          onValueChange={([value]) => {
-            if (value !== undefined) setUsageLimitResume(value as UsageLimitResume)
-          }}
-          variant="outline"
-          size="sm"
-          aria-label="When the usage limit resets"
-        >
-          {USAGE_LIMIT_RESUME_ITEMS.map((item) => (
-            <ToggleGroupItem key={item.value} value={item.value} aria-label={item.label}>
-              <item.icon />
-              <span>{item.label}</span>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </SettingRow>
-      <SettingRow label="Transcript width">
-        <TranscriptWidthToggle />
-      </SettingRow>
+          <span className="text-sm text-foreground">
+            <EntryLabelContent at={GeneralSettingsSlot.name} entry={row} />
+          </span>
+          <PluginBoundary
+            plugin={row.key.plugin}
+            at={GeneralSettingsSlot.name}
+            resetKey={row.component}
+          >
+            <row.component />
+          </PluginBoundary>
+        </div>
+      ))}
     </div>
   )
 }

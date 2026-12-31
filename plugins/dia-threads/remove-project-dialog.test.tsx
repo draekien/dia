@@ -1,18 +1,20 @@
 // @vitest-environment jsdom
 
-import { SessionId } from '@shared/domain/pane'
-import { AgentName, type ProjectEntry, ProjectId, type Tab } from '@shared/domain/project'
+import { SessionId } from '@dia-plugin/dia-agent-adapters/session'
+import type { ProjectEntry, RemovalProgress, Tab } from '@dia-plugin/dia-workspace/workspace'
 import {
   AgentItem,
+  AgentName,
+  ProjectId,
   ProjectRemoved,
-  type RemovalProgress,
   Removed,
   RemoveFailed,
   Removing,
   WorktreeItem
-} from '@shared/domain/project-removal'
+} from '@dia-plugin/dia-workspace/workspace'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { bridgedActions, fakeWorkspaceUi, provideWorkspaceUi } from '../dia-workspace/ui.fake'
 import { RemoveProjectDialog, removalItems } from './remove-project-dialog'
 
 const PROJECT_ID = ProjectId.make('00000000-0000-4000-8000-000000000001')
@@ -70,6 +72,10 @@ const confirmAndRemove = () => {
   fireEvent.change(screen.getByLabelText(/to confirm/), { target: { value: 'dia' } })
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
 }
+
+beforeEach(async () => {
+  await provideWorkspaceUi({ ...fakeWorkspaceUi({}), actions: bridgedActions() })
+})
 
 afterEach(() => {
   cleanup()

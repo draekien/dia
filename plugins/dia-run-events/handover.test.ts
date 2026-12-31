@@ -1,15 +1,17 @@
+import { AgentEvents, SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
-import { MessageUpdated } from '@shared/domain/agent-event'
-import { SessionId } from '@shared/domain/pane'
 import { Effect, FileSystem, Option, Schema, type Scope } from 'effect'
 import { SqlClient } from 'effect/sql'
 import { openDatabase } from '../../src/host/services/database'
 import { kernelMigrations } from '../../src/host/services/kernel-migrations'
-import { StoredEvent, TranscriptCursor } from '../../src/host/services/run-events-seam'
+import { StoredEvent } from './events'
 import { handOverFromHostDatabase } from './handover'
 import { runEventsMigrations } from './migrations'
+import { TranscriptCursor } from './run-events'
 import { RunEventStore, RunEventStoreLive } from './store'
+
+const { MessageUpdated } = AgentEvents
 
 const TAB = '11111111-1111-4111-8111-111111111111'
 const SESSION = SessionId.make('33333333-3333-4333-8333-333333333333')
@@ -33,7 +35,7 @@ const CURSOR = TranscriptCursor.make({
 
 const writeLegacyEvent = (
   sql: SqlClient.SqlClient,
-  { sequence, event }: { readonly sequence: number; readonly event: MessageUpdated },
+  { sequence, event }: { readonly sequence: number; readonly event: typeof MessageUpdated.Type },
   position: number
 ) =>
   Effect.gen(function* () {
@@ -131,14 +133,9 @@ describe('handOverFromHostDatabase', () => {
 
         yield* handOver(dir, sql)
 
-        const replay = yield* (yield* storeOver(sql)).readAfter(TAB, 0, {
-          maxEvents: 100,
-          maxBytes: 1_000_000
-        })
+        const copied = yield* (yield* storeOver(sql)).readTagged(TAB, ['MessageUpdated'])
         assert.deepStrictEqual(
-          replay._tag === 'Replay'
-            ? replay.events.map(({ sequence, event }) => ({ sequence, event }))
-            : replay,
+          copied.map(({ sequence, event }) => ({ sequence, event })),
           LEGACY_EVENTS
         )
       })

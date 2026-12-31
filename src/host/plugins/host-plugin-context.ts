@@ -7,7 +7,6 @@ import type {
   PluginOverrideResult
 } from '@shared/plugin/manifest'
 import type { Effect } from 'effect'
-import type { DiaTool } from '../session/dia-tools'
 
 /** What a plugin's host entry can read about, and do to, the plugins the Host knows. */
 export interface PluginControl {
@@ -29,6 +28,11 @@ export interface PluginControl {
    */
   readonly setOverride: (name: string, directory: string) => Effect.Effect<PluginOverrideResult>
   /**
+   * Removes the source override of `name` without loading it, as `plugin_clear_override` does
+   * before its reload. Call `reload` afterwards to load the bundled copy.
+   */
+  readonly clearOverride: (name: string) => Effect.Effect<PluginOverrideResult>
+  /**
    * Reloads `name` in a kernel fiber the caller's interruption does not stop, and returns its
    * info after the reload. A failed reload keeps the previous version and reports it in `status`.
    * Reloading the caller's own plugin closes the caller's scope; fork that reload and do not wait.
@@ -38,16 +42,8 @@ export interface PluginControl {
 
 /**
  * The context a plugin's `host` entry receives: the shared context (see `@shared/plugin/api`)
- * plus `pluginTools`, which returns the three `plugin_*` tools (`plugin_override`,
- * `plugin_reload`, `plugin_clear_override`), and `plugins`, the {@link PluginControl}. Register
- * the tools with the dia tool registry for run scopes. Each tool runs its plugin operation in a
- * kernel fiber the run's end does not interrupt. An operation on the calling plugin itself,
- * called from run `runId`, waits for `turnEnded(runId)`, the end of that run's current turn, and
- * its tool returns at once saying so; any other operation's tool returns its result.
+ * plus `plugins`, the {@link PluginControl}.
  */
 export interface HostPluginContext extends SharedHostPluginContext {
-  readonly pluginTools: (
-    turnEnded: (runId: string) => Effect.Effect<void>
-  ) => ReadonlyArray<DiaTool>
   readonly plugins: PluginControl
 }

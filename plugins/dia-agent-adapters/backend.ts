@@ -1,29 +1,33 @@
+import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
+import type { DiscoveredSession } from '@dia-plugin/dia-runs/runs'
+import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
+import { DateTime, Effect, Option, Predicate, Schema, type Scope, Stream } from 'effect'
 import {
   type AdapterStatus,
-  type AgentEvents,
+  HealthError,
+  type ModelCatalogState,
+  ModelsUnavailable
+} from './models'
+import type { PlanUsageSource } from './plan-usage'
+import type {
+  AgentEvents,
+  MessageQueueSnapshot,
+  OutboundMessage,
+  PermissionResponse,
+  QuestionResponse,
+  SendMode,
+  SessionToolOptions,
+  SlashCommandInfo
+} from './session'
+import {
   type AttachmentType,
   type ContentAttachment,
   type ConversationMessage,
-  type DiscoveredSession,
-  HealthError,
-  type MessageQueueSnapshot,
-  type ModelCatalogState,
-  ModelsUnavailable,
-  type OutboundMessage,
-  type PaneConfig,
   type PathAttachment,
   type PermissionMode,
-  type PermissionResponse,
-  type QuestionResponse,
-  type SendMode,
-  type SessionAdditions,
   SessionId,
-  type SessionToolOptions,
-  type SlashCommandInfo,
   type ThinkingLevel
-} from '@dia/plugin'
-import { DateTime, Effect, Option, Predicate, Schema, type Scope, Stream } from 'effect'
-import type { PlanUsageSource } from './plan-usage'
+} from './session'
 
 type Attachment = ContentAttachment | PathAttachment
 

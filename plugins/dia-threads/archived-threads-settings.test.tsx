@@ -2,10 +2,15 @@
 // @effect-diagnostics newPromise:off -- the test holds an archive or delete call open with a manually resolved Promise.
 
 import { Toaster } from '@dia/renderer-plugin'
-import { AgentName, ProjectId, type Tab, type Workspace } from '@shared/domain/project'
+import { SettingsUiKey } from '@dia-plugin/dia-settings/ui'
+import type { Tab, Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import { bridgedActions } from '../dia-workspace/ui.fake'
 import { ArchivedThreadsSettings } from './archived-threads-settings'
+import { bindRetirementActions } from './background-retirement'
 
 const state = vi.hoisted(() => ({
   workspace: undefined as Workspace | undefined,
@@ -15,16 +20,25 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@dia/renderer-plugin', async (importOriginal) => {
   const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
+  const { useServiceAtom: readServiceAtom, useProvided: readProvided } = original
   return {
     ...original,
-    actions: {
-      ...original.actions,
-      selectTab: (paneId: string) => state.selectTab(paneId)
-    },
-    closeSettings: () => state.calls.push('closeSettings'),
-    useWorkspace: () => state.workspace
+    useServiceAtom: (
+      key: { readonly name: string },
+      select: (ui: unknown) => unknown,
+      fallback: never
+    ) =>
+      key.name === 'workspaceUi'
+        ? select({ workspace: state.workspace })
+        : readServiceAtom(key as never, select as never, fallback),
+    useProvided: (key: { readonly name: string }) =>
+      key.name === 'workspaceUi' ? { actions } : readProvided(key as never)
   }
 })
+
+const actions = bridgedActions({ selectTab: (paneId) => state.selectTab(paneId) })
+
+bindRetirementActions(() => actions)
 
 const OLD_HERON = '00000000-0000-4000-8000-000000000104'
 
@@ -52,7 +66,14 @@ const project = (n: number, displayName: string, tabs: ReadonlyArray<Tab>) => ({
   tabs
 })
 
-beforeEach(() => {
+beforeEach(async () => {
+  await startRendererRegistry({
+    'dia-settings': (ctx) =>
+      ctx.provide(SettingsUiKey, {
+        open: () => {},
+        close: () => void state.calls.push('closeSettings')
+      })
+  })
   vi.stubGlobal(
     'ResizeObserver',
     class {

@@ -1,5 +1,5 @@
 import type { Query, SDKControlGetContextUsageResponse } from '@anthropic-ai/claude-agent-sdk'
-import type { ContextUsage } from '@shared/domain/context-usage'
+import type { ContextUsage } from '@dia-plugin/dia-agent-adapters/session'
 import { Data, Effect } from 'effect'
 
 /** The Agent SDK refused or failed a context usage read; `cause` is what it threw. */

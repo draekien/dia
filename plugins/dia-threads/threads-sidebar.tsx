@@ -1,5 +1,4 @@
 import {
-  actions,
   Button,
   cn,
   Empty,
@@ -8,7 +7,6 @@ import {
   EmptyTitle,
   EntryLabelContent,
   PluginBoundary,
-  REGISTER_PROJECT_REFUSAL_TEXT,
   Sidebar,
   SidebarContent,
   SidebarGroup,
@@ -21,18 +19,29 @@ import {
   SidebarMenuItem,
   SidebarRail,
   SidebarSeparator,
-  StatusIndicator,
-  statusLabel,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
   useList,
-  useRunSummaries,
-  useSidebar,
-  useView,
-  useWorkspace
+  useProvided,
+  useServiceAtom,
+  useSidebar
 } from '@dia/renderer-plugin'
 import { type Page, PagesSlot, SidebarSectionsSlot } from '@dia-plugin/dia-layout/slots'
+import type { RunSummary } from '@dia-plugin/dia-run-events/summaries'
+import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
+import {
+  REGISTER_PROJECT_REFUSAL_TEXT,
+  WorkspaceUiKey,
+  workspaceActionsOrAbsent
+} from '@dia-plugin/dia-workspace/ui'
+import {
+  type PaneId,
+  ProjectId,
+  tabOf,
+  userProjects,
+  type Workspace
+} from '@dia-plugin/dia-workspace/workspace'
 import {
   type Announcements,
   closestCenter,
@@ -51,9 +60,6 @@ import {
   verticalListSortingStrategy
 } from '@dnd-kit/sortable'
 import { useAtomValue } from '@effect/atom-react'
-import type { PaneId } from '@shared/domain/pane'
-import { ProjectId, type Workspace } from '@shared/domain/project'
-import { tabOf, userProjects } from '@shared/domain/workspace'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { Array as Arr, Effect, Option, Result, Schema } from 'effect'
@@ -92,6 +98,7 @@ import { ProjectGroup } from './project-group'
 import { RemoveProjectDialog } from './remove-project-dialog'
 import { RetireThreadDialog } from './retire-thread-dialog'
 import { type MetaThreadSource, MetaThreadSourcesSlot } from './slots'
+import { StatusIndicator, statusLabel } from './status-indicator'
 import { type SelectClick, ThreadRow } from './thread-row'
 
 interface Selection {
@@ -140,7 +147,7 @@ const NO_COLLAPSED: ReadonlySet<ProjectId> = new Set()
 const focusNav = (container: HTMLElement, key: string): void =>
   container.querySelector<HTMLElement>(`[data-nav="${key}"]`)?.focus()
 
-const statusCounts = (workspace: Workspace, summaries: ReturnType<typeof useRunSummaries>) => {
+const statusCounts = (workspace: Workspace, summaries: ReadonlyMap<PaneId, RunSummary>) => {
   const counts = Object.fromEntries(STATUS_TAGS.map((tag) => [tag, 0])) as Record<StatusTag, number>
   const count = (paneId: PaneId) => {
     counts[summaries.get(paneId)?.status._tag ?? 'StatusIdle'] += 1
@@ -276,9 +283,12 @@ const NO_TAB = Atom.make<string | null>(null)
 type PageListEntry = ReturnType<typeof useList<Page>>[number]
 
 function PageEntry({ page }: { readonly page: PageListEntry }) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const tab = useAtomValue(page.tab ?? NO_TAB)
-  const view = useView()
-  const summary = useRunSummaries().get(tab ?? '')
+  const view = useServiceAtom(WorkspaceUiKey, (ui) => ui.view, undefined)
+  const summary = useServiceAtom(RunSummariesUiKey, (ui) => ui.summaries, NO_SUMMARIES).get(
+    tab ?? ''
+  )
   const Icon = page.icon
   const active =
     tab === null
@@ -376,6 +386,7 @@ const hasOpenThread = (workspace: Workspace): boolean =>
   )
 
 function NoOpenThreads() {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   return (
     <Empty className="mx-2 w-auto flex-none border p-4">
       <EmptyHeader>
@@ -421,8 +432,9 @@ function NoMatches({
  * thread.
  */
 export function ThreadsSidebar() {
-  const workspace = useWorkspace()
-  const summaries = useRunSummaries()
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
+  const workspace = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)
+  const summaries = useServiceAtom(RunSummariesUiKey, (ui) => ui.summaries, NO_SUMMARIES)
   const { state, setOpen } = useSidebar()
   const iconMode = state === 'collapsed'
   const [filters, setFilters] = useState<OverviewFilters>(NO_FILTERS)

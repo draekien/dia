@@ -1,14 +1,9 @@
-import type {
-  CommittedEvent,
-  Git,
-  GitError,
-  GitOps,
-  PluginControl,
-  RunEvents,
-  StoredEvent
-} from '@dia/plugin'
-import { WorktreeInfo } from '@dia/plugin'
+import type { PluginControl } from '@dia/plugin'
 import { boundaryOf } from '@dia-plugin/dia-checkpoints/boundaries'
+import type { Git, GitError } from '@dia-plugin/dia-git/git'
+import type { CommittedEvent, StoredEvent } from '@dia-plugin/dia-run-events/events'
+import type { RunEvents } from '@dia-plugin/dia-run-events/run-events'
+import { WorktreeInfo, type Worktrees } from '@dia-plugin/dia-worktrees/worktrees'
 import { Data, Effect, Option, PubSub, Ref, Schema, type Scope, Semaphore, Stream } from 'effect'
 import type { SqlClient, SqlError } from 'effect/sql'
 import {
@@ -82,7 +77,7 @@ export interface TurnChangesDeps {
   readonly git: Pick<Git, 'resolveCommit' | 'log' | 'revert' | 'merge' | 'changedFiles'>
   readonly runEvents: Pick<RunEvents, 'readTagged'>
   readonly plugins: PluginControl
-  readonly reattach: GitOps['reattachWorktree']
+  readonly reattach: Worktrees['reattachWorktree']
   readonly metaDirectory: string
 }
 

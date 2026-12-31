@@ -1,8 +1,10 @@
-import type { PaneId, PluginServices, PluginSetup } from '@dia/plugin'
-import { addEntry, openSettings } from '@dia/renderer-plugin'
+import type { PluginServices, PluginSetup } from '@dia/plugin'
+import { addEntry } from '@dia/renderer-plugin'
 import { BottomPanelsSlot } from '@dia-plugin/dia-chat/slots'
 import { CommandsSlot } from '@dia-plugin/dia-command-palette/slots'
 import { SettingsPagesSlot } from '@dia-plugin/dia-settings/slots'
+import { followSettingsUi } from '@dia-plugin/dia-settings/ui'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { Effect } from 'effect'
 import { SettingsIcon, SquareTerminalIcon } from 'lucide-react'
 import { createElement } from 'react'
@@ -11,6 +13,7 @@ import { makeTerminalFontAtom, makeTerminalsAtoms, TerminalsPanel } from './term
 
 const setup: PluginSetup<PluginServices> = (ctx) =>
   Effect.gen(function* () {
+    const settings = yield* followSettingsUi(ctx)
     const terminalsAtoms = makeTerminalsAtoms(ctx)
     const fontAtom = makeTerminalFontAtom(ctx)
     yield* addEntry(ctx, BottomPanelsSlot, {
@@ -36,7 +39,7 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       icon: SettingsIcon,
       keywords: ['terminal', 'font', 'nerd font', 'windows terminal'],
       searchOnly: true,
-      run: () => openSettings({ plugin: 'dia-terminals', id: 'terminals' })
+      run: () => settings.open({ plugin: 'dia-terminals', id: 'terminals' })
     })
     yield* Effect.logInfo('Terminals panel and settings page added', { plugin: ctx.name })
   })

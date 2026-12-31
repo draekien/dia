@@ -1,12 +1,10 @@
-import {
-  emptyPaneChatState,
-  ImageGallery,
-  paneChatAtom,
-  useTranscriptWidth
-} from '@dia/renderer-plugin'
+import { ImageGallery } from '@dia/renderer-plugin'
+import { emptyPaneChatState } from '@dia-plugin/dia-run-events/chat'
 import { useAtomValue } from '@effect/atom-react'
 import { AsyncResult } from 'effect/reactivity'
 import { MessageView, transcriptColumn } from './pane'
+import { paneChatAtom } from './pane-chat-atoms'
+import { transcriptWidthAtom } from './preferences'
 import { TranscriptItem, TranscriptScroller } from './transcript-scroller'
 
 /**
@@ -22,7 +20,7 @@ export function ArchivedTranscript({
   readonly paneId: string
   readonly cwd: string
 }): React.JSX.Element {
-  const [width] = useTranscriptWidth()
+  const width = useAtomValue(transcriptWidthAtom)
   const loaded = useAtomValue(paneChatAtom(paneId))
   const chat = AsyncResult.getOrElse(loaded, () => emptyPaneChatState)
   const empty = AsyncResult.isSuccess(loaded) && chat.messages.length === 0

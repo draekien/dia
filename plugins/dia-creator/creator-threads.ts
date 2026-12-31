@@ -1,13 +1,11 @@
-import {
-  AgentName,
-  type Git,
-  type GitOps,
-  type PluginControl,
-  type RunEvents,
-  type Runs
-} from '@dia/plugin'
+import type { PluginControl } from '@dia/plugin'
 import type { AgentDefinitionRegistry } from '@dia-plugin/dia-agent-definitions/registry'
 import { type RunChoices, runSettings } from '@dia-plugin/dia-agent-definitions/run-settings'
+import type { Git } from '@dia-plugin/dia-git/git'
+import type { RunEvents } from '@dia-plugin/dia-run-events/run-events'
+import type { Runs } from '@dia-plugin/dia-runs/runs'
+import { AgentName } from '@dia-plugin/dia-workspace/workspace'
+import type { Worktrees } from '@dia-plugin/dia-worktrees/worktrees'
 import { Effect, Option } from 'effect'
 import { CreatorUnavailable } from './calls'
 import { CREATOR_DEFINITION, CREATOR_LABEL } from './creator-definition'
@@ -30,7 +28,7 @@ export interface CreatorThreadsDeps {
   readonly metaDirectory: string
   readonly definitions: Pick<AgentDefinitionRegistry, 'list'>
   readonly choices: RunChoices
-  readonly gitOps: Pick<GitOps, 'reattachWorktree'>
+  readonly gitOps: Pick<Worktrees, 'reattachWorktree'>
   readonly plugins: PluginControl
   readonly turnChanges: Pick<TurnChanges, 'track' | 'unmerged'>
   readonly newRunId: Effect.Effect<string>

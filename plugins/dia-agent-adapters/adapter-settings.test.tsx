@@ -1,21 +1,32 @@
 // @vitest-environment jsdom
 // @effect-diagnostics newPromise:off -- the test holds the plugin list open with a Promise that never resolves.
 import type { PluginServices, PluginSetup } from '@dia/plugin'
-import { addEntry, openSettings, TooltipProvider } from '@dia/renderer-plugin'
+import { addEntry, TooltipProvider } from '@dia/renderer-plugin'
 import { AdapterPanelsSlot } from '@dia-plugin/dia-agent-adapters/slots'
 import type { SettingsSection } from '@dia-plugin/dia-settings/slots'
+import { PluginListKey, SettingsUiKey } from '@dia-plugin/dia-settings/ui'
+import { RegistryProvider } from '@effect/atom-react'
 import type { PluginInfo } from '@shared/plugin/manifest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render as renderWithoutAtoms,
+  screen,
+  waitFor
+} from '@testing-library/react'
+import { Effect } from 'effect'
+import type { ReactElement } from 'react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import { pluginListAtom } from '../dia-settings/plugin-list-atom'
 import { AdapterSettings } from './adapter-settings'
 import adapters from './renderer'
 
-vi.mock('@dia/renderer-plugin', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@dia/renderer-plugin')>()),
-  openSettings: vi.fn()
-}))
+const openSettings = vi.fn()
+
+const render = (ui: ReactElement) => renderWithoutAtoms(ui, { wrapper: RegistryProvider })
 
 const info = (name: string, overrides: Partial<PluginInfo> = {}): PluginInfo => ({
   name,
@@ -41,6 +52,19 @@ const claudeCodePanel: PluginSetup<PluginServices> = (ctx) =>
       { id: 'overview', label: 'Overview', component: () => <div>Install health</div> },
       { id: 'models', label: 'Models', component: () => <div>Model list</div> }
     ]
+  })
+
+const settingsPlugin: PluginSetup<PluginServices> = (ctx) =>
+  Effect.gen(function* () {
+    yield* ctx.provide(PluginListKey, { plugins: pluginListAtom })
+    yield* ctx.provide(SettingsUiKey, { open: openSettings, close: () => {} })
+  })
+
+const startPage = () =>
+  startRendererRegistry({
+    adapters,
+    'claude-code-settings': claudeCodePanel,
+    'dia-settings': settingsPlugin
   })
 
 const pickAdapter = async (name: RegExp) => {
@@ -86,7 +110,7 @@ const renderPage = async (
   requested: string | undefined
 ) => {
   const bridge = installBridge(list)
-  await act(() => startRendererRegistry({ adapters, 'claude-code-settings': claudeCodePanel }))
+  await act(startPage)
   const view = render(
     <TooltipProvider>
       <SettingsDialogStandIn requested={requested} />
@@ -99,7 +123,7 @@ afterEach(() => {
   cleanup()
   Reflect.deleteProperty(window, 'dia')
   reported.section = undefined
-  vi.mocked(openSettings).mockClear()
+  openSettings.mockClear()
 })
 
 describe('AdapterSettings', () => {
@@ -193,7 +217,7 @@ describe('AdapterSettings', () => {
 
   it('falls back to the adapter last shown when the requested one is not loaded', async () => {
     installBridge(Promise.resolve([CLAUDE_CODE, OTHER_ADAPTER]))
-    await act(() => startRendererRegistry({ adapters, 'claude-code-settings': claudeCodePanel }))
+    await act(startPage)
 
     render(
       <TooltipProvider>

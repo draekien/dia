@@ -1,4 +1,4 @@
-import type { HostPluginContext, PluginSetup, ToolScope } from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { type Crypto, Effect, type FileSystem, Layer, Option, Path, Ref, Semaphore } from 'effect'
@@ -15,6 +15,7 @@ import {
   writeOutsideTokens,
   writePort
 } from './store'
+import type { ToolScope } from './tool'
 import { DIA_SERVER_NAME, newToken, type Tools, ToolsKey } from './tools'
 
 const OUTSIDE_SCOPE: ToolScope = { labels: [], context: undefined }

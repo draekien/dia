@@ -1,5 +1,5 @@
-import type { HostPluginContext, PluginSetup, Runs } from '@dia/plugin'
-import { RunsKey } from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
+import { type Runs, RunsKey } from '@dia-plugin/dia-runs/runs'
 import { Effect, Option, SubscriptionRef } from 'effect'
 import { RunQueueKey } from './queue'
 import { makeRunQueue } from './run-queue'

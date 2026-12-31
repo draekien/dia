@@ -8,7 +8,7 @@ Verifying plugin pages (ADR-0057, issue #194) in a packaged build: the plan was 
 
 ## Reasoning / Learning
 
-`usePlugins().unload` (`src/renderer/src/hooks/use-plugins.ts`) calls `window.dia.plugins.unload`, which unloads the plugin in the Host's registry only. The renderer has its own registry (`startRendererPlugins`, `src/renderer/src/plugins/built-in-renderer-plugins.ts`). Until ADR-0084, nothing in the renderer acted on `PluginStatusChanged`, so after Unload the plugin's pages, rail cards and slot fillers stayed, and a page that called `callHost` showed `PluginNotServing` ("Plugin example does not serve ReadGreeting").
+`usePlugins().unload` (`plugins/dia-settings/hooks/use-plugins.ts`) calls `window.dia.plugins.unload`, which unloads the plugin in the Host's registry only. The renderer has its own registry (`startRendererPlugins`, `src/renderer/src/plugins/built-in-renderer-plugins.ts`). Until ADR-0084, nothing in the renderer acted on `PluginStatusChanged`, so after Unload the plugin's pages, rail cards and slot fillers stayed, and a page that called `callHost` showed `PluginNotServing` ("Plugin example does not serve ReadGreeting").
 
 ADR-0084 added `followHostPlugins` (`src/renderer/src/plugins/renderer-plugins.ts`): on each `PluginStatusChanged` it unloads the renderer entry of a plugin the Host reports `Unloaded`, and loads the renderer entry of a plugin the Host reports `Loaded`. `addPage` removes a page when the renderer entry's scope closes; `src/renderer/src/lib/pages.test.ts` covers that.
 

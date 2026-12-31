@@ -13,7 +13,11 @@ import {
   QuestionnaireSubmit,
   QuestionnaireTitle
 } from '@dia/renderer-plugin'
-import { Answers, type ClarifyingQuestion, type QuestionResponse } from '@shared/domain/attention'
+import {
+  Answers,
+  type ClarifyingQuestion,
+  type QuestionResponse
+} from '@dia-plugin/dia-agent-adapters/session'
 import { XIcon } from 'lucide-react'
 import { type Ref, useId, useImperativeHandle, useRef, useState } from 'react'
 import { QuestionProgress, type QuestionProgressStatus } from './question-progress'

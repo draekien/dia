@@ -1,4 +1,6 @@
-import { PaneEvents, type StoredEvent, type TokenUsage } from '@dia/plugin'
+import type { TokenUsage } from '@dia-plugin/dia-agent-adapters/session'
+import type { StoredEvent } from '@dia-plugin/dia-run-events/events'
+import * as PaneEvents from '@dia-plugin/dia-run-events/events'
 import { describe, expect, it } from 'vitest'
 import { emptyRunUsage, foldUsage, tokenTotal, usageOfMessages } from './usage'
 

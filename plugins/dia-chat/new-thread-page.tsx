@@ -1,75 +1,80 @@
-import { WorktreesKey } from '@dia/plugin'
 import {
-  actions,
   Button,
-  ChosenWorkspace,
-  CREATE_PERMISSION_MODE_OPTIONS,
-  DefaultWorkspace,
-  type Draft,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  disabledPermissionModesFor,
-  emptyDraft,
-  findModelOption,
-  fitThinkingLevel,
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
-  InstallNotice,
-  installProblem,
-  type ModelCatalogStateJson,
-  PluginThreadTarget,
-  ProjectTarget,
-  paneChatAtom,
-  REGISTER_PROJECT_REFUSAL_TEXT,
   Spinner,
-  TabSetupSteps,
-  type ThreadTarget,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  thinkingLevelsFor,
-  useAdapterStatus,
-  useAdapters,
-  useAttachmentTypes,
-  useDisabledPermissionModes,
-  useDrafts,
   useList,
-  useModelCatalogs,
-  useModelPreferences,
-  usePluginList,
-  useRunSummaries,
-  userProjects,
-  useWorkspace
+  usePluginHealth,
+  useProvided,
+  useServiceAtom
 } from '@dia/renderer-plugin'
+import type { ModelCatalogState } from '@dia-plugin/dia-agent-adapters/models'
+import {
+  adapterPreferencesOf,
+  CREATE_PERMISSION_MODE_OPTIONS,
+  disabledPermissionModesFor,
+  EMPTY_MODEL_PREFERENCES,
+  findModelOption,
+  fitThinkingLevel,
+  installProblem,
+  type ModelPreferences,
+  type ModelSelection,
+  pickerModels,
+  thinkingLevelsFor
+} from '@dia-plugin/dia-agent-adapters/models'
+import {
+  DEFAULT_THINKING_LEVEL,
+  type StartupPermissionMode,
+  type ThinkingLevel
+} from '@dia-plugin/dia-agent-adapters/session'
+import {
+  AgentAdaptersUiKey,
+  modelCatalogsAtom,
+  modelPreferencesAtom,
+  NO_ADAPTERS,
+  NO_CATALOGS,
+  NO_PERMISSION_MODES
+} from '@dia-plugin/dia-agent-adapters/ui'
 import {
   type ThreadTargetEntry,
   ThreadTargetsSlot,
   targetEntryOf
 } from '@dia-plugin/dia-chat/slots'
+import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
+import {
+  ChosenWorkspace,
+  DefaultWorkspace,
+  type Draft,
+  emptyDraft,
+  NO_DRAFTS,
+  PluginThreadTarget,
+  ProjectTarget,
+  REGISTER_PROJECT_REFUSAL_TEXT,
+  type ThreadTarget,
+  WorkspaceUiKey,
+  workspaceActionsOrAbsent
+} from '@dia-plugin/dia-workspace/ui'
+import {
+  type Project,
+  userProjects,
+  type Workspace,
+  type WorktreeStart
+} from '@dia-plugin/dia-workspace/workspace'
 import { DEFAULT_WORKSPACE_SETTINGS } from '@dia-plugin/dia-worktrees/calls'
 import { configuredBase, defaultWorktree } from '@dia-plugin/dia-worktrees/workspace-defaults'
 import { useAtomValue } from '@effect/atom-react'
-import {
-  adapterPreferencesOf,
-  EMPTY_MODEL_PREFERENCES,
-  type ModelPreferences,
-  type ModelSelection,
-  pickerModels
-} from '@shared/domain/model-preferences'
-import {
-  DEFAULT_THINKING_LEVEL,
-  type StartupPermissionMode,
-  type ThinkingLevel
-} from '@shared/domain/pane'
-import type { Project, Workspace, WorktreeStart } from '@shared/domain/project'
 import { Uuid } from '@shared/domain/uuid'
-import { CreateTab } from '@shared/ipc/contract'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import { Effect } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
@@ -79,11 +84,15 @@ import { AttachmentChip } from './attachment-chips'
 import { composerAction, NEW_WORK_PLACEHOLDER } from './composer-action'
 import { useComposerCompletion } from './composer-completion'
 import { PermissionModeSelect, ThinkingLevelSelect } from './composer-setting-selects'
+import { useAttachmentTypes } from './hooks/use-attachment-types'
 import { useBranches } from './hooks/use-branches'
 import { useSlashCommands } from './hooks/use-slash-commands'
 import { useWorkspaceSettings } from './hooks/use-workspace-settings'
+import { InstallNotice } from './install-notice'
 import { ModelPicker } from './model-picker'
 import { ComposerActionButton } from './pane'
+import { paneChatAtom } from './pane-chat-atoms'
+import { TabSetupSteps } from './tab-setup-steps'
 import { ThreadHeading } from './thread-heading'
 import { filesOf, useComposerAttachments } from './use-composer-attachments'
 import { WorkspaceMenu, worktreeBase } from './workspace-menu'
@@ -123,8 +132,8 @@ const resolveTarget = (
  */
 export const startingSelection = (
   adapters: ReadonlyArray<{ readonly id: string }>,
-  catalogs: ReadonlyMap<string, ModelCatalogStateJson>,
-  preferences: ModelPreferences,
+  catalogs: ReadonlyMap<string, ModelCatalogState>,
+  preferences: ModelPreferences.ModelPreferences,
   chosen: ModelSelection | null
 ): ModelSelection | undefined => {
   const offered = adapters.flatMap(({ id }) => {
@@ -181,6 +190,7 @@ function TargetPicker({
   readonly entries: ReadonlyArray<ListEntry<ThreadTargetEntry>>
   readonly onPick: (target: ThreadTarget) => void
 }) {
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
   const [refusal, setRefusal] = useState<string | null>(null)
   const addProject = () =>
     void actions
@@ -278,15 +288,25 @@ function TargetPicker({
  * saved yet starts empty, aimed at `actions.defaultThreadTarget()`, and is saved on the first edit.
  */
 export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
-  const drafts = useDrafts()
-  const workspace = useWorkspace()
+  const actions = workspaceActionsOrAbsent(useProvided(WorkspaceUiKey))
+  const drafts = useServiceAtom(WorkspaceUiKey, (ui) => ui.drafts, NO_DRAFTS)
+  const workspace = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)
   const entries = useList(ThreadTargetsSlot)
-  const summaries = useRunSummaries()
-  const adapters = useAdapters()
-  const catalogs = useModelCatalogs(adapters)
-  const preferences = useModelPreferences()
-  const worktreesAvailable =
-    usePluginList().plugins?.some((plugin) => plugin.provides.includes(WorktreesKey.name)) ?? false
+  const summaries = useServiceAtom(RunSummariesUiKey, (ui) => ui.summaries, NO_SUMMARIES)
+  const adapters = useServiceAtom(AgentAdaptersUiKey, (ui) => ui.adapters, NO_ADAPTERS)
+  const adapterIds = adapters.map(({ id }) => id)
+  const catalogs = useServiceAtom(
+    AgentAdaptersUiKey,
+    (ui) => modelCatalogsAtom(ui, adapterIds),
+    NO_CATALOGS
+  )
+  const preferences = useServiceAtom(
+    AgentAdaptersUiKey,
+    (ui) => modelPreferencesAtom(ui, adapterIds),
+    undefined
+  )
+  const worktreesHealth = usePluginHealth('dia-worktrees').state
+  const worktreesAvailable = worktreesHealth === 'ready'
   const [state, setState] = useState<SendState>({ step: 'editing' })
   const [dragging, setDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -303,7 +323,7 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
   const prefs = preferences ?? EMPTY_MODEL_PREFERENCES
   const selection = startingSelection(adapters, catalogs, prefs, draft.selection)
   const adapter = selection?.backend ?? adapters[0]?.id ?? UNREGISTERED_ADAPTER
-  const adapterStatus = useAdapterStatus(adapter)
+  const adapterStatus = useServiceAtom(AgentAdaptersUiKey, (ui) => ui.status(adapter), undefined)
   const attachments = useComposerAttachments(useAttachmentTypes(adapter))
   const modelOption = findModelOption(catalogs.get(adapter), selection?.model)
   const thinkingLevels = thinkingLevelsFor(modelOption)
@@ -312,7 +332,11 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
     thinkingLevels
   )
   const disabledPermissionModes = disabledPermissionModesFor(
-    useDisabledPermissionModes(adapter, project?.directory ?? ''),
+    useServiceAtom(
+      AgentAdaptersUiKey,
+      (ui) => ui.disabledPermissionModes(adapter, project?.directory ?? ''),
+      NO_PERMISSION_MODES
+    ),
     modelOption
   )
   const chosenMode: StartupPermissionMode =
@@ -330,9 +354,10 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
         ? draft.workspace.worktree
         : defaultWorktree(settings, project.projectId)
   const workspacePending =
-    showsWorkspace &&
-    ((draft.workspace._tag === 'DefaultWorkspace' && workspaceSettings === undefined) ||
-      (worktree !== null && branches._tag === 'Loading'))
+    (project?.isGitRepo === true && worktreesHealth === 'starting') ||
+    (showsWorkspace &&
+      ((draft.workspace._tag === 'DefaultWorkspace' && workspaceSettings === undefined) ||
+        (worktree !== null && branches._tag === 'Loading')))
   const sending = state.step === 'sending'
   const text = draft.text
   const hasContent = text.trim() !== '' || attachments.ready.length > 0
@@ -349,11 +374,11 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
   useEffect(() => {
     const sentAs = draft.sentAs
     if (sentAs === null) return
-    return window.dia.onPaneCreateFailed((event) => {
+    return actions.onCreateTabFailed((event) => {
       if (event.paneId !== sentAs) return
       setState({ step: 'failed', reason: event.reason })
     })
-  }, [draft.sentAs])
+  }, [draft.sentAs, actions])
 
   const sendToProject = (target: ProjectTarget, start: ModelSelection) => {
     // @effect-diagnostics-next-line cryptoRandomUUID:off -- a React handler outside any Effect; the id only has to be unique.
@@ -367,19 +392,17 @@ export function NewThreadPage({ draftId }: { readonly draftId: Uuid }) {
     Effect.runSync(
       Effect.logInfo('Starting a thread from a draft', { draftId, paneId, worktree: sent })
     )
-    window.dia.createTab(
-      CreateTab.make({
-        projectId: target.projectId,
-        paneId,
-        name: null,
-        model: start.model,
-        backend: start.backend,
-        thinkingLevel,
-        permissionMode,
-        worktree: sent,
-        firstMessage: { text: text.trim(), attachments: attachments.ready }
-      })
-    )
+    actions.createTab({
+      projectId: target.projectId,
+      paneId,
+      name: null,
+      model: start.model,
+      backend: start.backend,
+      thinkingLevel,
+      permissionMode,
+      worktree: sent,
+      firstMessage: { text: text.trim(), attachments: attachments.ready }
+    })
   }
 
   const sendToPlugin = (target: PluginThreadTarget, entry: ThreadTargetEntry) =>

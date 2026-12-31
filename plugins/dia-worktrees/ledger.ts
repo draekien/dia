@@ -1,14 +1,5 @@
-import {
-  type PaneId,
-  type PathsMoved,
-  type PluginMigrations,
-  type ReleaseOutcome,
-  relocatePath,
-  type WorktreeInfo,
-  WorktreeKept,
-  type WorktreeOwner,
-  WorktreeReleased
-} from '@dia/plugin'
+import { type PathsMoved, type PluginMigrations, relocatePath } from '@dia/plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import {
   Clock,
   Duration,
@@ -36,6 +27,13 @@ import {
   type WorktreeNotDiscarded
 } from './calls'
 import type { GitDiscard, GitRelease, RemoveDirectory } from './git-ops'
+import {
+  type ReleaseOutcome,
+  type WorktreeInfo,
+  WorktreeKept,
+  type WorktreeOwner,
+  WorktreeReleased
+} from './worktrees'
 
 /** The `worktrees` plugin's database migrations; pass them to `ctx.database`. */
 export const worktreeMigrations: PluginMigrations = {

@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
+import { atomRegistry, TooltipProvider } from '@dia/renderer-plugin'
+import { MarkdownKey, type MarkdownProps } from '@dia-plugin/dia-markdown/markdown'
+import type { SubagentStep, SubagentToolCallPart } from '@dia-plugin/dia-run-events/chat'
 import {
   emptyPaneChatState,
   type PaneChatState,
-  type ToolCallPart,
-  TooltipProvider
-} from '@dia/renderer-plugin'
-import { MarkdownKey, type MarkdownProps } from '@dia-plugin/dia-markdown/markdown'
+  type ToolCallPart
+} from '@dia-plugin/dia-run-events/chat'
+import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { RegistryContext } from '@effect/atom-react'
-import type { SubagentStep, SubagentToolCallPart } from '@shared/domain/pane-chat'
-import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { appRegistry } from '../../src/renderer/src/lib/workspace-atoms'
 import { useShownSubagent } from './hooks/use-shown-subagent'
 import { SubagentCard } from './subagent-card'
 import { subagentOf } from './subagents'
@@ -30,9 +30,17 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
   const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
   const { Markdown } = await import('../dia-markdown/markdown-view')
   const ProvidedMarkdown = (props: MarkdownProps) => <Markdown {...props} />
+  const { useServiceAtom: readServiceAtom } = original
   return {
     ...original,
-    useWorkspace: () => chat.workspace,
+    useServiceAtom: (
+      key: { readonly name: string },
+      select: (ui: unknown) => unknown,
+      fallback: never
+    ) =>
+      key.name === 'workspaceUi'
+        ? select({ workspace: chat.workspace })
+        : readServiceAtom(key as never, select as never, fallback),
     useProvided: (key: unknown) => (key === MarkdownKey ? ProvidedMarkdown : undefined)
   }
 })
@@ -157,7 +165,7 @@ const showPanel = (state: PaneChatState, showById?: string, cwd?: string) => {
   chat.workspace = cwd === undefined ? undefined : workspaceWith(paneId, cwd)
   const parts = state.messages.flatMap((message) => message.parts)
   render(
-    <RegistryContext.Provider value={appRegistry}>
+    <RegistryContext.Provider value={atomRegistry}>
       <TooltipProvider>
         <section aria-label="Transcript">
           {parts.map((part) =>

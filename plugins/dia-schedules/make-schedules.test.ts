@@ -21,7 +21,7 @@ import {
   BackgroundActivitiesLive
 } from '../../src/host/services/background-activities'
 import { openDatabase } from '../../src/host/services/database'
-import { EventHubTestLayer } from '../../src/host/services/event-hub-test-layer'
+import { EventHubLive } from '../../src/host/services/event-hub'
 import { makeSchedules } from './make-schedules'
 import { schedulesMigrations } from './migrations'
 import {
@@ -34,7 +34,7 @@ import {
 } from './schedules'
 
 const layer = Layer.mergeAll(
-  Layer.provideMerge(BackgroundActivitiesLive, EventHubTestLayer),
+  Layer.provideMerge(BackgroundActivitiesLive, EventHubLive),
   NodeFileSystem.layer,
   NodePath.layer
 )

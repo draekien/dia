@@ -1,6 +1,6 @@
 import type { InputGroupTextarea } from '@dia/renderer-plugin'
-import { PathAttachment, type ProjectEntry } from '@shared/domain/attachment'
-import type { SlashCommandInfo } from '@shared/domain/slash-command'
+import type { SlashCommandInfo } from '@dia-plugin/dia-agent-adapters/session'
+import { PathAttachment } from '@dia-plugin/dia-agent-adapters/session'
 import { Effect } from 'effect'
 import {
   type ComponentProps,
@@ -16,6 +16,7 @@ import {
   filterProjectEntries,
   removeToken
 } from './attachment-draft'
+import type { ProjectEntry } from './calls'
 import { PathMenu, pathMenuListboxId, pathMenuOptionId } from './path-menu'
 import {
   activeSlashToken,

@@ -1,5 +1,9 @@
-import type { CommittedEvent, GitError, HostPluginContext, PluginSetup, Runs } from '@dia/plugin'
-import { GitKey, RunDeleted, RunEventsKey, RunsKey } from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
+import type { GitError } from '@dia-plugin/dia-git/git'
+import { GitKey } from '@dia-plugin/dia-git/git'
+import type { CommittedEvent } from '@dia-plugin/dia-run-events/events'
+import { RunEventsKey } from '@dia-plugin/dia-run-events/run-events'
+import { RunDeleted, type Runs, RunsKey } from '@dia-plugin/dia-runs/runs'
 import {
   Array as Arr,
   Duration,

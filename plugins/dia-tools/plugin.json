@@ -1,9 +1,9 @@
 {
   "name": "dia-tools",
-  "api": "0.2.0",
+  "api": "0.3.0",
   "category": "feature",
   "host": "host.ts",
   "renderer": "renderer.ts",
   "load": "eager",
-  "exports": ["tools.ts", "calls.ts"]
+  "exports": ["tool.ts", "tools.ts", "calls.ts"]
 }

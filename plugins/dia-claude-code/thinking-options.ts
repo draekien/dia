@@ -1,5 +1,5 @@
 import type { EffortLevel, ThinkingConfig } from '@anthropic-ai/claude-agent-sdk'
-import type { ThinkingLevel } from '@shared/domain/pane'
+import type { ThinkingLevel } from '@dia-plugin/dia-agent-adapters/session'
 
 /**
  * The Agent SDK query options that enact a thinking level. Spread the result into a query's

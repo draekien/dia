@@ -1,11 +1,5 @@
-import {
-  GitKey,
-  type GitOps,
-  type HostPluginContext,
-  type PluginSetup,
-  WorktreesKey
-} from '@dia/plugin'
-import { makeGit } from '@dia-plugin/dia-git/git'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
+import { GitKey, makeGit } from '@dia-plugin/dia-git/git'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Config, Effect, Path } from 'effect'
 import {
@@ -26,13 +20,14 @@ import { type GitCommands, makeGitOps } from './git-ops'
 import { type Ledger, makeLedger, worktreeMigrations } from './ledger'
 import { makeLockHolderLookup } from './lock-holders'
 import { makeWorkspaceSettings } from './workspace-settings'
+import { type Worktrees, WorktreesKey } from './worktrees'
 
 /**
- * Composes `git` and `ledger` into the {@link GitOps} the plugin provides: every create, reattach
+ * Composes `git` and `ledger` into the {@link Worktrees} the plugin provides: every create, reattach
  * and release is recorded in the ledger, and a release that leaves files on disk returns
  * `WorktreeReleased` with the folder tracked as `Leftover`.
  */
-export const recordingGitOps = (git: GitCommands, ledger: Ledger): GitOps => ({
+export const recordingGitOps = (git: GitCommands, ledger: Ledger): Worktrees => ({
   ...git,
   createWorktree: (sourceRepo, owner, nameHint, base) =>
     git

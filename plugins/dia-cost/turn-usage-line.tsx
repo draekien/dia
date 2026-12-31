@@ -1,5 +1,5 @@
-import type { TokenUsage } from '@dia/plugin'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@dia/renderer-plugin'
+import type { TokenUsage } from '@dia-plugin/dia-agent-adapters/session'
 import { approximateTokens, exactTokens } from '@dia-plugin/dia-chat/token-count'
 import { tokenTotal, usageOfMessages } from './usage'
 import { type UsageAtoms, useRunUsage } from './usage-card'

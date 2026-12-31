@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 
-import { ProjectId } from '@dia/plugin'
-import { OPEN_SETTINGS_EVENT, type SettingsLocation, TooltipProvider } from '@dia/renderer-plugin'
+import { TooltipProvider } from '@dia/renderer-plugin'
+import { type SettingsLocation, SettingsUiKey } from '@dia-plugin/dia-settings/ui'
+import { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Option } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
 import {
   type CheckoutSyncStatus,
   FastForwarded,
@@ -73,20 +75,16 @@ describe('CheckoutSyncEntry', () => {
     )
   })
 
-  it('opens Settings at the checkout sync page when clicked', () => {
-    const opened: Array<SettingsLocation | undefined> = []
-    const listener = (event: Event) =>
-      opened.push((event as CustomEvent<SettingsLocation | undefined>).detail)
-    window.addEventListener(OPEN_SETTINGS_EVENT, listener)
-    try {
-      show(Option.some(STATUS))
+  it('opens Settings at the checkout sync page when clicked', async () => {
+    const open = vi.fn<(location?: SettingsLocation) => void>()
+    await startRendererRegistry({
+      'dia-settings': (ctx) => ctx.provide(SettingsUiKey, { open, close: () => {} })
+    })
+    show(Option.some(STATUS))
 
-      fireEvent.click(screen.getByRole('button'))
-    } finally {
-      window.removeEventListener(OPEN_SETTINGS_EVENT, listener)
-    }
+    fireEvent.click(screen.getByRole('button'))
 
-    expect(opened).toEqual([{ plugin: 'dia-checkout-sync', id: 'checkout-sync' }])
+    expect(open.mock.calls).toEqual([[{ plugin: 'dia-checkout-sync', id: 'checkout-sync' }]])
   })
 
   it('renders nothing while the host entry is not serving', () => {

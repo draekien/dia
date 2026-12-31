@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import type { PaneId } from '@dia/plugin'
+
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { cleanup, render, screen } from '@testing-library/react'
 import { Effect, Option, Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'

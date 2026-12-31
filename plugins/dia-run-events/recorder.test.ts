@@ -3,20 +3,8 @@ import type {
   TranscriptInfo,
   TranscriptTail
 } from '@dia-plugin/dia-agent-adapters/backend'
-import { NodeCrypto, NodeServices } from '@effect/platform-node'
-import { assert, describe, it } from '@effect/vitest'
-import { TOOL_OUTPUT_LIMIT } from '@shared/domain/agent-event'
-import { SessionId } from '@shared/domain/pane'
-import { Context, Duration, Effect, FileSystem, Layer, Option, Stream } from 'effect'
-import { SqlClient } from 'effect/sql'
-import { TestClock } from 'effect/testing'
-import { openDatabase } from '../../src/host/services/database'
 import {
-  RunEventReadError,
-  RunEventWriteError,
-  TranscriptCursor
-} from '../../src/host/services/run-events-seam'
-import {
+  AgentEvents,
   AssistantMessageReceived,
   AssistantTextDelta,
   AssistantThinkingDelta,
@@ -24,6 +12,7 @@ import {
   ConversationReset,
   type OutboundMessage,
   RewoundToCheckpoint,
+  SessionId,
   SessionStarted,
   SubagentContentReceived,
   ToolCallCompleted,
@@ -31,7 +20,13 @@ import {
   ToolCallUpdated,
   TurnCompleted,
   UserMessagesSent
-} from '../../src/host/session/protocol'
+} from '@dia-plugin/dia-agent-adapters/session'
+import { NodeCrypto, NodeServices } from '@effect/platform-node'
+import { assert, describe, it } from '@effect/vitest'
+import { Context, Duration, Effect, FileSystem, Layer, Option, Stream } from 'effect'
+import { SqlClient } from 'effect/sql'
+import { TestClock } from 'effect/testing'
+import { openDatabase } from '../../src/host/services/database'
 import { runEventsMigrations } from './migrations'
 import {
   RunEventRecorder,
@@ -39,7 +34,10 @@ import {
   STREAMING_WRITE_INTERVAL,
   Transcripts
 } from './recorder'
+import { RunEventReadError, RunEventWriteError, TranscriptCursor } from './run-events'
 import { RunEventStore, RunEventStoreLive } from './store'
+
+const { TOOL_OUTPUT_LIMIT } = AgentEvents
 
 const storeIn = (dir: string) =>
   Layer.provideMerge(
@@ -134,7 +132,6 @@ const itemsOf = (store: RunEventStore['Service']) =>
 const noReads = {
   committed: Stream.empty,
   subscribe: Effect.succeed(Stream.empty),
-  readAfter: () => Effect.die('not called'),
   readTagged: () => Effect.die('not called'),
   readHistory: () => Effect.succeed({ items: [], through: 0 }),
   lastSequence: () => Effect.succeed(0),

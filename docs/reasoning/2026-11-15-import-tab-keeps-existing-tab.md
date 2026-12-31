@@ -8,7 +8,7 @@ ADR-0081 adds `owner` to tabs and projects. Issue-run tabs opened by #282, and t
 
 ## Reasoning / Learning
 
-`importTab` (`src/host/services/pane-workspace.ts`) returns the workspace unchanged when `WorkspaceOps.tabOf` already finds the pane id. A run that already has a tab therefore keeps its old name and gets no owner, and the tab stays in the thread list. Changing `importTab` to overwrite was ruled out: `workspace-problems.ts` also calls it to import a skipped tab, where an existing tab must win.
+`importTab` (`plugins/dia-workspace/pane-workspace.ts`) returns the workspace unchanged when `WorkspaceOps.tabOf` already finds the pane id. A run that already has a tab therefore keeps its old name and gets no owner, and the tab stays in the thread list. Changing `importTab` to overwrite was ruled out: `workspace-problems.ts` also calls it to import a skipped tab, where an existing tab must win.
 
 `showRunInTab` instead calls `WorkspaceOps.claimTab(workspace, paneId, owner, name)` after `importTab` when the placement has an owner. `claimTab` sets the tab's owner and name only when the tab has no owner, sets the project's owner only when `owner.ownsProject` is true and the project has none, and returns the same workspace object when nothing changes, so `mutate` does not store or publish a no-op.
 

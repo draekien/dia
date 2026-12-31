@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
+import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { cleanup, render, screen } from '@testing-library/react'
 import { Option, Stream } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -26,9 +27,17 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@dia/renderer-plugin', async (importOriginal) => {
   const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
+  const { useServiceAtom: readServiceAtom } = original
   return {
     ...original,
-    useWorkspace: () => openWorkspace,
+    useServiceAtom: (
+      key: { readonly name: string },
+      select: (ui: unknown) => unknown,
+      fallback: never
+    ) =>
+      key.name === 'workspaceUi'
+        ? select({ workspace: openWorkspace })
+        : readServiceAtom(key as never, select as never, fallback),
     followHost: (_plugin: string, _rpc: unknown, payload: { readonly batchId: string }) =>
       Stream.make(Option.fromUndefinedOr(state.views.get(payload.batchId)))
   }

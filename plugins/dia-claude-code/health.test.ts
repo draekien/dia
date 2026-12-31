@@ -1,6 +1,6 @@
 import type { AccountInfo } from '@anthropic-ai/claude-agent-sdk'
+import type { AdapterStatus } from '@dia-plugin/dia-agent-adapters/models'
 import { assert, describe, it } from '@effect/vitest'
-import type { AdapterStatus } from '@shared/domain/adapter-status'
 import { Deferred, Effect, Fiber, Layer, Option, Ref, Sink, Stream } from 'effect'
 import { ChildProcessSpawner } from 'effect/process'
 import { TestClock } from 'effect/testing'

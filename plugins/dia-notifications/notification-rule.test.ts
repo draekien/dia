@@ -1,5 +1,3 @@
-import type { AgentNotification } from '@shared/domain/notification'
-import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
 import {
   NoActivity,
   RunSummary,
@@ -8,7 +6,10 @@ import {
   StatusFinished,
   StatusNeedsInput,
   StatusWorking
-} from '@shared/domain/run-summary'
+} from '@dia-plugin/dia-run-events/summaries'
+import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName, ProjectId } from '@dia-plugin/dia-workspace/workspace'
+import type { PluginNotification } from '@shared/domain/notification'
 import { describe, expect, it } from 'vitest'
 import {
   attentionChanged,
@@ -60,9 +61,9 @@ const PERMISSION = StatusNeedsInput.make({ reason: 'Allow Bash npm test?' })
 const run = (
   steps: ReadonlyArray<RuleStep>,
   start: RuleState = INITIAL_RULE_STATE
-): ReadonlyArray<AgentNotification> => {
+): ReadonlyArray<PluginNotification> => {
   let state = start
-  const shown: Array<AgentNotification> = []
+  const shown: Array<PluginNotification> = []
   for (const step of steps) {
     const [next, notifications] = step(state)
     state = next
@@ -76,7 +77,7 @@ describe('notification rule', () => {
     const shown = run([workspaceChanged(workspace(DOCS)), summary(BUILD, PERMISSION)])
 
     expect(shown).toEqual([
-      { paneId: BUILD, title: 'brave-otter in dia', body: 'Needs input: Allow Bash npm test?' }
+      { id: BUILD, title: 'brave-otter in dia', body: 'Needs input: Allow Bash npm test?' }
     ])
   })
 
@@ -102,7 +103,7 @@ describe('notification rule', () => {
       summary(BUILD, PERMISSION)
     ])
 
-    expect(shown.map((notification) => notification.paneId)).toEqual([BUILD])
+    expect(shown.map((notification) => notification.id)).toEqual([BUILD])
   })
 
   it('does not notify for the visible agent once the window is attended again', () => {

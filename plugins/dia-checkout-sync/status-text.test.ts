@@ -1,4 +1,4 @@
-import { ProjectId } from '@dia/plugin'
+import { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { describe, expect, it } from 'vitest'
 import {
   type CheckoutSyncStatus,

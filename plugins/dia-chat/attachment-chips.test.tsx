@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
-import { ImageGallery, type PaneMessage } from '@dia/renderer-plugin'
-import { ContentAttachment, PathAttachment } from '@shared/domain/attachment'
+import { ImageGallery } from '@dia/renderer-plugin'
+import { ContentAttachment, PathAttachment } from '@dia-plugin/dia-agent-adapters/session'
+import type { PaneMessage } from '@dia-plugin/dia-run-events/chat'
 import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

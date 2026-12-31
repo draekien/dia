@@ -1,5 +1,6 @@
-import { useView, useWorkspace } from '@dia/renderer-plugin'
-import { tabOf } from '@shared/domain/workspace'
+import { useServiceAtom } from '@dia/renderer-plugin'
+import { WorkspaceUiKey } from '@dia-plugin/dia-workspace/ui'
+import { tabOf } from '@dia-plugin/dia-workspace/workspace'
 import { Result } from 'effect'
 import { ArchivedTranscript } from './archived-transcript'
 import { useRailCategoriesReport } from './hooks/use-rail-categories-report'
@@ -14,8 +15,8 @@ import Pane from './pane'
  */
 export function Chat({ openedFromNewThread }: { readonly openedFromNewThread: boolean }) {
   useRailCategoriesReport()
-  const view = useView()
-  const workspace = useWorkspace()
+  const view = useServiceAtom(WorkspaceUiKey, (ui) => ui.view, undefined)
+  const workspace = useServiceAtom(WorkspaceUiKey, (ui) => ui.workspace, undefined)
   if (view?._tag === 'NewThreadView')
     return <NewThreadPage key={view.draftId} draftId={view.draftId} />
   if (view?._tag !== 'TabView' || workspace === undefined) return null
@@ -36,7 +37,6 @@ export function Chat({ openedFromNewThread }: { readonly openedFromNewThread: bo
       permissionMode={config.permissionMode}
       focusComposer={openedFromNewThread}
       projectName={project.displayName}
-      worktree={config.worktree}
     />
   )
 }

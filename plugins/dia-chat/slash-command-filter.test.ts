@@ -1,4 +1,4 @@
-import type { SlashCommandInfo } from '@shared/domain/slash-command'
+import type { SlashCommandInfo } from '@dia-plugin/dia-agent-adapters/session'
 import { describe, expect, it } from 'vitest'
 import {
   activeSlashToken,

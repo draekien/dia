@@ -1,19 +1,15 @@
+import { AgentEvents, Attention } from '@dia-plugin/dia-agent-adapters/session'
+import * as PaneChat from '@dia-plugin/dia-run-events/chat'
+import type { CommittedEvent, StoredEvent } from '@dia-plugin/dia-run-events/events'
+import * as PaneEvents from '@dia-plugin/dia-run-events/events'
+import type { RunEvents } from '@dia-plugin/dia-run-events/run-events'
+import type { RunInfo, Runs, StartRunOptions } from '@dia-plugin/dia-runs/runs'
 import {
-  AgentEvents,
-  Attention,
-  type CommittedEvent,
   type DiaTool,
   type DiaToolResult,
-  PaneChat,
-  PaneEvents,
-  type RunEvents,
-  type RunInfo,
-  type Runs,
-  type StartRunOptions,
-  type StoredEvent,
   type ToolScope,
   toolText
-} from '@dia/plugin'
+} from '@dia-plugin/dia-tools/tool'
 import { assert, describe, it } from '@effect/vitest'
 import { Duration, Effect, Fiber, Option, PubSub, Queue, Ref, Stream } from 'effect'
 import { TestClock } from 'effect/testing'
@@ -153,7 +149,6 @@ const makeWorld = (runList: ReadonlyArray<RunInfo>) =>
       append: () => Effect.die('not used'),
       committed: Stream.fromPubSub(committed),
       subscribe: Effect.map(PubSub.subscribe(committed), Stream.fromSubscription),
-      readAfter: () => Effect.die('not used'),
       readTagged: () => Effect.die('not used'),
       highestSequence: Effect.succeed(0),
       startSequence: 0,

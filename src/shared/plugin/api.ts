@@ -6,9 +6,8 @@ import type {
   HtmlCaptureFailureReason,
   HtmlCaptureRequest
 } from '../domain/html-capture'
-import type { AgentNotification } from '../domain/notification'
-import type { AgentName, TabNotFoundError, Workspace } from '../domain/project'
-import type { EventFrame } from '../ipc/rpc'
+import type { PluginNotification } from '../domain/notification'
+import type { HostEvent } from '../ipc/contract'
 import type { HookKey } from './hook-key'
 import type { PluginCallAttempt } from './messages'
 import type { PathsMoved } from './paths-moved'
@@ -195,10 +194,16 @@ export interface PluginWindow {
    */
   readonly attended: Stream.Stream<boolean>
   /**
-   * Shows `notification` as an OS notification. Clicking it brings the window forward and shows
-   * the tab of its `paneId`. A newer notification for the same `paneId` replaces the older one.
+   * Shows `notification` as an OS notification. A newer one with the same `id` from the same
+   * plugin replaces it.
    */
-  readonly notify: (notification: AgentNotification) => Effect.Effect<void>
+  readonly notify: (notification: PluginNotification) => Effect.Effect<void>
+  /**
+   * The `id` of each notification of this plugin the user clicks. The window is already in front.
+   * Clicks made while the stream is not running are not replayed. Consume it in a fiber forked
+   * into the plugin's scope.
+   */
+  readonly notificationClicked: Stream.Stream<string>
   /**
    * Renders `request.html` in a hidden window that loads nothing from the network and cannot
    * navigate or open windows, and returns a PNG of its top `request.maxHeight` CSS pixels with the
@@ -223,20 +228,16 @@ export class HtmlCaptureError extends Data.TaggedError('HtmlCaptureError')<{
 
 /**
  * The context a plugin's `host` entry receives: {@link PluginServices} plus `events`, a fresh
- * stream of every renderer-facing event the Host publishes from now on (consume it in a fiber
+ * stream of every platform event the Host publishes from now on (consume it in a fiber
  * forked into the plugin's scope; the stream ends when that scope closes); `dataDir`, the
  * absolute path of a directory only this plugin uses, which exists before setup runs and is kept
  * across reloads, overrides and restarts; `activities`, where the plugin registers background
  * activities; `database`, which opens the plugin's own SQLite database `<dataDir>/data.db`;
- * `workspace`, the projects and tabs with the visible tab, first as they are now and then after
- * each change (consume it like `events`); `window`, dia's window; and `renameTab`, which names a tab.
+ * and `window`, dia's window.
  */
 export interface HostPluginContext extends PluginServices {
-  readonly events: Stream.Stream<EventFrame>
-  readonly workspace: Stream.Stream<Workspace>
+  readonly events: Stream.Stream<HostEvent>
   readonly window: PluginWindow
-  /** Renames tab `paneId` to `name`. Fails with `TabNotFoundError` when no tab has that id. */
-  readonly renameTab: (paneId: string, name: AgentName) => Effect.Effect<void, TabNotFoundError>
   readonly dataDir: string
   /**
    * Subscribes this plugin as an owner of stored paths until the calling scope (the setup scope)

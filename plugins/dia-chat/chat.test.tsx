@@ -1,13 +1,23 @@
 // @vitest-environment jsdom
 
-import { type PaneChatState, TooltipProvider } from '@dia/renderer-plugin'
-import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
+import type { PluginServices, PluginSetup } from '@dia/plugin'
+import { addEntry, declareList, TooltipProvider } from '@dia/renderer-plugin'
+import type { PaneChatState } from '@dia-plugin/dia-run-events/chat'
+import type { RunSummary } from '@dia-plugin/dia-run-events/summaries'
+import { RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
+import type { View } from '@dia-plugin/dia-workspace/ui'
+import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Effect } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'
+import { fakeWorkspaceUi, workspaceUiPlugin } from '../dia-workspace/ui.fake'
+import worktrees from '../dia-worktrees/renderer'
 import { Chat } from './chat'
+import { type ComposerStatusEntry, ComposerStatusSlot } from './slots'
 
 const PANE = '00000000-0000-4000-8000-000000000101'
 
@@ -25,15 +35,20 @@ vi.mock('@dia/renderer-plugin', async (importOriginal) => {
   const original = await importOriginal<typeof import('@dia/renderer-plugin')>()
   return {
     ...original,
-    useView: () => state.view,
     callHost: (target: unknown, rpc: { _tag: string }, payload: unknown) =>
       Effect.sync(() => {
         state.reports.push({ target, tag: rpc._tag, payload })
       }),
-    useWorkspace: () => state.workspace,
-    useTabOpenedFromNewAgent: () => false,
+    useTabOpenedFromNewAgent: () => false
+  }
+})
+
+vi.mock('./pane-chat-atoms', async (importOriginal) => {
+  const { emptyPaneChatState } = await import('@dia-plugin/dia-run-events/chat')
+  return {
+    ...(await importOriginal<typeof import('./pane-chat-atoms')>()),
     paneChatAtom: () =>
-      Atom.make(AsyncResult.success({ ...original.emptyPaneChatState, messages: state.messages }))
+      Atom.make(AsyncResult.success({ ...emptyPaneChatState, messages: state.messages }))
   }
 })
 
@@ -66,7 +81,19 @@ const archivedWorkspace = (): Workspace => ({
   visibleTab: PANE
 })
 
-beforeEach(() => {
+const startWithWorkspace = (setups: Parameters<typeof startRendererRegistry>[0]) =>
+  startRendererRegistry({
+    ...setups,
+    'dia-workspace': workspaceUiPlugin(
+      fakeWorkspaceUi({
+        workspace: () => state.workspace,
+        view: () => state.view as View
+      })
+    )
+  })
+
+beforeEach(async () => {
+  await startWithWorkspace({})
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -126,6 +153,10 @@ describe('Chat for an open thread', () => {
     }
   }
 
+  const declaresStatus: PluginSetup<PluginServices> = (ctx) => declareList(ctx, ComposerStatusSlot)
+
+  beforeEach(() => startWithWorkspace({ chat: declaresStatus, 'dia-worktrees': worktrees }))
+
   const show = () => {
     const silent: () => unknown = new Proxy(() => {}, {
       get: () => silent,
@@ -178,6 +209,76 @@ describe('Chat for an open thread', () => {
     const branch = screen.getByText('fix-anchor')
     expect(branch.getAttribute('title')).toBe('/worktrees/old-heron')
     expect(composer().compareDocumentPosition(branch)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('shows no chip and no error while dia-worktrees is not loaded', async () => {
+    await startWithWorkspace({ chat: declaresStatus })
+    state.workspace = openWorkspace(WORKTREE)
+
+    show()
+
+    expect(composer()).toBeTruthy()
+    expect(screen.queryByText('fix-anchor')).toBeNull()
+    expect(screen.queryByRole('button', { name: /plugin failed/ })).toBeNull()
+  })
+
+  it('sends a permission answer to dia-runs for the thread and its request', async () => {
+    const request = {
+      _tag: 'PermissionRequest' as const,
+      requestId: 'prompt-1',
+      toolName: 'Bash',
+      input: { command: 'ls' }
+    }
+    await startWithWorkspace({
+      chat: declaresStatus,
+      'dia-run-events': (ctx) =>
+        ctx.provide(RunSummariesUiKey, {
+          summaries: Atom.make(
+            new Map([
+              [PANE, { status: { _tag: 'StatusNeedsInput', request } } as unknown as RunSummary]
+            ])
+          )
+        })
+    })
+    state.workspace = openWorkspace()
+    show()
+    const callWhenServed = vi.fn(async () => ({ _tag: 'Success', value: null }))
+    vi.stubGlobal('dia', { plugins: { callWhenServed, onStatusChanged: () => () => {} } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+
+    await vi.waitFor(() =>
+      expect(callWhenServed.mock.calls).toEqual([
+        [
+          'dia-runs',
+          'ResolvePermission',
+          { runId: PANE, requestId: 'prompt-1', response: { _tag: 'Allow' } }
+        ]
+      ])
+    )
+  })
+
+  it('draws every composer status entry by ascending order for the thread', async () => {
+    const status = (id: string, order: number): ComposerStatusEntry => ({
+      id,
+      order,
+      component: ({ paneId }) => <span>{`${id} ${paneId};`}</span>
+    })
+    await startWithWorkspace({
+      chat: declaresStatus,
+      tags: (ctx) =>
+        Effect.gen(function* () {
+          yield* addEntry(ctx, ComposerStatusSlot, status('later', 20))
+          yield* addEntry(ctx, ComposerStatusSlot, status('sooner', 10))
+        })
+    })
+    state.workspace = openWorkspace()
+
+    show()
+
+    expect(screen.getByText(`sooner ${PANE};`).nextElementSibling).toBe(
+      screen.getByText(`later ${PANE};`)
+    )
   })
 })
 

@@ -1,4 +1,4 @@
-import type { ProjectId } from '@dia/plugin'
+import type { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import type { NewThreadWorkspace, ProjectWorkspaceOverride, WorkspaceSettings } from './calls'
 
 const NO_OVERRIDE: ProjectWorkspaceOverride = { workspace: null, base: null }

@@ -1,9 +1,9 @@
-import { GitKey, type HostPluginContext, type PluginSetup } from '@dia/plugin'
+import type { HostPluginContext, PluginSetup } from '@dia/plugin'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Effect } from 'effect'
 import { readBranches, switchBranch } from './branches'
 import { ReadBranches, SwitchBranch } from './calls'
-import { makeGit } from './git'
+import { GitKey, makeGit } from './git'
 
 const setup: PluginSetup<HostPluginContext> = (ctx) =>
   Effect.gen(function* () {

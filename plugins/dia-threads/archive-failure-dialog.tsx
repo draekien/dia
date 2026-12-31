@@ -7,7 +7,7 @@ import {
   AlertDialogTitle,
   Button
 } from '@dia/renderer-plugin'
-import type { PaneId } from '@shared/domain/pane'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { Fragment, useCallback, useState } from 'react'
 import { type ArchiveFailure, useShownArchiveFailures } from './archive-failures'
 import {
