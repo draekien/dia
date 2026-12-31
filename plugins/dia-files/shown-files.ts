@@ -1,4 +1,4 @@
-import type { PaneId } from '@dia/plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 
 /** The file a pane's File panel shows. */
 export interface ShownFile {

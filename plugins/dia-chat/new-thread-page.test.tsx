@@ -6,6 +6,7 @@ import { AgentAdaptersUiKey } from '@dia-plugin/dia-agent-adapters/ui'
 import type { ThreadTargetEntry } from '@dia-plugin/dia-chat/slots'
 import type { BranchList } from '@dia-plugin/dia-git/calls'
 import { PluginListKey } from '@dia-plugin/dia-settings/ui'
+import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
 import {
   DEFAULT_WORKSPACE_SETTINGS,
   RepositoryDefaultBase,
@@ -13,7 +14,7 @@ import {
 } from '@dia-plugin/dia-worktrees/calls'
 import type { ModelOption } from '@shared/domain/model'
 import { EMPTY_MODEL_PREFERENCES, type ModelPreferences } from '@shared/domain/model-preferences'
-import { ProjectId, type Workspace } from '@shared/domain/project'
+import { ProjectId } from '@shared/domain/project'
 import { Uuid } from '@shared/domain/uuid'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import type { PluginInfo } from '@shared/plugin/manifest'

@@ -9,7 +9,8 @@ import {
   WorktreeReleased
 } from '@dia/plugin'
 import type { Git } from '@dia-plugin/dia-git/git'
-import type { PaneId, WorktreeInfo, WorktreeOwner } from '@shared/domain/pane'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
+import type { WorktreeInfo, WorktreeOwner } from '@shared/domain/pane'
 import {
   Data,
   Duration,

@@ -3,11 +3,11 @@ import {
   Attention,
   ContextUsage,
   type PaneEvents,
-  type PaneId,
   ParkCause,
   ServiceKey,
   Uuid
 } from '@dia/plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { Array as Arr, Predicate, Schema, Stream } from 'effect'
 
 /** Activity line from the agent's current `TodoWrite` item. */

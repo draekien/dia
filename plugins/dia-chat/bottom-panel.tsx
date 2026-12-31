@@ -1,4 +1,3 @@
-import type { PaneId } from '@dia/plugin'
 import {
   Button,
   PluginBoundary,
@@ -7,6 +6,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from '@dia/renderer-plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { PanelBottomIcon } from 'lucide-react'
 import { useEffect, useRef } from 'react'

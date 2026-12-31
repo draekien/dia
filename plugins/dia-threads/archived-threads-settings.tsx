@@ -25,8 +25,7 @@ import {
   useWorkspace
 } from '@dia/renderer-plugin'
 import { type SettingsUi, SettingsUiKey, settingsUiOrAbsent } from '@dia-plugin/dia-settings/ui'
-import type { PaneId } from '@shared/domain/pane'
-import type { ProjectEntry, Tab } from '@shared/domain/project'
+import type { PaneId, ProjectEntry, Tab } from '@dia-plugin/dia-workspace/workspace'
 import { Effect } from 'effect'
 import { EllipsisIcon } from 'lucide-react'
 import { useRef, useState } from 'react'

@@ -1,4 +1,4 @@
-import type { PluginServices, Project } from '@dia/plugin'
+import type { PluginServices } from '@dia/plugin'
 import {
   callHost,
   followHost,
@@ -15,6 +15,7 @@ import {
   ToggleGroup,
   ToggleGroupItem
 } from '@dia/renderer-plugin'
+import type { Project } from '@dia-plugin/dia-workspace/workspace'
 import { useAtomValue } from '@effect/atom-react'
 import { Effect, Option } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'

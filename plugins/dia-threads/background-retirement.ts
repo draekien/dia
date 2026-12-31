@@ -1,6 +1,5 @@
 import { actions, toast } from '@dia/renderer-plugin'
-import type { PaneId } from '@shared/domain/pane'
-import type { Tab } from '@shared/domain/project'
+import type { PaneId, Tab } from '@dia-plugin/dia-workspace/workspace'
 import { Array as Arr, Effect, Option, Semaphore } from 'effect'
 import { useSyncExternalStore } from 'react'
 import {

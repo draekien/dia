@@ -7,7 +7,6 @@ import type {
   HtmlCaptureRequest
 } from '../domain/html-capture'
 import type { PluginNotification } from '../domain/notification'
-import type { AgentName, TabNotFoundError, Workspace } from '../domain/project'
 import type { EventFrame } from '../ipc/rpc'
 import type { HookKey } from './hook-key'
 import type { PluginCallAttempt } from './messages'
@@ -234,15 +233,11 @@ export class HtmlCaptureError extends Data.TaggedError('HtmlCaptureError')<{
  * absolute path of a directory only this plugin uses, which exists before setup runs and is kept
  * across reloads, overrides and restarts; `activities`, where the plugin registers background
  * activities; `database`, which opens the plugin's own SQLite database `<dataDir>/data.db`;
- * `workspace`, the projects and tabs with the visible tab, first as they are now and then after
- * each change (consume it like `events`); `window`, dia's window; and `renameTab`, which names a tab.
+ * and `window`, dia's window.
  */
 export interface HostPluginContext extends PluginServices {
   readonly events: Stream.Stream<EventFrame>
-  readonly workspace: Stream.Stream<Workspace>
   readonly window: PluginWindow
-  /** Renames tab `paneId` to `name`. Fails with `TabNotFoundError` when no tab has that id. */
-  readonly renameTab: (paneId: string, name: AgentName) => Effect.Effect<void, TabNotFoundError>
   readonly dataDir: string
   /**
    * Subscribes this plugin as an owner of stored paths until the calling scope (the setup scope)

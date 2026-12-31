@@ -1,5 +1,6 @@
-import { ProjectId, Uuid } from '@dia/plugin'
+import { Uuid } from '@dia/plugin'
 import { TerminalOpenError } from '@dia-plugin/dia-terminals/terminals'
+import { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 

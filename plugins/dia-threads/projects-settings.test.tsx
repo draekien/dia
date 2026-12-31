@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
+import type { ProjectEntry, Workspace } from '@dia-plugin/dia-workspace/workspace'
 import { RegistryProvider } from '@effect/atom-react'
-import type { ProjectEntry, Workspace } from '@shared/domain/project'
 import { AgentName, ProjectId } from '@shared/domain/project'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'

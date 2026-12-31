@@ -1,7 +1,6 @@
 import { assert, describe, it } from '@effect/vitest'
 import { MessageUpdated } from '@shared/domain/agent-event'
-import { EMPTY_WORKSPACE } from '@shared/domain/project'
-import { PaneAgentEvent, PaneTurnStatusChanged, WorkspaceChanged } from '@shared/ipc/contract'
+import { PaneAgentEvent, PaneTurnStatusChanged, PluginStatusChanged } from '@shared/ipc/contract'
 import type { EventFrame } from '@shared/ipc/rpc'
 import { Effect, Fiber, Layer, Option, Stream } from 'effect'
 import { SqlClient } from 'effect/sql'
@@ -119,7 +118,7 @@ describe('EventHub.publish', () => {
   it.effect('delivers an event with no pane live and never replays it', () =>
     Effect.gen(function* () {
       const hub = yield* EventHub
-      const layoutEvent = WorkspaceChanged.make({ workspace: EMPTY_WORKSPACE })
+      const layoutEvent = PluginStatusChanged.make({ name: 'dia-example' })
       yield* hub.publish(layoutEvent)
       const subscriber = yield* subscribeInBackground(1, {})
 

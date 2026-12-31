@@ -1,4 +1,3 @@
-import type { PaneId } from '@dia/plugin'
 import {
   actions,
   Button,
@@ -15,6 +14,7 @@ import {
 } from '@dia/renderer-plugin'
 import { MarkdownKey } from '@dia-plugin/dia-markdown/markdown'
 import { VideoKey } from '@dia-plugin/dia-video/ui'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { Duration, Result } from 'effect'
 import { FolderOpenIcon } from 'lucide-react'
 import { useState } from 'react'

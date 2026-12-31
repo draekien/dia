@@ -4,7 +4,7 @@ import {
   type ProjectRegistered,
   toast
 } from '@dia/renderer-plugin'
-import type { ProjectId } from '@shared/domain/project'
+import type { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { Effect } from 'effect'
 import { useEffect, useRef } from 'react'
 import { sessionsText } from '../import-sessions-dialog'

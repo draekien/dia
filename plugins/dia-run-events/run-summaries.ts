@@ -1,4 +1,5 @@
-import type { HostPluginContext, PaneEvents, PaneId } from '@dia/plugin'
+import type { PaneEvents } from '@dia/plugin'
+import type { PaneId, Workspace } from '@dia-plugin/dia-workspace/workspace'
 import {
   Context,
   Duration,
@@ -24,8 +25,6 @@ import {
   type RunSummary,
   subagentsRunningAfterTurn
 } from './summaries'
-
-type Workspace = Stream.Success<HostPluginContext['workspace']>
 
 /** How long after an activity line changes it is written to disk. */
 export const ACTIVITY_SAVE_DELAY = Duration.seconds(2)

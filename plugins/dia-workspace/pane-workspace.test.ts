@@ -1,23 +1,22 @@
+import {
+  type AppendEntry,
+  type DiscoveredSession,
+  type GitOps,
+  type PaneEvents,
+  type PathsMoved,
+  type RunChange,
+  RunEventWriteError,
+  RunSessionChanged,
+  type RunSpec,
+  RunTabRequested,
+  SessionId,
+  WorktreeCreateError,
+  WorktreeKept,
+  WorktreeReattachError,
+  WorktreeReleased
+} from '@dia/plugin'
 import { NodeCrypto, NodePath } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
-import { AGENT_NAME_ADJECTIVES, AGENT_NAME_NOUNS } from '@shared/domain/agent-name'
-import { type PaneConfig, SessionId, WorktreeKept, WorktreeReleased } from '@shared/domain/pane'
-import {
-  AgentName,
-  type CreateTabRequest,
-  type Project,
-  ProjectId,
-  type Tab,
-  type Workspace,
-  WorktreeNotRemovedError,
-  WorktreeNotRestoredError
-} from '@shared/domain/project'
-import type { RemovalProgress } from '@shared/domain/project-removal'
-import type { IpcEvent } from '@shared/ipc/contract'
-import type { ServiceKey } from '@shared/plugin/api'
-import type { PathsMoved } from '@shared/plugin/paths-moved'
-import { type PluginRegistry, ServiceWithdrawnError } from '@shared/plugin/plugin-registry'
-import { fakeInject, fakeUse } from '@shared/plugin/plugin-registry.fake'
 import {
   Deferred,
   Effect,
@@ -28,39 +27,32 @@ import {
   Path,
   PlatformError,
   Queue,
-  Ref,
   Result,
-  Stream,
-  SubscriptionRef
+  Stream
 } from 'effect'
-import { HostPlugins } from '../plugins/host-plugins'
-import { EventHub } from './event-hub'
 import { PaneWorkspace, PaneWorkspaceLive } from './pane-workspace'
-import { PathMoves } from './path-moves'
-import { RunEventLog } from './run-event-log'
-import { type AppendEntry, RunEventWriteError } from './run-events-seam'
+import { PathOwner, RunLog, SaveStatusFeed, Worktrees, WorktreesWithdrawnError } from './ports'
 import { RunsClient } from './runs-client'
 import {
-  type DiscoveredSession,
-  type RunChange,
-  RunSessionChanged,
-  type RunSpec,
-  RunTabRequested
-} from './runs-seam'
-import { TabRenamer, TabRenamerLive } from './tab-renamer'
-import { WorkspaceFeed, WorkspaceFeedLive } from './workspace-feed'
+  AGENT_NAME_ADJECTIVES,
+  AGENT_NAME_NOUNS,
+  AgentName,
+  type CreateTabRequest,
+  type PaneConfig,
+  type Project,
+  ProjectId,
+  type RemovalProgress,
+  type Tab,
+  type Workspace,
+  WorktreeNotRemovedError,
+  WorktreeNotRestoredError
+} from './workspace'
 import {
   type SaveOmission,
   type WorkspaceLoadError,
   WorkspaceStore,
   WorkspaceWriteError
 } from './workspace-store'
-import {
-  type GitOps,
-  WorktreeCreateError,
-  WorktreeReattachError,
-  WorktreesKey
-} from './worktrees-seam'
 
 const PANE_A = 'aaaaaaaa-0000-4000-8000-000000000001'
 const PANE_B = 'bbbbbbbb-0000-4000-8000-000000000002'
@@ -72,11 +64,11 @@ const PROJECT_3 = ProjectId.make('33333333-0000-4000-8000-000000000003')
 interface Harness {
   readonly log: Array<string>
   readonly saves: Array<Workspace>
-  readonly published: Array<IpcEvent>
+  readonly reports: Array<string | null>
   readonly requests: Array<RunSpec>
   readonly existing: Set<string>
   readonly emit: (change: RunChange) => Effect.Effect<void>
-  readonly layer: Layer.Layer<PaneWorkspace | WorkspaceFeed | TabRenamer, WorkspaceLoadError>
+  readonly layer: Layer.Layer<PaneWorkspace, WorkspaceLoadError>
 }
 
 interface HarnessOptions {
@@ -101,9 +93,7 @@ interface HarnessOptions {
   readonly movedFolders?: ReadonlyArray<PathsMoved>
 }
 
-const withdrawn = new ServiceWithdrawnError({
-  key: WorktreesKey.name,
-  plugin: 'worktrees',
+const withdrawn = new WorktreesWithdrawnError({
   message: 'The "worktrees" plugin closed while a call using "worktrees" was running'
 })
 
@@ -119,7 +109,7 @@ const configOf = (spec: RunSpec): PaneConfig => ({
 const makeHarness = (options: HarnessOptions = {}): Harness => {
   const log: Array<string> = []
   const saves: Array<Workspace> = []
-  const published: Array<IpcEvent> = []
+  const reports: Array<string | null> = []
   const requests: Array<RunSpec> = []
   const existing = new Set([...(options.directories ?? []), ...(options.files ?? [])])
   const directories = new Set(options.directories ?? [])
@@ -173,7 +163,12 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
       )
         ? Effect.fail(new WorkspaceWriteError({ cause: 'UNIQUE constraint failed' }))
         : (options.saveOutcome?.() ?? Effect.succeed([])).pipe(
-            Effect.tap(() => Effect.sync(() => saves.push(workspace)))
+            Effect.tap(() =>
+              Effect.sync(() => {
+                saves.push(workspace)
+                log.push('save')
+              })
+            )
           ),
     directoryKeys: Effect.succeed(new Set(options.unloadedDirectoryKeys)),
     sessionIds: Effect.succeed(
@@ -186,37 +181,28 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
     recordImportResolution: () => Effect.void
   })
 
-  const hub = Layer.succeed(EventHub, {
-    publish: (event) =>
-      Effect.sync(() => {
-        published.push(event)
-        log.push(`publish ${event._tag}`)
-      }),
-    subscribe: () => Stream.empty
+  const saveStatus = Layer.succeed(SaveStatusFeed, {
+    report: (problem) => Effect.sync(() => void reports.push(problem)),
+    changes: Stream.empty
   })
 
-  const provided = new Map<string, unknown>()
-  if (options.gitOps !== undefined) provided.set(WorktreesKey.name, options.gitOps(existing))
-  const read = (key: string) => Option.fromNullishOr(provided.get(key))
-  const provideUse = fakeUse(read)
-  const plugins = Layer.succeed(HostPlugins, {
-    inject: fakeInject(read),
-    use: (key: ServiceKey<unknown>, f: (value: unknown) => Effect.Effect<unknown>) =>
-      options.worktreesWithdrawn === true && key === WorktreesKey
-        ? Effect.fail(withdrawn)
-        : provideUse(key, f)
-  } as unknown as PluginRegistry)
+  const gitOps = options.gitOps?.(existing)
+  const worktrees = Layer.succeed(Worktrees, {
+    use: <A, E>(f: (provided: GitOps) => Effect.Effect<A, E>) => {
+      if (options.worktreesWithdrawn === true) return Effect.fail(withdrawn)
+      return gitOps === undefined ? Effect.succeedNone : Effect.asSome(f(gitOps))
+    }
+  })
 
-  const runEvents = Layer.succeed(RunEventLog, {
+  const runEvents = Layer.succeed(RunLog, {
     append: (runId: string, entries: ReadonlyArray<AppendEntry>) =>
       options.failEventAppend === true
         ? Effect.fail(new RunEventWriteError({ cause: 'disk full' }))
         : Effect.sync(() => {
             for (const entry of entries) log.push(`append ${runId} ${entry.event._tag}`)
             return entries.map(() => Option.some(1))
-          }),
-    release: () => Effect.void
-  } as unknown as RunEventLog['Service'])
+          })
+  })
 
   const notFound = (path: string) =>
     PlatformError.systemError({
@@ -234,30 +220,25 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
         : Effect.fail(notFound(path))
   })
 
-  const pathMoves = Layer.succeed(PathMoves, {
-    hasRun: () => Effect.succeed(false),
-    recordRun: () => Effect.void,
-    recordMove: () => Effect.void,
-    subscribe: (_owner, handle) =>
-      Effect.forEach(options.movedFolders ?? [], handle, { discard: true }).pipe(Effect.orDie)
+  const pathOwner = Layer.succeed(PathOwner, {
+    subscribe: (handle) => Effect.forEach(options.movedFolders ?? [], handle, { discard: true })
   })
 
   const layer = Layer.provide(
     PaneWorkspaceLive,
     Layer.mergeAll(
       runs,
-      pathMoves,
+      pathOwner,
       store,
-      hub,
-      plugins,
+      saveStatus,
+      worktrees,
       runEvents,
       fs,
       NodePath.layer,
-      NodeCrypto.layer,
-      TabRenamerLive
+      NodeCrypto.layer
     )
-  ).pipe(Layer.provideMerge(Layer.merge(WorkspaceFeedLive, TabRenamerLive)))
-  return { log, saves, published, requests, existing, emit, layer }
+  )
+  return { log, saves, reports, requests, existing, emit, layer }
 }
 
 const project = (projectId: ProjectId, directory: string, isGitRepo = true): Project => ({
@@ -303,12 +284,10 @@ const request = (overrides: Partial<CreateTabRequest> = {}): CreateTabRequest =>
   ...overrides
 })
 
-const ignore = (_event: IpcEvent): Effect.Effect<void> => Effect.void
+const ignore = (_event: PaneEvents.PaneAttentionChanged): Effect.Effect<void> => Effect.void
 
-const run = <A, E>(
-  harness: Harness,
-  body: Effect.Effect<A, E, PaneWorkspace | WorkspaceFeed | TabRenamer>
-) => body.pipe(Effect.provide(harness.layer))
+const run = <A, E>(harness: Harness, body: Effect.Effect<A, E, PaneWorkspace>) =>
+  body.pipe(Effect.provide(harness.layer))
 
 const current = Effect.flatMap(PaneWorkspace, (workspace) => workspace.getWorkspace)
 
@@ -408,7 +387,7 @@ describe('PaneWorkspace moved folders', () => {
   )
 })
 
-describe('PaneWorkspace workspace feed', () => {
+describe('PaneWorkspace changes', () => {
   it.effect('holds the loaded workspace, then each change', () =>
     Effect.gen(function* () {
       const harness = makeHarness({ persisted: twoProjects(undefined) })
@@ -416,10 +395,11 @@ describe('PaneWorkspace workspace feed', () => {
       const [loaded, changed] = yield* run(
         harness,
         Effect.gen(function* () {
-          const feed = yield* WorkspaceFeed
-          const before = yield* SubscriptionRef.get(feed)
-          yield* (yield* PaneWorkspace).selectTab(PANE_B, ignore)
-          return [before, yield* SubscriptionRef.get(feed)] as const
+          const service = yield* PaneWorkspace
+          const first = Effect.map(Stream.runHead(service.changes), Option.getOrThrow)
+          const before = yield* first
+          yield* service.selectTab(PANE_B, ignore)
+          return [before, yield* first] as const
         })
       )
 
@@ -430,10 +410,7 @@ describe('PaneWorkspace workspace feed', () => {
 })
 
 describe('PaneWorkspace save status', () => {
-  const statuses = (harness: Harness) =>
-    harness.published.flatMap((event) =>
-      event._tag === 'WorkspaceSaveStatusChanged' ? [event.problem] : []
-    )
+  const statuses = (harness: Harness) => harness.reports
 
   const registerTwice = (harness: Harness) =>
     run(
@@ -498,21 +475,22 @@ describe('PaneWorkspace save status', () => {
 })
 
 describe('PaneWorkspace.registerProject', () => {
-  it.effect('adds the project, saves it and publishes WorkspaceChanged before returning', () =>
+  it.effect('adds the project, saves it and has it in changes before returning', () =>
     Effect.gen(function* () {
       const harness = makeHarness({ directories: ['/repo'], files: ['/repo/.git'] })
 
-      const workspace = yield* run(
+      const [workspace, changed] = yield* run(
         harness,
         Effect.gen(function* () {
-          yield* (yield* PaneWorkspace).registerProject(PROJECT_1, '/repo')
-          return yield* current
+          const service = yield* PaneWorkspace
+          yield* service.registerProject(PROJECT_1, '/repo')
+          return [yield* current, yield* Stream.runHead(service.changes)] as const
         })
       )
 
       assert.strictEqual(workspace.projects[0].project.directory, '/repo')
       assert.strictEqual(harness.saves.at(-1), workspace)
-      assert.deepStrictEqual(harness.published.at(-1), { _tag: 'WorkspaceChanged', workspace })
+      assert.deepStrictEqual(changed, Option.some(workspace))
     })
   )
 
@@ -1308,13 +1286,13 @@ describe('PaneWorkspace tab changes', () => {
     })
   )
 
-  it.effect('fills the tab renamer with a rename that changes the workspace', () =>
+  it.effect('renames a tab in the workspace', () =>
     Effect.gen(function* () {
       const workspace = yield* run(
         makeHarness({ persisted: twoProjects() }),
         Effect.gen(function* () {
-          const rename = Option.getOrThrow(yield* Ref.get(yield* TabRenamer))
-          yield* rename(PANE_B, AgentName.make('quiet-heron'))
+          const service = yield* PaneWorkspace
+          yield* service.renameTab(PANE_B, AgentName.make('quiet-heron'))
           return yield* current
         })
       )
@@ -1323,13 +1301,13 @@ describe('PaneWorkspace tab changes', () => {
     })
   )
 
-  it.effect('fails the filled tab renamer with TabNotFoundError for an unknown tab', () =>
+  it.effect('fails a rename with TabNotFoundError for an unknown tab', () =>
     Effect.gen(function* () {
       const error = yield* run(
         makeHarness({ persisted: twoProjects() }),
         Effect.gen(function* () {
-          const rename = Option.getOrThrow(yield* Ref.get(yield* TabRenamer))
-          return yield* Effect.flip(rename(PANE_NEW, AgentName.make('quiet-heron')))
+          const service = yield* PaneWorkspace
+          return yield* Effect.flip(service.renameTab(PANE_NEW, AgentName.make('quiet-heron')))
         })
       )
 
@@ -1488,15 +1466,8 @@ describe('PaneWorkspace.removeProject', () => {
 
       yield* run(harness, removeAll(PROJECT_1))
 
-      const firstChange = harness.published.find((event) => event._tag === 'WorkspaceChanged')
-      assert.deepStrictEqual(
-        firstChange?._tag === 'WorkspaceChanged' ? firstChange.workspace.visibleTab : undefined,
-        PANE_B
-      )
-      assert.isBelow(
-        harness.log.indexOf('publish WorkspaceChanged'),
-        harness.log.indexOf(`retire ${PANE_A} deleted`)
-      )
+      assert.deepStrictEqual(harness.saves[0]?.visibleTab, PANE_B)
+      assert.isBelow(harness.log.indexOf('save'), harness.log.indexOf(`retire ${PANE_A} deleted`))
     })
   )
 
@@ -2175,8 +2146,12 @@ describe('PaneWorkspace sessions', () => {
   }
 
   const recordEvents = () => {
-    const events: Array<IpcEvent> = []
-    return { events, onEvent: (event: IpcEvent) => Effect.sync(() => void events.push(event)) }
+    const events: Array<PaneEvents.PaneAttentionChanged> = []
+    return {
+      events,
+      onEvent: (event: PaneEvents.PaneAttentionChanged) =>
+        Effect.sync(() => void events.push(event))
+    }
   }
 
   it.effect('selectTab opens the run on the backend recorded on the tab', () =>
@@ -2301,9 +2276,7 @@ describe('PaneWorkspace sessions', () => {
 
       assert.strictEqual(harness.requests.length, 0)
       assert.deepStrictEqual(
-        events.map((event) =>
-          event._tag === 'PaneAttentionChanged' ? event.attention._tag : event._tag
-        ),
+        events.map((event) => event.attention._tag),
         ['Errored']
       )
     })

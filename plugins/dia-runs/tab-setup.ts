@@ -3,10 +3,10 @@ import {
   type GitOps,
   type IncludedFileFailure,
   PaneEvents,
-  type PaneId,
   TabSetup,
   type WorktreeInfo
 } from '@dia/plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { Duration, Effect, Exit, Option, Predicate, Ref } from 'effect'
 
 const { CopySetupStep, SessionSetupStep, WorktreeSetupStep } = TabSetup

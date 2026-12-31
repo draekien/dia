@@ -11,9 +11,9 @@ import {
   useServiceAtom
 } from '@dia/renderer-plugin'
 import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import type { CompactionFailure, ContextUsage } from '@shared/domain/context-usage'
-import type { PaneId } from '@shared/domain/pane'
 import { LayersMinusIcon } from 'lucide-react'
 import {
   contextColor,

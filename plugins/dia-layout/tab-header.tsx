@@ -1,4 +1,3 @@
-import type { PaneId, Project } from '@dia/plugin'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -11,6 +10,7 @@ import {
   useView,
   useWorkspace
 } from '@dia/renderer-plugin'
+import type { PaneId, Project } from '@dia-plugin/dia-workspace/workspace'
 import { Result } from 'effect'
 import { type ComponentType, useMemo } from 'react'
 import { FailedEntry } from './failed-entry'

@@ -6,9 +6,10 @@ import {
   TooltipProvider
 } from '@dia/renderer-plugin'
 import { MarkdownKey, type MarkdownProps } from '@dia-plugin/dia-markdown/markdown'
+import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
 import { RegistryContext } from '@effect/atom-react'
 import type { SubagentStep, SubagentToolCallPart } from '@shared/domain/pane-chat'
-import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
+import { AgentName, ProjectId } from '@shared/domain/project'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { appRegistry } from '../../src/renderer/src/lib/workspace-atoms'

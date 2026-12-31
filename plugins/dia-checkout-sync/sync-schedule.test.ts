@@ -1,5 +1,5 @@
-import { type Project, ProjectId } from '@dia/plugin'
 import { type Git, GitError } from '@dia-plugin/dia-git/git'
+import { type Project, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { assert, describe, it } from '@effect/vitest'
 import { Deferred, Duration, Effect, Fiber, Ref, SubscriptionRef } from 'effect'
 import { TestClock } from 'effect/testing'

@@ -1,5 +1,6 @@
+import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
 import { assert, describe, it } from '@effect/vitest'
-import { type PaneConfig, SessionId } from '@shared/domain/pane'
+import { SessionId } from '@shared/domain/pane'
 import { Effect, Option, Stream } from 'effect'
 import { agentBackendProblems, SessionFailed, unavailableBackend } from './backend'
 

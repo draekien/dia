@@ -1,4 +1,4 @@
-import type { ProjectId } from '@dia/plugin'
+import type { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { Effect, FileSystem, Path, Schema, Semaphore, Stream, SubscriptionRef } from 'effect'
 import {
   DEFAULT_WORKSPACE_SETTINGS,

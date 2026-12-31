@@ -8,7 +8,6 @@ import {
   type ModelCatalogState,
   ModelsUnavailable,
   type OutboundMessage,
-  type PaneConfig,
   type PathAttachment,
   type PermissionMode,
   type PermissionResponse,
@@ -20,6 +19,7 @@ import {
   type ThinkingLevel
 } from '@dia/plugin'
 import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
+import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
 import { DateTime, Effect, Option, Predicate, Schema, type Scope, Stream } from 'effect'
 import { type AdapterStatus, HealthError } from './models'
 import type { PlanUsageSource } from './plan-usage'

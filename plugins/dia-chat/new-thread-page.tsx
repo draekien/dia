@@ -52,6 +52,7 @@ import {
 } from '@dia-plugin/dia-chat/slots'
 import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
 import { PluginListKey } from '@dia-plugin/dia-settings/ui'
+import type { Project, Workspace, WorktreeStart } from '@dia-plugin/dia-workspace/workspace'
 import { DEFAULT_WORKSPACE_SETTINGS } from '@dia-plugin/dia-worktrees/calls'
 import { configuredBase, defaultWorktree } from '@dia-plugin/dia-worktrees/workspace-defaults'
 import { useAtomValue } from '@effect/atom-react'
@@ -67,7 +68,6 @@ import {
   type StartupPermissionMode,
   type ThinkingLevel
 } from '@shared/domain/pane'
-import type { Project, Workspace, WorktreeStart } from '@shared/domain/project'
 import { Uuid } from '@shared/domain/uuid'
 import { CreateTab } from '@shared/ipc/contract'
 import type { ListEntry } from '@shared/plugin/list-slot'

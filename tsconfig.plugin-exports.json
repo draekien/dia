@@ -16,6 +16,10 @@
     "noEmit": true
   },
   "include": [
+    "plugins/dia-workspace/workspace.ts",
+    "plugins/dia-workspace/service.ts",
+    "plugins/dia-workspace/calls.ts",
+    "plugins/dia-workspace/agent-name.ts",
     "plugins/dia-chat/rail-categories.ts",
     "plugins/dia-chat/elapsed.ts",
     "plugins/dia-example/messages.ts",

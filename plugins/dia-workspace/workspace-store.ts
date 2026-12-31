@@ -1,16 +1,19 @@
-import type { SessionId, WorktreeInfo } from '@shared/domain/pane'
-import { Project, type ProjectEntry, Tab, type Workspace } from '@shared/domain/project'
-import {
-  type ImportResolution,
-  UnreadableAgent,
-  UnreadableProject,
-  type UnreadableRow
-} from '@shared/domain/workspace-problem'
+import type { SessionId, WorktreeInfo } from '@dia/plugin'
 import { Clock, Context, Data, Effect, Layer, Option, Ref, Result, Schema } from 'effect'
 import { SqlClient } from 'effect/sql'
+import {
+  type ImportResolution,
+  Project,
+  type ProjectEntry,
+  Tab,
+  UnreadableAgent,
+  UnreadableProject,
+  type UnreadableRow,
+  type Workspace
+} from './workspace'
 import { markImported, readLegacyWorkspace } from './workspace-import'
 
-/** `host.db` could not be read, or an imported workspace could not be written to it. Carries the `SqlError`. */
+/** The plugin database could not be read, or an imported workspace could not be written to it. Carries the `SqlError`. */
 export class WorkspaceLoadError extends Data.TaggedError('WorkspaceLoadError')<{
   readonly cause: unknown
 }> {}
@@ -43,7 +46,7 @@ export class WorkspaceStore extends Context.Service<
     /**
      * The saved workspace, or `None` when no workspace has been saved. Reads only. A stored project
      * or agent that does not decode is left out and logged, and stays stored untouched. Fails with
-     * {@link WorkspaceLoadError} only when `host.db` cannot be read.
+     * {@link WorkspaceLoadError} only when the plugin database cannot be read.
      */
     readonly load: Effect.Effect<Option.Option<Workspace>, WorkspaceLoadError>
     /**
@@ -63,19 +66,19 @@ export class WorkspaceStore extends Context.Service<
     /**
      * Every session id stored for any agent, current or superseded, including agents `load` left
      * out. `save` does not write one of these ids for any agent but its holder. Reads only.
-     * Fails with {@link WorkspaceLoadError} when `host.db` cannot be read.
+     * Fails with {@link WorkspaceLoadError} when the plugin database cannot be read.
      */
     readonly sessionIds: Effect.Effect<ReadonlySet<SessionId>, WorkspaceLoadError>
     /**
      * Every stored project's `directoryKey`, including projects `load` left out. A project given
      * one of these keys under another project id makes `save` fail. Reads only. Fails with
-     * {@link WorkspaceLoadError} when `host.db` cannot be read.
+     * {@link WorkspaceLoadError} when the plugin database cannot be read.
      */
     readonly directoryKeys: Effect.Effect<ReadonlySet<string>, WorkspaceLoadError>
     /**
      * Every stored project and agent `load` leaves out, with its decode issue as the reason. An
      * agent of a left-out project is not listed; its project counts it. Empty when no workspace
-     * is stored. Reads only. Fails with {@link WorkspaceLoadError} when `host.db` cannot be read.
+     * is stored. Reads only. Fails with {@link WorkspaceLoadError} when the plugin database cannot be read.
      */
     readonly unreadable: Effect.Effect<
       ReadonlyArray<UnreadableProject | UnreadableAgent>,
@@ -89,12 +92,12 @@ export class WorkspaceStore extends Context.Service<
     readonly deleteUnreadable: (row: UnreadableRow) => Effect.Effect<void, WorkspaceWriteError>
     /**
      * The stored {@link Holders} of session ids and worktree paths. Reads only. Fails with
-     * {@link WorkspaceLoadError} when `host.db` cannot be read.
+     * {@link WorkspaceLoadError} when the plugin database cannot be read.
      */
     readonly holders: Effect.Effect<Holders, WorkspaceLoadError>
     /**
      * The pane ids of every skipped import tab the user imported or discarded. Reads only. Fails
-     * with {@link WorkspaceLoadError} when `host.db` cannot be read.
+     * with {@link WorkspaceLoadError} when the plugin database cannot be read.
      */
     readonly resolvedImports: Effect.Effect<ReadonlySet<string>, WorkspaceLoadError>
     /**
@@ -553,13 +556,13 @@ const importLegacyWorkspace = Effect.fn('WorkspaceStore.importLegacyWorkspace')(
 })
 
 /**
- * Builds the live {@link WorkspaceStore} over `host.db`. When the database holds no workspace,
+ * Builds the live {@link WorkspaceStore} over the plugin database. When the database holds no workspace,
  * building it imports the `workspace.json` an earlier version of dia left in `userDataPath` and
  * keeps the original file as `workspace.imported.json`; a missing, unreadable or malformed file is
  * logged and left in place, and the store starts empty. A tab whose session id or worktree path an
  * earlier tab in the file already holds is not imported and is logged. Building fails with
- * {@link WorkspaceLoadError} only when `host.db` cannot be read or written. Requires `SqlClient`
- * (from `makeHostDatabaseLive`), `FileSystem`, `Path` and `Crypto`.
+ * {@link WorkspaceLoadError} only when the plugin database cannot be read or written. Requires `SqlClient`
+ * over a database with `workspaceMigrations`, `FileSystem`, `Path` and `Crypto`.
  */
 export const makeWorkspaceStoreLive = (userDataPath: string) =>
   Layer.effect(

@@ -10,10 +10,10 @@ import { JsonRecord } from '../domain/json-record'
 import { MessageQueueSnapshot, OutgoingMessage, type SendMode } from '../domain/message-queue'
 import type { ModelCatalogSnapshot } from '../domain/model'
 import { NoticeLink } from '../domain/notice-link'
-import { PermissionMode, type SessionId, ThinkingLevel } from '../domain/pane'
+import type { PermissionMode, SessionId, ThinkingLevel } from '../domain/pane'
 import type { PaneChatSnapshot } from '../domain/pane-chat'
 import type { ImportableSession, RegisterProjectRefusal } from '../domain/project'
-import { AgentName, CreateTabRequest, ProjectId, Workspace } from '../domain/project'
+import { type AgentName, CreateTabRequest, type ProjectId, type Workspace } from '../domain/project'
 import type { RemovalProgress } from '../domain/project-removal'
 import { RewindFailureCause } from '../domain/rewind'
 import { SlashCommandInfo } from '../domain/slash-command'
@@ -77,72 +77,11 @@ export type TitleBarOverlayColors = typeof TitleBarOverlayColors.Type
 
 /**
  * Command sent by the renderer to start a new agent as a tab of a project; see
- * {@link CreateTabRequest}. The new tab becomes the visible tab. On failure the Host sends
- * {@link PaneCreateFailed} for `paneId`.
+ * {@link CreateTabRequest}. The new tab becomes the visible tab. On failure the listeners of
+ * {@link DiaApi.onPaneCreateFailed} receive `paneId`.
  */
 export const CreateTab = Schema.TaggedStruct('CreateTab', CreateTabRequest.fields)
 export type CreateTab = typeof CreateTab.Type
-
-/**
- * Command sent by the renderer to move project `projectId` to position `toIndex` in the project
- * order. An index past either end moves it to that end.
- */
-export const MoveProject = Schema.TaggedStruct('MoveProject', {
-  projectId: ProjectId,
-  toIndex: Schema.Int
-})
-export type MoveProject = typeof MoveProject.Type
-
-/** Command sent by the renderer to rename the tab of pane `paneId`. */
-export const RenameTab = Schema.TaggedStruct('RenameTab', {
-  paneId: Uuid,
-  name: AgentName
-})
-export type RenameTab = typeof RenameTab.Type
-
-/**
- * Command sent by the renderer to show the tab of pane `paneId`, or no tab when `paneId` is
- * `null` (the New agent form or the plugins page is shown). Showing a tab whose session is not
- * running resumes it.
- */
-export const SelectTab = Schema.TaggedStruct('SelectTab', {
-  paneId: Schema.NullOr(Uuid)
-})
-export type SelectTab = typeof SelectTab.Type
-
-/**
- * Command sent by the renderer to change the thinking level of the live pane
- * `paneId`. The change is persisted and applied on the pane's next user turn
- * (which restarts its Agent SDK session with the new thinking/effort options).
- */
-export const SetThinkingLevel = Schema.TaggedStruct('SetThinkingLevel', {
-  paneId: Uuid,
-  level: ThinkingLevel
-})
-export type SetThinkingLevel = typeof SetThinkingLevel.Type
-
-/**
- * Command sent by the renderer to change the permission mode of the live pane
- * `paneId`. Applied immediately to the running Agent SDK session (so it affects
- * the next tool call, not just the next turn) and persisted on the pane's
- * `PaneConfig`. Switching into `plan` records the prior mode so it can be
- * restored when the pane's plan is approved.
- */
-export const SetPermissionMode = Schema.TaggedStruct('SetPermissionMode', {
-  paneId: Uuid,
-  mode: PermissionMode
-})
-export type SetPermissionMode = typeof SetPermissionMode.Type
-
-/**
- * Command sent by the renderer to make the turns of pane `paneId` use `model` from its next turn,
- * persisted on the pane's `PaneConfig`. A running turn finishes on its model.
- */
-export const SetModel = Schema.TaggedStruct('SetModel', {
-  paneId: Uuid,
-  model: Schema.NonEmptyString
-})
-export type SetModel = typeof SetModel.Type
 
 /**
  * Event pushed to the renderer with one stored event of pane `paneId`'s conversation: a message
@@ -404,36 +343,6 @@ export const PaneCompactionFailed = Schema.TaggedStruct('PaneCompactionFailed', 
 export type PaneCompactionFailed = typeof PaneCompactionFailed.Type
 
 /**
- * Event pushed to the renderer whenever the workspace changes: a project was registered, moved
- * or removed, a tab was created, renamed or changed, or the visible tab changed. `workspace` is
- * the full current workspace and replaces the renderer's copy. Never replayed.
- */
-export const WorkspaceChanged = Schema.TaggedStruct('WorkspaceChanged', {
-  workspace: Workspace
-})
-export type WorkspaceChanged = typeof WorkspaceChanged.Type
-
-/**
- * Event pushed to the renderer after every save of the workspace. `problem` is the text to show the
- * user, or `null` when the save succeeded in full. Never replayed.
- */
-export const WorkspaceSaveStatusChanged = Schema.TaggedStruct('WorkspaceSaveStatusChanged', {
-  problem: Schema.NullOr(Schema.String)
-})
-export type WorkspaceSaveStatusChanged = typeof WorkspaceSaveStatusChanged.Type
-
-/**
- * Event pushed to the renderer when a {@link CreateTab} command for pane
- * `paneId` could not be completed, with `reason` describing what went wrong
- * so the renderer can surface it and roll back any optimistic UI state.
- */
-export const PaneCreateFailed = Schema.TaggedStruct('PaneCreateFailed', {
-  paneId: Uuid,
-  reason: Schema.String
-})
-export type PaneCreateFailed = typeof PaneCreateFailed.Type
-
-/**
  * Event pushed to the renderer when the attention state of pane `paneId`
  * changes (e.g. the agent needs input or has finished working), so the
  * renderer can update attention indicators such as tab badges.
@@ -510,8 +419,7 @@ export const PaneSignal = Schema.Union([
   PaneContextUsageChanged,
   PaneTurnUsageReported,
   PaneCompactionFailed,
-  PaneAttentionChanged,
-  PaneCreateFailed
+  PaneAttentionChanged
 ])
 export type PaneSignal = typeof PaneSignal.Type
 
@@ -523,8 +431,6 @@ export type PaneSignal = typeof PaneSignal.Type
 export const IpcEvent = Schema.Union([
   PaneAgentEvent,
   ...PaneSignal.members,
-  WorkspaceChanged,
-  WorkspaceSaveStatusChanged,
   PluginStatusChanged,
   ActivitiesChanged,
   UpdateStatusChanged,
@@ -787,9 +693,19 @@ export interface DiaApi {
   onHistoryReloadRequested(listener: (paneId: string) => void): () => void
   /** Subscribes to every pane event with its pane's sequence number. */
   onPaneEvent(listener: (frame: PaneEventFrame) => void): () => void
-  onWorkspaceChanged(listener: (event: WorkspaceChanged) => void): () => void
-  onWorkspaceSaveStatusChanged(listener: (event: WorkspaceSaveStatusChanged) => void): () => void
-  onPaneCreateFailed(listener: (event: PaneCreateFailed) => void): () => void
+  /** Calls `listener` with the whole workspace now and after each change. */
+  onWorkspaceChanged(listener: (event: { readonly workspace: Workspace }) => void): () => void
+  /**
+   * Calls `listener` with the outcome of each save of the workspace: `problem` is the text to show
+   * the user, or `null` when the save succeeded in full.
+   */
+  onWorkspaceSaveStatusChanged(
+    listener: (event: { readonly problem: string | null }) => void
+  ): () => void
+  /** Calls `listener` when `createTab` could not start the tab of `paneId`. */
+  onPaneCreateFailed(
+    listener: (event: { readonly paneId: string; readonly reason: string }) => void
+  ): () => void
   onAttentionChanged(listener: (event: PaneAttentionChanged) => void): () => void
   onRewoundToCheckpoint(listener: (event: PaneRewoundToCheckpoint) => void): () => void
   onRewindFailed(listener: (event: PaneRewindFailed) => void): () => void

@@ -37,10 +37,8 @@ import { makePluginSourcesLive } from './plugins/plugin-sources'
 import { makeRendererBundlesLive } from './plugins/renderer-bundles'
 import { AppWindow, makeAppWindowLive } from './services/app-window'
 import { BackgroundActivitiesLive } from './services/background-activities'
-import { makeCommandDeduperLive } from './services/command-deduper'
 import { makeHostDatabaseLive } from './services/database'
-import { EventHub, EventHubLive } from './services/event-hub'
-import { PaneWorkspace, PaneWorkspaceLive } from './services/pane-workspace'
+import { EventHubLive } from './services/event-hub'
 import { PathMovesLive } from './services/path-moves'
 import { recordProfileMove } from './services/profile-move'
 import {
@@ -48,12 +46,7 @@ import {
   RunEventLogLive,
   RunEventLogRegistryLive
 } from './services/run-event-log'
-import { RunsClientLive } from './services/runs-client'
 import { makeSettingsStoreLive } from './services/settings-store'
-import { TabRenamerLive } from './services/tab-renamer'
-import { WorkspaceFeedLive } from './services/workspace-feed'
-import { makeWorkspaceProblemsLive } from './services/workspace-problems'
-import { makeWorkspaceStoreLive } from './services/workspace-store'
 
 const encodeToMain = Schema.encodeSync(HostToMainMessage)
 const decodeFromMain = Schema.decodeUnknownResult(MainToHostMessage)
@@ -82,30 +75,14 @@ const mainMessages = Stream.callback<unknown>((queue) =>
   Stream.filterMap((decoded) => decoded)
 )
 
-const selectTabOfClickedNotification = Effect.fn('Host.selectTabOfClickedNotification')(function* (
-  paneId: string,
-  hostScope: Scope.Scope
-) {
-  const hub = yield* EventHub
-  yield* Effect.logInfo('Showing the tab of a clicked notification', { paneId })
-  yield* (yield* PaneWorkspace).selectTab(paneId, hub.publish).pipe(
-    Effect.catch((error) =>
-      Effect.logWarning('Could not show the tab of a notification', { paneId, error })
-    ),
-    Effect.forkIn(hostScope)
-  )
-})
-
 const handleMainMessage = Effect.fn('Host.handleMainMessage')(function* (
-  message: MainToHostMessage,
-  hostScope: Scope.Scope
+  message: MainToHostMessage
 ) {
   switch (message._tag) {
     case 'WindowAttention':
       return yield* (yield* AppWindow).setAttended(message.attended)
     case 'NotificationClicked':
-      yield* (yield* AppWindow).clickNotification(message.plugin, message.id)
-      return yield* selectTabOfClickedNotification(message.id, hostScope)
+      return yield* (yield* AppWindow).clickNotification(message.plugin, message.id)
     default:
       return
   }
@@ -135,40 +112,15 @@ const buildHostLayer = (init: HostInit, token: string) => {
       rendererBundles,
       eventHub,
       backgroundActivities,
-      WorkspaceFeedLive,
-      TabRenamerLive,
       appWindow,
       pathMoves,
       NodeFileSystem.layer,
       NodePath.layer
     )
   )
-  const workspaceStore = Layer.provide(
-    makeWorkspaceStoreLive(init.userDataPath),
-    Layer.merge(hostDatabase, NodeServices.layer)
-  )
   const runEventConnect = Layer.provide(
     RunEventLogConnectLive,
     Layer.merge(runEventRegistry, hostPlugins)
-  )
-  const runs = Layer.provide(RunsClientLive, hostPlugins)
-  const workspace = Layer.provide(
-    PaneWorkspaceLive,
-    Layer.mergeAll(
-      runs,
-      workspaceStore,
-      runEventLog,
-      eventHub,
-      hostPlugins,
-      pathMoves,
-      WorkspaceFeedLive,
-      TabRenamerLive,
-      NodeServices.layer
-    )
-  )
-  const workspaceProblems = Layer.provide(
-    makeWorkspaceProblemsLive(init.userDataPath),
-    Layer.mergeAll(workspace, workspaceStore, NodeServices.layer)
   )
   const profileMove = Layer.provide(
     Layer.effectDiscard(recordProfileMove(init.profileMove)),
@@ -176,10 +128,8 @@ const buildHostLayer = (init: HostInit, token: string) => {
   )
   const state = Layer.mergeAll(
     profileMove,
-    workspace,
     runEventLog,
     runEventConnect,
-    workspaceProblems,
     settings,
     eventHub,
     pluginSources,
@@ -187,7 +137,6 @@ const buildHostLayer = (init: HostInit, token: string) => {
     hostPlugins,
     backgroundActivities,
     appWindow,
-    makeCommandDeduperLive(),
     hostDatabase,
     NodeFileSystem.layer,
     NodePath.layer
@@ -213,7 +162,7 @@ const buildHostLayer = (init: HostInit, token: string) => {
 
 /**
  * The Host process program. Announces itself to main, waits for its {@link HostInit}, starts the
- * pane workspace and the authenticated loopback WebSocket, reports the port and token to main,
+ * plugins and the authenticated loopback WebSocket, reports the port and token to main,
  * and then runs until main asks it to shut down. Run it once as the Host's entry point.
  */
 export const runHost = Effect.scoped(
@@ -264,7 +213,7 @@ export const runHost = Effect.scoped(
       while (true) {
         const message = yield* Queue.take(inbox)
         if (message._tag === 'Shutdown') break
-        yield* handleMainMessage(message, hostScope)
+        yield* handleMainMessage(message)
       }
       yield* Effect.logInfo('Host shutting down')
       yield* Scope.close(hostScope, Exit.void)

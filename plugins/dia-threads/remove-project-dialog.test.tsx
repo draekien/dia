@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 
+import type { ProjectEntry, RemovalProgress, Tab } from '@dia-plugin/dia-workspace/workspace'
 import { SessionId } from '@shared/domain/pane'
-import { AgentName, type ProjectEntry, ProjectId, type Tab } from '@shared/domain/project'
+import { AgentName, ProjectId } from '@shared/domain/project'
 import {
   AgentItem,
   ProjectRemoved,
-  type RemovalProgress,
   Removed,
   RemoveFailed,
   Removing,

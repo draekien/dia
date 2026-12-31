@@ -3,7 +3,8 @@
 
 import { Toaster } from '@dia/renderer-plugin'
 import { SettingsUiKey } from '@dia-plugin/dia-settings/ui'
-import { AgentName, ProjectId, type Tab, type Workspace } from '@shared/domain/project'
+import type { Tab, Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName, ProjectId } from '@shared/domain/project'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRendererRegistry } from '../../src/renderer/src/lib/renderer-registry.fake'

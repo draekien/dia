@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fillSlot, type View } from '@dia/renderer-plugin'
-import { ProjectId, type Workspace } from '@shared/domain/project'
+import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { ProjectId } from '@shared/domain/project'
 import { cleanup, render, screen } from '@testing-library/react'
 import type { ComponentType } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'

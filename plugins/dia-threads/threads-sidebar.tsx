@@ -33,6 +33,7 @@ import {
 import { type Page, PagesSlot, SidebarSectionsSlot } from '@dia-plugin/dia-layout/slots'
 import type { RunSummary } from '@dia-plugin/dia-run-events/summaries'
 import { NO_SUMMARIES, RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
+import type { PaneId, Workspace } from '@dia-plugin/dia-workspace/workspace'
 import {
   type Announcements,
   closestCenter,
@@ -51,8 +52,7 @@ import {
   verticalListSortingStrategy
 } from '@dnd-kit/sortable'
 import { useAtomValue } from '@effect/atom-react'
-import type { PaneId } from '@shared/domain/pane'
-import { ProjectId, type Workspace } from '@shared/domain/project'
+import { ProjectId } from '@shared/domain/project'
 import { tabOf, userProjects } from '@shared/domain/workspace'
 import type { ListEntry } from '@shared/plugin/list-slot'
 import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'

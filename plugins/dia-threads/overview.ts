@@ -5,8 +5,9 @@ import {
   RunSummaryStatus,
   statusRank
 } from '@dia-plugin/dia-run-events/summaries'
-import { type PaneId, PermissionMode } from '@shared/domain/pane'
-import { Project, ProjectId, type Workspace } from '@shared/domain/project'
+import type { PaneId, Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { PermissionMode } from '@shared/domain/pane'
+import { Project, ProjectId } from '@shared/domain/project'
 import { Uuid } from '@shared/domain/uuid'
 import { userProjects } from '@shared/domain/workspace'
 import { Schema } from 'effect'

@@ -1,6 +1,6 @@
 import { emptyPaneChatState, type PaneChatState, paneChatAtom } from '@dia/renderer-plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { useAtomValue } from '@effect/atom-react'
-import type { PaneId } from '@shared/domain/pane'
 import { AsyncResult } from 'effect/reactivity'
 
 /** The chat state of pane `paneId`, or the empty state until it loads. */

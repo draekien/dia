@@ -1,21 +1,34 @@
-import type { PaneConfig } from '@shared/domain/pane'
-import { Context, Effect, Layer, Option, Stream } from 'effect'
-import { HostPlugins } from '../plugins/host-plugins'
 import {
+  type PaneConfig,
+  type RunChange,
   type RunEndingError,
+  type RunInfo,
   type RunSpec,
   type Runs,
-  RunsKey,
-  RunsNotLoadedError
-} from './runs-seam'
-import type { WorktreeCreateError, WorktreeReattachError } from './worktrees-seam'
+  RunsNotLoadedError,
+  type WorktreeCreateError,
+  type WorktreeReattachError
+} from '@dia/plugin'
+import { Context, Effect, Layer, Option, Queue, Stream, SubscriptionRef } from 'effect'
 
 const NOT_LOADED = 'The dia-runs plugin is not loaded'
 
+/** Every run a provider holds, read right after its changes were subscribed to. */
+export interface RunsListed {
+  readonly _tag: 'RunsListed'
+  readonly runs: ReadonlyArray<RunInfo>
+}
+
+/** The run service while `dia-runs` provides one. Fill it from the plugin's host entry. */
+export class ProvidedRuns extends Context.Service<
+  ProvidedRuns,
+  SubscriptionRef.SubscriptionRef<Option.Option<Runs>>
+>()('dia-workspace/ProvidedRuns') {}
+
 /**
- * The part of {@link Runs} the kernel's tabs use, delegating to the run service the loaded
- * `dia-runs` plugin provides at the time of each call. `changes` follows the provider across
- * reloads. With no provider, `open` fails with {@link RunsNotLoadedError}, `isLive` is false,
+ * The part of {@link Runs} the tabs use, delegating to the run service `dia-runs` provides at the
+ * time of each call. `changes` follows the provider across reloads: each time it subscribes to a
+ * provider it emits the runs that provider lists, then each of its changes. With no provider, `open` fails with {@link RunsNotLoadedError}, `isLive` is false,
  * `discoverSessions` is empty, and every other member logs and does nothing. Provide it with
  * {@link RunsClientLive}.
  */
@@ -32,9 +45,9 @@ export class RunsClient extends Context.Service<
     | 'setPermissionMode'
     | 'setModel'
     | 'send'
-    | 'changes'
     | 'discoverSessions'
   > & {
+    readonly changes: Stream.Stream<RunChange | RunsListed>
     readonly open: (
       spec: RunSpec
     ) => Effect.Effect<
@@ -44,14 +57,12 @@ export class RunsClient extends Context.Service<
   }
 >()('RunsClient') {}
 
-/** The live {@link RunsClient}. Requires `HostPlugins`. */
+/** The live {@link RunsClient}. Requires {@link ProvidedRuns}. */
 export const RunsClientLive = Layer.effect(
   RunsClient,
   Effect.gen(function* () {
-    const registry = yield* HostPlugins
-
-    // biome-ignore lint/plugin/noRegistryInject: a run lives in `dia-runs`' own scope, so a `use` lease would only block its reload (ADR-0074)
-    const current = registry.inject(RunsKey)
+    const provided = yield* ProvidedRuns
+    const current = SubscriptionRef.get(provided)
 
     const withRuns = <A>(name: string, fallback: A, run: (runs: Runs) => Effect.Effect<A>) =>
       Effect.flatMap(
@@ -63,15 +74,24 @@ export const RunsClientLive = Layer.effect(
         })
       )
 
-    const changes = Stream.merge(
-      Stream.make(RunsKey.name),
-      registry.changes.pipe(Stream.filter((key) => key === RunsKey.name))
-    ).pipe(
-      Stream.mapEffect(() => current),
-      Stream.tap((provided) =>
-        Effect.logInfo('Following the run service provider', { loaded: Option.isSome(provided) })
+    const following = (runs: Runs) =>
+      Stream.unwrap(
+        Effect.gen(function* () {
+          const queue = yield* Queue.unbounded<RunChange>()
+          yield* runs.changes.pipe(
+            Stream.runForEach((change) => Queue.offer(queue, change)),
+            Effect.forkScoped({ startImmediately: true })
+          )
+          const listed: RunsListed = { _tag: 'RunsListed', runs: yield* runs.list }
+          return Stream.concat(Stream.make(listed), Stream.fromQueue(queue))
+        })
+      )
+
+    const changes = SubscriptionRef.changes(provided).pipe(
+      Stream.tap((runs) =>
+        Effect.logInfo('Following the run service provider', { loaded: Option.isSome(runs) })
       ),
-      Stream.switchMap(Option.match({ onNone: () => Stream.empty, onSome: (runs) => runs.changes }))
+      Stream.switchMap(Option.match({ onNone: () => Stream.empty, onSome: following }))
     )
 
     return RunsClient.of({

@@ -2,7 +2,7 @@
 // @effect-diagnostics newPromise:off -- the test holds an archive or delete call open with a manually resolved Promise.
 
 import { Toaster } from '@dia/renderer-plugin'
-import type { PaneId } from '@shared/domain/pane'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { archiveAllInBackground, retireInBackground, useRetirement } from './background-retirement'

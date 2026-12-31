@@ -1,4 +1,4 @@
-import type { PaneId } from '@shared/domain/pane'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { Data, Effect, Option } from 'effect'
 import { useSyncExternalStore } from 'react'
 import type { ArchiveCheck, ArchiveChecks, ArchiveLeftover } from './slots'

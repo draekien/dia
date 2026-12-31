@@ -1,6 +1,11 @@
+import { SessionId } from '@dia/plugin'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
-import { SessionId } from '@shared/domain/pane'
+import { Context, Effect, FileSystem, Layer, Option, type Path, type Scope } from 'effect'
+import { SqlClient } from 'effect/sql'
+import { openDatabase } from '../../src/host/services/database'
+import { workspaceMigrations } from './migrations'
+import { PaneWorkspace } from './pane-workspace'
 import {
   AgentName,
   EMPTY_WORKSPACE,
@@ -8,13 +13,12 @@ import {
   ProjectId,
   type Tab,
   type Workspace
-} from '@shared/domain/project'
-import { Context, Effect, FileSystem, Layer, Option, type Path, type Scope } from 'effect'
-import { SqlClient } from 'effect/sql'
-import { makeHostDatabaseLive } from './database'
-import { PaneWorkspace } from './pane-workspace'
+} from './workspace'
 import { makeWorkspaceProblemsLive, WorkspaceProblems } from './workspace-problems'
 import { makeWorkspaceStoreLive, WorkspaceStore } from './workspace-store'
+
+const pluginDatabase = (dir: string) =>
+  Layer.effect(SqlClient.SqlClient, openDatabase(`${dir}/data.db`, workspaceMigrations))
 
 const PANE_A = '11111111-1111-4111-8111-111111111111'
 const PANE_B = '22222222-2222-4222-8222-222222222222'
@@ -68,7 +72,7 @@ const openProblems = (dir: string) =>
     const imported: Array<Imported> = []
     const storeLayer = Layer.provideMerge(
       makeWorkspaceStoreLive(dir),
-      Layer.merge(makeHostDatabaseLive(dir), NodeServices.layer)
+      Layer.merge(pluginDatabase(dir), NodeServices.layer)
     )
     const storeContext = yield* Layer.build(storeLayer)
     const store = Context.get(storeContext, WorkspaceStore)

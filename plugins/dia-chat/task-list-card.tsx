@@ -1,5 +1,5 @@
 import { cn, FactLine, type PaneMessage } from '@dia/renderer-plugin'
-import type { PaneId } from '@shared/domain/pane'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { Option, Schema } from 'effect'
 import { useMemo } from 'react'
 import { usePaneChat } from './use-pane-chat'

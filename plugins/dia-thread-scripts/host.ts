@@ -3,12 +3,9 @@ import {
   directoryKey,
   type HostPluginContext,
   type PluginSetup,
-  type Project,
-  type ProjectId,
   RunDeleted,
   RunEventsKey,
-  RunsKey,
-  userProjects
+  RunsKey
 } from '@dia/plugin'
 import {
   TerminalOpenError,
@@ -17,6 +14,8 @@ import {
 } from '@dia-plugin/dia-terminals/terminals'
 import { isRunScope } from '@dia-plugin/dia-tools/tool'
 import { ToolsKey } from '@dia-plugin/dia-tools/tools'
+import { WorkspaceKey } from '@dia-plugin/dia-workspace/service'
+import { type Project, type ProjectId, userProjects } from '@dia-plugin/dia-workspace/workspace'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import {
@@ -73,14 +72,16 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     const runner = yield* makeScriptRunner(process.platform, Option.getOrUndefined(shell))
 
     const projects = yield* SubscriptionRef.make<ReadonlyArray<Project>>([])
-    yield* ctx.workspace.pipe(
-      Stream.runForEach((workspace) =>
-        SubscriptionRef.set(
-          projects,
-          userProjects(workspace).map((entry) => entry.project)
-        )
-      ),
-      Effect.forkScoped
+    yield* ctx.whenProvided([WorkspaceKey], ({ workspace }) =>
+      workspace.changes.pipe(
+        Stream.runForEach((next) =>
+          SubscriptionRef.set(
+            projects,
+            userProjects(next).map((entry) => entry.project)
+          )
+        ),
+        Effect.forkScoped
+      )
     )
     const projectOf = (directory: string) =>
       Effect.gen(function* () {

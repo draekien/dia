@@ -21,7 +21,7 @@ import {
   useListRow,
   useWorkspace
 } from '@dia/renderer-plugin'
-import type { PaneId } from '@shared/domain/pane'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import type { SubagentStep, ToolCallPart } from '@shared/domain/pane-chat'
 import { tabOf } from '@shared/domain/workspace'
 import { cva } from 'class-variance-authority'

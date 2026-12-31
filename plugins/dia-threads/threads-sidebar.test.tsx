@@ -10,7 +10,8 @@ import {
   StatusWorking,
   ToolUse
 } from '@dia-plugin/dia-run-events/summaries'
-import { AgentName, ProjectId, type Tab, type Workspace } from '@shared/domain/project'
+import type { Tab, Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName, ProjectId } from '@shared/domain/project'
 import { HotkeyManager, HotkeysProvider } from '@tanstack/react-hotkeys'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Effect } from 'effect'

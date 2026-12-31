@@ -1,4 +1,4 @@
-import { ProjectId } from '@dia/plugin'
+import { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { NodeFileSystem, NodePath } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, FileSystem, Layer, Path } from 'effect'

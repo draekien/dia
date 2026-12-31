@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
+import type { ImportableSession, Project } from '@dia-plugin/dia-workspace/workspace'
 import { SessionId } from '@shared/domain/pane'
-import { type ImportableSession, type Project, ProjectId } from '@shared/domain/project'
+import { ProjectId } from '@shared/domain/project'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ImportSessionsDialog } from './import-sessions-dialog'

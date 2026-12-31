@@ -1,10 +1,5 @@
-import {
-  type CommittedEvent,
-  type HostPluginContext,
-  type ModelCatalogState,
-  PaneAgentEvent,
-  PaneChat
-} from '@dia/plugin'
+import { type CommittedEvent, type ModelCatalogState, PaneAgentEvent, PaneChat } from '@dia/plugin'
+import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
 import {
   Clock,
   Context,
@@ -19,7 +14,6 @@ import {
 import { RunEventRecorder } from './recorder'
 import { RunEventStore } from './store'
 
-type Workspace = Stream.Success<HostPluginContext['workspace']>
 type Tab = Workspace['projects'][number]['tabs'][number]
 
 /**

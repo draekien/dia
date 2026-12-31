@@ -104,12 +104,6 @@ export const Workspace = Schema.Struct({
 )
 export type Workspace = typeof Workspace.Type
 
-/** The workspace before the user registers any project. */
-export const EMPTY_WORKSPACE: Workspace = Workspace.make({
-  projects: [],
-  visibleTab: null
-})
-
 /** `registerProject` refused a directory whose `directoryKey` another project already has. */
 export class ProjectAlreadyRegisteredError extends Schema.TaggedError<ProjectAlreadyRegisteredError>()(
   'ProjectAlreadyRegisteredError',
@@ -146,12 +140,6 @@ export type RegisterProjectError = typeof RegisterProjectError.Type
  */
 export type RegisterProjectRefusal = typeof RegisterProjectError.Encoded
 
-/** An operation named a project that is not registered, or is being removed. */
-export class ProjectNotFoundError extends Schema.TaggedError<ProjectNotFoundError>()(
-  'ProjectNotFoundError',
-  { projectId: Schema.String }
-) {}
-
 /**
  * A conversation an agent harness holds for a project's directory that no dia agent holds, as
  * `listImportableSessions` lists it and `importSessions` names it. `title` is the harness's name
@@ -168,31 +156,6 @@ export type ImportableSession = typeof ImportableSession.Type
 export class TabNotFoundError extends Schema.TaggedError<TabNotFoundError>()('TabNotFoundError', {
   paneId: Schema.String
 }) {}
-
-/**
- * Archiving or deleting a tab could not remove its worktree at `path`; `reason` says why. The tab
- * is left as it was, with its session stopped, so the request can be sent again.
- */
-export class WorktreeNotRemovedError extends Schema.TaggedError<WorktreeNotRemovedError>()(
-  'WorktreeNotRemovedError',
-  { paneId: Schema.String, path: Schema.String, reason: Schema.String }
-) {}
-
-/**
- * Unarchiving a tab could not restore its working directory; `path` is the worktree path, or the
- * tab's `cwd` for a tab with no worktree, and `reason` says why. The tab stays archived and no
- * event is written, so the request can be sent again.
- */
-export class WorktreeNotRestoredError extends Schema.TaggedError<WorktreeNotRestoredError>()(
-  'WorktreeNotRestoredError',
-  { paneId: Schema.String, path: Schema.String, reason: Schema.String }
-) {}
-
-/** `createTab` asked for a worktree in a project that is not a git repo. */
-export class WorktreeUnavailableError extends Schema.TaggedError<WorktreeUnavailableError>()(
-  'WorktreeUnavailableError',
-  { projectId: Schema.String }
-) {}
 
 /**
  * How a new thread gets its own git worktree: on a new branch started from `base` (a branch name

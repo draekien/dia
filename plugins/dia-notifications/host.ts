@@ -1,5 +1,6 @@
 import type { HostPluginContext, PluginSetup } from '@dia/plugin'
 import { RunSummariesKey } from '@dia-plugin/dia-run-events/summaries'
+import { WorkspaceKey } from '@dia-plugin/dia-workspace/service'
 import { Effect, Queue, Stream } from 'effect'
 import {
   attentionChanged,
@@ -25,16 +26,31 @@ const followSummaries = (ctx: HostPluginContext, steps: Queue.Queue<RuleStep>) =
     )
   )
 
+const followWorkspace = (ctx: HostPluginContext, steps: Queue.Queue<RuleStep>) =>
+  ctx.whenProvided([WorkspaceKey], ({ workspace }) =>
+    Effect.gen(function* () {
+      yield* workspace.changes.pipe(
+        Stream.runForEach((next) => Queue.offer(steps, workspaceChanged(next))),
+        Effect.forkScoped
+      )
+      yield* ctx.window.notificationClicked.pipe(
+        Stream.runForEach((paneId) =>
+          Effect.logInfo('Showing the tab of a clicked notification', { paneId }).pipe(
+            Effect.andThen(workspace.selectTab(paneId))
+          )
+        ),
+        Effect.forkScoped({ startImmediately: true })
+      )
+    })
+  )
+
 const setup: PluginSetup<HostPluginContext> = (ctx) =>
   Effect.gen(function* () {
-    const summarySteps = yield* Queue.unbounded<RuleStep>()
-    yield* followSummaries(ctx, summarySteps)
+    const serviceSteps = yield* Queue.unbounded<RuleStep>()
+    yield* followWorkspace(ctx, serviceSteps)
+    yield* followSummaries(ctx, serviceSteps)
     yield* Stream.mergeAll(
-      [
-        Stream.map(ctx.workspace, workspaceChanged),
-        Stream.map(ctx.window.attended, attentionChanged),
-        Stream.fromQueue(summarySteps)
-      ],
+      [Stream.map(ctx.window.attended, attentionChanged), Stream.fromQueue(serviceSteps)],
       { concurrency: 'unbounded' }
     ).pipe(
       Stream.mapAccum(

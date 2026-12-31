@@ -1,5 +1,6 @@
-import type { PaneId, PluginServices, PluginSetup } from '@dia/plugin'
+import type { PluginServices, PluginSetup } from '@dia/plugin'
 import { actions, atomRegistry, followHost } from '@dia/renderer-plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { Effect, Option, Stream } from 'effect'
 import { Atom } from 'effect/reactivity'
 import { FollowRunSummaries, type RunSummariesUpdate } from './calls'

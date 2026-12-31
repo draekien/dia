@@ -3,7 +3,6 @@ import {
   Attention,
   EMPTY_MESSAGE_QUEUE,
   type GitOps,
-  type PaneConfig,
   PaneEvents,
   type Parking,
   type PermissionMode,
@@ -36,6 +35,7 @@ import {
 import type { AgentBackend, SessionEnd } from '@dia-plugin/dia-agent-adapters/backend'
 import type { AgentAdapter } from '@dia-plugin/dia-agent-adapters/registry'
 import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
+import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
 import {
   Deferred,
   Duration,

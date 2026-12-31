@@ -1,4 +1,5 @@
-import { type EntryLabel, ListSlot, type PaneId, SingleSlot } from '@dia/plugin'
+import { type EntryLabel, ListSlot, SingleSlot } from '@dia/plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import type { Atom } from 'effect/reactivity'
 import type { ComponentType } from 'react'
 

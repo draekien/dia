@@ -18,7 +18,7 @@ import type {
   UnreadableAgent,
   UnreadableProject,
   WorkspaceProblem
-} from '@shared/domain/workspace-problem'
+} from '@dia-plugin/dia-workspace/workspace'
 import { Effect } from 'effect'
 import { useCallback, useEffect, useState } from 'react'
 

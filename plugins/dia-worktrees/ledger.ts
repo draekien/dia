@@ -1,5 +1,4 @@
 import {
-  type PaneId,
   type PathsMoved,
   type PluginMigrations,
   type ReleaseOutcome,
@@ -9,6 +8,7 @@ import {
   type WorktreeOwner,
   WorktreeReleased
 } from '@dia/plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import {
   Clock,
   Duration,

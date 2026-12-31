@@ -1,4 +1,4 @@
-import type { PaneId } from '@dia/plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { useCallback, useSyncExternalStore } from 'react'
 import type { ShownFile, ShownFiles } from '../shown-files'
 

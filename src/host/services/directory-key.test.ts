@@ -1,7 +1,7 @@
 import { NodePath } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect, Path } from 'effect'
-import { directoryKey } from './project-directory'
+import { directoryKey } from './directory-key'
 
 describe('directoryKey', () => {
   it.effect('gives a path with a trailing separator the same key as without', () =>

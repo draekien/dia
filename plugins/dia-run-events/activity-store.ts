@@ -1,4 +1,4 @@
-import type { PaneId } from '@dia/plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { Clock, Context, Data, Effect, FileSystem, Layer, Option, Result, Schema } from 'effect'
 import { SqlClient } from 'effect/sql'
 import { Activity } from './summaries'

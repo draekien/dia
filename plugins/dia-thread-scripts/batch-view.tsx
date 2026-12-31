@@ -1,4 +1,3 @@
-import type { PaneId } from '@dia/plugin'
 import {
   Button,
   callHost,
@@ -17,6 +16,7 @@ import {
   useWorkspace
 } from '@dia/renderer-plugin'
 import { formatElapsed } from '@dia-plugin/dia-chat/elapsed'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { useAtomValue } from '@effect/atom-react'
 import { Effect, Option, Result } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'

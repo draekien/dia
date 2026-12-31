@@ -7,7 +7,7 @@ import {
   StatusParked
 } from '@dia-plugin/dia-run-events/summaries'
 import { RunSummariesUiKey } from '@dia-plugin/dia-run-events/ui'
-import type { PaneId } from '@shared/domain/pane'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import type { ParkCause } from '@shared/domain/parking'
 import { cleanup, render, screen } from '@testing-library/react'
 import { Atom } from 'effect/reactivity'

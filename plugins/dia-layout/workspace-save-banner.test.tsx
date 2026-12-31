@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
-import { WorkspaceSaveStatusChanged } from '@shared/ipc/contract'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { WorkspaceSaveBanner } from './workspace-save-banner'
 
 const installBridge = () => {
-  const listeners = new Set<(event: WorkspaceSaveStatusChanged) => void>()
+  const listeners = new Set<(event: { problem: string | null }) => void>()
   Object.assign(window, {
     dia: {
-      onWorkspaceSaveStatusChanged: (listener: (event: WorkspaceSaveStatusChanged) => void) => {
+      onWorkspaceSaveStatusChanged: (listener: (event: { problem: string | null }) => void) => {
         listeners.add(listener)
         return () => listeners.delete(listener)
       }
@@ -16,7 +15,7 @@ const installBridge = () => {
   })
   return (problem: string | null) =>
     act(() => {
-      for (const listener of listeners) listener(WorkspaceSaveStatusChanged.make({ problem }))
+      for (const listener of listeners) listener({ problem })
     })
 }
 

@@ -1,6 +1,6 @@
-import type { PaneId, PluginNotification } from '@dia/plugin'
+import type { PluginNotification } from '@dia/plugin'
 import type { RunSummary, RunSummaryStatus } from '@dia-plugin/dia-run-events/summaries'
-import type { Workspace } from '@shared/domain/project'
+import type { PaneId, Workspace } from '@dia-plugin/dia-workspace/workspace'
 import { Equal } from 'effect'
 
 /**

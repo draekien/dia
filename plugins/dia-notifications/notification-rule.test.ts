@@ -7,8 +7,9 @@ import {
   StatusNeedsInput,
   StatusWorking
 } from '@dia-plugin/dia-run-events/summaries'
+import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
 import type { PluginNotification } from '@shared/domain/notification'
-import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
+import { AgentName, ProjectId } from '@shared/domain/project'
 import { describe, expect, it } from 'vitest'
 import {
   attentionChanged,

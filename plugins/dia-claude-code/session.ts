@@ -39,10 +39,11 @@ import {
   SessionNotFound
 } from '@dia-plugin/dia-agent-adapters/backend'
 import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
+import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
 import type { Attachment } from '@shared/domain/attachment'
 import type { QuestionResponse } from '@shared/domain/attention'
 import type { OutgoingMessage, SendMode } from '@shared/domain/message-queue'
-import type { PaneConfig, SessionId, ThinkingLevel } from '@shared/domain/pane'
+import type { SessionId, ThinkingLevel } from '@shared/domain/pane'
 import type { RewindFailureCause } from '@shared/domain/rewind'
 import {
   Cause,

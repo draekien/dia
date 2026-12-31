@@ -3,10 +3,10 @@ import {
   type ListEntryKey,
   ListSlot,
   type PaneChat,
-  type PaneId,
   type RunAnswer,
   ServiceKey
 } from '@dia/plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { type Effect, Predicate } from 'effect'
 import type { ComponentType } from 'react'
 

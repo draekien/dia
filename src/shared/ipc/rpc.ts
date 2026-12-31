@@ -1,38 +1,11 @@
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 import { ActivityId, ActivityInfo, ActivityNotFound } from '../domain/background-activity'
-import { SessionId } from '../domain/pane'
 import { PaneChatSnapshot } from '../domain/pane-chat'
-import {
-  ImportableSession,
-  ProjectId,
-  ProjectNotFoundError,
-  RegisterProjectError,
-  Workspace,
-  WorktreeNotRemovedError,
-  WorktreeNotRestoredError
-} from '../domain/project'
-import { RemovalProgress } from '../domain/project-removal'
-import { Uuid } from '../domain/uuid'
-import {
-  ImportResolution,
-  UnreadableRow,
-  WorkspaceProblem,
-  WorkspaceProblemError
-} from '../domain/workspace-problem'
 import { PluginInfo, PluginName, PluginOverrideResult } from '../plugin/manifest'
 import { PluginCallAttempt, PluginCallError } from '../plugin/messages'
 import { RendererBundle } from '../plugin/renderer-bundle'
-import {
-  CreateTab,
-  IpcEvent,
-  MoveProject,
-  RenameTab,
-  SelectTab,
-  SetModel,
-  SetPermissionMode,
-  SetThinkingLevel
-} from './contract'
+import { IpcEvent } from './contract'
 
 /**
  * Version of the renderer-to-Host protocol, `MAJOR.MINOR.PATCH`. The renderer offers it as the
@@ -54,16 +27,6 @@ export const VERSION_SUBPROTOCOL_PREFIX = 'dia.protocol.'
  * every cause, so a version mismatch is signalled with an application code instead.
  */
 export const CLOSE_PROTOCOL_MISMATCH = 4001
-
-/**
- * Client-generated identifier of one command. The Host ignores a command whose `commandId` it
- * already accepted for the same target (pane, project, or app setting), so a client that resends after a reconnect does not
- * apply the command twice. Generate a fresh one per user action and reuse it across retries.
- */
-export const CommandId = Schema.String
-
-const withRequestId = <Fields extends Schema.Struct.Fields>(command: Schema.Struct<Fields>) =>
-  Schema.Struct({ ...command.fields, commandId: CommandId })
 
 /**
  * Event stream item for an event that belongs to a pane. `seq` is the event's sequence number in
@@ -93,17 +56,12 @@ export const EventFrame = Schema.Union([PaneEventFrame, GlobalEventFrame, Reload
 export type EventFrame = typeof EventFrame.Type
 
 /**
- * The Host's RPC surface. Every command takes a `commandId`; `RegisterProject`, `RemoveProject`,
- * `ListImportableSessions`, `ImportSessions`, `ArchiveTab`, `DeleteTab` and `UnarchiveTab` are queries so their typed errors reach the caller
- * (`ArchiveTab`, `DeleteTab` and `UnarchiveTab` succeed for a tab already gone, so repeating one is
- * harmless); the plugin calls (`LoadPlugin`
+ * The Host's RPC surface. Every command takes a `commandId`; the plugin calls (`LoadPlugin`
  * on a loaded plugin reloads it) and the activity calls (`ListActivities`, `RunActivity`) are safe
  * to repeat and take none; a `RunActivity` sent while that run is in progress waits for it instead
- * of starting another. The session, model and adapter calls are `dia-runs` plugin calls, made
- * through `CallPlugin` and `SubscribePlugin`;
- * the workspace problem calls (`ListWorkspaceProblems`, `DeleteUnreadableRow`,
- * `ResolveImportConflict`) take none, are safe to repeat (a resolved problem is a no-op) and fail
- * with `WorkspaceProblemError`;
+ * of starting another. The session, model and adapter calls are `dia-runs` plugin calls, and the
+ * project, tab and workspace calls are `dia-workspace` plugin calls, all made through `CallPlugin`
+ * and `SubscribePlugin`;
  * `CallPlugin` takes none and runs a handler that plugin `plugin`'s `host` entry serves for `tag`,
  * with `payload` and the result encoded by the plugin's own schemas; it is resent like every query,
  * so the handler may run more than once; `call` carries the call's id, the same on every resend, and
@@ -118,37 +76,6 @@ export type EventFrame = typeof EventFrame.Type
  * with `RpcServer` in the Host and call it with `RpcClient` from the preload.
  */
 export const DiaRpcs = RpcGroup.make(
-  Rpc.make('CreateTab', { payload: withRequestId(CreateTab) }),
-  Rpc.make('MoveProject', { payload: withRequestId(MoveProject) }),
-  Rpc.make('RenameTab', { payload: withRequestId(RenameTab) }),
-  Rpc.make('SelectTab', { payload: withRequestId(SelectTab) }),
-  Rpc.make('SetThinkingLevel', { payload: withRequestId(SetThinkingLevel) }),
-  Rpc.make('SetPermissionMode', { payload: withRequestId(SetPermissionMode) }),
-  Rpc.make('SetModel', { payload: withRequestId(SetModel) }),
-  Rpc.make('GetWorkspace', { success: Workspace }),
-  Rpc.make('RegisterProject', {
-    payload: { projectId: ProjectId, directory: Schema.String },
-    error: RegisterProjectError
-  }),
-  Rpc.make('ListImportableSessions', {
-    payload: { projectId: ProjectId },
-    success: Schema.Array(ImportableSession),
-    error: ProjectNotFoundError
-  }),
-  Rpc.make('ImportSessions', {
-    payload: { projectId: ProjectId, sessionIds: Schema.NonEmptyArray(SessionId) },
-    success: Schema.Number,
-    error: ProjectNotFoundError
-  }),
-  Rpc.make('RemoveProject', {
-    payload: { projectId: ProjectId, force: Schema.Boolean },
-    success: RemovalProgress,
-    error: ProjectNotFoundError,
-    stream: true
-  }),
-  Rpc.make('ArchiveTab', { payload: { paneId: Uuid }, error: WorktreeNotRemovedError }),
-  Rpc.make('DeleteTab', { payload: { paneId: Uuid }, error: WorktreeNotRemovedError }),
-  Rpc.make('UnarchiveTab', { payload: { paneId: Uuid }, error: WorktreeNotRestoredError }),
   Rpc.make('GetPaneChat', {
     payload: { paneId: Schema.String },
     success: PaneChatSnapshot
@@ -173,15 +100,6 @@ export const DiaRpcs = RpcGroup.make(
   Rpc.make('RunActivity', {
     payload: { plugin: PluginName, id: ActivityId },
     error: ActivityNotFound
-  }),
-  Rpc.make('ListWorkspaceProblems', {
-    success: Schema.Array(WorkspaceProblem),
-    error: WorkspaceProblemError
-  }),
-  Rpc.make('DeleteUnreadableRow', { payload: UnreadableRow, error: WorkspaceProblemError }),
-  Rpc.make('ResolveImportConflict', {
-    payload: { agentId: Schema.String, resolution: ImportResolution },
-    error: WorkspaceProblemError
   }),
   Rpc.make('CallPlugin', {
     payload: {

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import type { PluginServices, PluginSetup } from '@dia/plugin'
 import { addEntry, declareList, type View } from '@dia/renderer-plugin'
-import { AgentName, type ProjectEntry, ProjectId, type Workspace } from '@shared/domain/project'
+import type { ProjectEntry, Workspace } from '@dia-plugin/dia-workspace/workspace'
+import { AgentName, ProjectId } from '@shared/domain/project'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { Effect } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

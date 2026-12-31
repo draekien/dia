@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
-import type { ListEntryKey, PaneId } from '@dia/plugin'
+import type { ListEntryKey } from '@dia/plugin'
 import { atomRegistry, TooltipProvider } from '@dia/renderer-plugin'
 import { RightPanelKey } from '@dia-plugin/dia-chat/slots'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { RegistryContext } from '@effect/atom-react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'

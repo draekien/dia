@@ -30,7 +30,7 @@ import {
   useSelection,
   useSelectionCheckbox
 } from '@dia/renderer-plugin'
-import type { ImportableSession, Project } from '@shared/domain/project'
+import type { ImportableSession, Project } from '@dia-plugin/dia-workspace/workspace'
 import { Array as Arr, DateTime, Effect } from 'effect'
 import { useEffect, useId, useState } from 'react'
 import { LOST_CONNECTION } from './background-retirement'

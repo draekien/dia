@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import { ProjectId } from '@dia/plugin'
 import { TooltipProvider } from '@dia/renderer-plugin'
 import { type SettingsLocation, SettingsUiKey } from '@dia-plugin/dia-settings/ui'
+import { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Option } from 'effect'
 import { AsyncResult, Atom } from 'effect/reactivity'

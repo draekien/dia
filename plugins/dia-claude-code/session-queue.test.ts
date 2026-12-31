@@ -8,9 +8,10 @@ import {
   SessionNotFound
 } from '@dia-plugin/dia-agent-adapters/backend'
 import type { SessionAdditions } from '@dia-plugin/dia-meta/contract'
+import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
 import { assert, describe, it } from '@effect/vitest'
 import { ContentAttachment, PathAttachment } from '@shared/domain/attachment'
-import type { PaneConfig, SessionId } from '@shared/domain/pane'
+import type { SessionId } from '@shared/domain/pane'
 import { Effect, Exit, Option, Queue, Scope } from 'effect'
 import { vi } from 'vitest'
 import {

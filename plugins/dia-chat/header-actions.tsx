@@ -1,6 +1,6 @@
-import type { PaneId } from '@dia/plugin'
 import { Button, Popover, PopoverContent, PopoverTrigger } from '@dia/renderer-plugin'
 import type { HeaderAction } from '@dia-plugin/dia-layout/slots'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { RulerIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { BottomPanelToggle } from './bottom-panel'

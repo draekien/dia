@@ -1,5 +1,6 @@
-import { type AgentName, type CommittedEvent, TabNotFoundError } from '@dia/plugin'
+import type { CommittedEvent } from '@dia/plugin'
 import type { TextGenerationRequest } from '@dia-plugin/dia-agent-adapters/registry'
+import { type AgentName, TabNotFoundError } from '@dia-plugin/dia-workspace/workspace'
 import { assert, describe, it } from '@effect/vitest'
 import { MessageUpdated } from '@shared/domain/agent-event'
 import { Effect, Queue, Stream } from 'effect'

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
+
+import type { WorkspaceProblem } from '@dia-plugin/dia-workspace/workspace'
 import {
   ImportConflict,
   UnreadableAgent,
-  UnreadableProject,
-  type WorkspaceProblem
+  UnreadableProject
 } from '@shared/domain/workspace-problem'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'

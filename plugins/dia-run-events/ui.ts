@@ -1,4 +1,5 @@
-import { type PaneId, ServiceKey } from '@dia/plugin'
+import { ServiceKey } from '@dia/plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { Predicate } from 'effect'
 import type { Atom } from 'effect/reactivity'
 import type { RunSummary } from './summaries'

@@ -2,7 +2,6 @@ import {
   type HostPluginContext,
   hostDatabaseOf,
   ModelsLoading,
-  type PaneId,
   type PluginSetup,
   type RunEvents,
   RunEventsKey,
@@ -11,6 +10,8 @@ import {
 } from '@dia/plugin'
 import type { AgentBackend } from '@dia-plugin/dia-agent-adapters/backend'
 import { type AgentAdapters, AgentAdaptersKey } from '@dia-plugin/dia-agent-adapters/registry'
+import { WorkspaceKey } from '@dia-plugin/dia-workspace/service'
+import type { PaneId, Workspace } from '@dia-plugin/dia-workspace/workspace'
 import * as NodeCrypto from '@effect/platform-node/NodeCrypto'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {
@@ -48,25 +49,27 @@ import { RunSummariesLive, RunSummariesProjection } from './run-summaries'
 import { RunEventStore, RunEventStoreLive } from './store'
 import { type RunSummaries, RunSummariesKey, type RunSummary } from './summaries'
 
-type Workspace = Stream.Success<HostPluginContext['workspace']>
-
 const activityFileOf = (dataDir: string): string => `${dataDir}/../../activity.json`
 
 const followWorkspace = (ctx: HostPluginContext) =>
   Effect.gen(function* () {
-    const workspace = yield* SubscriptionRef.make(Option.none<Workspace>())
-    const filled = yield* Deferred.make<void>()
-    yield* ctx.workspace.pipe(
-      Stream.runForEach((next) =>
-        SubscriptionRef.set(workspace, Option.some(next)).pipe(
-          Effect.andThen(Deferred.succeed(filled, undefined))
+    const latest = yield* SubscriptionRef.make(Option.none<Workspace>())
+    yield* ctx.whenProvided([WorkspaceKey], ({ workspace }) =>
+      Effect.gen(function* () {
+        const filled = yield* Deferred.make<void>()
+        yield* workspace.changes.pipe(
+          Stream.runForEach((next) =>
+            SubscriptionRef.set(latest, Option.some(next)).pipe(
+              Effect.andThen(Deferred.succeed(filled, undefined))
+            )
+          ),
+          Effect.ensuring(Deferred.succeed(filled, undefined)),
+          Effect.forkScoped
         )
-      ),
-      Effect.ensuring(Deferred.succeed(filled, undefined)),
-      Effect.forkScoped
+        yield* Deferred.await(filled)
+      })
     )
-    yield* Deferred.await(filled)
-    return workspace
+    return latest
   })
 
 const followBackend = (ctx: HostPluginContext) =>

@@ -1,50 +1,22 @@
-import { AgentArchived, AgentUnarchived } from '@shared/domain/agent-event'
-import { agentNameFromTitle, generateAgentName } from '@shared/domain/agent-name'
-import { Errored } from '@shared/domain/attention'
 import {
+  AgentEvents,
+  Attention,
   DEFAULT_PERMISSION_MODE,
   DEFAULT_THINKING_LEVEL,
+  type DiscoveredSession,
+  PaneEvents,
   type PaneId,
   type PermissionMode,
+  type RunChange,
+  type RunInfo,
+  type RunSpec,
+  type RunsNotLoadedError,
   type SessionId,
-  type ThinkingLevel
-} from '@shared/domain/pane'
-import {
-  type AgentName,
-  type CreateTabRequest,
-  DirectoryNotFoundError,
-  EMPTY_WORKSPACE,
-  type ImportableSession,
-  type Project,
-  type ProjectAlreadyRegisteredError,
-  ProjectId,
-  ProjectNotFoundError,
-  StoredProjectUnreadableError,
-  type Tab,
-  TabNotFoundError,
-  type Workspace,
-  WorktreeNotRemovedError,
-  WorktreeNotRestoredError,
-  WorktreeUnavailableError
-} from '@shared/domain/project'
-import {
-  ProjectRemoved,
-  type RemovalItem,
-  type RemovalProgress,
-  Removed,
-  RemoveFailed,
-  Removing,
-  removalItemsOf
-} from '@shared/domain/project-removal'
-import { Uuid } from '@shared/domain/uuid'
-import * as WorkspaceOps from '@shared/domain/workspace'
-import {
-  type IpcEvent,
-  PaneAttentionChanged,
-  WorkspaceChanged,
-  WorkspaceSaveStatusChanged
-} from '@shared/ipc/contract'
-import { ServiceWithdrawnError } from '@shared/plugin/plugin-registry'
+  type ThinkingLevel,
+  Uuid,
+  type WorktreeCreateError,
+  type WorktreeReattachError
+} from '@dia/plugin'
 import {
   Context,
   Crypto,
@@ -62,32 +34,56 @@ import {
   SubscriptionRef
 } from 'effect'
 import type { NonEmptyReadonlyArray } from 'effect/Array'
-import { HostPlugins } from '../plugins/host-plugins'
-import { EventHub } from './event-hub'
-import { PathMoves } from './path-moves'
+import * as WorkspaceOps from './operations'
+import { PathOwner, RunLog, SaveStatusFeed, Worktrees, type WorktreesWithdrawnError } from './ports'
 import { probeProject } from './project-directory'
-import { RunEventLog } from './run-event-log'
-import { RunsClient } from './runs-client'
-import type { DiscoveredSession, RunChange, RunSpec, RunsNotLoadedError } from './runs-seam'
-import { TabRenamer } from './tab-renamer'
-import { WorkspaceFeed } from './workspace-feed'
+import { RunsClient, type RunsListed } from './runs-client'
+import {
+  type AgentName,
+  agentNameFromTitle,
+  type CreateTabRequest,
+  DirectoryNotFoundError,
+  EMPTY_WORKSPACE,
+  generateAgentName,
+  type ImportableSession,
+  type Project,
+  type ProjectAlreadyRegisteredError,
+  ProjectId,
+  ProjectNotFoundError,
+  ProjectRemoved,
+  type RemovalItem,
+  type RemovalProgress,
+  Removed,
+  RemoveFailed,
+  Removing,
+  removalItemsOf,
+  StoredProjectUnreadableError,
+  type Tab,
+  TabNotFoundError,
+  tabOf,
+  type Workspace,
+  WorktreeNotRemovedError,
+  WorktreeNotRestoredError,
+  WorktreeUnavailableError
+} from './workspace'
 import { type SaveOmission, WorkspaceStore } from './workspace-store'
-import { type WorktreeCreateError, type WorktreeReattachError, withGitOps } from './worktrees-seam'
 
-type OnEvent = (event: IpcEvent) => Effect.Effect<void>
+/** Delivers the attention change a tab that could not be started produces. */
+export type OnEvent = (event: PaneEvents.PaneAttentionChanged) => Effect.Effect<void>
 
 /**
  * Service tag for the pane workspace: owns the registered projects, their tabs, the project
  * order and the visible tab, persists them, and opens and closes the run behind each tab (its run
  * id is its pane id) through {@link RunsClient}. It follows the run service's changes to store each
- * tab's session id and permission mode, and adds a tab for a run that asks for one. Every change it makes is published as
- * `WorkspaceChanged` on the {@link EventHub} before the call returns, so clients read workspace
- * state only from `getWorkspace` and that event.
+ * tab's session id and permission mode, and adds a tab for a run that asks for one. Every change it
+ * makes is in `changes` before the call returns.
  */
 export class PaneWorkspace extends Context.Service<
   PaneWorkspace,
   {
     readonly getWorkspace: Effect.Effect<Workspace>
+    /** The workspace now, then each later one. */
+    readonly changes: Stream.Stream<Workspace>
     /**
      * Registers `directory` as project `projectId` at the end of the project order, with no tabs.
      * The visible tab does not change. Succeeds unchanged when the same id already registered
@@ -240,28 +236,26 @@ const omissionsText = (omissions: ReadonlyArray<SaveOmission>): string | null =>
 const tabCount = (workspace: Workspace, projectId: ProjectId): number =>
   workspace.projects.find((entry) => entry.project.projectId === projectId)?.tabs.length ?? 0
 
-const gitOpsFailureText = (failure: ServiceWithdrawnError | { readonly cause: unknown }) =>
-  failure instanceof ServiceWithdrawnError ? failure.message : String(failure.cause)
+const gitOpsFailureText = (failure: WorktreesWithdrawnError | { readonly cause: unknown }) =>
+  'message' in failure ? failure.message : String(failure.cause)
 
 /**
  * The live {@link PaneWorkspace} layer. On construction it loads the persisted workspace
  * (sessions stay cold -- no processes are spawned here) and shows the first tab when none is
  * visible; with nothing persisted it starts empty. Requires {@link RunsClient}, {@link WorkspaceStore},
- * {@link RunEventLog}, {@link EventHub},
- * {@link HostPlugins} (for the worktree service), {@link WorkspaceFeed} (which it keeps current),
- * {@link TabRenamer} (which it fills with its `renameTab`),
- * {@link PathMoves} (it rewrites tab paths under each moved folder, as the path owner `host:workspace`),
- * `FileSystem`, `Path` and `Crypto`.
+ * {@link RunLog}, {@link SaveStatusFeed}, {@link Worktrees},
+ * {@link PathOwner} (it rewrites tab paths under each moved folder), `FileSystem`, `Path` and
+ * `Crypto`.
  */
 export const PaneWorkspaceLive = Layer.effect(
   PaneWorkspace,
   Effect.gen(function* () {
     const runs = yield* RunsClient
     const store = yield* WorkspaceStore
-    const runEvents = yield* RunEventLog
-    const hub = yield* EventHub
-    const plugins = yield* HostPlugins
-    const pathMoves = yield* PathMoves
+    const runEvents = yield* RunLog
+    const saveStatus = yield* SaveStatusFeed
+    const worktrees = yield* Worktrees
+    const pathOwner = yield* PathOwner
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const crypto = yield* Crypto.Crypto
@@ -272,9 +266,7 @@ export const PaneWorkspaceLive = Layer.effect(
       onSome: WorkspaceOps.withDefaultVisibleTab
     })
 
-    const workspaceRef = yield* WorkspaceFeed
-    const tabRenamer = yield* TabRenamer
-    yield* SubscriptionRef.set(workspaceRef, initial)
+    const workspaceRef = yield* SubscriptionRef.make(initial)
     const removingRef = yield* Ref.make<ReadonlySet<ProjectId>>(new Set())
     const retiringRef = yield* Ref.make<ReadonlySet<PaneId>>(new Set())
     const pendingSessions = new Map<PaneId, SessionId>()
@@ -291,7 +283,7 @@ export const PaneWorkspaceLive = Layer.effect(
       if (omissions.length > 0 && problem !== previous) {
         yield* Effect.logError('Saved the workspace without values other tabs hold', { omissions })
       }
-      yield* hub.publish(WorkspaceSaveStatusChanged.make({ problem }))
+      yield* saveStatus.report(problem)
     })
 
     const save = (workspace: Workspace) =>
@@ -320,12 +312,11 @@ export const PaneWorkspaceLive = Layer.effect(
           if (next.success === current) return
           yield* SubscriptionRef.set(workspaceRef, next.success)
           yield* save(next.success)
-          yield* hub.publish(WorkspaceChanged.make({ workspace: next.success }))
           yield* Effect.logDebug('Workspace changed', { operation })
         })
       )
 
-    yield* pathMoves.subscribe('host:workspace', (move) =>
+    yield* pathOwner.subscribe((move) =>
       mutate<never>('pathsMoved', (workspace) =>
         Result.succeed(WorkspaceOps.movePaths(workspace, move))
       )
@@ -333,7 +324,7 @@ export const PaneWorkspaceLive = Layer.effect(
 
     const projectOfTab = (paneId: PaneId) =>
       Effect.map(SubscriptionRef.get(workspaceRef), (workspace) =>
-        Result.map(WorkspaceOps.tabOf(workspace, paneId), (found) => found.project.projectId)
+        Result.map(tabOf(workspace, paneId), (found) => found.project.projectId)
       )
 
     const isRemovingTab = (paneId: PaneId) =>
@@ -536,7 +527,7 @@ export const PaneWorkspaceLive = Layer.effect(
       yield* mutate<ProjectNotFoundError | StoredProjectUnreadableError>(
         'importTab',
         (workspace, removing) => {
-          if (Result.isSuccess(WorkspaceOps.tabOf(workspace, tab.config.paneId))) {
+          if (Result.isSuccess(tabOf(workspace, tab.config.paneId))) {
             return Result.succeed(workspace)
           }
           if (heldByUnloadedProject(workspace, stored, project)) {
@@ -578,9 +569,9 @@ export const PaneWorkspaceLive = Layer.effect(
     ) {
       const stillThere = () => fs.exists(worktree.path).pipe(Effect.orElseSucceed(() => true))
       if (!(yield* stillThere())) return Option.none<string>()
-      const removal = yield* withGitOps(plugins, (gitOps) =>
-        gitOps.releaseWorktree(worktree, paneId)
-      ).pipe(Effect.result)
+      const removal = yield* worktrees
+        .use((gitOps) => gitOps.releaseWorktree(worktree, paneId))
+        .pipe(Effect.result)
       if (Result.isSuccess(removal)) {
         if (Option.isNone(removal.success)) return Option.some(WORKTREES_PLUGIN_NOT_LOADED)
         const outcome = removal.success.value
@@ -777,12 +768,11 @@ export const PaneWorkspaceLive = Layer.effect(
 
     const renameTab = (paneId: PaneId, name: AgentName) =>
       mutate('renameTab', (workspace) => WorkspaceOps.renameTab(workspace, paneId, name))
-    yield* Ref.set(tabRenamer, Option.some(renameTab))
 
     const markRetiring = (paneId: PaneId) =>
       mutationLock.withPermits(1)(
         Effect.gen(function* () {
-          const found = WorkspaceOps.tabOf(yield* SubscriptionRef.get(workspaceRef), paneId)
+          const found = tabOf(yield* SubscriptionRef.get(workspaceRef), paneId)
           if (Result.isFailure(found) || (yield* isRemovingTab(paneId))) {
             return yield* new TabNotFoundError({ paneId })
           }
@@ -798,7 +788,10 @@ export const PaneWorkspaceLive = Layer.effect(
         return next
       })
 
-    const recordEvent = (paneId: PaneId, event: AgentArchived | AgentUnarchived) =>
+    const recordEvent = (
+      paneId: PaneId,
+      event: AgentEvents.AgentArchived | AgentEvents.AgentUnarchived
+    ) =>
       runEvents.append(paneId, [{ event }]).pipe(
         Effect.catch((cause) =>
           Effect.logError('Could not record an archive change of a tab', {
@@ -838,7 +831,8 @@ export const PaneWorkspaceLive = Layer.effect(
             })
           }
         }
-        if (operation === 'archiveTab') yield* recordEvent(paneId, AgentArchived.make({}))
+        if (operation === 'archiveTab')
+          yield* recordEvent(paneId, AgentEvents.AgentArchived.make({}))
         yield* mutate(operation, (workspace) => apply(workspace, paneId))
         yield* runs.retire(paneId, operation === 'archiveTab' ? 'archived' : 'deleted')
         yield* Effect.logInfo(operation === 'archiveTab' ? 'Archived tab' : 'Deleted tab', {
@@ -871,9 +865,9 @@ export const PaneWorkspaceLive = Layer.effect(
         return
       }
       const existed = yield* fs.exists(worktree.path).pipe(Effect.orElseSucceed(() => true))
-      const reattached = yield* withGitOps(plugins, (gitOps) =>
-        gitOps.reattachWorktree(worktree, paneId)
-      ).pipe(Effect.catch((failure) => notRestored(gitOpsFailureText(failure))))
+      const reattached = yield* worktrees
+        .use((gitOps) => gitOps.reattachWorktree(worktree, paneId))
+        .pipe(Effect.catch((failure) => notRestored(gitOpsFailureText(failure))))
       if (Option.isNone(reattached)) {
         return yield* notRestored('Load the worktrees plugin to restore this worktree')
       }
@@ -888,7 +882,7 @@ export const PaneWorkspaceLive = Layer.effect(
           return
         }
         yield* restoreDirectory(tab)
-        yield* recordEvent(paneId, AgentUnarchived.make({}))
+        yield* recordEvent(paneId, AgentEvents.AgentUnarchived.make({}))
         yield* mutate('unarchiveTab', (workspace) => WorkspaceOps.unarchiveTab(workspace, paneId))
         yield* Effect.logInfo('Unarchived tab', {
           paneId,
@@ -926,7 +920,10 @@ export const PaneWorkspaceLive = Layer.effect(
 
     const emitErrored = (paneId: PaneId, onEvent: OnEvent, message: string) =>
       onEvent(
-        PaneAttentionChanged.make({ paneId, attention: Errored.make({ error: { message } }) })
+        PaneEvents.PaneAttentionChanged.make({
+          paneId,
+          attention: Attention.Errored.make({ error: { message } })
+        })
       )
 
     const startPaneSession = Effect.fn('PaneWorkspace.startPaneSession')(function* (
@@ -939,7 +936,7 @@ export const PaneWorkspaceLive = Layer.effect(
         yield* Effect.logWarning('Did not start a tab whose project is being removed', { paneId })
         return
       }
-      const found = WorkspaceOps.tabOf(yield* SubscriptionRef.get(workspaceRef), paneId)
+      const found = tabOf(yield* SubscriptionRef.get(workspaceRef), paneId)
       if (Result.isFailure(found)) {
         yield* Effect.logWarning('Did not start an unknown tab', { paneId })
         return
@@ -1044,7 +1041,33 @@ export const PaneWorkspaceLive = Layer.effect(
       })
     })
 
-    const followRunChange = (change: RunChange): Effect.Effect<void> => {
+    const storedFrom = (workspace: Workspace, run: RunInfo): Workspace => {
+      const found = tabOf(workspace, run.runId)
+      if (Result.isFailure(found)) return workspace
+      const { sessionId, config } = found.success.tab
+      const withSession =
+        Option.getOrUndefined(run.sessionId) === sessionId
+          ? workspace
+          : Result.getOrElse(
+              WorkspaceOps.recordSession(workspace, run.runId, run.sessionId),
+              () => workspace
+            )
+      return run.permissionMode === config.permissionMode
+        ? withSession
+        : Result.getOrElse(
+            WorkspaceOps.updateTabConfig(withSession, run.runId, {
+              permissionMode: run.permissionMode
+            }),
+            () => withSession
+          )
+    }
+
+    const storeListedRuns = (listed: ReadonlyArray<RunInfo>) =>
+      mutate<never>('storeListedRuns', (workspace) =>
+        Result.succeed(listed.reduce(storedFrom, workspace))
+      )
+
+    const followRunChange = (change: RunChange | RunsListed): Effect.Effect<void> => {
       switch (change._tag) {
         case 'RunSessionChanged':
           return recordSessionId(change.runId, Option.fromNullishOr(change.sessionId))
@@ -1058,6 +1081,8 @@ export const PaneWorkspaceLive = Layer.effect(
           )
         case 'RunDeleted':
           return Effect.void
+        case 'RunsListed':
+          return storeListedRuns(change.runs)
       }
     }
 
@@ -1065,6 +1090,7 @@ export const PaneWorkspaceLive = Layer.effect(
 
     return {
       getWorkspace,
+      changes: SubscriptionRef.changes(workspaceRef),
       registerProject,
       listImportableSessions,
       importSessions,

@@ -1,4 +1,6 @@
 import type { HostPluginContext } from '@dia/plugin'
+import { WorkspaceKey } from '@dia-plugin/dia-workspace/service'
+import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
 import { NodeServices } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
 import { MessageUpdated, ToolCallCompleted } from '@shared/domain/agent-event'
@@ -59,7 +61,7 @@ const workspaceWithTab = {
 
 const startPlugin = (
   userData: string,
-  workspaces: HostPluginContext['workspace'] = Stream.make(workspaceWithTab as never)
+  workspaces: Stream.Stream<Workspace> = Stream.make(workspaceWithTab as never)
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
@@ -87,7 +89,16 @@ const startPlugin = (
           ...services,
           dataDir,
           database: makePluginDatabase(`${dataDir}/data.db`, services.name),
-          workspace: workspaces,
+          whenProvided: ((keys, inner) =>
+            (keys[0] as unknown) === WorkspaceKey
+              ? inner({
+                  workspace: {
+                    changes: workspaces,
+                    renameTab: () => Effect.die('not called'),
+                    selectTab: () => Effect.die('not called')
+                  }
+                } as never)
+              : services.whenProvided(keys, inner)) as HostPluginContext['whenProvided'],
           serve
         } as unknown as HostPluginContext)
       }

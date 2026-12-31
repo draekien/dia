@@ -8,11 +8,12 @@ import {
   StatusNeedsInput,
   StatusWorking
 } from '@dia-plugin/dia-run-events/summaries'
+import type { Tab, Workspace } from '@dia-plugin/dia-workspace/workspace'
 import type { PermissionMode } from '@shared/domain/pane'
-import { AgentName, ProjectId, type Tab, type Workspace } from '@shared/domain/project'
-import { addTab, archiveTab } from '@shared/domain/workspace'
+import { AgentName, ProjectId } from '@shared/domain/project'
 import { Result } from 'effect'
 import { describe, expect, it } from 'vitest'
+import { addTab, archiveTab } from '../dia-workspace/operations'
 import {
   buildMetaRows,
   buildOverview,

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
 import { PROJECT_REGISTERED_EVENT, type ProjectRegistered, Toaster } from '@dia/renderer-plugin'
+import type { ImportableSession } from '@dia-plugin/dia-workspace/workspace'
 import { SessionId } from '@shared/domain/pane'
-import { type ImportableSession, ProjectId } from '@shared/domain/project'
+import { ProjectId } from '@shared/domain/project'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useImportOffer } from './use-import-offer'

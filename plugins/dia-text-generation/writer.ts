@@ -1,5 +1,5 @@
-import { type AgentName, agentNameFromTitle } from '@dia/plugin'
 import type { AgentAdapter, TextGeneration } from '@dia-plugin/dia-agent-adapters/registry'
+import { type AgentName, agentNameFromTitle } from '@dia-plugin/dia-workspace/workspace'
 import { Duration, Effect, Option } from 'effect'
 import { type TextGenerationSettings, TitleNotGenerated } from './calls'
 

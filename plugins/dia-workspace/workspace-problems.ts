@@ -1,13 +1,13 @@
-import type { Tab } from '@shared/domain/project'
+import { Context, type Crypto, Effect, type FileSystem, Layer, type Path, Schema } from 'effect'
+import { PaneWorkspace } from './pane-workspace'
 import {
   ImportConflict,
   type ImportResolution,
+  type Tab,
   type UnreadableRow,
   type WorkspaceProblem,
   WorkspaceProblemError
-} from '@shared/domain/workspace-problem'
-import { Context, type Crypto, Effect, type FileSystem, Layer, type Path, Schema } from 'effect'
-import { PaneWorkspace } from './pane-workspace'
+} from './workspace'
 import { readSkippedImportTabs, type SkippedImportTab } from './workspace-import'
 import { type Holders, WorkspaceStore } from './workspace-store'
 
@@ -22,7 +22,7 @@ export class WorkspaceProblems extends Context.Service<
     /**
      * Every open problem: the unreadable stored projects and agents, then each skipped import tab
      * that was neither imported nor discarded and is not in the workspace. Fails with
-     * {@link WorkspaceProblemError} when `host.db` cannot be read.
+     * {@link WorkspaceProblemError} when the plugin database cannot be read.
      */
     readonly list: Effect.Effect<ReadonlyArray<WorkspaceProblem>, WorkspaceProblemError>
     /**
@@ -35,7 +35,7 @@ export class WorkspaceProblems extends Context.Service<
      * Resolves the skipped import tab `agentId` for good: `import` adds it to the workspace without
      * the session id and worktree a stored agent holds, `discard` drops it. Either way it is never
      * listed again. An id that is not an open conflict is a no-op. Fails with
-     * {@link WorkspaceProblemError} when `host.db` cannot be read or written, or the tab's project
+     * {@link WorkspaceProblemError} when the plugin database cannot be read or written, or the tab's project
      * is being removed.
      */
     readonly resolveImportConflict: (
@@ -57,7 +57,9 @@ const toProblemError = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.tapError((cause) =>
       isProblemError(cause)
         ? Effect.void
-        : Effect.logError('Could not read or write host.db for a workspace problem', { cause })
+        : Effect.logError('Could not read or write the plugin database for a workspace problem', {
+            cause
+          })
     ),
     Effect.mapError(asProblemError)
   )
@@ -159,17 +161,21 @@ export const makeWorkspaceProblemsLive = (userDataPath: string) =>
           yield* workspace
             .importTab(candidate.project, withoutHeldValues(candidate.tab, conflict))
             .pipe(
-              Effect.catchTags({
-                ProjectNotFoundError: () =>
+              Effect.catchTag('ProjectNotFoundError', () =>
+                Effect.fail(
                   new WorkspaceProblemError({
                     reason: 'Its project is being removed. Try again once it is gone.'
-                  }),
-                StoredProjectUnreadableError: () =>
+                  })
+                )
+              ),
+              Effect.catchTag('StoredProjectUnreadableError', () =>
+                Effect.fail(
                   new WorkspaceProblemError({
                     reason:
                       'A stored project for this directory could not be loaded. Resolve it first.'
                   })
-              })
+                )
+              )
             )
         }
         yield* store.recordImportResolution(agentId, resolution)

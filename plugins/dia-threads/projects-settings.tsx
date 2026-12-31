@@ -31,8 +31,8 @@ import {
   useWorkspace
 } from '@dia/renderer-plugin'
 import type { SettingsPageProps } from '@dia-plugin/dia-settings/slots'
+import type { Project, ProjectEntry, ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
-import type { Project, ProjectEntry, ProjectId } from '@shared/domain/project'
 import { Effect } from 'effect'
 import { ChevronLeftIcon, EllipsisIcon, FolderPlusIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'

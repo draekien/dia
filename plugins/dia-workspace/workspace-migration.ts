@@ -1,9 +1,15 @@
-import { agentNameFromBranch, generateAgentName } from '@shared/domain/agent-name'
-import { PaneConfig, SessionId } from '@shared/domain/pane'
-import { type ProjectEntry, ProjectId, type Tab, type Workspace } from '@shared/domain/project'
-import { withDefaultVisibleTab } from '@shared/domain/workspace'
+import { directoryKey, PaneConfig, SessionId } from '@dia/plugin'
 import { Crypto, Effect, Option, Schema } from 'effect'
-import { directoryKey, probeProject } from './project-directory'
+import { withDefaultVisibleTab } from './operations'
+import { probeProject } from './project-directory'
+import {
+  agentNameFromBranch,
+  generateAgentName,
+  type ProjectEntry,
+  ProjectId,
+  type Tab,
+  type Workspace
+} from './workspace'
 
 const LegacyLeaf = Schema.Struct({
   _tag: Schema.Literal('Leaf'),

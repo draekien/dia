@@ -1,16 +1,5 @@
-import type { Project, ProjectId } from '@shared/domain/project'
+import { directoryKey, type Project, type ProjectId } from '@dia/plugin'
 import { Effect, FileSystem, Path } from 'effect'
-
-/**
- * The key two spellings of one directory share, for refusing a second registration of it: the
- * resolved absolute path, without a trailing separator, lower-cased where paths use `\` (Windows,
- * whose file system ignores case). Compute it in the Host; store it as `Project.directoryKey`.
- */
-export const directoryKey = Effect.fnUntraced(function* (directory: string) {
-  const path = yield* Path.Path
-  const resolved = path.resolve(directory)
-  return path.sep === '\\' ? resolved.toLowerCase() : resolved
-})
 
 /**
  * The {@link Project} for `directory` as it is on disk now: its key, its base name as display

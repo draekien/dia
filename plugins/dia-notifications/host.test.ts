@@ -7,12 +7,14 @@ import {
   StatusIdle,
   StatusNeedsInput
 } from '@dia-plugin/dia-run-events/summaries'
+import { WorkspaceKey } from '@dia-plugin/dia-workspace/service'
+import type { Workspace } from '@dia-plugin/dia-workspace/workspace'
 import { assert, describe, it } from '@effect/vitest'
 import type { PluginNotification } from '@shared/domain/notification'
-import { AgentName, ProjectId, type Workspace } from '@shared/domain/project'
+import { AgentName, ProjectId } from '@shared/domain/project'
 import { PLUGIN_API_VERSION, type PluginManifest } from '@shared/plugin/manifest'
 import { makePluginRegistry } from '@shared/plugin/plugin-registry'
-import { Effect, Option, Queue, Ref, Stream, SubscriptionRef } from 'effect'
+import { Effect, Option, PubSub, Queue, Ref, Stream, SubscriptionRef } from 'effect'
 import setup from './host'
 
 const BACKGROUND = '00000000-0000-4000-8000-000000000001'
@@ -55,6 +57,7 @@ const summariesOf = (...summaries: ReadonlyArray<RunSummary>) =>
 
 const NOTIFICATIONS = 'dia-notifications'
 const RUN_EVENTS = 'dia-run-events'
+const WORKSPACE_PLUGIN = 'dia-workspace'
 
 const manifestOf = (name: string): PluginManifest => ({
   name,
@@ -81,9 +84,18 @@ const harness = Effect.fnUntraced(function* (
       yield* Ref.set(current, summaries)
       yield* ctx.provide(RunSummariesKey, { changes: SubscriptionRef.changes(summaries) })
     })
+  const clicks = yield* PubSub.unbounded<string>()
+  const selected = yield* Queue.unbounded<string>()
+  const workspace: PluginSetup<HostPluginContext> = (ctx) =>
+    ctx.provide(WorkspaceKey, {
+      changes: Stream.make(WORKSPACE),
+      renameTab: () => Effect.die('not called'),
+      selectTab: (paneId) => Effect.asVoid(Queue.offer(selected, paneId))
+    })
   const setups: Record<string, PluginSetup<HostPluginContext>> = {
     [NOTIFICATIONS]: setup,
-    [RUN_EVENTS]: runEvents
+    [RUN_EVENTS]: runEvents,
+    [WORKSPACE_PLUGIN]: workspace
   }
   const registry = yield* makePluginRegistry<HostPluginContext>({
     catalog: {
@@ -102,8 +114,8 @@ const harness = Effect.fnUntraced(function* (
     extend: (services) =>
       Effect.succeed({
         ...services,
-        workspace: Stream.make(WORKSPACE),
         window: {
+          notificationClicked: Stream.fromPubSub(clicks),
           attended: SubscriptionRef.changes(attended),
           notify: (notification: PluginNotification) => Queue.offer(notified, notification)
         }
@@ -111,6 +123,7 @@ const harness = Effect.fnUntraced(function* (
   })
   yield* registry.load(NOTIFICATIONS)
   yield* registry.load(RUN_EVENTS)
+  yield* registry.load(WORKSPACE_PLUGIN)
   yield* settle
 
   const publish = (...summaries: ReadonlyArray<RunSummary>) =>
@@ -123,7 +136,9 @@ const harness = Effect.fnUntraced(function* (
     shown.map((notification) => `${notification.id}: ${notification.body}`)
   )
 
-  return { publish, reloadRunEvents, notified, bodies }
+  const click = (paneId: string) => PubSub.publish(clicks, paneId).pipe(Effect.andThen(settle))
+
+  return { publish, reloadRunEvents, notified, bodies, click, selected }
 })
 
 const needsInput = StatusNeedsInput.make({ reason: 'Allow Bash npm test?' })
@@ -145,6 +160,16 @@ describe('notifications plugin', () => {
         body: 'Needs input: Allow Bash npm test?'
       })
       assert.deepStrictEqual(yield* bodies, [`${BACKGROUND}: Failed: boom`])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect('selects the tab of a clicked notification', () =>
+    Effect.gen(function* () {
+      const { click, selected } = yield* harness(true)
+
+      yield* click(BACKGROUND)
+
+      assert.deepStrictEqual(yield* Queue.clear(selected), [BACKGROUND])
     }).pipe(Effect.scoped)
   )
 

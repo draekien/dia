@@ -1,25 +1,6 @@
 import { NodePath } from '@effect/platform-node'
 import { assert, describe, it } from '@effect/vitest'
-import { SessionId } from '@shared/domain/pane'
 import { emptyPaneChatState } from '@shared/domain/pane-chat'
-import {
-  AgentName,
-  DirectoryNotFoundError,
-  EMPTY_WORKSPACE,
-  ProjectId,
-  ProjectNotFoundError,
-  TabNotFoundError,
-  WorktreeNotRemovedError
-} from '@shared/domain/project'
-import { AgentItem, ProjectRemoved, Removed } from '@shared/domain/project-removal'
-import {
-  CreateTab,
-  type IpcEvent,
-  MoveProject,
-  type PaneCreateFailed,
-  RenameTab,
-  SelectTab
-} from '@shared/ipc/contract'
 import type { PluginServices } from '@shared/plugin/api'
 import type { PluginRegistry } from '@shared/plugin/plugin-registry'
 import { fakeUse } from '@shared/plugin/plugin-registry.fake'
@@ -30,118 +11,34 @@ import { servePluginCall } from '../plugins/plugin-messages'
 import { InvalidOverrideError, PluginSources } from '../plugins/plugin-sources'
 import { RendererBundles } from '../plugins/renderer-bundles'
 import { BackgroundActivities } from '../services/background-activities'
-import { type CommandDeduper, makeCommandDeduperLive } from '../services/command-deduper'
 import { EventHub } from '../services/event-hub'
-import { PaneWorkspace } from '../services/pane-workspace'
 import { RunEventLog } from '../services/run-event-log'
 import { SettingsStore } from '../services/settings-store'
-import { WorkspaceProblems } from '../services/workspace-problems'
 import { makeDiaRpcHandlers } from './rpc-handlers'
 
-const PANE_ID = '00000000-0000-4000-8000-00000000000a'
 const OTHER_PANE_ID = '00000000-0000-4000-8000-00000000000b'
-const STUCK_PANE_ID = '00000000-0000-4000-8000-00000000000c'
-const PROJECT_ID = ProjectId.make('00000000-0000-4000-8000-0000000000aa')
-const OTHER_PROJECT_ID = ProjectId.make('00000000-0000-4000-8000-0000000000bb')
 
 interface Harness {
   readonly calls: Array<string>
-  readonly published: Array<IpcEvent>
   readonly layer: Layer.Layer<
-    | PaneWorkspace
     | SettingsStore
     | EventHub
     | FileSystem.FileSystem
-    | CommandDeduper
     | HostPlugins
     | PluginSources
     | RendererBundles
     | BackgroundActivities
-    | WorkspaceProblems
     | RunEventLog
   >
 }
 
 interface HarnessOptions {
-  readonly createTabFails?: boolean
   readonly storedSettings?: Readonly<Record<string, unknown>>
   readonly pluginUse?: PluginRegistry['use']
 }
 
-const createTab = (commandId = 'req-1') => ({
-  ...CreateTab.make({
-    projectId: PROJECT_ID,
-    paneId: PANE_ID,
-    name: AgentName.make('heron'),
-    model: 'sonnet',
-    backend: 'other',
-    thinkingLevel: 'high',
-    permissionMode: 'acceptEdits',
-    worktree: { base: null },
-    firstMessage: null
-  }),
-  commandId
-})
-
 const makeHarness = (options: HarnessOptions = {}): Harness => {
   const calls: Array<string> = []
-  const published: Array<IpcEvent> = []
-
-  const retire = (operation: string, paneId: string) =>
-    paneId === STUCK_PANE_ID
-      ? Effect.fail(
-          new WorktreeNotRemovedError({ paneId, path: '/worktrees/stuck', reason: 'locked' })
-        )
-      : paneId === PANE_ID
-        ? Effect.sync(() => void calls.push(`${operation}:${paneId}`))
-        : Effect.fail(new TabNotFoundError({ paneId }))
-
-  const workspace = Layer.succeed(PaneWorkspace, {
-    getWorkspace: Effect.succeed(EMPTY_WORKSPACE),
-    registerProject: (projectId, directory) =>
-      directory === '/missing'
-        ? Effect.fail(new DirectoryNotFoundError({ directory }))
-        : Effect.sync(() => void calls.push(`registerProject:${projectId}:${directory}`)),
-    listImportableSessions: (projectId) =>
-      projectId === PROJECT_ID
-        ? Effect.succeed([])
-        : Effect.fail(new ProjectNotFoundError({ projectId })),
-    importSessions: (projectId, sessionIds) =>
-      Effect.sync(() => {
-        calls.push(`importSessions:${projectId}:${sessionIds.join(',')}`)
-        return sessionIds.length
-      }),
-    importTab: () => Effect.die(new Error('importTab not used by these tests')),
-    moveProject: (projectId, toIndex) =>
-      Effect.sync(() => void calls.push(`moveProject:${projectId}:${toIndex}`)),
-    removeProject: (projectId, force) =>
-      projectId === PROJECT_ID
-        ? Stream.fromIterable([
-            Removed.make({
-              item: AgentItem.make({
-                paneId: PANE_ID,
-                name: AgentName.make(force ? 'forced' : 'heron')
-              })
-            }),
-            ProjectRemoved.make({})
-          ])
-        : Stream.fail(new ProjectNotFoundError({ projectId })),
-    createTab: (request) =>
-      options.createTabFails
-        ? Effect.fail(new ProjectNotFoundError({ projectId: request.projectId }))
-        : Effect.sync(() => void calls.push(`createTab:${JSON.stringify(request)}`)),
-    renameTab: (paneId, name) => Effect.sync(() => void calls.push(`renameTab:${paneId}:${name}`)),
-    archiveTab: (paneId) => retire('archiveTab', paneId),
-    deleteTab: (paneId) => retire('deleteTab', paneId),
-    unarchiveTab: (paneId) =>
-      paneId === OTHER_PANE_ID
-        ? Effect.fail(new TabNotFoundError({ paneId }))
-        : Effect.sync(() => void calls.push(`unarchiveTab:${paneId}`)),
-    selectTab: (paneId) => Effect.sync(() => void calls.push(`selectTab:${paneId ?? 'none'}`)),
-    setThinkingLevel: () => Effect.void,
-    setPermissionMode: () => Effect.void,
-    setModel: (paneId, model) => Effect.sync(() => void calls.push(`setModel:${paneId}:${model}`))
-  })
 
   let projectsFolder = Option.none<string>()
   const settings = Layer.succeed(SettingsStore, {
@@ -212,14 +109,6 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
       })
   })
 
-  const problems = Layer.succeed(WorkspaceProblems, {
-    list: Effect.succeed([]),
-    deleteUnreadable: (row) =>
-      Effect.sync(() => void calls.push(`deleteUnreadable:${row.kind}:${row.id}`)),
-    resolveImportConflict: (agentId, resolution) =>
-      Effect.sync(() => void calls.push(`resolveImportConflict:${agentId}:${resolution}`))
-  })
-
   const paneChats = Layer.succeed(RunEventLog, {
     snapshot: (paneId: string) =>
       Effect.sync(() => {
@@ -231,22 +120,16 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
   } as unknown as RunEventLog['Service'])
 
   const hub = Layer.succeed(EventHub, {
-    publish: (event) =>
-      Effect.sync(() => {
-        published.push(event)
-      }),
+    publish: () => Effect.void,
     subscribe: () => Stream.empty
   })
 
   return {
     calls,
-    published,
     layer: Layer.mergeAll(
-      workspace,
       settings,
       hub,
       FileSystem.layerNoop({}),
-      makeCommandDeduperLive(),
       plugins,
       pluginSources,
       Layer.succeed(RendererBundles, {
@@ -254,7 +137,6 @@ const makeHarness = (options: HarnessOptions = {}): Harness => {
         read: () => Effect.succeed(Option.none())
       }),
       activities,
-      problems,
       paneChats
     )
   }
@@ -270,258 +152,6 @@ const withHandlers = <A, E>(
   }).pipe(Effect.provide(Layer.mergeAll(harness.layer, NodePath.layer)))
 
 describe('Dia RPC handlers', () => {
-  it.effect('delivers the pane id and model of a SetModel unchanged, once per commandId', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness()
-
-      yield* withHandlers(harness, (handlers) =>
-        Effect.gen(function* () {
-          const command = {
-            _tag: 'SetModel' as const,
-            paneId: PANE_ID,
-            model: 'claude-opus-5',
-            commandId: 'req-1'
-          }
-          yield* handlers.SetModel(command)
-          yield* handlers.SetModel(command)
-        })
-      )
-
-      assert.deepStrictEqual(
-        harness.calls.filter((call) => call.startsWith('setModel')),
-        [`setModel:${PANE_ID}:claude-opus-5`]
-      )
-    })
-  )
-
-  it.effect('delivers every CreateTab payload field to the workspace unchanged', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness()
-
-      yield* withHandlers(harness, (handlers) => handlers.CreateTab(createTab()))
-
-      assert.deepStrictEqual(harness.calls, [
-        `createTab:${JSON.stringify({
-          projectId: PROJECT_ID,
-          paneId: PANE_ID,
-          name: 'heron',
-          model: 'sonnet',
-          backend: 'other',
-          thinkingLevel: 'high',
-          permissionMode: 'acceptEdits',
-          worktree: { base: null },
-          firstMessage: null
-        })}`
-      ])
-    })
-  )
-
-  it.effect('applies a CreateTab once when the client resends it with the same commandId', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness()
-
-      yield* withHandlers(harness, (handlers) =>
-        Effect.gen(function* () {
-          yield* handlers.CreateTab(createTab())
-          yield* handlers.CreateTab(createTab())
-        })
-      )
-
-      assert.strictEqual(harness.calls.length, 1)
-    })
-  )
-
-  it.effect('publishes PaneCreateFailed when CreateTab fails', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness({ createTabFails: true })
-
-      yield* withHandlers(harness, (handlers) => handlers.CreateTab(createTab()))
-
-      assert.strictEqual(harness.published.length, 1)
-      const event = harness.published[0]
-      assert.isTrue(event._tag === 'PaneCreateFailed')
-      assert.strictEqual((event as PaneCreateFailed).paneId, PANE_ID)
-    })
-  )
-
-  it.effect('delivers the project id and index of a MoveProject unchanged', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness()
-
-      yield* withHandlers(harness, (handlers) =>
-        handlers.MoveProject({
-          ...MoveProject.make({ projectId: PROJECT_ID, toIndex: 2 }),
-          commandId: 'c-1'
-        })
-      )
-
-      assert.deepStrictEqual(harness.calls, [`moveProject:${PROJECT_ID}:2`])
-    })
-  )
-
-  it.effect('delivers the pane id and name of a RenameTab unchanged', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness()
-
-      yield* withHandlers(harness, (handlers) =>
-        handlers.RenameTab({
-          ...RenameTab.make({ paneId: PANE_ID, name: AgentName.make('quiet-heron') }),
-          commandId: 'c-1'
-        })
-      )
-
-      assert.deepStrictEqual(harness.calls, [`renameTab:${PANE_ID}:quiet-heron`])
-    })
-  )
-
-  it.effect('delivers the pane id of a SelectTab, and no tab for none, unchanged', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness()
-
-      yield* withHandlers(harness, (handlers) =>
-        Effect.gen(function* () {
-          yield* handlers.SelectTab({
-            ...SelectTab.make({ paneId: PANE_ID }),
-            commandId: 'c-1'
-          })
-          yield* handlers.SelectTab({
-            ...SelectTab.make({ paneId: null }),
-            commandId: 'c-2'
-          })
-        })
-      )
-
-      assert.deepStrictEqual(harness.calls, [`selectTab:${PANE_ID}`, 'selectTab:none'])
-    })
-  )
-
-  it.effect('returns the reason RegisterProject refused a directory as a typed error', () =>
-    Effect.gen(function* () {
-      const error = yield* withHandlers(makeHarness(), (handlers) =>
-        Effect.flip(handlers.RegisterProject({ projectId: PROJECT_ID, directory: '/missing' }))
-      )
-
-      assert.strictEqual(error._tag, 'DirectoryNotFoundError')
-    })
-  )
-
-  it.effect('delivers the project id and session ids of an ImportSessions unchanged', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness()
-      yield* withHandlers(harness, (handlers) =>
-        handlers.ImportSessions({
-          projectId: PROJECT_ID,
-          sessionIds: [SessionId.make('session-a'), SessionId.make('session-b')]
-        })
-      )
-
-      assert.deepStrictEqual(harness.calls, [`importSessions:${PROJECT_ID}:session-a,session-b`])
-    })
-  )
-
-  it.effect('returns an unknown project of ListImportableSessions as a typed error', () =>
-    Effect.gen(function* () {
-      const error = yield* withHandlers(makeHarness(), (handlers) =>
-        Effect.flip(handlers.ListImportableSessions({ projectId: OTHER_PROJECT_ID }))
-      )
-
-      assert.strictEqual(error._tag, 'ProjectNotFoundError')
-    })
-  )
-
-  it.effect('delivers the pane id of an ArchiveTab and a DeleteTab unchanged', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness()
-      yield* withHandlers(harness, (handlers) =>
-        Effect.all([
-          handlers.ArchiveTab({ paneId: PANE_ID }),
-          handlers.DeleteTab({ paneId: PANE_ID })
-        ])
-      )
-
-      assert.deepStrictEqual(harness.calls, [`archiveTab:${PANE_ID}`, `deleteTab:${PANE_ID}`])
-    })
-  )
-
-  it.effect(
-    'delivers the row of a DeleteUnreadableRow and the conflict of a ResolveImportConflict unchanged',
-    () =>
-      Effect.gen(function* () {
-        const harness = makeHarness()
-        yield* withHandlers(harness, (handlers) =>
-          Effect.all([
-            handlers.DeleteUnreadableRow({ kind: 'agent', id: PANE_ID }),
-            handlers.ResolveImportConflict({ agentId: OTHER_PANE_ID, resolution: 'discard' })
-          ])
-        )
-
-        assert.deepStrictEqual(harness.calls, [
-          `deleteUnreadable:agent:${PANE_ID}`,
-          `resolveImportConflict:${OTHER_PANE_ID}:discard`
-        ])
-      })
-  )
-
-  it.effect('delivers the pane id of an UnarchiveTab unchanged', () =>
-    Effect.gen(function* () {
-      const harness = makeHarness()
-      yield* withHandlers(harness, (handlers) => handlers.UnarchiveTab({ paneId: PANE_ID }))
-
-      assert.deepStrictEqual(harness.calls, [`unarchiveTab:${PANE_ID}`])
-    })
-  )
-
-  it.effect('succeeds an UnarchiveTab for a tab that is already gone', () =>
-    Effect.gen(function* () {
-      const result = yield* withHandlers(makeHarness(), (handlers) =>
-        Effect.result(handlers.UnarchiveTab({ paneId: OTHER_PANE_ID }))
-      )
-
-      assert.strictEqual(result._tag, 'Success')
-    })
-  )
-
-  it.effect('succeeds an ArchiveTab and a DeleteTab for a tab that is already gone', () =>
-    Effect.gen(function* () {
-      const results = yield* withHandlers(makeHarness(), (handlers) =>
-        Effect.all([
-          Effect.result(handlers.ArchiveTab({ paneId: OTHER_PANE_ID })),
-          Effect.result(handlers.DeleteTab({ paneId: OTHER_PANE_ID }))
-        ])
-      )
-
-      assert.isTrue(results.every((result) => result._tag === 'Success'))
-    })
-  )
-
-  it.effect('returns a worktree that DeleteTab could not remove as a typed error', () =>
-    Effect.gen(function* () {
-      const error = yield* withHandlers(makeHarness(), (handlers) =>
-        Effect.flip(handlers.DeleteTab({ paneId: STUCK_PANE_ID }))
-      )
-
-      assert.deepStrictEqual(
-        [error._tag, error.path, error.reason],
-        ['WorktreeNotRemovedError', '/worktrees/stuck', 'locked']
-      )
-    })
-  )
-
-  it.effect('streams the removal progress of RemoveProject with its force flag', () =>
-    Effect.gen(function* () {
-      const progress = yield* withHandlers(makeHarness(), (handlers) =>
-        Stream.runCollect(handlers.RemoveProject({ projectId: PROJECT_ID, force: true }))
-      )
-
-      assert.deepStrictEqual(progress, [
-        Removed.make({
-          item: AgentItem.make({ paneId: PANE_ID, name: AgentName.make('forced') })
-        }),
-        ProjectRemoved.make({})
-      ])
-    })
-  )
-
   it.effect(
     'forwards LoadPlugin and UnloadPlugin to the plugin registry with the plugin name',
     () =>

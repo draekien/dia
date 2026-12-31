@@ -1,5 +1,6 @@
+import type { Tab, Workspace } from '@dia-plugin/dia-workspace/workspace'
 import { assert, describe, it } from '@effect/vitest'
-import { AgentName, ProjectId, type Tab, type Workspace } from '@shared/domain/project'
+import { AgentName, ProjectId } from '@shared/domain/project'
 import type { PaneAgentEvent, PaneAttentionChanged } from '@shared/ipc/contract'
 import { Duration, Effect, Exit, Layer, Option, Scope, Stream, SubscriptionRef } from 'effect'
 import { TestClock } from 'effect/testing'

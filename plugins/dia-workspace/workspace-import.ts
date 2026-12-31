@@ -1,5 +1,5 @@
-import { type Project, type ProjectEntry, type Tab, Workspace } from '@shared/domain/project'
 import { Effect, FileSystem, Option, Result, Schema } from 'effect'
+import { type Project, type ProjectEntry, type Tab, Workspace } from './workspace'
 import { LegacyWorkspace, migrateLegacyWorkspace } from './workspace-migration'
 
 const PersistedWorkspace = Schema.Struct({

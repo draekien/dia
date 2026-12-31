@@ -1,29 +1,21 @@
 import { ActivityNotFound } from '@shared/domain/background-activity'
 import { emptyPaneChatState } from '@shared/domain/pane-chat'
-import {
-  AgentName,
-  DirectoryNotFoundError,
-  EMPTY_WORKSPACE,
-  ProjectId,
-  ProjectNotFoundError
-} from '@shared/domain/project'
+import { AgentName, ProjectId, Workspace } from '@shared/domain/project'
 import {
   AgentItem,
   ProjectRemoved,
-  type RemovalProgress,
+  RemovalProgress,
   Removed,
   Removing
 } from '@shared/domain/project-removal'
-import { WorkspaceProblemError } from '@shared/domain/workspace-problem'
 import {
   type IpcEvent,
   type ModelCatalogSnapshotJson,
-  PaneTurnStatusChanged,
-  type WorkspaceChanged
+  PaneTurnStatusChanged
 } from '@shared/ipc/contract'
 import type { EventFrame } from '@shared/ipc/rpc'
-import { type PluginCallFailed, PluginNotServing } from '@shared/plugin/messages'
-import { Data, Deferred, Effect, Stream } from 'effect'
+import { PluginCallFailed, PluginNotServing } from '@shared/plugin/messages'
+import { Data, Deferred, Effect, Schema, Stream } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type DiaRpcClient, makeHostApi } from './host-api'
 
@@ -36,6 +28,12 @@ const paneFrame = (seq: number, text: string): EventFrame => ({
   seq,
   event: statusEvent(text)
 })
+const NO_PROJECTS = Workspace.make({ projects: [], visibleTab: null })
+const snapshotUpdate = {
+  _tag: 'WorkspaceSnapshot',
+  workspace: Schema.encodeSync(Schema.toCodecJson(Workspace))(NO_PROJECTS)
+}
+const refusedWith = (error: unknown) => Effect.fail(new PluginCallFailed({ error }))
 const reloadFrame: EventFrame = { _tag: 'ReloadHistory', paneId: PANE }
 
 const SNAPSHOT_JSON: ModelCatalogSnapshotJson = {
@@ -70,10 +68,7 @@ const afterListenersAttach = (stream: Stream.Stream<EventFrame, ConnectionError>
 
 interface ClientScript {
   readonly subscriptions?: ReadonlyArray<Stream.Stream<EventFrame, ConnectionError>>
-  readonly registerProject?: Effect.Effect<void, DirectoryNotFoundError>
-  readonly removeProject?: Stream.Stream<RemovalProgress, ProjectNotFoundError>
   readonly runActivity?: Effect.Effect<void, ActivityNotFound>
-  readonly resolveImportConflict?: Effect.Effect<void, WorkspaceProblemError>
   readonly paneChatSeq?: number
   readonly pluginSubscriptions?: ReadonlyArray<Stream.Stream<unknown, unknown>>
   readonly callPluginFailures?: number
@@ -108,13 +103,6 @@ const makeClient = (script: ClientScript = {}) => {
             )
           : (script.callPluginResult ?? Effect.succeed('done'))
   )
-  const getWorkspace = vi.fn(() => Effect.succeed(EMPTY_WORKSPACE))
-  const registerProject = vi.fn(
-    (_payload: { projectId: string; directory: string }) => script.registerProject ?? Effect.void
-  )
-  const removeProject = vi.fn(
-    (_payload: { projectId: string; force: boolean }) => script.removeProject ?? Stream.empty
-  )
   const loadPlugin = vi.fn((payload: { name: string }) =>
     Effect.succeed({
       name: payload.name,
@@ -131,21 +119,13 @@ const makeClient = (script: ClientScript = {}) => {
   const setPluginOverride = vi.fn((_payload: { name: string; directory: string }) =>
     Effect.succeed({ _tag: 'Rejected' as const, message: 'no plugin.json' })
   )
-  const resolveImportConflict = vi.fn(
-    (_payload: { agentId: string; resolution: string }) =>
-      script.resolveImportConflict ?? Effect.void
-  )
   const client = {
     GetPaneChat: () => Effect.succeed({ state: emptyPaneChatState, seq: script.paneChatSeq ?? 0 }),
-    ResolveImportConflict: resolveImportConflict,
     LoadPlugin: loadPlugin,
     SetPluginOverride: setPluginOverride,
     SubscribeEvents: subscribeEvents,
     SubscribePlugin: subscribePlugin,
     CallPlugin: callPlugin,
-    GetWorkspace: getWorkspace,
-    RegisterProject: registerProject,
-    RemoveProject: removeProject,
     RunActivity: runActivity
   } as unknown as DiaRpcClient
   return {
@@ -153,13 +133,9 @@ const makeClient = (script: ClientScript = {}) => {
     subscribeEvents,
     subscribePlugin,
     callPlugin,
-    getWorkspace,
-    registerProject,
-    removeProject,
     loadPlugin,
     setPluginOverride,
-    runActivity,
-    resolveImportConflict
+    runActivity
   }
 }
 
@@ -421,18 +397,67 @@ describe('makeHostApi', () => {
     expect(subscribeEvents.mock.calls[1][0].cursors).toEqual({})
   })
 
-  it('re-reads the workspace after a reconnect but not on the first connection', async () => {
-    const { client, getWorkspace } = makeClient({ subscriptions: [dropped] })
+  it('delivers the workspace again when its subscription drops', async () => {
+    const { client, subscribePlugin } = makeClient({
+      pluginSubscriptions: [
+        Stream.make(snapshotUpdate).pipe(
+          Stream.concat(Stream.fail(new ConnectionError({ reason: 'connection dropped' })))
+        ),
+        Stream.make(snapshotUpdate).pipe(Stream.concat(Stream.never))
+      ]
+    })
     const { api } = makeApi(client)
-    const workspaces: Array<WorkspaceChanged> = []
-    api.onWorkspaceChanged((event) => workspaces.push(event))
-
-    await advance(10)
-    expect(getWorkspace).not.toHaveBeenCalled()
+    const workspaces: Array<Workspace> = []
+    api.onWorkspaceChanged((event) => workspaces.push(event.workspace))
 
     await advance(1500)
 
-    expect(workspaces.map((event) => event.workspace)).toEqual([EMPTY_WORKSPACE])
+    expect(workspaces).toEqual([NO_PROJECTS, NO_PROJECTS])
+    expect(subscribePlugin.mock.calls.map(([payload]) => [payload.plugin, payload.tag])).toEqual([
+      ['dia-workspace', 'FollowWorkspace'],
+      ['dia-workspace', 'FollowWorkspace']
+    ])
+  })
+
+  it('reads the workspace once dia-workspace serves, however long it takes', async () => {
+    const { client, callPlugin } = makeClient({
+      notServingCalls: 100,
+      callPluginResult: Effect.succeed(snapshotUpdate.workspace)
+    })
+    const { api } = makeApi(client)
+
+    const loaded = api.getWorkspace()
+    await advance(90_000)
+
+    expect(await loaded).toEqual(NO_PROJECTS)
+    expect(callPlugin.mock.calls.at(-1)?.[0].tag).toBe('GetWorkspace')
+  })
+
+  it('tells onPaneCreateFailed the pane and reason of a refused CreateTab', async () => {
+    const refusal = { _tag: 'CreateTabFailed', paneId: PANE, reason: 'no such project' }
+    const { client, callPlugin } = makeClient({ callPluginResult: refusedWith(refusal) })
+    const { api } = makeApi(client)
+    const failures: Array<unknown> = []
+    api.onPaneCreateFailed((event) => failures.push(event))
+    const request = {
+      projectId: PROJECT,
+      paneId: PANE,
+      name: AgentName.make('heron'),
+      model: 'sonnet',
+      backend: 'dia-claude-code',
+      thinkingLevel: 'adaptive' as const,
+      permissionMode: 'default' as const,
+      worktree: null,
+      firstMessage: null
+    }
+
+    api.createTab({ _tag: 'CreateTab', ...request })
+    await advance(0)
+
+    expect(callPlugin.mock.calls.map(([payload]) => [payload.tag, payload.payload])).toEqual([
+      ['CreateTab', request]
+    ])
+    expect(failures).toMatchObject([{ paneId: PANE, reason: 'no such project' }])
   })
 
   it('re-reads the activities after a reconnect', async () => {
@@ -461,20 +486,20 @@ describe('makeHostApi', () => {
   })
 
   it('sends the agent id and resolution to ResolveImportConflict unchanged and resolves null', async () => {
-    const { client, resolveImportConflict } = makeClient()
+    const { client, callPlugin } = makeClient()
     const { api } = makeApi(client)
 
     const result = await api.workspaceProblems.resolveImportConflict('pane-b', 'import')
 
-    expect(resolveImportConflict.mock.calls.map(([payload]) => payload)).toEqual([
-      { agentId: 'pane-b', resolution: 'import' }
+    expect(callPlugin.mock.calls.map(([payload]) => [payload.tag, payload.payload])).toEqual([
+      ['ResolveImportConflict', { agentId: 'pane-b', resolution: 'import' }]
     ])
     expect(result).toBeNull()
   })
 
   it('resolves a refused import conflict resolution as its reason', async () => {
     const { client } = makeClient({
-      resolveImportConflict: Effect.fail(new WorkspaceProblemError({ reason: 'project removing' }))
+      callPluginResult: refusedWith({ _tag: 'WorkspaceProblemError', reason: 'project removing' })
     })
     const { api } = makeApi(client)
 
@@ -495,20 +520,21 @@ describe('makeHostApi', () => {
   })
 
   it('sends the project id and directory to RegisterProject and resolves null once registered', async () => {
-    const { client, registerProject } = makeClient()
+    const { client, callPlugin } = makeClient()
     const { api } = makeApi(client)
 
     const result = await api.registerProject(PROJECT, '/repo')
 
-    expect(registerProject.mock.calls.map(([payload]) => payload)).toEqual([
-      { projectId: PROJECT, directory: '/repo' }
+    expect(callPlugin.mock.calls.map(([payload]) => [payload.tag, payload.payload])).toEqual([
+      ['RegisterProject', { projectId: PROJECT, directory: '/repo' }]
     ])
     expect(result).toBeNull()
   })
 
   it('resolves a refused registration as the plain refusal, so it survives contextBridge', async () => {
-    const error = new DirectoryNotFoundError({ directory: '/missing' })
-    const { client } = makeClient({ registerProject: Effect.fail(error) })
+    const { client } = makeClient({
+      callPluginResult: refusedWith({ _tag: 'DirectoryNotFoundError', directory: '/missing' })
+    })
     const { api } = makeApi(client)
 
     const result = await api.registerProject(PROJECT, '/missing')
@@ -523,21 +549,30 @@ describe('makeHostApi', () => {
       Removed.make({ item }),
       ProjectRemoved.make({})
     ]
-    const { client, removeProject } = makeClient({ removeProject: Stream.fromIterable(steps) })
+    const encoded = Schema.encodeSync(Schema.toCodecJson(Schema.Array(RemovalProgress)))(steps)
+    const { client, subscribePlugin } = makeClient({
+      pluginSubscriptions: [Stream.fromIterable(encoded as ReadonlyArray<unknown>)]
+    })
     const { api } = makeApi(client)
     const received: Array<RemovalProgress> = []
 
     await api.removeProject(PROJECT, true, (progress) => received.push(progress))
 
-    expect(removeProject.mock.calls.map(([payload]) => payload)).toEqual([
-      { projectId: PROJECT, force: true }
+    expect(subscribePlugin.mock.calls.map(([payload]) => payload)).toEqual([
+      {
+        plugin: 'dia-workspace',
+        tag: 'RemoveProject',
+        payload: { projectId: PROJECT, force: true }
+      }
     ])
     expect(received).toEqual(steps)
   })
 
   it('resolves removing a project that is already gone instead of rejecting', async () => {
-    const error = new ProjectNotFoundError({ projectId: PROJECT })
-    const { client } = makeClient({ removeProject: Stream.fail(error) })
+    const error = new PluginCallFailed({
+      error: { _tag: 'ProjectNotFoundError', projectId: PROJECT }
+    })
+    const { client } = makeClient({ pluginSubscriptions: [Stream.fail(error)] })
     const { api } = makeApi(client)
 
     await expect(api.removeProject(PROJECT, false, () => undefined)).resolves.toBeUndefined()

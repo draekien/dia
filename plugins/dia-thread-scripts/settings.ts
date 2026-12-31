@@ -1,4 +1,4 @@
-import type { ProjectId } from '@dia/plugin'
+import type { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import {
   Effect,
   FileSystem,

@@ -2,13 +2,12 @@ import {
   directoryKey,
   type HostPluginContext,
   type PluginSetup,
-  type Project,
-  type ProjectId,
   type Runs,
-  RunsKey,
-  userProjects
+  RunsKey
 } from '@dia/plugin'
 import { GitKey } from '@dia-plugin/dia-git/git'
+import { WorkspaceKey } from '@dia-plugin/dia-workspace/service'
+import { type Project, type ProjectId, userProjects } from '@dia-plugin/dia-workspace/workspace'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Deferred, Effect, Option, Path, Stream, SubscriptionRef } from 'effect'
 import {
@@ -62,15 +61,17 @@ const setup: PluginSetup<HostPluginContext> = (ctx) =>
     const results = yield* SubscriptionRef.make<ReadonlyMap<ProjectId, SyncRecord>>(new Map())
     const projects = yield* SubscriptionRef.make<ReadonlyArray<Project>>([])
     const projectsLoaded = yield* Deferred.make<void>()
-    yield* ctx.workspace.pipe(
-      Stream.map((workspace) => userProjects(workspace).map((entry) => entry.project)),
-      Stream.changesWith(sameProjects),
-      Stream.runForEach((next) =>
-        SubscriptionRef.set(projects, next).pipe(
-          Effect.andThen(Deferred.succeed(projectsLoaded, undefined))
-        )
-      ),
-      Effect.forkScoped
+    yield* ctx.whenProvided([WorkspaceKey], ({ workspace }) =>
+      workspace.changes.pipe(
+        Stream.map((next) => userProjects(next).map((entry) => entry.project)),
+        Stream.changesWith(sameProjects),
+        Stream.runForEach((next) =>
+          SubscriptionRef.set(projects, next).pipe(
+            Effect.andThen(Deferred.succeed(projectsLoaded, undefined))
+          )
+        ),
+        Effect.forkScoped
+      )
     )
 
     yield* ctx.serve(FollowCheckoutSync, () =>

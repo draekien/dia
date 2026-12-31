@@ -1,4 +1,5 @@
-import { isAbsolutePath, ProjectId, WorktreeInfo, WorktreeOwner } from '@dia/plugin'
+import { isAbsolutePath, WorktreeInfo, WorktreeOwner } from '@dia/plugin'
+import { ProjectId } from '@dia-plugin/dia-workspace/workspace'
 import { Effect, Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 

@@ -17,12 +17,12 @@ import {
   ItemTitle,
   Spinner
 } from '@dia/renderer-plugin'
-import type { ProjectEntry } from '@shared/domain/project'
-import {
-  type RemovalItem,
-  type RemovalProgress,
-  removalItemsOf
-} from '@shared/domain/project-removal'
+import type {
+  ProjectEntry,
+  RemovalItem,
+  RemovalProgress
+} from '@dia-plugin/dia-workspace/workspace'
+import { removalItemsOf } from '@shared/domain/project-removal'
 import { CheckIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
 

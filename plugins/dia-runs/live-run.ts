@@ -2,7 +2,6 @@ import {
   type Attachment,
   Attention,
   type OutboundMessage,
-  type PaneConfig,
   PaneEvents,
   Parking,
   type PermissionMode,
@@ -13,6 +12,7 @@ import {
   type ThinkingLevel
 } from '@dia/plugin'
 import type { AgentSession } from '@dia-plugin/dia-agent-adapters/backend'
+import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
 import {
   type Cause,
   Clock,

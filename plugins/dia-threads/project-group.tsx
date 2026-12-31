@@ -14,9 +14,9 @@ import {
   SidebarGroupLabel,
   SidebarMenu
 } from '@dia/renderer-plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import type { PaneId } from '@shared/domain/pane'
 import { ChevronRightIcon, PlusIcon } from 'lucide-react'
 import type { Retirement } from './background-retirement'
 import { headerKey, type OverviewGroup, type OverviewRow, rowKey } from './overview'

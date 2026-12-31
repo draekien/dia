@@ -1,5 +1,5 @@
-import type { PaneId } from '@dia/plugin'
 import { Button, PluginBoundary, useList } from '@dia/renderer-plugin'
+import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
 import { TriangleAlertIcon } from 'lucide-react'
 import { useMemo } from 'react'
 import { type ComposerStatusEntry, ComposerStatusSlot } from './slots'
