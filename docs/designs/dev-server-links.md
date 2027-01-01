@@ -76,7 +76,7 @@ In `plugins/dia-runs/run-registry.ts`, `openRun` appends `PaneBackgroundTasksCha
 
 ## Stopping commands
 
-Archiving or deleting a thread stops the servers its agent started. Before `plugins/dia-claude-code/session.ts` closes a query, it calls `Query.stopTask` for each running `command` task, with a 5 s timeout each. The message stream is given no `return`, because the SDK's `return` closes the query before `stopTask` can be sent.
+Archiving or deleting a thread stops the servers its agent started. Before `plugins/dia-claude-code/session.ts` closes a query, it calls `Query.interrupt` (1 s timeout), which also stops a command started after the last report, and then `Query.stopTask` for each running `command` task (2 s timeout each). It sends neither when the message stream has already ended. `closeAll` in `plugins/dia-runs/run-registry.ts` tears runs down concurrently, so these timeouts do not add up across threads within the Host's 10 s shutdown limit. The message stream is given no `return`, because the SDK's `return` closes the query before `stopTask` can be sent.
 
 The same step runs whenever a query closes: a thinking-level change, a rewind and quitting dia also stop the commands. Without it the new query cannot see a command of the old one, and archive could not stop it. The SDK force-kills only the CLI process on Windows, so closing the query does not stop commands by itself.
 

@@ -817,7 +817,7 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
   })
 
   const closeAll = Effect.flatMap(Ref.get(entriesRef), (entries) =>
-    Effect.forEach([...entries.keys()], teardown, { discard: true })
+    Effect.forEach([...entries.keys()], teardown, { concurrency: 'unbounded', discard: true })
   )
   yield* Effect.addFinalizer(() => closeAll)
 

@@ -14,6 +14,7 @@ const sdk = vi.hoisted(() => ({
   unansweredReads: 0,
   unansweredStops: false,
   closed: false,
+  end: (): void => {},
   stopped: [] as Array<string>,
   emit: (_message: SDKMessage): void => {}
 }))
@@ -21,13 +22,19 @@ const sdk = vi.hoisted(() => ({
 vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
   const original = await importOriginal<typeof import('@anthropic-ai/claude-agent-sdk')>()
   const fakeQuery = () => {
-    const pending = Effect.runSync(Queue.unbounded<SDKMessage>())
+    const pending = Effect.runSync(Queue.unbounded<SDKMessage | 'end'>())
+    sdk.end = () => {
+      Queue.offerUnsafe(pending, 'end')
+    }
     sdk.emit = (message) => {
       Queue.offerUnsafe(pending, message)
     }
     return {
       [Symbol.asyncIterator]: () => ({
-        next: async () => ({ done: false, value: await Effect.runPromise(Queue.take(pending)) }),
+        next: async () => {
+          const value = await Effect.runPromise(Queue.take(pending))
+          return value === 'end' ? { done: true, value: undefined } : { done: false, value }
+        },
         return: () => {
           sdk.closed = true
           return Promise.resolve({ done: true as const, value: undefined })
@@ -35,6 +42,11 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
       }),
       close: () => {
         sdk.closed = true
+      },
+      interrupt: () => {
+        if (sdk.closed) return Promise.reject(new Error('the query is closed'))
+        sdk.stopped.push('interrupt')
+        return sdk.unansweredStops ? Effect.runPromise(Effect.never) : Promise.resolve()
       },
       stopTask: (taskId: string) => {
         if (sdk.closed) return Promise.reject(new Error('the query is closed'))
@@ -159,14 +171,14 @@ describe('claude-code session dev server URLs', () => {
     return scope
   })
 
-  it.effect('stops the running background commands when the session closes', () =>
+  it.effect('interrupts the turn, then stops the running commands, when the session closes', () =>
     Effect.gen(function* () {
       sdk.unansweredStops = false
       const scope = yield* openWithRunningTasks
 
       yield* Scope.close(scope, Exit.void)
 
-      assert.deepStrictEqual(sdk.stopped, ['b1'])
+      assert.deepStrictEqual(sdk.stopped, ['interrupt', 'b1'])
     })
   )
 
@@ -176,13 +188,26 @@ describe('claude-code session dev server URLs', () => {
       const scope = yield* openWithRunningTasks
 
       const closing = yield* Effect.forkChild(Scope.close(scope, Exit.void))
-      for (let second = 0; second < 10; second++) {
+      for (let second = 0; second < 4; second++) {
         yield* settle
         yield* TestClock.adjust(Duration.seconds(1))
       }
 
       assert.isDefined(closing.pollUnsafe())
       assert.isTrue(sdk.closed)
+    })
+  )
+
+  it.effect('sends nothing to a Claude Code process that has ended', () =>
+    Effect.gen(function* () {
+      sdk.unansweredStops = false
+      const scope = yield* openWithRunningTasks
+      sdk.end()
+      yield* settle
+
+      yield* Scope.close(scope, Exit.void)
+
+      assert.deepStrictEqual(sdk.stopped, [])
     })
   )
 })

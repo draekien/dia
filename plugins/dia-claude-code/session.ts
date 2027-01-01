@@ -57,6 +57,7 @@ import {
   Deferred,
   Duration,
   Effect,
+  Exit,
   Fiber,
   Match,
   Option,
@@ -423,25 +424,50 @@ const readTaskOutput = Effect.fnUntraced(
   )
 )
 
-const TASK_STOP_TIMEOUT = Duration.seconds(5)
+const INTERRUPT_BEFORE_CLOSE_TIMEOUT = Duration.seconds(1)
+const TASK_STOP_TIMEOUT = Duration.seconds(2)
+
+const requestBeforeClose = (
+  send: () => Promise<unknown>,
+  timeout: Duration.Duration,
+  failure: string,
+  details: Record<string, unknown>
+) =>
+  Effect.tryPromise({ try: send, catch: (cause) => new SessionStreamError({ cause }) }).pipe(
+    Effect.interruptible,
+    Effect.timeout(timeout),
+    Effect.catch((error) => Effect.logWarning(failure, { ...details, error }))
+  )
 
 const stopBackgroundCommands = Effect.fnUntraced(function* (
-  live: Pick<Query, 'stopTask'>,
-  runningRef: Ref.Ref<ReadonlyArray<string>>
+  live: Pick<Query, 'interrupt' | 'stopTask'>,
+  runningRef: Ref.Ref<ReadonlyArray<string>>,
+  streamEndedRef: Ref.Ref<boolean>
 ) {
+  const running = yield* Ref.get(runningRef)
+  if (yield* Ref.get(streamEndedRef)) {
+    if (running.length > 0) {
+      yield* Effect.logWarning('Claude Code ended; its background commands may still run', {
+        taskIds: running
+      })
+    }
+    return
+  }
+  yield* requestBeforeClose(
+    () => live.interrupt(),
+    INTERRUPT_BEFORE_CLOSE_TIMEOUT,
+    'Could not interrupt a session before closing it',
+    {}
+  )
+  yield* Effect.logInfo('Stopping background commands', { taskIds: running })
   yield* Effect.forEach(
-    yield* Ref.get(runningRef),
+    running,
     (taskId) =>
-      Effect.tryPromise({
-        try: () => live.stopTask(taskId),
-        catch: (cause) => new SessionStreamError({ cause })
-      }).pipe(
-        Effect.interruptible,
-        Effect.timeout(TASK_STOP_TIMEOUT),
-        Effect.andThen(Effect.logInfo('Stopped a background command', { taskId })),
-        Effect.catch((error) =>
-          Effect.logWarning('Could not stop a background command', { taskId, error })
-        )
+      requestBeforeClose(
+        () => live.stopTask(taskId),
+        TASK_STOP_TIMEOUT,
+        'Could not stop a background command',
+        { taskId }
       ),
     { concurrency: 'unbounded', discard: true }
   )
@@ -564,6 +590,7 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
     const input = yield* openPromptInput(promptQueue)
 
     const runningCommandsRef = yield* Ref.make<ReadonlyArray<string>>([])
+    const streamEndedRef = yield* Ref.make(false)
     const session = yield* Effect.acquireRelease(
       Effect.sync(() =>
         query({
@@ -592,7 +619,7 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
       ),
       (live) =>
         Effect.logInfo('Closing query', { paneId: config.paneId }).pipe(
-          Effect.andThen(stopBackgroundCommands(live, runningCommandsRef)),
+          Effect.andThen(stopBackgroundCommands(live, runningCommandsRef, streamEndedRef)),
           Effect.andThen(input.end),
           Effect.andThen(Effect.sync(() => live.close()))
         )
@@ -762,7 +789,12 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
               : forwardStep(event)
           )
         )
-    ).pipe(Effect.ensuring(settleOpenToolCalls))
+    ).pipe(
+      Effect.onExit((exit) =>
+        Exit.hasInterrupts(exit) ? Effect.void : Ref.set(streamEndedRef, true)
+      ),
+      Effect.ensuring(settleOpenToolCalls)
+    )
   },
   (effect, config) =>
     effect.pipe(
