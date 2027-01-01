@@ -72,7 +72,7 @@ In `openClaudeCodeSession`, `emit` becomes `yield* makeTaskUrlEmitter({ emit: op
 
 ## Clearing the tasks of an earlier process
 
-In `plugins/dia-runs/run-registry.ts`, `openRun` appends `PaneBackgroundTasksChanged({ paneId, tasks: [] })` for a run that already has a row and no live entry, before `provision`. A task never outlives the live run that reported it, so this holds for every adapter. Appending at open, not at teardown, avoids the dropped event on quit and `dia-runs` reload. A `run-registry.test.ts` test covers a stored run, a new run (no append) and a run whose provision fails.
+In `plugins/dia-runs/run-registry.ts`, `openRun` appends `PaneBackgroundTasksChanged({ paneId, tasks: [] })` for a run that already has a row and no live entry, before `provision`. A run with no live entry has no session that can report the end of an earlier task, so this holds for every adapter. Appending at open, not at teardown, avoids the dropped event on quit and `dia-runs` reload. A `run-registry.test.ts` test covers a stored run, a new run (no append) and a run whose provision fails.
 
 ## Concurrency
 
@@ -101,6 +101,7 @@ The stream fiber and the polling fiber both change the task set. One `Semaphore`
 - A background command that prints a local URL it only requests gets a link while it runs.
 - A URL pushed out of the last 8 KiB within 2 seconds of being printed is missed.
 - Claude Code stops background commands after 30 minutes by default in SDK apps.
+- On Windows, a server can keep running after its thread is archived (observed 2027-01-02: `node server.js localhost` was still running). The reopened thread has no link to it.
 
 ## Refinement Record
 
