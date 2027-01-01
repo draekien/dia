@@ -1,12 +1,14 @@
 import { FactLine } from '@dia/renderer-plugin'
 import type { BackgroundTask } from '@dia-plugin/dia-agent-adapters/session'
 import type { PaneId } from '@dia-plugin/dia-workspace/workspace'
+import { Array as Arr } from 'effect'
 import { usePaneChat } from './use-pane-chat'
 
-const oneUrlPerOrigin = (tasks: ReadonlyArray<BackgroundTask>): ReadonlyArray<URL> => {
-  const urls = tasks.flatMap((task) => task.urls ?? []).map((url) => new URL(url))
-  return [...new Map(urls.map((url) => [url.origin, url])).values()]
-}
+const oneUrlPerOrigin = (tasks: ReadonlyArray<BackgroundTask>): ReadonlyArray<URL> =>
+  Arr.dedupeWith(
+    tasks.flatMap((task) => task.urls ?? []).map((url) => new URL(url)),
+    (a, b) => a.origin === b.origin
+  )
 
 /**
  * The local servers the agent's background `tasks` have printed, as session rail facts: one

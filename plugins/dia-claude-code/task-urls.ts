@@ -4,7 +4,7 @@ import {
   BackgroundTasksChanged,
   type OutboundMessage
 } from '@dia-plugin/dia-agent-adapters/session'
-import { Duration, Effect, Option, Ref, Schedule, Semaphore } from 'effect'
+import { Array as Arr, Duration, Effect, Option, Schedule, SynchronizedRef } from 'effect'
 
 const POLL_INTERVAL = Duration.seconds(2)
 const URL_PATTERN = /https?:\/\/[^\s"'<>`]+/g
@@ -30,11 +30,7 @@ const addNewOrigins = (
   known: ReadonlyArray<string>,
   found: ReadonlyArray<string>
 ): ReadonlyArray<string> =>
-  found.reduce<ReadonlyArray<string>>(
-    (urls, url) =>
-      urls.some((other) => new URL(other).origin === new URL(url).origin) ? urls : [...urls, url],
-    known
-  )
+  Arr.dedupeWith([...known, ...found], (a, b) => new URL(a).origin === new URL(b).origin)
 
 const keepKnownUrls = (
   next: ReadonlyArray<BackgroundTask>,
@@ -61,32 +57,34 @@ export const makeTaskUrlEmitter = Effect.fn('ClaudeCodeSession.makeTaskUrlEmitte
   emit,
   readOutput
 }: TaskUrlEmitterOptions) {
-  const tasksRef = yield* Ref.make<ReadonlyArray<BackgroundTask>>([])
-  const lock = yield* Semaphore.make(1)
+  const tasksRef = yield* SynchronizedRef.make<ReadonlyArray<BackgroundTask>>([])
 
-  const publish = (tasks: ReadonlyArray<BackgroundTask>) =>
-    Ref.set(tasksRef, tasks).pipe(Effect.andThen(emit(BackgroundTasksChanged.make({ tasks }))))
+  const report = (tasks: ReadonlyArray<BackgroundTask>) =>
+    emit(BackgroundTasksChanged.make({ tasks })).pipe(Effect.as(tasks))
 
-  const addUrls = Effect.fnUntraced(function* (taskId: string, found: ReadonlyArray<string>) {
-    const tasks = yield* Ref.get(tasksRef)
-    const task = tasks.find((other) => other.taskId === taskId)
-    if (task?.urls === undefined) return
-    const urls = addNewOrigins(task.urls, found)
-    if (urls.length === task.urls.length) return
-    yield* Effect.logInfo('A background task printed a local URL', { taskId, urls })
-    yield* publish(tasks.map((other) => (other === task ? { ...task, urls } : other)))
-  }, lock.withPermits(1))
+  const addUrls = (taskId: string, found: ReadonlyArray<string>) =>
+    SynchronizedRef.updateEffect(
+      tasksRef,
+      Effect.fnUntraced(function* (tasks) {
+        const task = tasks.find((other) => other.taskId === taskId)
+        if (task?.urls === undefined) return tasks
+        const urls = addNewOrigins(task.urls, found)
+        if (urls.length === task.urls.length) return tasks
+        yield* Effect.logInfo('A background task printed a local URL', { taskId, urls })
+        return yield* report(tasks.map((other) => (other === task ? { ...task, urls } : other)))
+      })
+    )
 
   const readUrls = Effect.fnUntraced(function* (taskId: string) {
     const output = yield* readOutput(taskId)
     if (Option.isSome(output)) yield* addUrls(taskId, localUrls(output.value))
   })
 
-  const poll = Effect.flatMap(Ref.get(tasksRef), (tasks) =>
+  const poll = Effect.flatMap(SynchronizedRef.get(tasksRef), (tasks) =>
     Effect.forEach(
       tasks.filter((task) => task.urls !== undefined),
       (task) => readUrls(task.taskId),
-      { discard: true }
+      { concurrency: 'unbounded', discard: true }
     )
   )
 
@@ -94,8 +92,8 @@ export const makeTaskUrlEmitter = Effect.fn('ClaudeCodeSession.makeTaskUrlEmitte
 
   return (message: OutboundMessage): Effect.Effect<void> =>
     message._tag === 'BackgroundTasksChanged'
-      ? Effect.flatMap(Ref.get(tasksRef), (previous) =>
-          publish(keepKnownUrls(message.tasks, previous))
-        ).pipe(lock.withPermits(1))
+      ? SynchronizedRef.updateEffect(tasksRef, (previous) =>
+          report(keepKnownUrls(message.tasks, previous))
+        )
       : emit(message)
 })
