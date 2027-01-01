@@ -59,6 +59,8 @@ describe('makeTaskUrlEmitter', () => {
     ['the IPv6 loopback with no port', 'at http://[::1]\n', ['http://[::1]/']],
     ['a URL in square brackets', 'ready [http://localhost:3000]\n', ['http://localhost:3000/']],
     ['a bracketed IPv6 loopback', '[at http://[::1]].\n', ['http://[::1]/']],
+    ['a URL in Markdown bold', '**http://localhost:3000**\n', ['http://localhost:3000/']],
+    ['a URL against a table border', '|http://localhost:3000|\n', ['http://localhost:3000/']],
     ['a network address', 'Network: http://192.168.1.5:5173/\n', []],
     ['a remote API', 'GET https://api.example.com/users\n', []],
     [
@@ -149,6 +151,7 @@ describe('makeTaskUrlEmitter', () => {
     const session = query({
       prompt: (async function* () {})(),
       options: {
+        pathToClaudeCodeExecutable: 'claude',
         spawnClaudeCodeProcess: () => ({
           stdin: new PassThrough(),
           stdout: new PassThrough(),

@@ -76,7 +76,7 @@ In `plugins/dia-runs/run-registry.ts`, `openRun` appends `PaneBackgroundTasksCha
 
 ## Concurrency
 
-The stream fiber and the polling fiber both change the task set. One `Semaphore` permit covers "change the set and emit", so a poll that finishes after `tasks: []` cannot emit the old set again. Output is read outside the permit; its URLs are merged only into tasks still in the set, matched by `taskId`.
+The stream fiber and the polling fiber both change the task set. One `SynchronizedRef` update covers "change the set and emit", so a poll that finishes after `tasks: []` cannot emit the old set again. Output is read outside the update; its URLs are merged only into tasks still in the set, matched by `taskId`.
 
 ## Design Rationale
 

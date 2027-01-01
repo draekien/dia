@@ -8,7 +8,7 @@ import { Array as Arr, Duration, Effect, Option, Schedule, SynchronizedRef } fro
 
 const POLL_INTERVAL = Duration.seconds(2)
 const URL_PATTERN = /https?:\/\/[^\s"'<>`]+/g
-const TRAILING_PUNCTUATION = new Set('.,;:!?)}]')
+const TRAILING_PUNCTUATION = new Set('.,;:!?)}]*|')
 const IPV6_HOST = /^https?:\/\/\[[0-9a-f:]*\]/i
 const WILDCARD_HOSTS = new Set(['0.0.0.0', '[::]'])
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])

@@ -404,7 +404,10 @@ const decodeTaskOutput = Schema.decodeUnknownEffect(Schema.Struct({ output: Sche
 const readTaskOutput = Effect.fnUntraced(
   function* (queryRef: Ref.Ref<Option.Option<LiveControlQuery>>, taskId: string) {
     const live = yield* Ref.get(queryRef)
-    if (Option.isNone(live) || live.value.getTaskOutput === undefined) return Option.none<string>()
+    if (Option.isNone(live) || live.value.getTaskOutput === undefined) {
+      yield* Effect.logDebug('No live query can read a background task output', { taskId })
+      return Option.none<string>()
+    }
     const getTaskOutput = live.value.getTaskOutput.bind(live.value)
     const response = yield* Effect.tryPromise({
       try: () => getTaskOutput(taskId),
