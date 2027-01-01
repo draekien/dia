@@ -4,16 +4,26 @@ import {
   BackgroundTasksChanged,
   type OutboundMessage
 } from '@dia-plugin/dia-agent-adapters/session'
-import { Array as Arr, Duration, Effect, Option, Schedule, SynchronizedRef } from 'effect'
+import { Duration, Effect, Option, Schedule, SynchronizedRef } from 'effect'
 
 const POLL_INTERVAL = Duration.seconds(2)
 const URL_PATTERN = /https?:\/\/[^\s"'<>`]+/g
-const TRAILING_PUNCTUATION = /(?:[.,;:!?)}]|(?<!\[[0-9a-f:]*)\])+$/i
+const TRAILING_PUNCTUATION = new Set('.,;:!?)}]')
+const IPV6_HOST = /\[[0-9a-f:]*\]/gi
 const WILDCARD_HOSTS = new Set(['0.0.0.0', '[::]'])
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
+const withoutTrailingPunctuation = (candidate: string): string => {
+  const hostEnds = new Set(
+    Array.from(candidate.matchAll(IPV6_HOST), (match) => match.index + match[0].length - 1)
+  )
+  let end = candidate.length
+  while (TRAILING_PUNCTUATION.has(candidate.charAt(end - 1)) && !hostEnds.has(end - 1)) end -= 1
+  return candidate.slice(0, end)
+}
+
 const toLocalUrl = (candidate: string): ReadonlyArray<URL> => {
-  const trimmed = candidate.replace(TRAILING_PUNCTUATION, '')
+  const trimmed = withoutTrailingPunctuation(candidate)
   if (!URL.canParse(trimmed)) return []
   const url = new URL(trimmed)
   if (WILDCARD_HOSTS.has(url.hostname)) url.hostname = 'localhost'
@@ -29,8 +39,14 @@ const localUrls = (output: string): ReadonlyArray<string> => {
 const addNewOrigins = (
   known: ReadonlyArray<string>,
   found: ReadonlyArray<string>
-): ReadonlyArray<string> =>
-  Arr.dedupeWith([...known, ...found], (a, b) => new URL(a).origin === new URL(b).origin)
+): ReadonlyArray<string> => {
+  const firstByOrigin = new Map<string, string>()
+  for (const url of [...known, ...found]) {
+    const { origin } = new URL(url)
+    if (!firstByOrigin.has(origin)) firstByOrigin.set(origin, url)
+  }
+  return [...firstByOrigin.values()]
+}
 
 const keepKnownUrls = (
   next: ReadonlyArray<BackgroundTask>,

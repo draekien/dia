@@ -82,6 +82,13 @@ describe('makeTaskUrlEmitter', () => {
     )
   }
 
+  it.effect('reads a URL with a long run of punctuation inside it without stalling', () =>
+    Effect.gen(function* () {
+      const url = `http://localhost:1/${'.'.repeat(100_000)}a`
+      assert.deepStrictEqual(yield* urlsPrinted(`${url}\n`), [url])
+    })
+  )
+
   it.effect('passes other messages through unchanged', () =>
     Effect.gen(function* () {
       const { emit, emitted } = yield* setup
