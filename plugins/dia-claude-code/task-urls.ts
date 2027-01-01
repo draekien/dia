@@ -4,21 +4,19 @@ import {
   BackgroundTasksChanged,
   type OutboundMessage
 } from '@dia-plugin/dia-agent-adapters/session'
-import { Duration, Effect, Option, Schedule, SynchronizedRef } from 'effect'
+import { Array as Arr, Duration, Effect, Option, Schedule, SynchronizedRef } from 'effect'
 
 const POLL_INTERVAL = Duration.seconds(2)
 const URL_PATTERN = /https?:\/\/[^\s"'<>`]+/g
 const TRAILING_PUNCTUATION = new Set('.,;:!?)}]')
-const IPV6_HOST = /\[[0-9a-f:]*\]/gi
+const IPV6_HOST = /^https?:\/\/\[[0-9a-f:]*\]/i
 const WILDCARD_HOSTS = new Set(['0.0.0.0', '[::]'])
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 const withoutTrailingPunctuation = (candidate: string): string => {
-  const hostEnds = new Set(
-    Array.from(candidate.matchAll(IPV6_HOST), (match) => match.index + match[0].length - 1)
-  )
+  const hostEnd = IPV6_HOST.exec(candidate)?.[0].length ?? 0
   let end = candidate.length
-  while (TRAILING_PUNCTUATION.has(candidate.charAt(end - 1)) && !hostEnds.has(end - 1)) end -= 1
+  while (end > hostEnd && TRAILING_PUNCTUATION.has(candidate.charAt(end - 1))) end -= 1
   return candidate.slice(0, end)
 }
 
@@ -39,14 +37,11 @@ const localUrls = (output: string): ReadonlyArray<string> => {
 const addNewOrigins = (
   known: ReadonlyArray<string>,
   found: ReadonlyArray<string>
-): ReadonlyArray<string> => {
-  const firstByOrigin = new Map<string, string>()
-  for (const url of [...known, ...found]) {
-    const { origin } = new URL(url)
-    if (!firstByOrigin.has(origin)) firstByOrigin.set(origin, url)
-  }
-  return [...firstByOrigin.values()]
-}
+): ReadonlyArray<string> =>
+  Arr.dedupeWith(
+    [...known, ...found].map((url) => ({ url, origin: new URL(url).origin })),
+    (a, b) => a.origin === b.origin
+  ).map(({ url }) => url)
 
 const keepKnownUrls = (
   next: ReadonlyArray<BackgroundTask>,
@@ -97,7 +92,9 @@ export const makeTaskUrlEmitter = Effect.fn('ClaudeCodeSession.makeTaskUrlEmitte
 
   const readUrls = Effect.fnUntraced(function* (taskId: string) {
     const output = yield* readOutput(taskId)
-    if (Option.isSome(output)) yield* addUrls(taskId, localUrls(output.value))
+    if (Option.isNone(output)) return
+    const found = localUrls(output.value)
+    if (found.length > 0) yield* addUrls(taskId, found)
   })
 
   const poll = Effect.flatMap(SynchronizedRef.get(tasksRef), (tasks) =>
