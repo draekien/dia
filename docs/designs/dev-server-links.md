@@ -74,6 +74,12 @@ In `openClaudeCodeSession`, `emit` becomes `yield* makeTaskUrlEmitter({ emit: op
 
 In `plugins/dia-runs/run-registry.ts`, `openRun` appends `PaneBackgroundTasksChanged({ paneId, tasks: [] })` for a run that already has a row and no live entry, before `provision`. A run with no live entry has no session that can report the end of an earlier task, so this holds for every adapter. Appending at open, not at teardown, avoids the dropped event on quit and `dia-runs` reload. A `run-registry.test.ts` test covers a stored run, a new run (no append) and a run whose provision fails.
 
+## Stopping commands
+
+Archiving or deleting a thread stops the servers its agent started. Before `plugins/dia-claude-code/session.ts` closes a query, it calls `Query.stopTask` for each running `command` task, with a 5 s timeout each. The message stream is given no `return`, because the SDK's `return` closes the query before `stopTask` can be sent.
+
+The same step runs whenever a query closes: a thinking-level change, a rewind and quitting dia also stop the commands. Without it the new query cannot see a command of the old one, and archive could not stop it. The SDK force-kills only the CLI process on Windows, so closing the query does not stop commands by itself.
+
 ## Concurrency
 
 The stream fiber and the polling fiber both change the task set. One `SynchronizedRef` update covers "change the set and emit", so a poll that finishes after `tasks: []` cannot emit the old set again. Output is read outside the update; its URLs are merged only into tasks still in the set, matched by `taskId`.
@@ -101,7 +107,8 @@ The stream fiber and the polling fiber both change the task set. One `Synchroniz
 - A background command that prints a local URL it only requests gets a link while it runs.
 - A URL pushed out of the last 8 KiB within 2 seconds of being printed is missed.
 - Claude Code stops background commands after 30 minutes by default in SDK apps.
-- On Windows, a server can keep running after its thread is archived (observed 2027-01-02: `node server.js localhost` was still running). The reopened thread has no link to it.
+- A server left running by a session that ended without closing its query (a crash, or a forced quit) is not stopped by archiving the thread.
+- `stopTask` can report success while a child process keeps running ([claude-code#118419](https://github.com/anthropics/claude-code/issues/118419), open on 2027-01-02).
 
 ## Refinement Record
 

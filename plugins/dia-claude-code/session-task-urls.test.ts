@@ -4,7 +4,7 @@ import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { OutboundMessage } from '@dia-plugin/dia-agent-adapters/session'
 import type { PaneConfig } from '@dia-plugin/dia-workspace/workspace'
 import { assert, describe, it } from '@effect/vitest'
-import { Duration, Effect, Option, Queue } from 'effect'
+import { Duration, Effect, Exit, Option, Queue, Scope } from 'effect'
 import { TestClock } from 'effect/testing'
 import { vi } from 'vitest'
 import { openClaudeCodeSession } from './session'
@@ -12,6 +12,9 @@ import { openClaudeCodeSession } from './session'
 const sdk = vi.hoisted(() => ({
   output: '',
   unansweredReads: 0,
+  unansweredStops: false,
+  closed: false,
+  stopped: [] as Array<string>,
   emit: (_message: SDKMessage): void => {}
 }))
 
@@ -25,9 +28,19 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
     return {
       [Symbol.asyncIterator]: () => ({
         next: async () => ({ done: false, value: await Effect.runPromise(Queue.take(pending)) }),
-        return: () => Promise.resolve({ done: true as const, value: undefined })
+        return: () => {
+          sdk.closed = true
+          return Promise.resolve({ done: true as const, value: undefined })
+        }
       }),
-      close: () => {},
+      close: () => {
+        sdk.closed = true
+      },
+      stopTask: (taskId: string) => {
+        if (sdk.closed) return Promise.reject(new Error('the query is closed'))
+        sdk.stopped.push(taskId)
+        return sdk.unansweredStops ? Effect.runPromise(Effect.never) : Promise.resolve()
+      },
       supportedCommands: () => Promise.resolve([]),
       setPermissionMode: () => Promise.resolve(),
       getContextUsage: () => Promise.reject(new Error('not scripted')),
@@ -124,6 +137,52 @@ describe('claude-code session dev server URLs', () => {
       }
 
       assert.deepStrictEqual(taskReports().at(-1), reportedServer)
+    })
+  )
+
+  const runningTasks = {
+    type: 'system',
+    subtype: 'background_tasks_changed',
+    tasks: [
+      { task_id: 'b1', task_type: 'local_bash', description: 'Start the dev server' },
+      { task_id: 'a1', task_type: 'local_agent', description: 'Review the diff' }
+    ]
+  } as unknown as SDKMessage
+
+  const openWithRunningTasks = Effect.gen(function* () {
+    sdk.closed = false
+    sdk.stopped.length = 0
+    const scope = yield* Scope.make()
+    yield* open.pipe(Scope.provide(scope))
+    sdk.emit(runningTasks)
+    yield* settle
+    return scope
+  })
+
+  it.effect('stops the running background commands when the session closes', () =>
+    Effect.gen(function* () {
+      sdk.unansweredStops = false
+      const scope = yield* openWithRunningTasks
+
+      yield* Scope.close(scope, Exit.void)
+
+      assert.deepStrictEqual(sdk.stopped, ['b1'])
+    })
+  )
+
+  it.effect('closes the session when a stop is never answered', () =>
+    Effect.gen(function* () {
+      sdk.unansweredStops = true
+      const scope = yield* openWithRunningTasks
+
+      const closing = yield* Effect.forkChild(Scope.close(scope, Exit.void))
+      for (let second = 0; second < 10; second++) {
+        yield* settle
+        yield* TestClock.adjust(Duration.seconds(1))
+      }
+
+      assert.isDefined(closing.pollUnsafe())
+      assert.isTrue(sdk.closed)
     })
   )
 })

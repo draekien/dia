@@ -423,6 +423,37 @@ const readTaskOutput = Effect.fnUntraced(
   )
 )
 
+const TASK_STOP_TIMEOUT = Duration.seconds(5)
+
+const stopBackgroundCommands = Effect.fnUntraced(function* (
+  live: Pick<Query, 'stopTask'>,
+  runningRef: Ref.Ref<ReadonlyArray<string>>
+) {
+  yield* Effect.forEach(
+    yield* Ref.get(runningRef),
+    (taskId) =>
+      Effect.tryPromise({
+        try: () => live.stopTask(taskId),
+        catch: (cause) => new SessionStreamError({ cause })
+      }).pipe(
+        Effect.interruptible,
+        Effect.timeout(TASK_STOP_TIMEOUT),
+        Effect.andThen(Effect.logInfo('Stopped a background command', { taskId })),
+        Effect.catch((error) =>
+          Effect.logWarning('Could not stop a background command', { taskId, error })
+        )
+      ),
+    { concurrency: 'unbounded', discard: true }
+  )
+})
+
+const withoutReturn = <A>(source: AsyncIterable<A>): AsyncIterable<A> => ({
+  [Symbol.asyncIterator]: () => {
+    const iterator = source[Symbol.asyncIterator]()
+    return { next: () => iterator.next() }
+  }
+})
+
 const isTurnEnd = (message: OutboundMessage): boolean =>
   message._tag === 'TurnErrored' ||
   message._tag === 'TurnCompleted' ||
@@ -532,6 +563,7 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
 
     const input = yield* openPromptInput(promptQueue)
 
+    const runningCommandsRef = yield* Ref.make<ReadonlyArray<string>>([])
     const session = yield* Effect.acquireRelease(
       Effect.sync(() =>
         query({
@@ -560,6 +592,7 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
       ),
       (live) =>
         Effect.logInfo('Closing query', { paneId: config.paneId }).pipe(
+          Effect.andThen(stopBackgroundCommands(live, runningCommandsRef)),
           Effect.andThen(input.end),
           Effect.andThen(Effect.sync(() => live.close()))
         )
@@ -623,7 +656,10 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
       }
     })
 
-    const events = Stream.fromAsyncIterable(session, (cause) => new SessionStreamError({ cause }))
+    const events = Stream.fromAsyncIterable(
+      withoutReturn(session),
+      (cause) => new SessionStreamError({ cause })
+    )
     const reducer = makeSessionEventReducer(continuesFrom)
 
     const withoutHeldTurnEnd = Effect.fnUntraced(function* (
@@ -672,6 +708,13 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
           yield* onTurnEnded(true)
           return
         }
+      }
+
+      if (outbound._tag === 'BackgroundTasksChanged') {
+        yield* Ref.set(
+          runningCommandsRef,
+          outbound.tasks.filter((task) => task.kind === 'command').map((task) => task.taskId)
+        )
       }
 
       yield* emitAndReport(outbound)
