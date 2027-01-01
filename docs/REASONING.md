@@ -124,6 +124,7 @@ This is an index of non-obvious decisions, gotchas, and learnings recorded durin
 | 2026-12-24 | [`claude plugin` behaviour that its help does not state](reasoning/2026-12-24-claude-plugin-cli-behaviour.md) | Remove `CLAUDECODE` and `CLAUDE_CODE_CHILD_SESSION` from the child environment, or `--accept-command` is ignored. |
 | 2026-12-24 | [A test that runs real git needs a suite timeout longer than 5 s](reasoning/2026-12-24-real-git-tests-time-out-in-slow-suite-runs.md) | A slow full run makes real-git tests exceed vitest's 5000 ms default; pass `{ timeout: 30_000 }` on the `describe`. |
 | 2026-12-31 | [A background `Agent` call is identified by its result's `status`, not its input](reasoning/2026-12-31-agent-background-launch-status.md) | Claude Code runs a subagent in the background when `run_in_background` is omitted; read `tool_use_result.status` (`async_launched`, `remote_launched`). |
+| 2027-01-01 | [Reading a background command's output](reasoning/2027-01-01-sdk-background-task-output.md) | `Query.getTaskOutput` exists in the Agent SDK's `sdk.mjs` but not in `sdk.d.ts`, so an upgrade can remove it without a type error. |
 
 ## Adding a new entry
 

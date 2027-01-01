@@ -8,6 +8,7 @@ import {
 } from '@dia-plugin/dia-agent-adapters/backend'
 import type { SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import {
+  BackgroundTasksChanged,
   ContentAttachment,
   type OutboundMessage,
   PathAttachment,
@@ -171,6 +172,7 @@ const openWith = Effect.fnUntraced(function* (
   )
   const query = sdk.queries[0]
   assert.isDefined(query)
+  emitted.length = 0
   const endTurn = (result: SDKMessage = success) =>
     Effect.sync(() => query.emit(result)).pipe(Effect.andThen(settle))
   return { session, emitted, query, endTurn, startupFailures, observed }
@@ -643,6 +645,7 @@ describe('install', () => {
       yield* session.rewindToCheckpoint('turn-2', undefined)
 
       assert.deepStrictEqual(emitted, [
+        BackgroundTasksChanged.make({ tasks: [] }),
         RewindFailed.make({ messageUuid: 'turn-2', cause: 'NoLiveSession' })
       ])
     })

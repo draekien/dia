@@ -109,6 +109,7 @@ import {
 import { makeSessionEventReducer, toSlashCommandInfo } from './reducer'
 import { sessionAdditionsOptions } from './session-additions'
 import { sessionToolOptions } from './session-tool-options'
+import { makeTaskUrlEmitter } from './task-urls'
 import { thinkingOptions } from './thinking-options'
 import { readLastAssistantUuid, readTurnResumeAnchor } from './transcript'
 
@@ -391,7 +392,30 @@ export const openPromptInput = Effect.fnUntraced(function* (
  * files on disk to a checkpoint (`rewindFiles`), aborting an in-flight turn
  * (`interrupt`) and changing the model of later turns (`setModel`). Narrowed so the current query can be held in a `Ref`.
  */
-type LiveControlQuery = Pick<Query, 'rewindFiles' | 'interrupt' | 'setModel' | 'applyFlagSettings'>
+type LiveControlQuery = Pick<
+  Query,
+  'rewindFiles' | 'interrupt' | 'setModel' | 'applyFlagSettings'
+> & { readonly getTaskOutput?: (taskId: string) => Promise<unknown> }
+
+const decodeTaskOutput = Schema.decodeUnknownEffect(Schema.Struct({ output: Schema.String }))
+
+const readTaskOutput = Effect.fnUntraced(
+  function* (queryRef: Ref.Ref<Option.Option<LiveControlQuery>>, taskId: string) {
+    const live = yield* Ref.get(queryRef)
+    if (Option.isNone(live)) return Option.none<string>()
+    const response = yield* Effect.tryPromise({
+      try: () => live.value.getTaskOutput?.(taskId) ?? Promise.resolve(undefined),
+      catch: (cause) => new SessionStreamError({ cause })
+    })
+    const { output } = yield* decodeTaskOutput(response)
+    return Option.some(output)
+  },
+  Effect.catch((error) =>
+    Effect.logDebug('Could not read a background task output', { error }).pipe(
+      Effect.as(Option.none<string>())
+    )
+  )
+)
 
 const isTurnEnd = (message: OutboundMessage): boolean =>
   message._tag === 'TurnErrored' ||
@@ -758,6 +782,10 @@ export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(functio
   observe: SessionLaunch['observe'],
   register: SessionLaunch['register']
 ): Effect.fn.Return<AgentSession, never, Scope.Scope> {
+  yield* options.emit(BackgroundTasksChanged.make({ tasks: [] }))
+  yield* Effect.logDebug('Cleared the background tasks of earlier Claude Code processes', {
+    paneId: options.config.paneId
+  })
   const path = yield* install.resolve
   if (Option.isNone(path)) {
     const reason = Option.match(yield* install.override, {
@@ -776,7 +804,11 @@ export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(functio
     appendLength: options.systemPromptAppend.length,
     pluginPaths: options.pluginPaths
   })
-  const { emit } = options
+  const queryRef = yield* Ref.make<Option.Option<LiveControlQuery>>(Option.none())
+  const emit = yield* makeTaskUrlEmitter({
+    emit: options.emit,
+    readOutput: (taskId) => readTaskOutput(queryRef, taskId)
+  })
   const sessionScope = yield* Scope.Scope
   const services = yield* Effect.context<never>()
   const pendingUserInput = makePendingUserInput()
@@ -785,7 +817,6 @@ export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(functio
   const promptQueue = yield* Queue.unbounded<SDKUserMessage>()
   const sessionIdRef = yield* Ref.make<Option.Option<SessionId>>(Option.none())
   const branchAtRef = yield* Ref.make<Option.Option<string>>(Option.none())
-  const queryRef = yield* Ref.make<Option.Option<LiveControlQuery>>(Option.none())
   const abortExpectedRef = yield* Ref.make(false)
   const configRef = yield* Ref.make<Option.Option<PaneConfig>>(Option.none())
   const desiredLevelRef = yield* Ref.make<Option.Option<ThinkingLevel>>(

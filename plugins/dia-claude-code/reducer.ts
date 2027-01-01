@@ -526,7 +526,11 @@ export const makeSessionEventReducer = (
           BackgroundTasksChanged.make({
             tasks: message.tasks
               .filter((task) => task.ambient !== true)
-              .map((task) => ({ taskId: task.task_id, description: task.description }))
+              .map((task) => ({
+                taskId: task.task_id,
+                description: task.description,
+                ...(task.task_type === 'local_bash' ? { urls: [] } : {})
+              }))
           })
         ]
       case 'informational':

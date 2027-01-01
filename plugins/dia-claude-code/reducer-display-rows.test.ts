@@ -284,7 +284,7 @@ describe('makeSessionEventReducer — background tasks', () => {
       {
         _tag: 'BackgroundTasksChanged',
         tasks: [
-          { taskId: 'b1', description: 'Run the test watcher' },
+          { taskId: 'b1', description: 'Run the test watcher', urls: [] },
           { taskId: 'a1', description: 'Review the diff' }
         ]
       }
@@ -299,7 +299,10 @@ describe('makeSessionEventReducer — background tasks', () => {
       ])
     )
     expect(emitted).toEqual([
-      { _tag: 'BackgroundTasksChanged', tasks: [{ taskId: 'b1', description: 'Run the build' }] }
+      {
+        _tag: 'BackgroundTasksChanged',
+        tasks: [{ taskId: 'b1', description: 'Run the build', urls: [] }]
+      }
     ])
   })
 
