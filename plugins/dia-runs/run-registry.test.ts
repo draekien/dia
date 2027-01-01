@@ -18,7 +18,7 @@ import {
   UserMessagesSent
 } from '@dia-plugin/dia-agent-adapters/session'
 import { NO_SESSION_ADDITIONS, type SessionAdditions } from '@dia-plugin/dia-meta/contract'
-import type * as PaneEvents from '@dia-plugin/dia-run-events/events'
+import * as PaneEvents from '@dia-plugin/dia-run-events/events'
 import type { RunEvents } from '@dia-plugin/dia-run-events/run-events'
 import type { ToolScope } from '@dia-plugin/dia-tools/tool'
 import {
@@ -818,6 +818,73 @@ describe('run registry', () => {
     )
   )
 
+  const clearedTasks = PaneEvents.PaneBackgroundTasksChanged.make({ paneId: RUN, tasks: [] })
+
+  const storeRun = (rows: RunRows, worktree: WorktreeInfo | null) =>
+    rows.upsert(
+      RUN,
+      {
+        sourceCwd: '/repo',
+        model: 'm',
+        backend: 'dia-claude-code',
+        thinkingLevel: 'adaptive',
+        permissionMode: 'default',
+        worktree
+      },
+      Option.some(SESSION),
+      true
+    )
+
+  it.live('clears the background tasks of an earlier process when a stored run opens', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        yield* storeRun(rows, null)
+        const world = makeWorld(rows)
+        const { runs } = yield* world.registry
+
+        yield* runs.open(tabSpec)
+        yield* runs.open(tabSpec)
+
+        assert.deepStrictEqual(world.appended, [clearedTasks])
+      })
+    )
+  )
+
+  it.live('clears no background tasks for a run that has never run', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const world = makeWorld(rows)
+        const { runs } = yield* world.registry
+
+        yield* runs.open(tabSpec)
+
+        assert.deepStrictEqual(world.appended, [])
+      })
+    )
+  )
+
+  it.live('clears the background tasks of a stored run whose worktree cannot be reattached', () =>
+    withRows((rows) =>
+      Effect.gen(function* () {
+        const worktree = {
+          path: '/trees/calm-otter',
+          branch: 'dia/calm-otter',
+          sourceRepo: '/repo'
+        }
+        yield* storeRun(rows, worktree)
+        const world = makeWorld(rows)
+        const { runs } = yield* world.registry
+
+        const refused = yield* runs
+          .open({ ...tabSpec, worktree: { _tag: 'Reattach', info: worktree } })
+          .pipe(Effect.flip)
+
+        assert.strictEqual(refused._tag, 'WorktreeReattachError')
+        assert.deepStrictEqual(world.appended, [clearedTasks])
+      })
+    )
+  )
+
   it.live('leaves a run started before recovery to its own session', () =>
     withRows((rows) =>
       Effect.gen(function* () {
@@ -1197,7 +1264,9 @@ describe('busy runs', () => {
         if (session === undefined) return assert.fail('the run opened no session')
         yield* session.emit(UserMessagesSent.make({ messages: [] }))
         yield* session.emit(
-          BackgroundTasksChanged.make({ tasks: [{ taskId: 't1', description: 'build' }] })
+          BackgroundTasksChanged.make({
+            tasks: [{ taskId: 't1', description: 'build', kind: 'command' }]
+          })
         )
 
         yield* session.emit(TurnCompleted.make({}))

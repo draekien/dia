@@ -6,8 +6,8 @@ import { BackgroundTaskList } from './background-tasks'
 
 afterEach(cleanup)
 
-const watcher = { taskId: 'b1', description: 'Run the test watcher' }
-const reviewer = { taskId: 'a1', description: 'Review the diff' }
+const watcher = { taskId: 'b1', description: 'Run the test watcher', kind: 'command' as const }
+const reviewer = { taskId: 'a1', description: 'Review the diff', kind: 'other' as const }
 
 describe('BackgroundTaskList', () => {
   it('renders nothing while the list is empty', () => {

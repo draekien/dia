@@ -442,6 +442,15 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
         requested: requested.backend
       })
     }
+    if (Option.isSome(prior)) {
+      yield* Effect.logDebug('Clearing the background tasks of an earlier process', {
+        runId: spec.runId
+      })
+      yield* appendSignal(
+        spec.runId,
+        PaneEvents.PaneBackgroundTasksChanged.make({ paneId: spec.runId, tasks: [] })
+      )
+    }
     const directoryCreated = hasTab && (yield* isNewDirectory(spec, prior))
     const { config, setup } = yield* provision(spec)
     const scope = yield* Scope.make()
@@ -808,7 +817,7 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
   })
 
   const closeAll = Effect.flatMap(Ref.get(entriesRef), (entries) =>
-    Effect.forEach([...entries.keys()], teardown, { discard: true })
+    Effect.forEach([...entries.keys()], teardown, { concurrency: 'unbounded', discard: true })
   )
   yield* Effect.addFinalizer(() => closeAll)
 

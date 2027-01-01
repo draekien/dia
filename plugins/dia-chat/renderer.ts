@@ -24,6 +24,7 @@ import { MessagesSquareIcon } from 'lucide-react'
 import { BackgroundTasksRow } from './background-tasks'
 import { Chat } from './chat'
 import { CONTEXT_ROW_ID, ContextRow } from './context-card'
+import { DevServersRow } from './dev-servers'
 import { HEADER_ACTIONS } from './header-actions'
 import { SUBAGENTS_PANEL } from './hooks/use-shown-subagent'
 import { agentAdaptersUiAtom, workspaceUiAtom } from './pane-chat-atoms'
@@ -76,6 +77,13 @@ const setup: PluginSetup<PluginServices> = (ctx) =>
       category: 'Session',
       name: 'Context',
       component: ContextRow
+    })
+    yield* addEntry(ctx, RailRowsSlot, {
+      id: 'dev-servers',
+      order: 20,
+      category: 'Dev servers',
+      name: 'Dev servers',
+      component: DevServersRow
     })
     yield* addEntry(ctx, RailRowsSlot, {
       id: 'background',

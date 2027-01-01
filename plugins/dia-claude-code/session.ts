@@ -57,6 +57,7 @@ import {
   Deferred,
   Duration,
   Effect,
+  Exit,
   Fiber,
   Match,
   Option,
@@ -109,6 +110,7 @@ import {
 import { makeSessionEventReducer, toSlashCommandInfo } from './reducer'
 import { sessionAdditionsOptions } from './session-additions'
 import { sessionToolOptions } from './session-tool-options'
+import { makeTaskUrlEmitter } from './task-urls'
 import { thinkingOptions } from './thinking-options'
 import { readLastAssistantUuid, readTurnResumeAnchor } from './transcript'
 
@@ -391,7 +393,92 @@ export const openPromptInput = Effect.fnUntraced(function* (
  * files on disk to a checkpoint (`rewindFiles`), aborting an in-flight turn
  * (`interrupt`) and changing the model of later turns (`setModel`). Narrowed so the current query can be held in a `Ref`.
  */
-type LiveControlQuery = Pick<Query, 'rewindFiles' | 'interrupt' | 'setModel' | 'applyFlagSettings'>
+type LiveControlQuery = Pick<
+  Query,
+  'rewindFiles' | 'interrupt' | 'setModel' | 'applyFlagSettings'
+> & { readonly getTaskOutput?: (taskId: string) => Promise<unknown> }
+
+const TASK_OUTPUT_TIMEOUT = Duration.seconds(5)
+
+const decodeTaskOutput = Schema.decodeUnknownEffect(Schema.Struct({ output: Schema.String }))
+
+const readTaskOutput = Effect.fnUntraced(
+  function* (queryRef: Ref.Ref<Option.Option<LiveControlQuery>>, taskId: string) {
+    const live = yield* Ref.get(queryRef)
+    if (Option.isNone(live) || live.value.getTaskOutput === undefined) {
+      yield* Effect.logDebug('No live query can read a background task output', { taskId })
+      return Option.none<string>()
+    }
+    const getTaskOutput = live.value.getTaskOutput.bind(live.value)
+    const response = yield* Effect.tryPromise({
+      try: () => getTaskOutput(taskId),
+      catch: (cause) => new SessionStreamError({ cause })
+    }).pipe(Effect.timeout(TASK_OUTPUT_TIMEOUT))
+    const { output } = yield* decodeTaskOutput(response)
+    return Option.some(output)
+  },
+  Effect.catch((error) =>
+    Effect.logDebug('Could not read a background task output', { error }).pipe(
+      Effect.as(Option.none<string>())
+    )
+  )
+)
+
+const INTERRUPT_BEFORE_CLOSE_TIMEOUT = Duration.seconds(1)
+const TASK_STOP_TIMEOUT = Duration.seconds(2)
+
+const requestBeforeClose = (
+  send: () => Promise<unknown>,
+  timeout: Duration.Duration,
+  failure: string,
+  details: Record<string, unknown>
+) =>
+  Effect.tryPromise({ try: send, catch: (cause) => new SessionStreamError({ cause }) }).pipe(
+    Effect.interruptible,
+    Effect.timeout(timeout),
+    Effect.catch((error) => Effect.logWarning(failure, { ...details, error }))
+  )
+
+const stopBackgroundCommands = Effect.fnUntraced(function* (
+  live: Pick<Query, 'interrupt' | 'stopTask'>,
+  runningRef: Ref.Ref<ReadonlyArray<string>>,
+  streamEndedRef: Ref.Ref<boolean>
+) {
+  const running = yield* Ref.get(runningRef)
+  if (yield* Ref.get(streamEndedRef)) {
+    if (running.length > 0) {
+      yield* Effect.logWarning('Claude Code ended; its background commands may still run', {
+        taskIds: running
+      })
+    }
+    return
+  }
+  yield* requestBeforeClose(
+    () => live.interrupt(),
+    INTERRUPT_BEFORE_CLOSE_TIMEOUT,
+    'Could not interrupt a session before closing it',
+    {}
+  )
+  yield* Effect.logInfo('Stopping background commands', { taskIds: running })
+  yield* Effect.forEach(
+    running,
+    (taskId) =>
+      requestBeforeClose(
+        () => live.stopTask(taskId),
+        TASK_STOP_TIMEOUT,
+        'Could not stop a background command',
+        { taskId }
+      ),
+    { concurrency: 'unbounded', discard: true }
+  )
+})
+
+const withoutReturn = <A>(source: AsyncIterable<A>): AsyncIterable<A> => ({
+  [Symbol.asyncIterator]: () => {
+    const iterator = source[Symbol.asyncIterator]()
+    return { next: () => iterator.next() }
+  }
+})
 
 const isTurnEnd = (message: OutboundMessage): boolean =>
   message._tag === 'TurnErrored' ||
@@ -502,6 +589,8 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
 
     const input = yield* openPromptInput(promptQueue)
 
+    const runningCommandsRef = yield* Ref.make<ReadonlyArray<string>>([])
+    const streamEndedRef = yield* Ref.make(false)
     const session = yield* Effect.acquireRelease(
       Effect.sync(() =>
         query({
@@ -530,6 +619,7 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
       ),
       (live) =>
         Effect.logInfo('Closing query', { paneId: config.paneId }).pipe(
+          Effect.andThen(stopBackgroundCommands(live, runningCommandsRef, streamEndedRef)),
           Effect.andThen(input.end),
           Effect.andThen(Effect.sync(() => live.close()))
         )
@@ -593,7 +683,10 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
       }
     })
 
-    const events = Stream.fromAsyncIterable(session, (cause) => new SessionStreamError({ cause }))
+    const events = Stream.fromAsyncIterable(
+      withoutReturn(session),
+      (cause) => new SessionStreamError({ cause })
+    )
     const reducer = makeSessionEventReducer(continuesFrom)
 
     const withoutHeldTurnEnd = Effect.fnUntraced(function* (
@@ -644,6 +737,13 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
         }
       }
 
+      if (outbound._tag === 'BackgroundTasksChanged') {
+        yield* Ref.set(
+          runningCommandsRef,
+          outbound.tasks.filter((task) => task.kind === 'command').map((task) => task.taskId)
+        )
+      }
+
       yield* emitAndReport(outbound)
       if (isTurnEnd(outbound)) yield* onTurnEnded(outbound._tag === 'TurnCompleted')
     })
@@ -689,7 +789,12 @@ const runSession = Effect.fn('ClaudeCodeSession.runSession')(
               : forwardStep(event)
           )
         )
-    ).pipe(Effect.ensuring(settleOpenToolCalls))
+    ).pipe(
+      Effect.onExit((exit) =>
+        Exit.hasInterrupts(exit) ? Effect.void : Ref.set(streamEndedRef, true)
+      ),
+      Effect.ensuring(settleOpenToolCalls)
+    )
   },
   (effect, config) =>
     effect.pipe(
@@ -776,7 +881,11 @@ export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(functio
     appendLength: options.systemPromptAppend.length,
     pluginPaths: options.pluginPaths
   })
-  const { emit } = options
+  const queryRef = yield* Ref.make<Option.Option<LiveControlQuery>>(Option.none())
+  const emit = yield* makeTaskUrlEmitter({
+    emit: options.emit,
+    readOutput: (taskId) => readTaskOutput(queryRef, taskId)
+  })
   const sessionScope = yield* Scope.Scope
   const services = yield* Effect.context<never>()
   const pendingUserInput = makePendingUserInput()
@@ -785,7 +894,6 @@ export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(functio
   const promptQueue = yield* Queue.unbounded<SDKUserMessage>()
   const sessionIdRef = yield* Ref.make<Option.Option<SessionId>>(Option.none())
   const branchAtRef = yield* Ref.make<Option.Option<string>>(Option.none())
-  const queryRef = yield* Ref.make<Option.Option<LiveControlQuery>>(Option.none())
   const abortExpectedRef = yield* Ref.make(false)
   const configRef = yield* Ref.make<Option.Option<PaneConfig>>(Option.none())
   const desiredLevelRef = yield* Ref.make<Option.Option<ThinkingLevel>>(
