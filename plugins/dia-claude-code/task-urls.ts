@@ -8,7 +8,7 @@ import { Array as Arr, Duration, Effect, Option, Schedule, SynchronizedRef } fro
 
 const POLL_INTERVAL = Duration.seconds(2)
 const URL_PATTERN = /https?:\/\/[^\s"'<>`]+/g
-const TRAILING_PUNCTUATION = /[.,;:!?)}]+$/
+const TRAILING_PUNCTUATION = /(?:[.,;:!?)}]|(?<!\[[0-9a-f:]*)\])+$/i
 const WILDCARD_HOSTS = new Set(['0.0.0.0', '[::]'])
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
@@ -70,7 +70,10 @@ export const makeTaskUrlEmitter = Effect.fn('ClaudeCodeSession.makeTaskUrlEmitte
         if (task?.urls === undefined) return tasks
         const urls = addNewOrigins(task.urls, found)
         if (urls.length === task.urls.length) return tasks
-        yield* Effect.logInfo('A background task printed a local URL', { taskId, urls })
+        yield* Effect.logInfo('A background task printed a local URL', {
+          taskId,
+          origins: urls.map((url) => new URL(url).origin)
+        })
         return yield* report(tasks.map((other) => (other === task ? { ...task, urls } : other)))
       })
     )

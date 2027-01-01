@@ -11,6 +11,7 @@ import { openClaudeCodeSession } from './session'
 
 const sdk = vi.hoisted(() => ({
   output: '',
+  unansweredReads: 0,
   emit: (_message: SDKMessage): void => {}
 }))
 
@@ -30,7 +31,11 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
       supportedCommands: () => Promise.resolve([]),
       setPermissionMode: () => Promise.resolve(),
       getContextUsage: () => Promise.reject(new Error('not scripted')),
-      getTaskOutput: () => Promise.resolve({ output: sdk.output })
+      getTaskOutput: () => {
+        if (sdk.unansweredReads === 0) return Promise.resolve({ output: sdk.output })
+        sdk.unansweredReads -= 1
+        return Effect.runPromise(Effect.never)
+      }
     }
   }
   return { ...original, query: fakeQuery }
@@ -98,6 +103,25 @@ describe('claude-code session dev server URLs', () => {
       yield* settle
       yield* TestClock.adjust(Duration.seconds(2))
       yield* settle
+
+      assert.deepStrictEqual(taskReports().at(-1), [
+        { taskId: 'b1', description: 'Start the dev server', urls: ['http://localhost:5173/'] }
+      ])
+    })
+  )
+
+  it.effect('reads the output again after a read that is never answered', () =>
+    Effect.gen(function* () {
+      sdk.output = 'Local: http://localhost:5173/\n'
+      sdk.unansweredReads = 1
+      const { taskReports } = yield* open
+
+      sdk.emit(runningServer)
+      yield* settle
+      for (let second = 0; second < 20; second++) {
+        yield* TestClock.adjust(Duration.seconds(1))
+        yield* settle
+      }
 
       assert.deepStrictEqual(taskReports().at(-1), [
         { taskId: 'b1', description: 'Start the dev server', urls: ['http://localhost:5173/'] }

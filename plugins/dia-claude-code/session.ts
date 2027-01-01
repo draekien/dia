@@ -397,6 +397,8 @@ type LiveControlQuery = Pick<
   'rewindFiles' | 'interrupt' | 'setModel' | 'applyFlagSettings'
 > & { readonly getTaskOutput?: (taskId: string) => Promise<unknown> }
 
+const TASK_OUTPUT_TIMEOUT = Duration.seconds(5)
+
 const decodeTaskOutput = Schema.decodeUnknownEffect(Schema.Struct({ output: Schema.String }))
 
 const readTaskOutput = Effect.fnUntraced(
@@ -407,7 +409,7 @@ const readTaskOutput = Effect.fnUntraced(
     const response = yield* Effect.tryPromise({
       try: () => getTaskOutput(taskId),
       catch: (cause) => new SessionStreamError({ cause })
-    })
+    }).pipe(Effect.timeout(TASK_OUTPUT_TIMEOUT))
     const { output } = yield* decodeTaskOutput(response)
     return Option.some(output)
   },

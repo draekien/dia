@@ -57,6 +57,8 @@ describe('makeTaskUrlEmitter', () => {
     ['a trailing full stop', 'listening on http://127.0.0.1:3000.\n', ['http://127.0.0.1:3000/']],
     ['a bracketed URL', 'ready (http://localhost:3000)\n', ['http://localhost:3000/']],
     ['the IPv6 loopback with no port', 'at http://[::1]\n', ['http://[::1]/']],
+    ['a URL in square brackets', 'ready [http://localhost:3000]\n', ['http://localhost:3000/']],
+    ['a bracketed IPv6 loopback', '[at http://[::1]].\n', ['http://[::1]/']],
     ['a network address', 'Network: http://192.168.1.5:5173/\n', []],
     ['a remote API', 'GET https://api.example.com/users\n', []],
     [

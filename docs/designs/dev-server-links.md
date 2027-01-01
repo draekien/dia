@@ -40,9 +40,9 @@ export function DevServerList({ tasks }: { tasks: ReadonlyArray<BackgroundTask> 
 export function DevServersRow({ paneId }: { readonly paneId: PaneId }): React.JSX.Element | null
 ```
 
-`DevServerList` draws one `FactLine` labelled `Server` per distinct origin across `tasks`, with the URL as its `title` and a truncating anchor (`target="_blank" rel="noreferrer"`) whose text is `host:port`. Electron main's `setWindowOpenHandler` opens it in the default browser. `DevServersRow` is a `RailRowsSlot` row: `{ id: 'dev-servers', order: 20, category: 'Dev servers', name: 'Dev servers' }`.
+`DevServerList` draws one `FactLine` labelled `Server` per distinct origin across `tasks`, with the URL as its `title` and a truncating anchor (`target="_blank" rel="noreferrer"`) whose text is `host:port` (the host alone on the default port). Electron main's `setWindowOpenHandler` opens it in the default browser. `DevServersRow` is a `RailRowsSlot` row: `{ id: 'dev-servers', order: 20, category: 'Dev servers', name: 'Dev servers' }`.
 
-`.impeccable/design-full.md`, "Session rail" → "Cards from dia", gains: "Dev servers (hidden while no background command has printed a local URL): one line per origin, labelled `Server`, holding a link whose text is `host:port`, titled with the full URL; a click opens it in the default browser."
+`.impeccable/design-full.md`, "Session rail" → "Cards from dia", gains: "Dev servers (hidden while no background command has printed a local URL): one line per origin, labelled `Server`, holding an underlined link whose text is `host:port` (the host alone on the default port), titled with the full URL; a click opens it in the default browser."
 
 ## URL rules
 
@@ -53,6 +53,7 @@ export function DevServersRow({ paneId }: { readonly paneId: PaneId }): React.JS
 | `Serving on http://0.0.0.0:8000/` or `http://[::]:8000/` | `http://localhost:8000/` |
 | `listening on http://127.0.0.1:3000.` | `http://127.0.0.1:3000/` |
 | `http://[::1]:4000` | `http://[::1]:4000/` |
+| `ready [http://localhost:3000]` | `http://localhost:3000/` |
 | `Network: http://192.168.1.5:5173/`, `https://api.example.com` | none |
 | `http://localhost:5173/__devtools__/` after `http://localhost:5173/` | none (same origin) |
 
@@ -60,7 +61,7 @@ Terminal control sequences are removed with `node:util` `stripVTControlCharacter
 
 ## Session wiring
 
-In `openClaudeCodeSession`, `emit` becomes `yield* makeTaskUrlEmitter({ emit: options.emit, readOutput })`. `readOutput` reads `queryRef` and calls `getTaskOutput(taskId)`, which `sdk.mjs` 0.3.311 defines and `sdk.d.ts` does not declare; the result is decoded with `Schema.Struct({ output: Schema.String })`. A missing query, missing method, refused request or failed decode gives `Option.none()` and a debug log.
+In `openClaudeCodeSession`, `emit` becomes `yield* makeTaskUrlEmitter({ emit: options.emit, readOutput })`. `readOutput` reads `queryRef` and calls `getTaskOutput(taskId)`, which `sdk.mjs` 0.3.311 defines and `sdk.d.ts` does not declare; the result is decoded with `Schema.Struct({ output: Schema.String })`. A missing query, missing method, refused request, request unanswered after 5 seconds or failed decode gives `Option.none()` and a debug log.
 
 `openClaudeCodeSession` emits `BackgroundTasksChanged({ tasks: [] })` before it resolves the install, and `startQuery` emits it again before each replacement query. The SDK states that a consumer must reset the set whenever the CLI process starts. Without it, a thread reopened after dia restarts shows the links stored in `host.db` for processes that ended with dia. `session-rewind.test.ts` drops its assertion that no `BackgroundTasksChanged` precedes a rewind, and `reducer-display-rows.test.ts` expects `urls: []` on the `local_bash` task. In `session-queue.test.ts`, `openWith` empties `emitted` after `openClaudeCodeSession` returns, and the no-install rewind test expects `BackgroundTasksChanged({ tasks: [] })` before `RewindFailed`.
 
