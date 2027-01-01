@@ -1227,9 +1227,9 @@ describe('reducePaneChat: parked turns', () => {
 })
 
 describe('reducePaneChat — background tasks', () => {
-  const watcher = { taskId: 'b1', description: 'Run the test watcher' }
-  const reviewer = { taskId: 'a1', description: 'Review the diff' }
-  const tasksChanged = (tasks: ReadonlyArray<{ taskId: string; description: string }>) =>
+  const watcher = { taskId: 'b1', description: 'Run the test watcher', kind: 'command' as const }
+  const reviewer = { taskId: 'a1', description: 'Review the diff', kind: 'other' as const }
+  const tasksChanged = (tasks: PaneBackgroundTasksChanged['tasks']) =>
     PaneBackgroundTasksChanged.make({ paneId: PANE, tasks })
   const running = reducePaneChat(emptyPaneChatState, tasksChanged([watcher, reviewer]))
 

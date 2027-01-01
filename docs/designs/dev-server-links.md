@@ -10,11 +10,16 @@ A thread links to each local server that a background command of its agent has p
 export const BackgroundTask = Schema.Struct({
   taskId: Schema.String,
   description: Schema.String,
+  kind: Schema.Literals(['command', 'other']).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed('other'))
+  ),
   urls: Schema.optional(Schema.Array(Schema.String))
 })
 ```
 
-`urls`: the local `http(s)` URLs that the task's command has printed, one per origin, in the order first printed. Absent for a task that runs no command (a subagent); empty for a command that has printed none.
+`kind`: `command` for a task that runs a shell command, `other` for any other task (a subagent). A task stored before this field existed decodes as `other`.
+
+`urls`: the local `http(s)` URLs that a command has printed, one per origin, in the order first printed. Absent until one is printed.
 
 `plugins/dia-claude-code/task-urls.ts`
 
@@ -29,9 +34,9 @@ export const makeTaskUrlEmitter: (
 ) => Effect.Effect<(message: OutboundMessage) => Effect.Effect<void>, never, Scope.Scope>
 ```
 
-The returned function replaces `emit`. Every message other than `BackgroundTasksChanged` passes through unchanged. `BackgroundTasksChanged` passes through with the URLs already known for each task; while the set holds a task whose `urls` field is present (an empty array included), the output of each such task is read every 2 seconds, and a new `BackgroundTasksChanged` is emitted when a URL appears. Polling ends with the scope.
+The returned function replaces `emit`. Every message other than `BackgroundTasksChanged` passes through unchanged. `BackgroundTasksChanged` passes through with the URLs already known for each task; the output of each task whose `kind` is `command` is read every 2 seconds, and a new `BackgroundTasksChanged` is emitted when a URL appears. Polling ends with the scope.
 
-`plugins/dia-claude-code/reducer.ts` gives a task whose SDK `task_type` is `local_bash` `urls: []`.
+`plugins/dia-claude-code/reducer.ts` gives a task `kind: 'command'` when its SDK `task_type` is `local_bash`, else `other`.
 
 `plugins/dia-chat/dev-servers.tsx`
 
@@ -63,7 +68,11 @@ Terminal control sequences are removed with `node:util` `stripVTControlCharacter
 
 In `openClaudeCodeSession`, `emit` becomes `yield* makeTaskUrlEmitter({ emit: options.emit, readOutput })`. `readOutput` reads `queryRef` and calls `getTaskOutput(taskId)`, which `sdk.mjs` 0.3.311 defines and `sdk.d.ts` does not declare; the result is decoded with `Schema.Struct({ output: Schema.String })`. A missing query, missing method, refused request, request unanswered after 5 seconds or failed decode gives `Option.none()` and a debug log.
 
-`openClaudeCodeSession` emits `BackgroundTasksChanged({ tasks: [] })` before it resolves the install, and `startQuery` emits it again before each replacement query. The SDK states that a consumer must reset the set whenever the CLI process starts. Without it, a thread reopened after dia restarts shows the links stored in `host.db` for processes that ended with dia. `session-rewind.test.ts` drops its assertion that no `BackgroundTasksChanged` precedes a rewind, and `reducer-display-rows.test.ts` expects `urls: []` on the `local_bash` task. In `session-queue.test.ts`, `openWith` empties `emitted` after `openClaudeCodeSession` returns, and the no-install rewind test expects `BackgroundTasksChanged({ tasks: [] })` before `RewindFailed`.
+`startQuery` keeps emitting `BackgroundTasksChanged({ tasks: [] })` before a replacement query. `openClaudeCodeSession` emits no clear of its own.
+
+## Clearing the tasks of an earlier process
+
+In `plugins/dia-runs/run-registry.ts`, `openRun` appends `PaneBackgroundTasksChanged({ paneId, tasks: [] })` for a run that already has a row and no live entry, before `provision`. A task never outlives the live run that reported it, so this holds for every adapter. Appending at open, not at teardown, avoids the dropped event on quit and `dia-runs` reload. A `run-registry.test.ts` test covers a stored run, a new run (no append) and a run whose provision fails.
 
 ## Concurrency
 
@@ -88,7 +97,6 @@ The stream fiber and the polling fiber both change the task set. One `Semaphore`
 ## Known limits
 
 - A server that prints no URL gets no link.
-- A thread whose run fails to open after dia was killed keeps the stored links.
 - After a `dia-runs` plugin reload, a visible thread keeps its links until its next session opens.
 - A background command that prints a local URL it only requests gets a link while it runs.
 - A URL pushed out of the last 8 KiB within 2 seconds of being printed is missed.
@@ -116,3 +124,8 @@ Round 2 (subagent, sonnet)
 - *Correctness* - teardown event dropped on quit and `dia-runs` reload, and a late poll can overwrite it: the teardown step is removed. No success criterion needs it; an archived thread draws no rail and a reopened thread resets.
 
 Round 3 (subagent, sonnet): clean.
+
+Refine after implementation review (user decision)
+- The clear moves from `openClaudeCodeSession` to `dia-runs`.
+- `BackgroundTask.kind` replaces "`urls` present" as the marker of a command.
+- Review (subagent, sonnet, one round): clean.

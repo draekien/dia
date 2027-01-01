@@ -9,6 +9,7 @@ afterEach(cleanup)
 const task = (taskId: string, urls?: ReadonlyArray<string>) => ({
   taskId,
   description: `task ${taskId}`,
+  kind: 'command' as const,
   ...(urls === undefined ? {} : { urls })
 })
 

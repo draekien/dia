@@ -529,7 +529,7 @@ export const makeSessionEventReducer = (
               .map((task) => ({
                 taskId: task.task_id,
                 description: task.description,
-                ...(task.task_type === 'local_bash' ? { urls: [] } : {})
+                kind: task.task_type === 'local_bash' ? 'command' : 'other'
               }))
           })
         ]

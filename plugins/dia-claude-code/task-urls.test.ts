@@ -11,8 +11,8 @@ import { Duration, Effect, Option } from 'effect'
 import { TestClock } from 'effect/testing'
 import { makeTaskUrlEmitter } from './task-urls'
 
-const shell = { taskId: 'b1', description: 'Start the dev server', urls: [] }
-const subagent = { taskId: 'a1', description: 'Review the diff' }
+const shell = { taskId: 'b1', description: 'Start the dev server', kind: 'command' as const }
+const subagent = { taskId: 'a1', description: 'Review the diff', kind: 'other' as const }
 
 const setup = Effect.gen(function* () {
   const emitted: Array<OutboundMessage> = []

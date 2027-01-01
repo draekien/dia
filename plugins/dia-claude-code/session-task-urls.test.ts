@@ -87,13 +87,6 @@ const open = Effect.gen(function* () {
 })
 
 describe('claude-code session dev server URLs', () => {
-  it.effect('clears the tasks of an earlier process when it opens', () =>
-    Effect.gen(function* () {
-      const { taskReports } = yield* open
-      assert.deepStrictEqual(taskReports(), [[]])
-    })
-  )
-
   it.effect('reports the URL a running background command printed', () =>
     Effect.gen(function* () {
       sdk.output = 'Local: http://localhost:5173/\n'
@@ -105,7 +98,12 @@ describe('claude-code session dev server URLs', () => {
       yield* settle
 
       assert.deepStrictEqual(taskReports().at(-1), [
-        { taskId: 'b1', description: 'Start the dev server', urls: ['http://localhost:5173/'] }
+        {
+          taskId: 'b1',
+          description: 'Start the dev server',
+          kind: 'command',
+          urls: ['http://localhost:5173/']
+        }
       ])
     })
   )
@@ -124,7 +122,12 @@ describe('claude-code session dev server URLs', () => {
       }
 
       assert.deepStrictEqual(taskReports().at(-1), [
-        { taskId: 'b1', description: 'Start the dev server', urls: ['http://localhost:5173/'] }
+        {
+          taskId: 'b1',
+          description: 'Start the dev server',
+          kind: 'command',
+          urls: ['http://localhost:5173/']
+        }
       ])
     })
   )

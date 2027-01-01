@@ -442,6 +442,15 @@ export const makeRunRegistry = Effect.fn('RunRegistry.make')(function* (deps: Ru
         requested: requested.backend
       })
     }
+    if (Option.isSome(prior)) {
+      yield* Effect.logDebug('Clearing the background tasks of an earlier process', {
+        runId: spec.runId
+      })
+      yield* appendSignal(
+        spec.runId,
+        PaneEvents.PaneBackgroundTasksChanged.make({ paneId: spec.runId, tasks: [] })
+      )
+    }
     const directoryCreated = hasTab && (yield* isNewDirectory(spec, prior))
     const { config, setup } = yield* provision(spec)
     const scope = yield* Scope.make()

@@ -785,10 +785,6 @@ export const openClaudeCodeSession = Effect.fn('ClaudeCodeSession.open')(functio
   observe: SessionLaunch['observe'],
   register: SessionLaunch['register']
 ): Effect.fn.Return<AgentSession, never, Scope.Scope> {
-  yield* options.emit(BackgroundTasksChanged.make({ tasks: [] }))
-  yield* Effect.logDebug('Cleared the background tasks of earlier Claude Code processes', {
-    paneId: options.config.paneId
-  })
   const path = yield* install.resolve
   if (Option.isNone(path)) {
     const reason = Option.match(yield* install.override, {

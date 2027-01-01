@@ -38,7 +38,7 @@ const keepKnownUrls = (
 ): ReadonlyArray<BackgroundTask> =>
   next.map((task) => {
     const known = previous.find((other) => other.taskId === task.taskId)?.urls
-    return task.urls === undefined || known === undefined ? task : { ...task, urls: known }
+    return known === undefined ? task : { ...task, urls: known }
   })
 
 /** What {@link makeTaskUrlEmitter} sends messages to and reads command output from. */
@@ -50,7 +50,7 @@ export interface TaskUrlEmitterOptions {
 /**
  * Wraps a session's `emit` so that each `BackgroundTasksChanged` carries the local URLs its
  * commands have printed. Send every session message through the returned function. A task is read
- * with `readOutput` only when it has a `urls` field; when a new URL appears, another
+ * with `readOutput` only when its `kind` is `command`; when a new URL appears, another
  * `BackgroundTasksChanged` is emitted. Reading stops when the scope closes.
  */
 export const makeTaskUrlEmitter = Effect.fn('ClaudeCodeSession.makeTaskUrlEmitter')(function* ({
@@ -67,9 +67,10 @@ export const makeTaskUrlEmitter = Effect.fn('ClaudeCodeSession.makeTaskUrlEmitte
       tasksRef,
       Effect.fnUntraced(function* (tasks) {
         const task = tasks.find((other) => other.taskId === taskId)
-        if (task?.urls === undefined) return tasks
-        const urls = addNewOrigins(task.urls, found)
-        if (urls.length === task.urls.length) return tasks
+        if (task === undefined) return tasks
+        const known = task.urls ?? []
+        const urls = addNewOrigins(known, found)
+        if (urls.length === known.length) return tasks
         yield* Effect.logInfo('A background task printed a local URL', {
           taskId,
           origins: urls.map((url) => new URL(url).origin)
@@ -85,7 +86,7 @@ export const makeTaskUrlEmitter = Effect.fn('ClaudeCodeSession.makeTaskUrlEmitte
 
   const poll = Effect.flatMap(SynchronizedRef.get(tasksRef), (tasks) =>
     Effect.forEach(
-      tasks.filter((task) => task.urls !== undefined),
+      tasks.filter((task) => task.kind === 'command'),
       (task) => readUrls(task.taskId),
       { concurrency: 'unbounded', discard: true }
     )
