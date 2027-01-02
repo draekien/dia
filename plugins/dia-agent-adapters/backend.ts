@@ -20,16 +20,13 @@ import type {
   SlashCommandInfo
 } from './session'
 import {
+  type Attachment,
   type AttachmentType,
-  type ContentAttachment,
   type ConversationMessage,
-  type PathAttachment,
   type PermissionMode,
   SessionId,
   type ThinkingLevel
 } from './session'
-
-type Attachment = ContentAttachment | PathAttachment
 
 /** The session ended for a reason other than a missing conversation; `reason` describes it for the user. */
 export const SessionFailed = Schema.TaggedStruct('SessionFailed', { reason: Schema.String })

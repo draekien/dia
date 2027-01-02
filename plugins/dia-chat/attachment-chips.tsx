@@ -16,7 +16,7 @@ import {
 } from '@dia/renderer-plugin'
 import type { Attachment as SentAttachment } from '@dia-plugin/dia-agent-adapters/session'
 import { cva } from 'class-variance-authority'
-import { FileIcon, FolderIcon, XIcon } from 'lucide-react'
+import { CircleDotIcon, FileIcon, FolderIcon, XIcon } from 'lucide-react'
 import { useMemo } from 'react'
 import { attachmentLabel, baseName, type DraftAttachment } from './attachment-draft'
 
@@ -99,6 +99,8 @@ export function AttachmentChip({
       <AttachmentMedia variant={attachment?._tag === 'ContentAttachment' ? 'image' : 'icon'}>
         {attachment?._tag === 'ContentAttachment' ? (
           <img src={dataUrl(attachment)} alt="" />
+        ) : attachment?._tag === 'IssueAttachment' ? (
+          <CircleDotIcon />
         ) : (
           <PathIcon kind={attachment?._tag === 'PathAttachment' ? attachment.kind : 'file'} />
         )}
@@ -190,6 +192,15 @@ export function QueuedAttachmentRow({
             alt={attachment.name}
             className="h-5 w-7 shrink-0 rounded-sm object-cover"
           />
+        ) : attachment._tag === 'IssueAttachment' ? (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: attachments carry no id, and two can share a key; the chips hold no state
+            key={index}
+            className={compactChip({ missing: false })}
+            title={`${attachment.key} ${attachment.title}`}
+          >
+            <span className="truncate">{attachment.key}</span>
+          </span>
         ) : (
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: attachments carry no id, and two can share a name; the chips hold no state

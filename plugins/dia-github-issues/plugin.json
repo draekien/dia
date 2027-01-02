@@ -1,0 +1,7 @@
+{
+  "name": "dia-github-issues",
+  "api": "0.3.0",
+  "category": "feature",
+  "host": "host.ts",
+  "load": "lazy"
+}

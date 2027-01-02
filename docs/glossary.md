@@ -11,4 +11,5 @@
 | Routine | A run a `dia-schedules` schedule starts |
 | Run | The code term for any of the above (`RunSummary`, `RunSummaryStatus`) |
 | Checkout | A project's own directory (`Project.directory`), as opposed to a worktree made from it. `dia-checkout-sync` keeps it at `origin`'s default branch (ADR-0106) |
+| Issue adapter | A plugin that registers with `dia-issue-adapters` to list and read a project's issues from one tracker. `dia-github-issues` is the first (ADR-0122) |
 | Status bar | The row along the bottom of the dia window that shows entries from `StatusBarItemsSlot` (ADR-0090) |

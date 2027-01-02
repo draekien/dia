@@ -1,4 +1,8 @@
-import { ContentAttachment, PathAttachment } from '@dia-plugin/dia-agent-adapters/session'
+import {
+  ContentAttachment,
+  IssueAttachment,
+  PathAttachment
+} from '@dia-plugin/dia-agent-adapters/session'
 import { describe, expect, it } from 'vitest'
 import {
   activeMentionToken,
@@ -92,6 +96,25 @@ describe('attachmentLabel', () => {
     expect(
       attachmentLabel(PathAttachment.make({ path: 'F:\\Dev\\dia-two\\a.ts', kind: 'file' }), cwd)
     ).toBe('F:\\Dev\\dia-two\\a.ts')
+  })
+
+  it('shows an issue by its key and title', () => {
+    expect(
+      attachmentLabel(
+        IssueAttachment.make({
+          adapter: 'dia-github-issues',
+          id: '412',
+          key: '#412',
+          title: 'Crash on resume',
+          url: 'https://github.com/o/r/issues/412',
+          labels: [],
+          body: '',
+          comments: [],
+          truncated: false
+        }),
+        cwd
+      )
+    ).toBe('#412 Crash on resume')
   })
 
   it('shows an image by its file name', () => {

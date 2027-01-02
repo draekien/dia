@@ -2,7 +2,11 @@
 
 import { TooltipProvider } from '@dia/renderer-plugin'
 import type { OutgoingMessage } from '@dia-plugin/dia-agent-adapters/session'
-import { ContentAttachment, PathAttachment } from '@dia-plugin/dia-agent-adapters/session'
+import {
+  ContentAttachment,
+  IssueAttachment,
+  PathAttachment
+} from '@dia-plugin/dia-agent-adapters/session'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueuedMessages } from './queued-messages'
@@ -189,6 +193,27 @@ describe('QueuedMessages attachments', () => {
     renderStack(attached([PathAttachment.make({ path: 'F:/repo/src/main.ts', kind: 'file' })]))
     expect(screen.getByRole('button', { name: 'Show 1 queued message' }).textContent).toBe(
       'lookmain.ts'
+    )
+  })
+
+  it('shows an issue attachment by its key', () => {
+    renderStack(
+      attached([
+        IssueAttachment.make({
+          adapter: 'dia-github-issues',
+          id: '412',
+          key: '#412',
+          title: 'Crash on resume',
+          url: 'https://github.com/o/r/issues/412',
+          labels: [],
+          body: '',
+          comments: [],
+          truncated: false
+        })
+      ])
+    )
+    expect(screen.getByRole('button', { name: 'Show 1 queued message' }).textContent).toBe(
+      'look#412'
     )
   })
 

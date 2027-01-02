@@ -27,9 +27,57 @@ export const PathAttachment = Schema.TaggedStruct('PathAttachment', {
 })
 export type PathAttachment = typeof PathAttachment.Type
 
+/** A comment on an issue. `author` is the commenter's login; `at` is epoch milliseconds. */
+export const IssueComment = Schema.Struct({
+  author: Schema.String,
+  body: Schema.String,
+  at: Schema.Finite
+})
+export type IssueComment = typeof IssueComment.Type
+
+/**
+ * An issue sent to the agent as the snapshot the user read when attaching it. `adapter` is the
+ * name of the plugin that produced it and only labels the chip; `id` is meaningful to that
+ * adapter alone; `key` is what the user reads (`#412`, `ENG-12`). `truncated` is true when the
+ * issue registry cut `body` or `comments` to its snapshot limits.
+ */
+export const IssueAttachment = Schema.TaggedStruct('IssueAttachment', {
+  adapter: Schema.String,
+  id: Schema.String,
+  key: Schema.String,
+  title: Schema.String,
+  url: Schema.String,
+  labels: Schema.Array(Schema.String),
+  body: Schema.String,
+  comments: Schema.Array(IssueComment),
+  truncated: Schema.Boolean
+})
+export type IssueAttachment = typeof IssueAttachment.Type
+
 /** Material attached to a user message; match on `_tag`. */
-export const Attachment = Schema.Union([ContentAttachment, PathAttachment])
+export const Attachment = Schema.Union([ContentAttachment, PathAttachment, IssueAttachment])
 export type Attachment = typeof Attachment.Type
+
+const TRUNCATED_NOTICE = '[The issue text above was shortened: the body or some comments were cut.]'
+
+/**
+ * The text an agent adapter sends for `attachment`: the line `Issue <key> <title> <url>`, a
+ * `Labels: a, b` line when it has labels, then the body when it is not empty, then each comment as
+ * `<author>: <body>`, then a notice line when `truncated` is true. Parts are separated by a blank line. An agent adapter may render an issue
+ * differently.
+ */
+export const issueAttachmentText = (attachment: IssueAttachment): string => {
+  const header = [
+    `Issue ${attachment.key} ${attachment.title} ${attachment.url}`,
+    ...(attachment.labels.length > 0 ? [`Labels: ${attachment.labels.join(', ')}`] : [])
+  ].join('\n')
+  return [
+    header,
+    ...(attachment.body === '' ? [] : [attachment.body]),
+    ...attachment.comments.map((comment) => `${comment.author}: ${comment.body}`),
+    ...(attachment.truncated ? [TRUNCATED_NOTICE] : [])
+  ].join('\n\n')
+}
 
 /**
  * A file type the agent adapter accepts as a content block: files of `mediaType` up to
