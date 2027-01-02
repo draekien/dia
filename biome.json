@@ -95,7 +95,9 @@
                   {
                     "group": [
                       "electron",
+                      "electron/**",
                       "node:*",
+                      "node:*/**",
                       "@effect/platform-node",
                       "@effect/platform-node/**"
                     ],

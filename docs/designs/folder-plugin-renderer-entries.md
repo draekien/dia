@@ -2,7 +2,7 @@
 
 Scope: module. dia loads the `renderer` entry of a plugin that dia does not ship and that loads from a folder set with `plugin_override`, so a plugin written outside the dia repository can add pages, panels, slot fillers and status bar entries. Recorded as ADR-0099, which amends ADR-0084.
 
-Last verified against: commit `2efba794`, 2026-12-08. Implementation runs the `effect-ts`, `module-design` and `testing-principles` skills (root `CLAUDE.md`).
+Last verified against: commit `2efba794`, 2026-12-08. Implementation runs the `module-design` and `testing-principles` skills (root `CLAUDE.md`).
 
 ## Success criteria
 

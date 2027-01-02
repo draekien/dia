@@ -83,7 +83,7 @@ export const TerminalsKey = ServiceKey.make('terminals', isTerminals)
 - `pty-terminals.ts` — `makeTerminals(cwdOf: (runId) => Effect<Option<string>>)`: owns the PTY processes, their retained output and the per-run lists; scoped, so closing the scope kills every process. Calls `@lydell/node-pty` `spawn`. Builds every `TerminalInfo` with `TerminalRunning.make`/`TerminalExited.make`; logs open, exit, stop and remove at info level with `terminalId`, `runId` and `exitCode`.
 - `shell.ts` — `shellCommand(platform, env, command?)`: the file and arguments of D4. (Test: on Windows a command containing double quotes and `&` runs as written.)
 - `host.ts` — makes the terminals in the setup scope, provides `TerminalsKey`, keeps `Runs` in a `SubscriptionRef` under `whenProvided([RunsKey])`, serves the calls.
-- `terminals-panel.tsx`, `renderer.ts` — the bottom panel of D8, built under `src/renderer/CLAUDE.md` (impeccable, shadcn).
+- `terminals-panel.tsx`, `renderer.ts` — the bottom panel of D8, built under `.claude/rules/ui.md` (impeccable, shadcn).
 
 ### Packaging
 

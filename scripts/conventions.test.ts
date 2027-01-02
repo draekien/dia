@@ -50,7 +50,10 @@ describe('findViolations', () => {
     ['comment', 'const a = 1 // one\n'],
     ['comment', '/* one */\nconst a = 1\n'],
     ['export-doc', 'export const a = 1\n'],
-    ['parallel-type', 'const A = Schema.Struct({})\ninterface A { b: string }\n']
+    ['export-doc', 'const a = 1\nexport { a }\n'],
+    ['export-doc', 'const a = 1\nexport default a\n'],
+    ['parallel-type', 'const A = Schema.Struct({})\ninterface A { b: string }\n'],
+    ['parallel-type', 'const A = Schema.Struct({})\ninterface A { b: Node.Type }\n']
   ]
   for (const [rule, source] of broken) {
     it(`reports ${rule} for ${JSON.stringify(source)}`, () => {
@@ -62,7 +65,11 @@ describe('findViolations', () => {
     '/** Doc. */\nexport const a = 1\n',
     '/** Doc. */\nexport const A = 1\nexport type A = typeof A\n',
     '// @ts-expect-error -- boundary\nconst a = 1\n',
-    'const A = Schema.Struct({})\ntype A = typeof A.Type\n'
+    'const A = Schema.Struct({})\ntype A = typeof A.Type\n',
+    '/** Doc. */\nconst a = 1\nexport default a\n',
+    '/** Doc. */\nconst a = 1\nexport { a }\n',
+    'import { a } from "./a"\nexport { a }\n',
+    'const url = import(/* @vite-ignore */ path)\n'
   ]
   for (const source of allowed) {
     it(`accepts ${JSON.stringify(source)}`, () => {

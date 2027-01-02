@@ -18,5 +18,6 @@ export const isolateFromClaude = (env: NodeJS.ProcessEnv): void => {
     .filter((directory) => !CLAUDE_BINARIES.some((name) => existsSync(join(directory, name))))
     .join(delimiter)
   delete env.ANTHROPIC_API_KEY
+  delete env.ANTHROPIC_AUTH_TOKEN
   delete env.CLAUDE_CODE_OAUTH_TOKEN
 }

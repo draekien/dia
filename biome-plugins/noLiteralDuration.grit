@@ -4,9 +4,17 @@ language js(typescript, jsx)
 or {
   `Effect.delay($_, $duration)`,
   `Effect.timeout($_, $duration)`,
+  `Effect.timeoutOption($_, $duration)`,
+  `Stream.debounce($_, $duration)`,
   `Effect.sleep($duration)`,
   `Effect.delay($duration)`,
-  `Effect.timeout($duration)`
+  `Effect.timeout($duration)`,
+  `Effect.timeoutOption($duration)`,
+  `Stream.debounce($duration)`,
+  `Schedule.spaced($duration)`,
+  `Schedule.fixed($duration)`,
+  `Schedule.exponential($duration, $_)`,
+  `Schedule.exponential($duration)`
 } as $call where {
   $duration <: r"(?:[0-9][0-9_.n]*|'[^']*'|\"[^\"]*\")",
   register_diagnostic(span=$call, message="Pass a `Duration` value, for example `Effect.sleep(Duration.seconds(5))`.", severity="error")

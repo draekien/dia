@@ -29,7 +29,7 @@ interface Node {
 }
 
 const DIRECTIVE =
-  /^(@effect-diagnostics|biome-ignore|@ts-|\/ <reference|@vitest-environment|[@#]__PURE__)/
+  /^(@effect-diagnostics|biome-ignore|@ts-|\/ <reference|@vitest-environment|[@#]__PURE__|@vite-ignore)/
 const isJsDoc = (comment: { readonly type: string; readonly value: string }) =>
   comment.type === 'Block' && comment.value.startsWith('*')
 
@@ -69,12 +69,34 @@ export const findViolations = (file: string, source: string): ReadonlyArray<Find
         )
     )
 
+  const nameOf = (declaration: Node): string | undefined =>
+    declaration.id?.name ?? declaration.declarations?.[0]?.id?.name
+  const locals = new Map<string, Node>()
+  for (const statement of program.body) {
+    const name = nameOf(statement)
+    if (name && !locals.has(name)) locals.set(name, statement)
+  }
+  const isUndocumentedLocal = (name: string) => {
+    const local = locals.get(name)
+    return local !== undefined && !isDocumented(local)
+  }
+
   const documentedNames = new Set<string>()
   for (const statement of program.body) {
     if (!/^Export(Named|Default)Declaration$/.test(statement.type)) continue
     const declaration = statement.declaration
-    if (!declaration) continue
-    const name: string | undefined = declaration.id?.name ?? declaration.declarations?.[0]?.id?.name
+    if (!declaration || declaration.type === 'Identifier') {
+      const referenced: ReadonlyArray<string> = declaration
+        ? [declaration.name]
+        : statement.source
+          ? []
+          : statement.specifiers.map((specifier: Node) => specifier.local.name)
+      if (!isDocumented(statement) && referenced.some(isUndocumentedLocal)) {
+        report('export-doc', statement.start)
+      }
+      continue
+    }
+    const name = nameOf(declaration)
     if (isDocumented(statement)) {
       if (name) documentedNames.add(name)
     } else if (!name || !documentedNames.has(name)) {
@@ -87,7 +109,9 @@ export const findViolations = (file: string, source: string): ReadonlyArray<Find
     if (!/^TS(Interface|TypeAlias)Declaration$/.test(declaration.type)) continue
     const name: string = declaration.id.name
     const schema = new RegExp(`const ${name}(Schema)?\\b[^=\\n]*=\\s*Schema\\.`)
-    const derived = /\.Type\b/.test(source.slice(declaration.start, declaration.end))
+    const derived = /typeof\s+[\w.]+\.Type\b|Schema\.Schema\.Type\b/.test(
+      source.slice(declaration.start, declaration.end)
+    )
     if (schema.test(source) && !derived) report('parallel-type', declaration.start)
   }
 

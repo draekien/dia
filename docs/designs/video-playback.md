@@ -2,7 +2,7 @@
 
 Play `.webm` and `.mp4` files that agents record, in a reply and in the File panel. dia reads each video from its path and stores no copy.
 
-Skills to invoke before editing: `effect-ts` (protocol handler, stream), `module-design`, `testing-principles` (every test file), `impeccable` and `shadcn` (`LocalVideo`).
+Skills to invoke before editing: `module-design`, `testing-principles` (every test file), `impeccable` and `shadcn` (`LocalVideo`).
 
 ## Success criteria
 
