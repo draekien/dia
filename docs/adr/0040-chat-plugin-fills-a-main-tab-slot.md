@@ -53,5 +53,5 @@ This amends ADR-0031's slot table:
 
 ## More Information
 
-* Design: `docs/designs/chat-plugin.md`.
+* Design: the `chat-plugin` design spec (deleted, in git history).
 * Related: ADR-0029, ADR-0031, ADR-0032, ADR-0038.

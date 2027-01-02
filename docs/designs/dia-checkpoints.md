@@ -231,7 +231,7 @@ Base of each view:
 
 #### Panel (`plugins/dia-checkpoints/changes-panel.tsx`)
 
-Before editing it, invoke the `shadcn` and `impeccable` skills, as `src/renderer/CLAUDE.md` requires.
+Before editing it, invoke the `shadcn` and `impeccable` skills, as `.claude/rules/ui.md` requires.
 
 ```
 Changes

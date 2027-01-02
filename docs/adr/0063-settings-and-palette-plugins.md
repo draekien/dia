@@ -51,4 +51,4 @@ This ADR amends ADR-0031.
 
 ## More Information
 
-Spec: `docs/designs/settings-and-palette-plugins.md`. paperclip wraps each plugin slot in `PluginSlotErrorBoundary` (`ui/src/plugins/slots.tsx:739` in `paperclipai/paperclip`), and deepseek-harness wraps each slot entry in `SlotErrorBoundary` (`packages/client/ui-renderer/src/client/scoped-slots.tsx:443` in `deepseek-ai/deepseek-harness`).
+Spec: the `settings-and-palette-plugins` design spec (deleted, in git history). paperclip wraps each plugin slot in `PluginSlotErrorBoundary` (`ui/src/plugins/slots.tsx:739` in `paperclipai/paperclip`), and deepseek-harness wraps each slot entry in `SlotErrorBoundary` (`packages/client/ui-renderer/src/client/scoped-slots.tsx:443` in `deepseek-ai/deepseek-harness`).

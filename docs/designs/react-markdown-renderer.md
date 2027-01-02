@@ -2,7 +2,7 @@
 
 **Scope:** module — `plugins/dia-markdown/markdown-view.tsx` and the files it splits into.
 
-**Highlighting has since moved:** the TanStack Highlight parts of this spec (`highlighter.ts`, `remarkHighlightCodeBlocks`, the `th-*` sanitize allowances and CSS) are replaced by `docs/designs/dia-highlight.md` (ADR-0095).
+**Highlighting has since moved:** the TanStack Highlight parts of this spec (`highlighter.ts`, `remarkHighlightCodeBlocks`, the `th-*` sanitize allowances and CSS) are replaced by the `dia-highlight` design spec (deleted, in git history) (ADR-0095).
 
 ## Name and Purpose
 
@@ -91,7 +91,7 @@ Deleted: `autolinkExtension` and its helpers (`count`, `trimTrailingPunctuation`
 - `markdown-view.test.tsx:12`: `tm-code--line-numbers` → `th-code--line-numbers`, the only existing assertion that changes. New tests cover `[!code ++/--]`, sanitised HTML, HTML images, `www.`/email autolinks, and `<style>` stripping.
 - `src/renderer/src/index.css:350`: `pre.tm-code--line-numbers` → `pre.th-code--line-numbers` (the remark adapter's class, `highlight/dist/markdown.js:34-37`).
 - `docs/reasoning/2026-10-28-untrusted-markdown-urls.md` and its `docs/REASONING.md` row: replace the `@tanstack/markdown` `sanitizeUrl` sentence with react-markdown's `defaultUrlTransform` (safe schemes `http(s)`, `irc(s)`, `mailto`, `xmpp`) and the sanitize schema's `src` exception.
-- `docs/designs/agent-images.md:157`: the `urlTransform(url, kind, defaultUrl)` sentence becomes `urlTransform(url, key, node)` with react-markdown's `defaultUrlTransform`.
+- the `agent-images` design spec (deleted, in git history): the `urlTransform(url, kind, defaultUrl)` sentence becomes `urlTransform(url, key, node)` with react-markdown's `defaultUrlTransform`.
 - New ADR `docs/adr/0094-react-markdown-with-highlight-remark-adapter.md` from `template.md`, indexed in `docs/adr/README.md`, recording the three TanStack Markdown limits and the sanitise-everywhere decision.
 - Every exported const or function carries JSDoc (purpose and how to consume it).
 
@@ -132,7 +132,7 @@ No logging: these are pure synchronous render functions. CLAUDE.md's logging rul
 - *Correctness* (major) — GFM literal autolink also links `www.` and emails; added to the contract as new behaviour, with tests. The guard character class differs from today's `[\p{L}\p{N}]` (micromark: not an ASCII letter); today's test case `xhttps://` still passes.
 - *Correctness* (minor) — `<style>` added to `strip`.
 - *Correctness* (minor) — `hast-util-sanitize` dependency dropped; import from `rehype-sanitize`.
-- *Project rules* (major) — ADR number and index, `REASONING.md` row, `agent-images.md:157` added.
+- *Project rules* (major) — ADR number and index, `REASONING.md` row, the `agent-images` design spec (deleted, in git history) added.
 - *Project rules* (minor) — JSDoc on every export stated; logging rule scoped.
 - *Information Hiding* (strict) — image policy split across schema, `image-url.ts`, `markdown-image.tsx`; now one module `markdown-images.tsx` owns the `src` sanitize override (`withImagePolicy`), `urlTransformFor` and `MarkdownImage`.
 - *Minimize Complexity* (minor) — plugin arrays and `components` are module-scope constants.

@@ -14,7 +14,7 @@ The renderer imports renderer entries with `import.meta.glob('../../../../plugin
 
 * A folder plugin's `host.ts` loads without a build step; its renderer entry must load the same way.
 * `plugin_reload` must reload the renderer entry, and a compile error must keep the previous version running, as it does for the host entry.
-* A folder plugin has no `node_modules`; its components must run on dia's copies of `react`, `effect`, `@effect/atom-react` and `@tanstack/react-hotkeys`, which hold per-instance state (React hooks, atom registries, the `HotkeyManager`, `docs/designs/hotkeys.md:82`).
+* A folder plugin has no `node_modules`; its components must run on dia's copies of `react`, `effect`, `@effect/atom-react` and `@tanstack/react-hotkeys`, which hold per-instance state (React hooks, atom registries, the `HotkeyManager`, the `hotkeys` design spec (deleted, in git history)).
 * Overriding a shipped plugin with an unmodified copy must keep working.
 
 ## Considered Options

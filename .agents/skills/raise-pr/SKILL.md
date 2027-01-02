@@ -19,7 +19,7 @@ Each step reviews the output of the one before, so the order is fixed. Run steps
 
 1. **Simplify.** Run `/simplify` (built in) over the branch diff and apply its verified fixes. Note every finding you do not apply, with the reason.
 2. **Review.** Run `/code-review medium --fix` (built in). Note every finding it does not fix, with the reason.
-3. **Checks.** Run `pnpm typecheck` (judged by exit code, as the root `CLAUDE.md` states), `pnpm lint` and `pnpm test`. Fix every failure, re-run all three, and commit the fixes from steps 1–3. If a check still fails after one fix attempt per failure, stop and report the failing command and its output to the user instead of opening the PR.
+3. **Checks.** Run `pnpm typecheck` (judged by exit code: an Effect warning exits 1 and does not print `error TS`), `pnpm lint` and `pnpm test`. Fix every failure, re-run all three, and commit the fixes from steps 1–3. If a check still fails after one fix attempt per failure, stop and report the failing command and its output to the user instead of opening the PR.
 4. **Proof.** Skip for a change with no runtime effect (docs, skills, CI config); its proof is the check that exercises it — the validator run, the workflow run. Otherwise run the `verify-in-app` skill when no proof record exists for this branch, or when `git diff --stat <proof-commit>..HEAD` shows a change under `src/` or `plugins/` since the commit the record names.
 
 Completion criterion: all three checks pass on the committed head, the working tree is clean, and a proof record exists that is current by the rule in step 4.

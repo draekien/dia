@@ -25,7 +25,7 @@ The org screens (issue #178) need a screen of their own in the content area and 
 
 ## Decision Outcome
 
-Chosen options: "a kernel page list" and "one generic `CallPlugin` RPC", because the user chose them (2026-11-07). The design is `docs/designs/plugin-pages-and-messages.md`.
+Chosen options: "a kernel page list" and "one generic `CallPlugin` RPC", because the user chose them (2026-11-07). The design is the `plugin-pages-and-messages` design spec (deleted, in git history).
 
 | Rule | Value |
 | --- | --- |

@@ -10,7 +10,7 @@ A project's *checkout* is the project's own directory (`Project.directory`, `src
 
 ## Success criteria
 
-Tests run real `git` in temporary directories and stub `Runs`; none reaches the Claude SDK (`.claude/rules/tests-run-without-claude.md`).
+Tests run real `git` in temporary directories and stub `Runs`; none reaches the Claude SDK (`vite/hermetic-test-env.ts`).
 
 | # | Criterion | Proof |
 | --- | --- | --- |

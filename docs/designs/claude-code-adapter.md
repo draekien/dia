@@ -1,6 +1,6 @@
 # Claude Code adapter and the agent backend interface
 
-Status: implemented (480e181); partly superseded by `docs/designs/adapter-category.md`, which deleted `ToolGate`, `resolvePendingUserInput`, `pending-user-input-resolver.ts`, `plugins/permissions` and `ESSENTIAL_PLUGINS`. After it, `AgentSessionOptions` takes `tools`, and the adapter creates its own `PendingUserInput` with the kernel's `makePendingUserInput`. The sections below describe the adapter step as built.
+Status: implemented (480e181); partly superseded by the `adapter-category` design spec (deleted, in git history), which deleted `ToolGate`, `resolvePendingUserInput`, `pending-user-input-resolver.ts`, `plugins/permissions` and `ESSENTIAL_PLUGINS`. After it, `AgentSessionOptions` takes `tools`, and the adapter creates its own `PendingUserInput` with the kernel's `makePendingUserInput`. The sections below describe the adapter step as built.
 
 ## Purpose
 

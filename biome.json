@@ -18,6 +18,14 @@
     {
       "path": "./biome-plugins/noMiddleDot.grit",
       "includes": ["**/src/**", "**/plugins/**"]
+    },
+    {
+      "path": "./biome-plugins/noNativeScrollbar.grit",
+      "includes": ["**/src/renderer/**", "**/plugins/**"]
+    },
+    {
+      "path": "./biome-plugins/noLiteralDuration.grit",
+      "includes": ["**/src/**", "**/plugins/**", "!**/*.test.ts", "!**/*.test.tsx"]
     }
   ],
   "formatter": {
@@ -75,6 +83,33 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["src/shared/**", "!**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "electron",
+                      "electron/**",
+                      "node:*",
+                      "node:*/**",
+                      "@effect/platform-node",
+                      "@effect/platform-node/**"
+                    ],
+                    "message": "src/shared is loaded by main, preload and renderer, so it must stay platform-neutral: no Node or Electron imports (ADR-0013)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     {
       "includes": ["**/*.test.ts", "**/*.test.tsx"],
       "linter": {

@@ -302,6 +302,7 @@ function QueueStack({
           <ol
             aria-label={`${queued.length} queued ${noun}, in send order`}
             ref={scrollToEnd}
+            // biome-ignore lint/plugin/noNativeScrollbar: this list already draws the native thin scrollbar; changing it alters how the queue looks.
             className="flex max-h-[250px] flex-col gap-1.5 overflow-y-auto pt-6 [mask-image:linear-gradient(transparent,#000_24px)] [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]"
           >
             {queued.map((message) =>

@@ -5,7 +5,8 @@ import { dirname, join, relative } from 'node:path'
 import { assert, describe, it } from '@effect/vitest'
 
 const PLUGINS = 'plugins'
-const RUNTIME_SHARED_IMPORT = /(?:import|export)\s+(?!type\b)[^']*from\s+'@shared\//
+const RUNTIME_SRC_IMPORT =
+  /(?:import|export)\s+(?!type\b)[^']*from\s+'(?:@shared\/|(?:\.\.\/)+src\/)/
 const PLUGIN_IMPORT = /(?:from\s+|import\s*\(?\s*)'(\.{1,2}\/[^']+|@dia-plugin\/[^']+)'/g
 
 const hostEntries = readdirSync(PLUGINS).flatMap((name) => {
@@ -39,10 +40,10 @@ const hostSources = (pluginRoot: string, entry: string): ReadonlyArray<string> =
 
 describe('host plugin sources', () => {
   for (const { plugin, entry } of hostEntries) {
-    it(`${plugin} loads no runtime value from @shared into its host entry, which the packaged loader cannot resolve`, () => {
+    it(`${plugin} loads no runtime value from src/ into its host entry, which the installer does not package: export it from @dia/plugin`, () => {
       const root = join(PLUGINS, plugin)
       const offenders = hostSources(root, entry)
-        .filter((file) => RUNTIME_SHARED_IMPORT.test(readFileSync(file, 'utf8')))
+        .filter((file) => RUNTIME_SRC_IMPORT.test(readFileSync(file, 'utf8')))
         .map((file) => relative(PLUGINS, file))
 
       assert.deepStrictEqual(offenders, [])

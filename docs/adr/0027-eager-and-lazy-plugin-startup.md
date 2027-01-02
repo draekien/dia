@@ -8,7 +8,7 @@ decision-makers: William Pei
 
 ## Context and Problem Statement
 
-The Host loaded every plugin before it posted `HostReady`, so a first agent session found the `session-reducer` plugin (ADR-0019, `docs/designs/session-reducer-plugin.md`). A plugin that nothing in a first session needs still delayed the window, and the renderer showed a blank window until the last plugin loaded. How does startup wait only for plugins a session needs, and how does the renderer show the others arriving?
+The Host loaded every plugin before it posted `HostReady`, so a first agent session found the `session-reducer` plugin (ADR-0019, the `session-reducer-plugin` design spec (deleted, in git history)). A plugin that nothing in a first session needs still delayed the window, and the renderer showed a blank window until the last plugin loaded. How does startup wait only for plugins a session needs, and how does the renderer show the others arriving?
 
 ## Decision Drivers
 
@@ -63,7 +63,7 @@ Chosen option: "Mark each plugin `eager` or `lazy` in its manifest", because it 
 
 ## More Information
 
-Spec: `docs/designs/lazy-plugin-startup.md`. Extends ADR-0019 and ADR-0026.
+Spec: the `lazy-plugin-startup` design spec (deleted, in git history). Extends ADR-0019 and ADR-0026.
 
 ADR-0029 moves `session-reducer` into the `plugins/claude-code` adapter, which always loads before `HostReady`. `load: "eager" | "lazy"` now applies to feature plugins only.
 

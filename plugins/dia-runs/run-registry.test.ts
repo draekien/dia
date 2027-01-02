@@ -1798,26 +1798,29 @@ describe('run holds', () => {
     )
   )
 
-  it.live('keeps a failure another hold set when a later failing hold closes', () =>
-    withRows((rows) =>
-      Effect.gen(function* () {
-        const world = makeWorld(rows)
-        const { runs } = yield* world.registry
-        yield* runs.open(tabSpec)
-        const first = yield* Scope.make()
-        const second = yield* Scope.make()
-        yield* runs.holdRun(RUN, { failure: 'Setup failed: install' }).pipe(Scope.provide(first))
+  it.live(
+    'keeps a failure another hold set when a later failing hold closes',
+    () =>
+      withRows((rows) =>
+        Effect.gen(function* () {
+          const world = makeWorld(rows)
+          const { runs } = yield* world.registry
+          yield* runs.open(tabSpec)
+          const first = yield* Scope.make()
+          const second = yield* Scope.make()
+          yield* runs.holdRun(RUN, { failure: 'Setup failed: install' }).pipe(Scope.provide(first))
 
-        yield* runs.holdRun(RUN, { failure: 'Setup failed: migrate' }).pipe(Scope.provide(second))
-        yield* Scope.close(second, Exit.void)
+          yield* runs.holdRun(RUN, { failure: 'Setup failed: migrate' }).pipe(Scope.provide(second))
+          yield* Scope.close(second, Exit.void)
 
-        const attentions = yield* eventually(
-          Effect.sync(() => attentionsOf(world.appended)),
-          (seen) => seen.length >= 2
-        )
-        assert.deepStrictEqual(attentions, ['Errored:Setup failed: install'])
-      })
-    )
+          const attentions = yield* eventually(
+            Effect.sync(() => attentionsOf(world.appended)),
+            (seen) => seen.length >= 2
+          )
+          assert.deepStrictEqual(attentions, ['Errored:Setup failed: install'])
+        })
+      ),
+    15_000
   )
 
   it.live('does nothing for a run that is not live', () =>

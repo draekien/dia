@@ -36,4 +36,4 @@ A second probe ran a turn, then `/compact`, then one more turn, reading both `de
 
 ## Implication
 
-`ContextUsage.autoCompactThreshold` (`plugins/dia-agent-adapters/context-usage.ts`) is in tokens. Compare it with `totalTokens`, not with a percentage. A read is safe at any point in a turn. Read with `full` after a compaction, never `summary`. The adapter reads `full` at the end of a turn that compacted and after a reset, and `summary` everywhere else (`docs/designs/context-usage.md`).
+`ContextUsage.autoCompactThreshold` (`plugins/dia-agent-adapters/context-usage.ts`) is in tokens. Compare it with `totalTokens`, not with a percentage. A read is safe at any point in a turn. Read with `full` after a compaction, never `summary`. The adapter reads `full` at the end of a turn that compacted and after a reset, and `summary` everywhere else (the `context-usage` design spec (deleted, in git history)).

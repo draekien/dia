@@ -54,5 +54,5 @@ This ADR relates to ADR-0005 (Tailwind CSS and shadcn/ui), which it does not cha
 
 ## More Information
 
-* Spec: `docs/designs/design-system-tokens.md`.
+* Spec: the `design-system-tokens` design spec (deleted, in git history).
 * The design system's tokens: https://design-system.wpei.me/playground/tokens, registry item `tokens` in `draekien/design-system`'s `registry/registry.json`.

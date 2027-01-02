@@ -9,7 +9,7 @@ This is an index of non-obvious decisions, gotchas, and learnings recorded durin
 
 | Date | Entry | Summary |
 | --- | --- | --- |
-| 2026-07-12 | [Vendored `.repos/effect` API drift](reasoning/2026-07-12-effect-vendored-repo-api-drift.md) | The `/effect-ts` skill's vendored clone can differ from the installed Effect package — verify signatures against `node_modules/effect`, not `.repos/effect`. |
+| 2026-07-12 | [Vendored `.repos/effect` API drift](reasoning/2026-07-12-effect-vendored-repo-api-drift.md) | A vendored `.repos/effect` clone can differ from the installed Effect package — verify signatures against `node_modules/effect`, not `.repos/effect`. |
 | 2026-07-12 | [`Effect.fn` trailing transforms](reasoning/2026-07-12-effect-fn-trailing-transform.md) | `Effect.fn(name)(body, a, b, ...)` accepts pipe-transform args after the generator body, letting a blanket recovery live in the definition instead of every call site. |
 | 2026-07-12 | [Decode IPC boundaries non-throwing](reasoning/2026-07-12-decode-ipc-boundary-non-throwing.md) | `Schema.decodeUnknownSync` inside a raw IPC/process message listener crashes the whole process on malformed input — always use `Result`/`Option` decode there. |
 | 2026-07-12 | [shadcn CLI needs root tsconfig.json paths](reasoning/2026-07-12-shadcn-cli-needs-root-tsconfig-paths.md) | shadcn CLI reads the root `tsconfig.json`, not `tsconfig.web.json` via project references — keep `@renderer/*` in `tsconfig.base.json`, which the root config extends. |
@@ -125,6 +125,7 @@ This is an index of non-obvious decisions, gotchas, and learnings recorded durin
 | 2026-12-24 | [A test that runs real git needs a suite timeout longer than 5 s](reasoning/2026-12-24-real-git-tests-time-out-in-slow-suite-runs.md) | A slow full run makes real-git tests exceed vitest's 5000 ms default; pass `{ timeout: 30_000 }` on the `describe`. |
 | 2026-12-31 | [A background `Agent` call is identified by its result's `status`, not its input](reasoning/2026-12-31-agent-background-launch-status.md) | Claude Code runs a subagent in the background when `run_in_background` is omitted; read `tool_use_result.status` (`async_launched`, `remote_launched`). |
 | 2027-01-01 | [Reading a background command's output](reasoning/2027-01-01-sdk-background-task-output.md) | `Query.getTaskOutput` exists in the Agent SDK's `sdk.mjs` but not in `sdk.d.ts`, so an upgrade can remove it without a type error. |
+| 2027-01-02 | [Which written rules can be checked](reasoning/2027-01-02-conventions-as-checks.md) | Source rules are checked by `scripts/conventions.ts`; the `.make` rule cannot be checked without type information; `--setting-sources project` still loads the user `CLAUDE.md`. |
 
 ## Adding a new entry
 

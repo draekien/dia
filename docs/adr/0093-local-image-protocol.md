@@ -69,4 +69,4 @@ Chosen option: "A second privileged scheme, `dia-image:`, served by main", becau
 
 ## More Information
 
-Design spec: `docs/designs/agent-images.md`. Electron security checklist, "Use a custom protocol instead of `file://`".
+Design spec: the `agent-images` design spec (deleted, in git history). Electron security checklist, "Use a custom protocol instead of `file://`".

@@ -32,7 +32,7 @@ Chosen option: "A registry plugin, `dia-agent-adapters`, that adapters register 
 * Each run and tab records `backend` when it is created. No operation changes it. A run whose adapter is not registered is reported (`<id> is not loaded`) and is never moved to another adapter.
 * Records saved before this ADR read as `dia-claude-code` (`LEGACY_ADAPTER_ID`): a decoding default for JSON records and a `backend` column with that default on the `agents` table.
 
-The design is `docs/designs/agent-adapter-registry.md`.
+The design is the `agent-adapter-registry` design spec (deleted, in git history).
 
 This ADR amends ADR-0065 (model preferences no longer belong to the plugin that provides `agentBackend`; they are kept per adapter in `dia-runs`), ADR-0074 (`dia-runs` no longer exports `AgentBackendKey` or owns the model-catalog and adapter-status feeds; `dia-agent-adapters` exports the `AgentBackend` contract) and ADR-0062 (the `AgentBackendKey` plugin key is removed).
 

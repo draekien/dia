@@ -54,4 +54,4 @@ Chosen option: "The kernel reports its startup steps to main", because it keeps 
 
 ## More Information
 
-Spec: `docs/designs/startup-event-stream.md`. Issue #190. Amends ADR-0027.
+Spec: the `startup-event-stream` design spec (deleted, in git history). Issue #190. Amends ADR-0027.

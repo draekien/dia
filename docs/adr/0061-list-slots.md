@@ -59,5 +59,5 @@ This ADR amends ADR-0031 (a slot is a single slot or a list slot), ADR-0057 (the
 
 ## More Information
 
-* Spec: `docs/designs/list-slots.md`.
+* Spec: the `list-slots` design spec (deleted, in git history).
 * deepseek-harness solves the same problem with `ctx.slots.inject(key, cb)` per declaration lifetime and entries keyed by `id` and ordered by `order` (`docs/subsystems/slots.md` in that repository).

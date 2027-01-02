@@ -53,6 +53,6 @@ Chosen option: "`@effect/tsgo`", because it is the Effect team's supported path 
 
 ## More Information
 
-- `scripts/prepare-effect.sh` pins the vendored Effect source (`.repos/effect`) to the `effect@4.0.6` tag so the `effect-ts` skill researches the version actually installed.
+- `scripts/prepare-effect.sh` pins the vendored Effect source (`.repos/effect`) to the `effect@4.0.6` tag so research reads the version actually installed.
 - Diagnostics can also be run explicitly: `effect-tsgo diagnostics --project tsconfig.node.json --format text`.
 - Severity tuning lives in `tsconfig.base.json` under the plugin's `diagnosticSeverity` map.

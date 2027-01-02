@@ -14,7 +14,7 @@ dia's chat pane hand-rolls its conversation state: a TanStack Query cache holds 
 
 * The renderer never calls a model, never executes tools, and never owns the agent loop — all of that lives in the utility process. Any adopted engine must run as a pure *observer* fed by dia's existing IPC events, not assume it drives the conversation.
 * Minimize churn to the cross-process IPC contract (`@shared/ipc/contract`) — the engine should adapt to dia, not the reverse — extending it only where a real capability gap exists (tool output was not carried at all).
-* Preserve dia's design-owned rendering: the streaming reveal animation and the `rehype-highlight` + line-numbers markdown pipeline (per `src/renderer/CLAUDE.md` and the "native-not-decorative" principle).
+* Preserve dia's design-owned rendering: the streaming reveal animation and the `rehype-highlight` + line-numbers markdown pipeline (per `.claude/rules/ui.md` and the "native-not-decorative" principle).
 * Prefer an internally coherent stack over straddling two AI SDK ecosystems.
 * Reduce, not grow, the amount of bespoke streaming-reconciliation code the pane maintains.
 

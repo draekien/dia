@@ -132,9 +132,9 @@ Each `Loader2Icon`/`RefreshCwIcon` with `animate-spin` that shows work in progre
 
 **One app-wide `toast` manager in a dia module** — plugins raise toasts outside React (`background-retirement.ts`, `report.ts`), so they need a manager object, not a hook. The registry provides the viewport and provider; dia owns the one manager and where it is mounted. Plugins see the same `toast.add` they call today.
 
-**Registry files live in `components/`, not `components/ui/`** — the CLI writes registry items to the `components` alias. ADR-0108 amends ADR-0049: `components/ui/` holds the stock shadcn wrappers, `components/` holds registry files. A registry file is exempt from the `cva` rule in `src/renderer/CLAUDE.md` (the registry Button uses lookup objects); that rule's example becomes `components/status-indicator.tsx` only.
+**Registry files live in `components/`, not `components/ui/`** — the CLI writes registry items to the `components` alias. ADR-0108 amends ADR-0049: `components/ui/` holds the stock shadcn wrappers, `components/` holds registry files. A registry file is exempt from the `cva` rule in `.claude/rules/ui.md` (the registry Button uses lookup objects); that rule's example becomes `components/status-indicator.tsx` only.
 
-**Design docs follow the components** — `DESIGN.md` and `.impeccable/design-full.md` state the registry Button looks and heights (24 and 32 px), the Toast marks and the Switch; `src/renderer/CLAUDE.md` requires a visual-rule change to edit them.
+**Design docs follow the components** — `DESIGN.md` and `.impeccable/design-full.md` state the registry Button looks and heights (24 and 32 px), the Toast marks and the Switch; `.claude/rules/ui.md` requires a visual-rule change to edit them.
 
 **Same PR for the Button migration** — chosen by the user. The size mapping changes the height of `default`/`lg`/`icon` buttons from 36–40 px to 32 px; the proof shows each changed screen.
 

@@ -23,6 +23,6 @@ A probe ran `query()` from `@anthropic-ai/claude-agent-sdk` 0.3.311 with `includ
 
 ## Implication
 
-- The reducer reports `ToolCallUpdated { inputBytes }` each time a top-level tool call's streamed input crosses a multiple of 256 UTF-8 bytes (`docs/designs/tool-input-progress.md`). The Sonnet run would produce 42 such events, one every 0.76 s on average.
+- The reducer reports `ToolCallUpdated { inputBytes }` each time a top-level tool call's streamed input crosses a multiple of 256 UTF-8 bytes (the `tool-input-progress` design spec (deleted, in git history)). The Sonnet run would produce 42 such events, one every 0.76 s on average.
 - A subagent's tool input does not stream: a subagent sends no `stream_event` (`2026-12-03-subagent-sdk-messages.md`), so its tool calls get no `inputBytes`.
 - To re-measure on a newer Claude Code, log `stream_event` messages whose `parent_tool_use_id` is null with `includePartialMessages: true`, and compare the gap between `content_block_start` and `content_block_stop` of a long `Write` with 30 s.

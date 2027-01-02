@@ -4,7 +4,7 @@
 
 ## Context
 
-The projects folder (`docs/designs/projects-folder.md`) is passed to `dialog.showOpenDialog` as `defaultPath`. In the running app on Windows 11 (Electron 45.0.0), with the projects folder stored as `C:/Users/William/dia-verify/media`, Add project opened the picker at `C:\Users\William\dia-verify\fixture`, the folder the user had last selected in a picker. With the same folder stored as `C:\Users\William\dia-verify\media`, the picker opened at `media`. The folder existed in both runs, so the existence check in `wireChooseDirectory` passed it through both times.
+The projects folder (the `projects-folder` design spec (deleted, in git history)) is passed to `dialog.showOpenDialog` as `defaultPath`. In the running app on Windows 11 (Electron 45.0.0), with the projects folder stored as `C:/Users/William/dia-verify/media`, Add project opened the picker at `C:\Users\William\dia-verify\fixture`, the folder the user had last selected in a picker. With the same folder stored as `C:\Users\William\dia-verify\media`, the picker opened at `media`. The folder existed in both runs, so the existence check in `wireChooseDirectory` passed it through both times.
 
 ## Reasoning / Learning
 

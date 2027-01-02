@@ -1,6 +1,6 @@
 # Worktree leftover directories
 
-Status: accepted. Builds on `docs/designs/worktree-ledger.md` (ADR-0073). PR 1 of a two-PR stack; PR 2 (`feat/worktree-lock-holders`) adds the lock-holder lookup and is out of scope here.
+Status: accepted. Builds on the `worktree-ledger` design spec (deleted, in git history) (ADR-0073). PR 1 of a two-PR stack; PR 2 (`feat/worktree-lock-holders`) adds the lock-holder lookup and is out of scope here.
 
 ## Name and Purpose
 
@@ -20,7 +20,7 @@ In scope:
 - `src/host/services/pane-workspace.ts`: `removeWorktree` returns success for every `ReleaseOutcome`.
 - `src/host/services/worktrees-seam.ts`: the `releaseWorktree` JSDoc states what `WorktreeReleased` promises.
 - Tests: `git-ops.test.ts` (including the `-c` argument, through the real `git.ts`) and `git-ops-release.test.ts` (the empty-only and prune cases are rewritten; routing, guard and delete cases added; a Windows-only case holds the directory open), `ledger.test.ts`, `pane-workspace.test.ts` (the cases at `:1380` and `:1596` asserting "still on disk"), `leftover-toasts.test.tsx`, `settings-page.test.tsx`.
-- Docs: `docs/designs/worktree-ledger.md` (lines 34, 80, 120, 125, 162, 165 and the `releaseWorktree` bullets); `.impeccable/design-full.md` (the Worktrees settings page: the `Leftover` row, "Delete files", the toast; line 261: archive no longer fails on a locked file); the Implication of `docs/reasoning/2026-10-24-worktree-remove-fails-on-quit-leaves-empty-directory.md`; a new entry `docs/reasoning/2026-12-11-git-worktree-remove-unregisters-after-failed-delete.md` with its `docs/REASONING.md` line.
+- Docs: the `worktree-ledger` design spec (deleted, in git history) (lines 34, 80, 120, 125, 162, 165 and the `releaseWorktree` bullets); `.impeccable/design-full.md` (the Worktrees settings page: the `Leftover` row, "Delete files", the toast; line 261: archive no longer fails on a locked file); the Implication of `docs/reasoning/2026-10-24-worktree-remove-fails-on-quit-leaves-empty-directory.md`; a new entry `docs/reasoning/2026-12-11-git-worktree-remove-unregisters-after-failed-delete.md` with its `docs/REASONING.md` line.
 
 Out of scope: naming or ending the process that holds a file (PR 2); `DiaRpcs` and `PROTOCOL_VERSION`; the `GitOps` seam's types and `PLUGIN_API_VERSION`; deleting branches; Remove Project with `force`, which skips worktree items (`pane-workspace.ts:619`); unarchiving a thread whose worktree is `Leftover`, which fails with `WorktreeNotRestoredError` (reattach into a non-empty unregistered directory, `git-ops.ts:332-338`) until Delete files or a retry removes the directory.
 
@@ -30,7 +30,7 @@ Out of scope: naming or ending the process that holds a file (PR 2); `DiaRpcs` a
 2. Deleting such a thread and Remove Project (without force) each leave the row `Leftover`. Discard (`DiscardWorktree`) leaves the row `Leftover` when git unregistered the tree but files stay; when git still lists the tree, Discard fails with `WorktreeNotDiscarded` and the row keeps its state. Discard never marks a row `Removed` while its directory is on disk.
 3. When a row becomes `Leftover`, a toast names the branch and the owner label, and its action opens Settings › Worktrees. Archiving a thread shows the toast of `docs/designs/archive-failure-dialog.md` in its place.
 4. A `Leftover` row shows `reason` and a "Delete files" action; once the lock is released, Delete files removes the directory and the row becomes `Removed`.
-5. Delete files on a path that is a drive root, is the worktree's source repository or contains it, or whose `listed` is `yes` or `unknown`, deletes nothing and fails with `LeftoverNotDeleted`. The guard does not check the worktrees folder: since `docs/designs/worktree-folder.md` a worktree stays in the folder chosen when it was created, so a `Leftover` row can be in any folder the user chose. Every caller passes a path the ledger recorded when dia created the worktree. `docs/designs/worktree-lock-holders.md` criterion 16 replaces this error with `LeftoverDeletionRefused`.
+5. Delete files on a path that is a drive root, is the worktree's source repository or contains it, or whose `listed` is `yes` or `unknown`, deletes nothing and fails with `LeftoverNotDeleted`. The guard does not check the worktrees folder: since the `worktree-folder` design spec (deleted, in git history) a worktree stays in the folder chosen when it was created, so a `Leftover` row can be in any folder the user chose. Every caller passes a path the ledger recorded when dia created the worktree. `docs/designs/worktree-lock-holders.md` criterion 16 replaces this error with `LeftoverDeletionRefused`.
 6. Each `Leftover` row is retried once each time the plugin's `Git` dependency becomes provided.
 7. The seven-day cleanup does not delete `Leftover` rows.
 8. `git fsmonitor--daemon stop` runs in the worktree before every `git worktree remove`, and the remove runs with `-c core.fsmonitor=false`.
@@ -182,7 +182,7 @@ Toast: title `Worktree folder still on disk`, `timeout: 0` (it stays until dismi
 
 ### `settings-page.tsx`
 
-`STATE_VIEW.Leftover = { name: 'Files left', word: 'left on disk', fill: 'half' }`. The reason shows in the row's fact column (truncated, full text in `title`). The actions menu shows for `Leftover` with one item, "Delete files"; `docs/designs/worktree-lock-holders.md` replaces that menu with a "Delete files" button on the row. A `LeftoverNotDeleted` failure toasts `Could not delete the files of <branch>` with the reason; a `WorktreeNotDiscarded` failure toasts `Could not remove <branch>` with the reason. The impeccable and shadcn skills run before this UI work (`src/renderer/CLAUDE.md`).
+`STATE_VIEW.Leftover = { name: 'Files left', word: 'left on disk', fill: 'half' }`. The reason shows in the row's fact column (truncated, full text in `title`). The actions menu shows for `Leftover` with one item, "Delete files"; `docs/designs/worktree-lock-holders.md` replaces that menu with a "Delete files" button on the row. A `LeftoverNotDeleted` failure toasts `Could not delete the files of <branch>` with the reason; a `WorktreeNotDiscarded` failure toasts `Could not remove <branch>` with the reason. The impeccable and shadcn skills run before this UI work (`.claude/rules/ui.md`).
 
 ### `pane-workspace.ts`
 
@@ -293,7 +293,7 @@ Every new operation logs through Effect's logger: the routing branch taken, each
 - *Correctness* (major) — routing row for an unlisted directory covers a missing path and a failed empty-directory delete; criterion 10 added.
 - *Correctness* (major) — `-c core.fsmonitor=false` on `git worktree remove` covers the status git runs inside the remove.
 - *Project rules* (major) — `deleteWorktreeDirectory` JSDoc no longer describes its mechanism.
-- *Project rules* (major) — stale lines in `worktree-ledger.md` and `.impeccable/design-full.md` added to Scope.
+- *Project rules* (major) — stale lines in the `worktree-ledger` design spec (deleted, in git history) and `.impeccable/design-full.md` added to Scope.
 - *Correctness* (major) — Scope lists every Interface change.
 - *Correctness* (minor) — transition table covers `StillListed`, Discard/Keep on `Leftover`, and reattach into a missing directory.
 - *Correctness* (minor) — `removeWorktree` keeps its second `stillThere` check on a failed `withGitOps`; the two tests named.

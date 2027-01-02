@@ -63,4 +63,4 @@ Chosen option: "`ctx.whenProvided(keys, setup)`, called during setup, where `set
 ## More Information
 
 * Amends ADR-0019's plugin context and lifecycle; relies on ADR-0029 (adapters) and ADR-0032 (plugin API version).
-* Design: `docs/designs/plugin-when-provided.md`. Issue #188.
+* Design: the `plugin-when-provided` design spec (deleted, in git history). Issue #188.

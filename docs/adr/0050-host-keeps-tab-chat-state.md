@@ -43,7 +43,7 @@ entry is seeded from its transcript before any session for it starts, so the tra
 turn the session's events also add. `GetPaneChat` returns `{ state, seq }`. The renderer atom
 queues the pane's frames, applies the snapshot, and folds only frames with a higher `seq`. The
 renderer atom from ADR-0015 stays; its seed is the Host snapshot instead of the transcript. The
-design is in `docs/designs/pane-chat-projection.md`.
+design is in the `pane-chat-projection` design spec (deleted, in git history).
 
 ### Consequences
 

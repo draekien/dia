@@ -67,4 +67,4 @@ Chosen option: "Shiki with `ShikiStreamTokenizer` in `dia-highlight`", because i
 
 ## More Information
 
-Design: `docs/designs/dia-highlight.md`. Amends ADR-0094. Findings: `docs/reasoning/2026-12-05-shiki-stream-tokens.md`.
+Design: the `dia-highlight` design spec (deleted, in git history). Amends ADR-0094. Findings: `docs/reasoning/2026-12-05-shiki-stream-tokens.md`.

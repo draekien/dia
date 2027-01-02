@@ -67,7 +67,7 @@ Callers:
 
 ## Key Data Structures
 
-Kernel migration `1_workspace` in `src/host/services/kernel-migrations.ts` (moved out of `database.ts`, as `docs/designs/host-database.md` planned). It runs one statement per `sql.unsafe` call:
+Kernel migration `1_workspace` in `src/host/services/kernel-migrations.ts` (moved out of `database.ts`, as the `host-database` design spec (deleted, in git history) planned). It runs one statement per `sql.unsafe` call:
 
 ```sql
 CREATE TABLE projects (

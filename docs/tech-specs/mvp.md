@@ -152,7 +152,7 @@ Every message is decoded with its `Schema` on receipt; a decode failure is a typ
 
 ### 4.6 GitOpsService
 
-> Superseded in part (2026-10-24): `GitOpsService` no longer exists. The same operations are the `GitOps` value the built-in `git-ops` plugin provides, resolved by `PaneSupervisor` with `resolveGitOps` (`docs/designs/git-ops-plugin.md`).
+> Superseded in part (2026-10-24): `GitOpsService` no longer exists. The same operations are the `GitOps` value the built-in `git-ops` plugin provides, resolved by `PaneSupervisor` with `resolveGitOps` (the `git-ops-plugin` design spec (deleted, in git history)).
 
 Wraps git CLI invocations (via `@effect/platform`'s `Command` executor). Named generally rather than after its first use, since further git operations beyond worktree management are expected to join this service in later bullets:
 

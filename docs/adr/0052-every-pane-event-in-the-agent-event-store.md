@@ -92,5 +92,5 @@ Measured on the longest local session (`573b5695-…`, cwd `F:\Dev\dia`, 19,760,
 * Amends ADR-0051, "Replay to the renderer" and "Content": the replay limit is 128 events or 1 MiB, and signals are stored.
 * Amends ADR-0022: replay uses stored sequences, which are increasing per pane but not contiguous.
 * Amends ADR-0050: `seed` catches a tab up and reads `agent_items`; `snapshot` waits for the pane's last stored sequence.
-* Design: `docs/designs/pane-event-store-replay.md`.
+* Design: the `pane-event-store-replay` design spec (deleted, in git history).
 * Reference implementation: T3 Code (`F:\Dev\dia\.repos\t3code`, `apps/server/src`), `orchestration-v2/ThreadStream.ts` (replay limits), `ws.ts` (resume and snapshot fallback), `ThreadLiveEventCoalescer` (50 ms updates).

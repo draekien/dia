@@ -28,7 +28,7 @@ The org dispatcher runs every issue in its project's directory (`plugins/org/dis
 
 Chosen option: "A worktree per issue, opt-in per project, with a ledger in the `worktrees` plugin covering panes and issues", because each issue then gets its own branch and resumes in its own path, and one plugin owns the release rule and the page that asks the user.
 
-The `GitOps` seam (ADR-0062) changes: `createWorktree(sourceRepo, owner, nameHint)` replaces `createWorktree(sourceRepo, paneId, worktreesRoot)`, `releaseWorktree` replaces `removeWorktree`, and the plugin chooses where new worktrees go. `releaseWorktree` runs `git worktree remove` without `--force`; git refuses a tree with modified or untracked files, and the plugin then records the worktree as needing a decision on Settings › Worktrees. The org plugin releases the worktree of every issue that leaves its startable and started sets. The design is `docs/designs/worktree-ledger.md`.
+The `GitOps` seam (ADR-0062) changes: `createWorktree(sourceRepo, owner, nameHint)` replaces `createWorktree(sourceRepo, paneId, worktreesRoot)`, `releaseWorktree` replaces `removeWorktree`, and the plugin chooses where new worktrees go. `releaseWorktree` runs `git worktree remove` without `--force`; git refuses a tree with modified or untracked files, and the plugin then records the worktree as needing a decision on Settings › Worktrees. The org plugin releases the worktree of every issue that leaves its startable and started sets. The design is the `worktree-ledger` design spec (deleted, in git history).
 
 ### Consequences
 

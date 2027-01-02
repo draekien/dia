@@ -4,7 +4,7 @@
 
 ## Context
 
-The `/effect-ts` skill's setup step clones the upstream Effect repo into `.repos/effect` for source-level research. While refactoring `pane-supervisor.ts` and related modules, several APIs (`Stream.async`, `Effect.fn`, `Deferred`) needed exact-signature verification, and the clone did not match the installed package.
+The former `/effect-ts` project skill's setup step cloned the upstream Effect repo into `.repos/effect` for source-level research. While refactoring `pane-supervisor.ts` and related modules, several APIs (`Stream.async`, `Effect.fn`, `Deferred`) needed exact-signature verification, and the clone did not match the installed package.
 
 ## Reasoning / Learning
 

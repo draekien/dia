@@ -1,11 +1,5 @@
 {
   "skills": {
-    "effect-ts": {
-      "computedHash": "",
-      "skillPath": "skills/effect-ts/SKILL.md",
-      "source": "Effect-TS/skills",
-      "sourceType": "github"
-    },
     "effect-v3-to-v4": {
       "computedHash": "",
       "skillPath": "skills/effect-v3-to-v4/SKILL.md",

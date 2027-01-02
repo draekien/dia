@@ -66,7 +66,7 @@ Owns each tab's panel state and whether the visible tab has any panel. Holds no 
 
 - `RightPanel({ paneId, panels })`, exported through `@dia/renderer-plugin`. It records whether `panels` is empty for the header toggle, and records `false` when it unmounts. While the tab's region is open and `panels` is not empty it renders an `aside` named by the shown panel's title: a 1px left border, no shadow, the stored share as a percentage, at least 240px and at most `calc(100% - 400px)`; a 40px header with the panel title (one panel) or a `Select` switcher labelled `Panel` (two or more), over a hairline divider; the body inside a `PluginBoundary` that scrolls.
 - The left edge is a focusable `separator` (`Resize panel`): dragging it left widens the region; `ArrowLeft` and `ArrowRight` step 16px (64px with Shift), `End` widens to the maximum, `Home` or a double-click returns to one third.
-- `RightPanelToggle({ paneId })` is kernel UI in `TabHeader`, after the session rail toggle, and is not exported. It renders nothing while `panelsAvailable` is false. It registers `Mod+Alt+B` with `useHotkey` while panels are available (`docs/designs/hotkeys.md`).
+- `RightPanelToggle({ paneId })` is kernel UI in `TabHeader`, after the session rail toggle, and is not exported. It renders nothing while `panelsAvailable` is false. It registers `Mod+Alt+B` with `useHotkey` while panels are available (the `hotkeys` design spec (deleted, in git history)).
 
 ### Chat plugin
 
