@@ -71,9 +71,9 @@ All three:
 ## Documents
 
 - Add `docs/adr/0062-host-service-keys.md` (accepted, amends ADR-0060) and its row in `docs/adr/README.md`. It records that the Host-consumed keys become `ServiceKey`s defined in `src/` beside the interface they type, that `MetaRepoKey` accepts a session-only `meta` plugin, and that the per-method list from `agentBackendProblems` is reported only at adapter load. ADR-0060's decision text is not rewritten; its status and README row name ADR-0062, and a line under its "More Information" points to it.
-- Replace the old names in every file `grep -rnE "AGENT_BACKEND_KEY|META_REPO_KEY|WORKTREES_KEY|domain/org" docs CLAUDE.md DESIGN.md` matches, except `docs/plans/` (historical). Today that is `docs/designs/adapter-category.md`, `claude-code-adapter.md`, `git-ops-plugin.md`, `meta-repo.md`, `org-roles-and-hiring.md`, `plugin-service-leases.md` and `typed-plugin-services.md`.
+- Replace the old names in every file `grep -rnE "AGENT_BACKEND_KEY|META_REPO_KEY|WORKTREES_KEY|domain/org" docs CLAUDE.md DESIGN.md` matches, except `docs/plans/` (historical). Today that is the `adapter-category` design spec (deleted, in git history), `claude-code-adapter.md`, the `git-ops-plugin` design spec (deleted, in git history), the `meta-repo` design spec (deleted, in git history), `org-roles-and-hiring.md`, `plugin-service-leases.md` and the `typed-plugin-services` design spec (deleted, in git history).
 - Root `CLAUDE.md`, the `@dia/plugin` rule: add "A contract that only plugins use lives in an exported module of the plugin that owns it, not in `src/`."
-- ADR-0048, ADR-0055, ADR-0057, `plugin-pages-and-messages.md` and `DESIGN.md`, named in the issue, name none of the moved items and do not change.
+- ADR-0048, ADR-0055, ADR-0057, the `plugin-pages-and-messages` design spec (deleted, in git history) and `DESIGN.md`, named in the issue, name none of the moved items and do not change.
 
 ## Audit: what stays in `src/`
 

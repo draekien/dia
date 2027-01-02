@@ -2,7 +2,7 @@
 
 `dia-text-generation` titles a user thread from its conversation with a one-shot call to an agent adapter's text generation capability, and lets the user regenerate a title and choose the adapter, model and effort that write it.
 
-Scope: module (one new plugin) plus three seams in existing modules: a `textGeneration` capability on the `dia-agent-adapters` registration, `ctx.renameTab` on `HostPluginContext`, and a `ThreadRowMenuSlot` list slot in `dia-threads`. Stacked on `docs/designs/agent-adapter-registry.md` (ADR-0086).
+Scope: module (one new plugin) plus three seams in existing modules: a `textGeneration` capability on the `dia-agent-adapters` registration, `ctx.renameTab` on `HostPluginContext`, and a `ThreadRowMenuSlot` list slot in `dia-threads`. Stacked on the `agent-adapter-registry` design spec (deleted, in git history) (ADR-0086).
 
 ## Success criteria
 
@@ -172,7 +172,7 @@ export const RegenerateTitle = Rpc.make('RegenerateTitle', { payload: { paneId: 
 
 **Text generation is a capability of the adapter registration, not a member of `AgentBackend`** — an adapter offers it or not, and a consumer picks an adapter by what it offers. `defaultModel` lets the fallback in criterion 8 use a model of the adapter it falls back to, because a saved model id is only meaningful within its own adapter.
 
-**`backend` stays required** — `docs/designs/agent-adapter-registry.md` planned optional capabilities with at least one present. No adapter without sessions exists, so making `backend` optional would add a none case to every session consumer for no adapter (AHA). That design doc and ADR-0086 are updated to say the at-least-one shape waits for such an adapter.
+**`backend` stays required** — the `agent-adapter-registry` design spec (deleted, in git history) planned optional capabilities with at least one present. No adapter without sessions exists, so making `backend` optional would add a none case to every session consumer for no adapter (AHA). That design doc and ADR-0086 are updated to say the at-least-one shape waits for such an adapter.
 
 **`instructions` + `input`, not a title-specific call** — the capability is shaped around text generation (Strategic Programming); titling is the first caller and owns its prompt in `TitleWriter`.
 

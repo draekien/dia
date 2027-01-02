@@ -32,7 +32,7 @@ Chosen option: "TanStack Hotkeys", because `useHotkey` matches modifiers exactly
 * Only the adapter, `@tanstack/react-hotkeys`, is a direct dependency, pinned exactly at `0.31.0`; it re-exports `@tanstack/hotkeys`, and a second installed copy of the core would have its own manager.
 * Plugins import `@tanstack/react-hotkeys` directly. Built-in plugin renderer entries are bundled into the renderer through `import.meta.glob`, so they share the module-scoped `HotkeyManager`.
 
-The design is in `docs/designs/hotkeys.md`.
+The design is in the `hotkeys` design spec (deleted, in git history).
 
 ### Consequences
 

@@ -48,7 +48,7 @@ This supersedes the "Failed reload" row and the module-eviction wording of the H
 
 ## More Information
 
-* `docs/designs/phase-3-plugin-loader.md`
+* the `phase-3-plugin-loader` design spec (deleted, in git history)
 * `docs/reasoning/2026-10-24-module-eviction-addon-spike.md`
 * `docs/reasoning/2026-10-24-phase-3-research-findings.md`
 * `docs/reasoning/2026-10-24-phase-3-implementation-findings.md`

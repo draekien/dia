@@ -8,7 +8,7 @@
 >
 > Superseded in part by `docs/designs/right-panel.md` (issue #137): the rail toggle's icon is `GalleryVerticalEnd`, not `PanelRight`, which the right panel toggle now uses. The rail cards measure their fit on the transcript area beside the right panel.
 >
-> Superseded in part by `docs/designs/list-slots.md` (ADR-0061): `addRailCard`, `railCardsAtom`, `visibleRailCardsAtom` and `RailCard` are removed; a plugin adds a card with `addEntry(ctx, RailCardsSlot, card)`, cards are ordered by `order`, and the chat plugin passes them to `SessionRail` as `cards`.
+> Superseded in part by the `list-slots` design spec (deleted, in git history) (ADR-0061): `addRailCard`, `railCardsAtom`, `visibleRailCardsAtom` and `RailCard` are removed; a plugin adds a card with `addEntry(ctx, RailCardsSlot, card)`, cards are ordered by `order`, and the chat plugin passes them to `SessionRail` as `cards`.
 
 Shaped in conversation with the user on 2026-11-01 (`/impeccable shape`). The visual rules are in `DESIGN.md` > Components > Session rail and Composer. The decision to add a many-contributor extension point is ADR-0048.
 

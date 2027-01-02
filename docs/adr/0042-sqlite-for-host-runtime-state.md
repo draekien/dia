@@ -121,7 +121,7 @@ This answers the `docs/prds/org.md` open question for #42: long-term memory is s
 
 ## More Information
 
-* Design: `docs/designs/host-database.md`.
+* Design: the `host-database` design spec (deleted, in git history).
 * Extends ADR-0032 (the plugin context gains `database` next to `dataDir`).
 * ADR-0008 rejected SQLite because of native-module packaging; `node:sqlite` removes that objection. ADR-0008 is already superseded by ADR-0011.
 * Related: #40, #42, #45, #69, #72.

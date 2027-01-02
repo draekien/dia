@@ -22,7 +22,7 @@ decision-makers: William Pei
 
 ## Decision Outcome
 
-Chosen option: "The field is `unknown` in the kernel", because it applies ADR-0062's rule to a field inside a kernel contract (user decision, 2026-11-07). The design is `docs/designs/mcp-plugin.md`.
+Chosen option: "The field is `unknown` in the kernel", because it applies ADR-0062's rule to a field inside a kernel contract (user decision, 2026-11-07). The design is the `mcp-plugin` design spec (deleted, in git history).
 
 | Rule | Value |
 |---|---|

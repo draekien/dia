@@ -64,4 +64,4 @@ This amends ADR-0067: a hired agent's permission request is now shown in its pan
 
 ## More Information
 
-Design: `docs/designs/attached-sessions.md`. Issue: #182. Visual rules: `DESIGN.md` (Agent Overview, Row).
+Design: the `attached-sessions` design spec (deleted, in git history). Issue: #182. Visual rules: `DESIGN.md` (Agent Overview, Row).

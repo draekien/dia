@@ -25,7 +25,7 @@ decision-makers: William Pei
 
 ## Decision Outcome
 
-Chosen option: "a typed key value with a required guard run on read", because it works under both `@dia/plugin` mappings, the consumer's import of the key is the edge ADR-0059 uses to reload importers, and only the reader's guard can tell that an override provider's value lacks what the reader expects (user decisions, 2026-11-07, issue #199). The design is `docs/designs/typed-plugin-services.md`.
+Chosen option: "a typed key value with a required guard run on read", because it works under both `@dia/plugin` mappings, the consumer's import of the key is the edge ADR-0059 uses to reload importers, and only the reader's guard can tell that an override provider's value lacks what the reader expects (user decisions, 2026-11-07, issue #199). The design is the `typed-plugin-services` design spec (deleted, in git history).
 
 | Rule | Value |
 | --- | --- |

@@ -56,5 +56,5 @@ Chosen option: "a host stream, a tokenizer worker over Effect RPC, and a 2,000,0
 
 ## More Information
 
-* Design: `docs/designs/dia-files.md`.
+* Design: the `dia-files` design spec (deleted, in git history).
 * Amends ADR-0095, which tokenized on the main thread.

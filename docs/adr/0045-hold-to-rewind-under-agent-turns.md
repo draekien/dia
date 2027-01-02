@@ -49,4 +49,4 @@ The row under agent turn A rewinds to the checkpoint of the next user turn U, ke
 
 ## More Information
 
-Design: `docs/designs/rewind-inline-hold.md`. Supersedes part of ADR-0018 (its "Rewind is a manual action anchored to user turns … gated behind a confirmation dialog" sentence).
+Design: the `rewind-inline-hold` design spec (deleted, in git history). Supersedes part of ADR-0018 (its "Rewind is a manual action anchored to user turns … gated behind a confirmation dialog" sentence).

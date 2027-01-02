@@ -37,7 +37,7 @@ Tool results:
 
 * `DiaToolResult` becomes `{ content, isError }`, where `content` is a non-empty list of blocks: text, image and resource link, in the shapes MCP's `CallToolResult` uses. `toolText`, `toolError` and `toolImage` build them. `mcp-server.ts` sends the blocks unchanged.
 
-Designs: `docs/designs/tool-result-content.md` (tool results) and `docs/designs/html-capture.md` (capture). Amends ADR-0021 (main's role) and ADR-0075 (the tool result type).
+Designs: the `tool-result-content` design spec (deleted, in git history) (tool results) and `docs/designs/html-capture.md` (capture). Amends ADR-0021 (main's role) and ADR-0075 (the tool result type).
 
 ### Consequences
 

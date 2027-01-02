@@ -31,7 +31,7 @@ Chosen option: "`Tools.requestApproval(scope, request)`, shown in a dialog in di
 * A request belongs to the token whose granted scope object the handler received; the registry stores a copy of the scope per token, so no two tokens share one.
 * `dia-tools` serves the pending requests as a stream and takes answers by request id. Its renderer entry shows the oldest pending request in one dialog that closes only on an answer.
 
-Design: `docs/designs/tool-call-approval.md`. Amends ADR-0075.
+Design: the `tool-call-approval` design spec (deleted, in git history). Amends ADR-0075.
 
 ### Consequences
 

@@ -151,7 +151,7 @@ Each `open`, navigation and close logs through `Effect.runSync(Effect.logDebug(.
 - *Correctness* — `AttachmentTrigger` (`ui/attachment.tsx`) spreads `...props` into `mergeProps`, so `onClick` passes; the registered element is the full-chip overlay. Whether `useRender` forwards a `ref` prop is checked by criterion 6's test.
 - *Define Errors Out of Existence* — `show` ignores unregistered `src`; `current()` derived from `images()`.
 - *Correctness* — `Dialog` stays mounted for its close transition and focus return; navigation component inside `DialogContent` owns the hotkeys.
-- *Names* — `name` → `label`, `value` → `label`; hotkey constants and `useFormatForDisplay` tooltips (docs/designs/hotkeys.md).
+- *Names* — `name` → `label`, `value` → `label`; hotkey constants and `useFormatForDisplay` tooltips (the `hotkeys` design spec (deleted, in git history)).
 - *Correctness* — duplicate registrations: first in document order supplies the fields; data-URL keys accepted.
 - *Scope* — `ImageGallery` now wraps every `TranscriptScroller` child, not only the message map.
 

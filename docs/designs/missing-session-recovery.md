@@ -162,7 +162,7 @@ Applied
 - *Correctness (detection too broad)* — the predicate requires `num_turns === 0`; restart and rewind paths are stated as covered.
 - *Tests omitted* — existing tests that change are listed.
 - *Logging* — adapter and supervisor log lines named.
-- *PLUGIN_API_VERSION* — `manifest.ts` and all six manifests named; `docs/` holds `0.0.6` only in ADR-0042 and `host-database.md`, which describe that past bump.
+- *PLUGIN_API_VERSION* — `manifest.ts` and all six manifests named; `docs/` holds `0.0.6` only in ADR-0042 and the `host-database` design spec (deleted, in git history), which describe that past bump.
 
 Rejected
 - *POLA (naming)*, the split into `clearSession` plus `onSessionCleared` — rejected: two callbacks for one value add a parameter for every caller; the JSDoc of `recordSession` and `onSessionChanged` now says none removes the session.

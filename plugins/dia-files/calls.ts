@@ -68,6 +68,8 @@ export type FileUnavailable = typeof FileUnavailable.Type
  * Reads the file at `path`. The stream emits exactly one `FileHeader` first. For an image it then
  * ends: the renderer loads the image through `dia-media:`. For text it then emits `FileText` parts
  * whose texts, concatenated, are the file decoded as UTF-8 (invalid bytes become U+FFFD).
+ * Text crosses the wire decoded, not as bytes, because bytes would need base64, which is about a
+ * third larger.
  */
 export const ReadFile = Rpc.make('ReadFile', {
   payload: { path: AbsolutePath },

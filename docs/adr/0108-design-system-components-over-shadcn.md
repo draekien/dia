@@ -29,7 +29,7 @@ Chosen option: "Install the registry item wherever the registry ships one, uncha
 * `pnpm dlx shadcn@latest add draekien/design-system/<item>` writes each item to `src/renderer/src/components/` (the `components` alias). `src/renderer/src/components/ui/` holds only the stock shadcn wrappers the registry does not ship. This amends ADR-0049, which placed every wrapper in `components/ui/`.
 * The shadcn `button`, `checkbox`, `switch` and `toast` are deleted; every caller and every shadcn wrapper that rendered the shadcn `Button` uses the registry's.
 * A registry file is not edited except for the local patches listed in `docs/designs/design-system-components.md`, which the next re-pull puts back. The procedure to re-pull and check the result is in that spec.
-* A registry file is exempt from the `cva` rule in `src/renderer/CLAUDE.md`: the registry writes its variants as lookup objects.
+* A registry file is exempt from the `cva` rule in `.claude/rules/ui.md`: the registry writes its variants as lookup objects.
 * `@dia/renderer-plugin` exports the registry components; a change to that set changes `PLUGIN_API_VERSION`.
 
 ### Consequences

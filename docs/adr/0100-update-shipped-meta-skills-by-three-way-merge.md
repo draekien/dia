@@ -32,7 +32,7 @@ Chosen option: "A three-way merge at dia start; a conflict opens a Creator threa
 * `Git` gains `mergeText` (`git merge-file -p`) and `fileAt` (`git show <rev>:<path>`), so `PLUGIN_API_VERSION` became `0.0.55`.
 * A clean merge is written and committed as `dia` with `docs: update the built-in meta repo skills`. A copy with uncommitted changes is skipped.
 * A conflict starts one Creator thread through `CreatorThreadStarterKey`, exported by dia-creator from `plugins/dia-creator/threads.ts`. dia-meta records the thread's shipped text and starting copy, and starts no further thread for that skill while the copy is unchanged.
-* The design is `docs/designs/update-shipped-meta-skills.md`.
+* The design is the `update-shipped-meta-skills` design spec (deleted, in git history).
 
 This decision amends ADR-0025: dia writes a shipped `SKILL.md` when it is missing and also merges later shipped copies into it.
 
