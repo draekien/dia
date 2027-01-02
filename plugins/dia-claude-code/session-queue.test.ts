@@ -9,6 +9,7 @@ import {
 import type { SessionId } from '@dia-plugin/dia-agent-adapters/session'
 import {
   ContentAttachment,
+  IssueAttachment,
   type OutboundMessage,
   PathAttachment,
   RewindFailed,
@@ -973,6 +974,38 @@ describe('attachments', () => {
         [PathAttachment.make({ path: gone, kind: 'file', missing: true })]
       )
     })
+  )
+
+  it.effect(
+    'sends an issue attachment as text and reports it unchanged without reading a path',
+    () =>
+      Effect.gen(function* () {
+        const { session, emitted, query } = yield* open
+        const issue = IssueAttachment.make({
+          adapter: 'dia-github-issues',
+          id: '412',
+          key: '#412',
+          title: 'Crash on resume',
+          url: 'https://github.com/o/r/issues/412',
+          labels: [],
+          body: 'It throws.',
+          comments: [],
+          truncated: false
+        })
+
+        yield* session.sendText('fix it', 'queue', [issue])
+        yield* settle
+
+        assert.deepStrictEqual(texts(query), [
+          'fix it\n\nIssue #412 Crash on resume https://github.com/o/r/issues/412\n\nIt throws.'
+        ])
+        const sent = emitted.find((message) => message._tag === 'UserMessagesSent')
+        assert.deepStrictEqual(
+          sent?._tag === 'UserMessagesSent' ? sent.messages[0]?.attachments : undefined,
+          [issue]
+        )
+        assert.deepStrictEqual(query.flagSettings, [])
+      })
   )
 
   it.effect('adds the directory of a path outside the working directory once', () =>

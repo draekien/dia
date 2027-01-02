@@ -337,7 +337,7 @@ const toSDKUserMessage = (message: OutgoingMessage, startsTurn = true): SDKUserM
 })
 
 const markMissing = (attachment: Attachment): Effect.Effect<Attachment> =>
-  attachment._tag === 'ContentAttachment'
+  attachment._tag !== 'PathAttachment'
     ? Effect.succeed(attachment)
     : Effect.tryPromise(() => stat(attachment.path)).pipe(
         Effect.as<Attachment>(attachment),

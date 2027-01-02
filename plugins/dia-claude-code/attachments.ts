@@ -1,11 +1,13 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- pure path arithmetic on the session's cwd, with no I/O.
 import { dirname, isAbsolute, relative, sep } from 'node:path'
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
-import type {
-  Attachment,
-  AttachmentType,
-  OutgoingMessage,
-  PathAttachment
+import {
+  type Attachment,
+  type AttachmentType,
+  type IssueAttachment,
+  issueAttachmentText,
+  type OutgoingMessage,
+  type PathAttachment
 } from '@dia-plugin/dia-agent-adapters/session'
 
 const IMAGE_MAX_BYTES = 3.75 * 1024 * 1024
@@ -29,16 +31,23 @@ type UserContent = SDKUserMessage['message']['content']
 const pathsOf = (attachments: ReadonlyArray<Attachment>): ReadonlyArray<PathAttachment> =>
   attachments.filter((attachment) => attachment._tag === 'PathAttachment')
 
+const issuesOf = (attachments: ReadonlyArray<Attachment>): ReadonlyArray<IssueAttachment> =>
+  attachments.filter((attachment) => attachment._tag === 'IssueAttachment')
+
 /**
  * The content of the user message that sends `message`: its text, followed by a blank line and
- * one absolute path per line for each path attachment, then one image block per image
- * attachment; a content attachment of any other type is left out. A message with no attachments is sent as its text alone; a message with only images
- * is sent as image blocks alone.
+ * one absolute path per line for each path attachment, then the text of each issue attachment
+ * (each after a blank line), then one image block per image attachment; a content attachment of
+ * any other type is left out. A message with no attachments is sent as its text alone; a message
+ * with only images is sent as image blocks alone.
  */
 export const toUserContent = (message: OutgoingMessage): UserContent => {
   const attachments = message.attachments ?? []
   const paths = pathsOf(attachments).map((attachment) => attachment.path)
-  const text = [message.text, paths.join('\n')].filter((part) => part !== '').join('\n\n')
+  const issues = issuesOf(attachments).map(issueAttachmentText)
+  const text = [message.text, paths.join('\n'), ...issues]
+    .filter((part) => part !== '')
+    .join('\n\n')
   const images = attachments.flatMap((attachment) =>
     attachment._tag === 'ContentAttachment' && isImageMediaType(attachment.mediaType)
       ? [

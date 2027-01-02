@@ -78,6 +78,7 @@ export const baseName = (path: string): string =>
  */
 export const attachmentLabel = (attachment: Attachment, cwd: string): string => {
   if (attachment._tag === 'ContentAttachment') return attachment.name
+  if (attachment._tag === 'IssueAttachment') return `${attachment.key} ${attachment.title}`
   const root = `${comparable(cwd).replace(/\/+$/, '')}/`
   const inside = comparable(attachment.path).startsWith(root)
   const shown = inside ? attachment.path.slice(root.length).replaceAll('\\', '/') : attachment.path

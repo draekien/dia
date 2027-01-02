@@ -190,6 +190,15 @@ export function QueuedAttachmentRow({
             alt={attachment.name}
             className="h-5 w-7 shrink-0 rounded-sm object-cover"
           />
+        ) : attachment._tag === 'IssueAttachment' ? (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: attachments carry no id, and two can share a key; the chips hold no state
+            key={index}
+            className={compactChip({ missing: false })}
+            title={`${attachment.key} ${attachment.title}`}
+          >
+            <span className="truncate">{attachment.key}</span>
+          </span>
         ) : (
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: attachments carry no id, and two can share a name; the chips hold no state

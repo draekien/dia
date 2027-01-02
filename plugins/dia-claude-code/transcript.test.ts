@@ -51,6 +51,16 @@ describe('sessionMessagesToConversation', () => {
     ])
   })
 
+  it('restores a turn that carried an issue as a user turn of its text, with no attachment', () => {
+    const sent =
+      'fix it\n\nIssue #412 Crash on resume https://github.com/o/r/issues/412\n\nIt throws.'
+    const result = sessionMessagesToConversation([
+      sessionMessage('user', { role: 'user', content: sent }, 'turn-1')
+    ])
+
+    assert.deepStrictEqual(result, [{ role: 'user', content: sent, checkpointUuid: 'turn-1' }])
+  })
+
   it('restores the image blocks of a user turn as attachments and anchors its checkpoint', () => {
     const result = sessionMessagesToConversation([
       sessionMessage(
