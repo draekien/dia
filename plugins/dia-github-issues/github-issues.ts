@@ -3,6 +3,7 @@ import {
   type AdapterIssueLookup,
   type IssueAdapter,
   type IssueListing,
+  type IssueSummary,
   IssueUnavailable,
   Listed,
   NotApplicable
@@ -57,6 +58,17 @@ const firstLine = (text: string): string =>
     .find((line) => line !== '') ?? 'GitHub CLI failed'
 
 const unavailable = (message: string) => IssueUnavailable.make({ message })
+
+const authorOf = (author: { readonly login: string } | null): string =>
+  author?.login ?? UNKNOWN_AUTHOR
+
+const toSummary = (issue: typeof GhListedIssue.Type): IssueSummary => ({
+  id: String(issue.number),
+  key: `#${issue.number}`,
+  title: issue.title,
+  labels: issue.labels.map((label) => label.name),
+  createdAt: DateTime.toEpochMillis(issue.createdAt)
+})
 
 const UNEXPECTED_OUTPUT = 'Unexpected GitHub CLI output'
 
@@ -144,15 +156,7 @@ export const makeGithubIssues = Effect.gen(function* () {
       ])
       const issues = yield* decodeListed(stdout).pipe(Effect.mapError(() => UNEXPECTED_OUTPUT))
       return Listed.make({
-        issues: issues
-          .map((issue) => ({
-            id: String(issue.number),
-            key: `#${issue.number}`,
-            title: issue.title,
-            labels: issue.labels.map((label) => label.name),
-            createdAt: DateTime.toEpochMillis(issue.createdAt)
-          }))
-          .sort((a, b) => b.createdAt - a.createdAt)
+        issues: issues.map(toSummary).sort((a, b) => b.createdAt - a.createdAt)
       })
     }).pipe(Effect.catch((message: string) => Effect.succeed(unavailable(message))))
 
@@ -172,16 +176,12 @@ export const makeGithubIssues = Effect.gen(function* () {
       const issue = yield* decodeIssue(stdout).pipe(Effect.mapError(() => UNEXPECTED_OUTPUT))
       return AdapterFound.make({
         issue: {
-          id: String(issue.number),
-          key: `#${issue.number}`,
-          title: issue.title,
-          labels: issue.labels.map((label) => label.name),
-          createdAt: DateTime.toEpochMillis(issue.createdAt),
+          ...toSummary(issue),
           url: issue.url,
-          author: issue.author?.login ?? UNKNOWN_AUTHOR,
+          author: authorOf(issue.author),
           body: issue.body,
           comments: issue.comments.map((comment) => ({
-            author: comment.author?.login ?? UNKNOWN_AUTHOR,
+            author: authorOf(comment.author),
             body: comment.body,
             at: DateTime.toEpochMillis(comment.createdAt)
           }))

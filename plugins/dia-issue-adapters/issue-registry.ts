@@ -105,9 +105,10 @@ export const makeIssueRegistry = Effect.fn('IssueRegistry.make')(function* () {
           )
           yield* Ref.set(held, new Map(entries))
           const next = entries
-            .flatMap(([name, { listing }]): ReadonlyArray<AdapterListing> => {
-              const label = current.get(name)?.label ?? name
-              return listing._tag === 'NotApplicable' ? [] : [{ adapter: name, label, listing }]
+            .flatMap(([name, { registration, listing }]): ReadonlyArray<AdapterListing> => {
+              return listing._tag === 'NotApplicable'
+                ? []
+                : [{ adapter: name, label: registration.label, listing }]
             })
             .sort((a, b) => a.label.localeCompare(b.label) || a.adapter.localeCompare(b.adapter))
           const before = yield* SubscriptionRef.get(rows)
@@ -167,16 +168,15 @@ export const makeIssueRegistry = Effect.fn('IssueRegistry.make')(function* () {
 
   const follow: IssueAdapters['follow'] = (directory) =>
     Stream.unwrap(
-      Effect.map(RcMap.get(feeds, directory), (feed) =>
-        SubscriptionRef.changes(feed.rows).pipe(Stream.changesWith(sameRows))
-      )
+      Effect.map(RcMap.get(feeds, directory), (feed) => SubscriptionRef.changes(feed.rows))
     )
 
   const refresh: IssueAdapters['refresh'] = (directory) =>
-    RcMap.get(feeds, directory).pipe(
-      Effect.flatMap((feed) => feed.relist(true)),
-      Effect.scoped
-    )
+    Effect.gen(function* () {
+      const live = yield* RcMap.has(feeds, directory)
+      const feed = yield* RcMap.get(feeds, directory)
+      if (live) yield* feed.relist(true)
+    }).pipe(Effect.scoped)
 
   const get: IssueAdapters['get'] = (directory, adapter, id) =>
     Effect.gen(function* () {

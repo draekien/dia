@@ -16,7 +16,7 @@ import {
 } from '@dia/renderer-plugin'
 import type { Attachment as SentAttachment } from '@dia-plugin/dia-agent-adapters/session'
 import { cva } from 'class-variance-authority'
-import { FileIcon, FolderIcon, XIcon } from 'lucide-react'
+import { CircleDotIcon, FileIcon, FolderIcon, XIcon } from 'lucide-react'
 import { useMemo } from 'react'
 import { attachmentLabel, baseName, type DraftAttachment } from './attachment-draft'
 
@@ -99,6 +99,8 @@ export function AttachmentChip({
       <AttachmentMedia variant={attachment?._tag === 'ContentAttachment' ? 'image' : 'icon'}>
         {attachment?._tag === 'ContentAttachment' ? (
           <img src={dataUrl(attachment)} alt="" />
+        ) : attachment?._tag === 'IssueAttachment' ? (
+          <CircleDotIcon />
         ) : (
           <PathIcon kind={attachment?._tag === 'PathAttachment' ? attachment.kind : 'file'} />
         )}
