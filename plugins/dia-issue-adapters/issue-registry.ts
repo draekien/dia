@@ -1,5 +1,6 @@
 import {
   Clock,
+  Deferred,
   Duration,
   Effect,
   RcMap,
@@ -45,6 +46,12 @@ const TICK = Duration.seconds(10)
 
 const sameRows = Schema.toEquivalence(Schema.Array(AdapterListing))
 
+const cut = (text: string, limit: number): string => {
+  const kept = text.slice(0, limit)
+  const last = kept.charCodeAt(kept.length - 1)
+  return last >= 0xd800 && last <= 0xdbff ? kept.slice(0, -1) : kept
+}
+
 const clip = (record: IssueRecord): IssueDetail => {
   const limits = ISSUE_SNAPSHOT_LIMITS
   const bodyCut = record.body.length > limits.bodyChars
@@ -53,10 +60,10 @@ const clip = (record: IssueRecord): IssueDetail => {
   const commentCut = kept.some((comment) => comment.body.length > limits.commentChars)
   return {
     ...record,
-    body: bodyCut ? record.body.slice(0, limits.bodyChars) : record.body,
+    body: bodyCut ? cut(record.body, limits.bodyChars) : record.body,
     comments: kept.map((comment) =>
       comment.body.length > limits.commentChars
-        ? { ...comment, body: comment.body.slice(0, limits.commentChars) }
+        ? { ...comment, body: cut(comment.body, limits.commentChars) }
         : comment
     ),
     truncated: bodyCut || droppedComments || commentCut
@@ -80,43 +87,58 @@ export const makeIssueRegistry = Effect.fn('IssueRegistry.make')(function* () {
     const held = yield* Ref.make<ReadonlyMap<string, Held>>(new Map())
     const lock = yield* Semaphore.make(1)
 
+    const first = yield* Deferred.make<void>()
+
+    const publish = Effect.gen(function* () {
+      const current = yield* SubscriptionRef.get(registrations)
+      const answers = yield* Ref.get(held)
+      const next = [...current]
+        .flatMap(([name, registration]): ReadonlyArray<AdapterListing> => {
+          const answer = answers.get(name)
+          return answer === undefined ||
+            answer.registration !== registration ||
+            answer.listing._tag === 'NotApplicable'
+            ? []
+            : [{ adapter: name, label: registration.label, listing: answer.listing }]
+        })
+        .sort((a, b) => a.label.localeCompare(b.label) || a.adapter.localeCompare(b.adapter))
+      const before = yield* SubscriptionRef.get(rows)
+      if (!sameRows(before, next)) yield* SubscriptionRef.set(rows, next)
+      return next.length
+    })
+
     const relist = (force: boolean) =>
       lock.withPermits(1)(
         Effect.gen(function* () {
           const current = yield* SubscriptionRef.get(registrations)
-          const previous = yield* Ref.get(held)
           const now = yield* Clock.currentTimeMillis
-          const entries = yield* Effect.forEach(
+          yield* Effect.forEach(
             [...current],
             ([name, registration]) =>
               Effect.gen(function* () {
-                const earlier = previous.get(name)
+                const earlier = (yield* Ref.get(held)).get(name)
                 const hold =
                   earlier?.listing._tag === 'Unavailable' ? UNAVAILABLE_HOLD_MS : LISTING_HOLD_MS
                 if (!force && earlier?.registration === registration && now - earlier.at < hold) {
-                  return [name, earlier] as const
+                  return
                 }
                 const listing = yield* registration.adapter
                   .list(directory)
                   .pipe(Effect.catchDefect(() => failed(registration.label)))
-                return [name, { registration, at: now, listing }] as const
+                yield* Ref.update(held, (answers) =>
+                  new Map(answers).set(name, { registration, at: now, listing })
+                )
+                if ((yield* publish) > 0) yield* Deferred.succeed(first, undefined)
               }),
-            { concurrency: 'unbounded' }
+            { concurrency: 'unbounded', discard: true }
           )
-          yield* Ref.set(held, new Map(entries))
-          const next = entries
-            .flatMap(([name, { registration, listing }]): ReadonlyArray<AdapterListing> => {
-              return listing._tag === 'NotApplicable'
-                ? []
-                : [{ adapter: name, label: registration.label, listing }]
-            })
-            .sort((a, b) => a.label.localeCompare(b.label) || a.adapter.localeCompare(b.adapter))
-          const before = yield* SubscriptionRef.get(rows)
-          if (!sameRows(before, next)) yield* SubscriptionRef.set(rows, next)
+          yield* publish
+          yield* Deferred.succeed(first, undefined)
         })
       )
 
-    yield* relist(true)
+    yield* Effect.forkScoped(relist(true))
+    yield* Deferred.await(first)
     yield* SubscriptionRef.changes(registrations).pipe(
       Stream.runForEach(() => relist(false)),
       Effect.forkScoped

@@ -18,6 +18,18 @@ const issue = IssueAttachment.make({
 })
 
 describe('issueAttachmentText', () => {
+  it('ends with a notice that the text was shortened when the snapshot is truncated', () => {
+    const text = issueAttachmentText({ ...issue, truncated: true })
+
+    expect(text.split('\n\n').at(-1)).toBe(
+      '[The issue text above was shortened: the body or some comments were cut.]'
+    )
+  })
+
+  it('has no notice when the snapshot is not truncated', () => {
+    expect(issueAttachmentText(issue)).not.toContain('shortened')
+  })
+
   it('writes the header, labels, body and each comment separated by blank lines', () => {
     expect(issueAttachmentText(issue)).toBe(
       [

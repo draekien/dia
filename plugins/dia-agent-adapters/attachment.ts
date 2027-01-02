@@ -58,10 +58,12 @@ export type IssueAttachment = typeof IssueAttachment.Type
 export const Attachment = Schema.Union([ContentAttachment, PathAttachment, IssueAttachment])
 export type Attachment = typeof Attachment.Type
 
+const TRUNCATED_NOTICE = '[The issue text above was shortened: the body or some comments were cut.]'
+
 /**
  * The text an agent adapter sends for `attachment`: the line `Issue <key> <title> <url>`, a
  * `Labels: a, b` line when it has labels, then the body when it is not empty, then each comment as
- * `<author>: <body>`. Parts are separated by a blank line. An agent adapter may render an issue
+ * `<author>: <body>`, then a notice line when `truncated` is true. Parts are separated by a blank line. An agent adapter may render an issue
  * differently.
  */
 export const issueAttachmentText = (attachment: IssueAttachment): string => {
@@ -72,7 +74,8 @@ export const issueAttachmentText = (attachment: IssueAttachment): string => {
   return [
     header,
     ...(attachment.body === '' ? [] : [attachment.body]),
-    ...attachment.comments.map((comment) => `${comment.author}: ${comment.body}`)
+    ...attachment.comments.map((comment) => `${comment.author}: ${comment.body}`),
+    ...(attachment.truncated ? [TRUNCATED_NOTICE] : [])
   ].join('\n\n')
 }
 

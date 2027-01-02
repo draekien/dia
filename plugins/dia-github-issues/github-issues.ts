@@ -162,6 +162,7 @@ export const makeGithubIssues = Effect.gen(function* () {
 
   const get = (directory: string, id: string): Effect.Effect<AdapterIssueLookup> =>
     Effect.gen(function* () {
+      if (!/^\d+$/.test(id)) return unavailable('Invalid issue number')
       const repository = yield* repositoryOf(directory)
       if (Option.isNone(repository)) {
         return unavailable('This project has no GitHub origin remote')

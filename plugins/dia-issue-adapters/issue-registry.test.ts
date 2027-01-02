@@ -114,10 +114,11 @@ describe('issue registry', () => {
       yield* registry.register({ name: 'a-plugin' }, adapterOf('Same', listed('#2')).adapter)
       yield* registry.register({ name: 'm-plugin' }, adapterOf('Alpha', listed('#3')).adapter)
 
-      const [rows] = yield* registry.follow('/repo').pipe(Stream.take(1), Stream.runCollect)
+      const seen = yield* collecting(registry.follow('/repo'))
+      yield* TestClock.adjust('1 second')
 
       assert.deepStrictEqual(
-        (rows ?? []).map((row) => row.adapter),
+        ((yield* Ref.get(seen)).at(-1) ?? []).map((row) => row.adapter),
         ['m-plugin', 'a-plugin', 'z-plugin']
       )
     }).pipe(Effect.scoped)
@@ -306,6 +307,33 @@ describe('issue registry', () => {
   )
 })
 
+describe('issue registry with a slow adapter', () => {
+  it.effect('emits a fast adapter row before a slow adapter answers', () =>
+    Effect.gen(function* () {
+      const registry = yield* makeIssueRegistry()
+      yield* registry.register({ name: 'fast' }, adapterOf('Fast', listed('#1')).adapter)
+      const slow: IssueAdapter = {
+        label: 'Slow',
+        list: () => Effect.sleep('30 seconds').pipe(Effect.as(Listed.make({ issues: [] }))),
+        get: () => Effect.never
+      }
+      yield* registry.register({ name: 'slow' }, slow)
+      const seen = yield* collecting(registry.follow('/repo'))
+
+      yield* TestClock.adjust('1 second')
+
+      assert.deepStrictEqual((yield* Ref.get(seen)).map(keysOf), [[['fast', ['#1']]]])
+
+      yield* TestClock.adjust('30 seconds')
+
+      assert.deepStrictEqual((yield* Ref.get(seen)).map(keysOf).at(-1), [
+        ['fast', ['#1']],
+        ['slow', []]
+      ])
+    }).pipe(Effect.scoped)
+  )
+})
+
 describe('issue registry get', () => {
   const lookup = (issue: IssueRecord) => () => AdapterFound.make({ issue })
 
@@ -337,6 +365,19 @@ describe('issue registry get', () => {
 
       assert.isTrue(result._tag === 'Found' && result.issue.truncated)
       assert.strictEqual(result._tag === 'Found' ? result.issue.body.length : -1, 20_000)
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect('does not end a cut body on half of an emoji', () =>
+    Effect.gen(function* () {
+      const body = `${'x'.repeat(ISSUE_SNAPSHOT_LIMITS.bodyChars - 1)}😀tail`
+
+      const result = yield* served(record({ body }))
+
+      assert.strictEqual(
+        result._tag === 'Found' ? result.issue.body : '',
+        'x'.repeat(ISSUE_SNAPSHOT_LIMITS.bodyChars - 1)
+      )
     }).pipe(Effect.scoped)
   )
 

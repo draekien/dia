@@ -319,6 +319,19 @@ describe('GitHub issue adapter get', () => {
     })
   )
 
+  it.effect('refuses an id that is not a number without running gh', () =>
+    Effect.gen(function* () {
+      const { adapter, calls } = github({ stdout: ISSUE_JSON })
+      const issues = yield* adapter
+
+      assert.deepStrictEqual(yield* issues.get('/work/dia', '--web'), {
+        _tag: 'Unavailable',
+        message: 'Invalid issue number'
+      })
+      assert.deepStrictEqual(calls, [])
+    })
+  )
+
   it.effect('is Unavailable for an issue gh cannot find', () =>
     Effect.gen(function* () {
       const issues = yield* github({
