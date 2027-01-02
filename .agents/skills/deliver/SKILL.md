@@ -13,7 +13,7 @@ Run the phases in order. Each ends on a completion criterion; do not start the n
 
 ## Repository facts
 
-- **Check commands** — `pnpm typecheck`, `pnpm lint` and `pnpm test`, run from the repository root. Judge `pnpm typecheck` by its exit code, as the root `CLAUDE.md` states.
+- **Check commands** — `pnpm typecheck`, `pnpm lint` and `pnpm test`, run from the repository root. Judge `pnpm typecheck` by its exit code: an Effect warning exits 1 and does not print `error TS`.
 - **Scratch directory** — `.deliver.local/` at the repository root, git-ignored by the `*.local*` rule in `.gitignore`. Every before-state capture, capture script and backup copy goes here. `verify-in-app` keeps its own run files in `~/dia-verify/<checkout folder name>`, outside the repository.
 - **Base branch** — `main` (`origin/main`), the branch every task branch starts from. A stacked task's branch starts from the branch below it in the stack instead.
 - **Red worktree** — `../<checkout folder name>-red`, a temporary detached worktree of `origin/main` used to run a new test against the old code.
@@ -105,7 +105,7 @@ Completion criterion: `git branch --show-current` prints the task branch before 
 
 ## Implement
 
-Invoke the skills the root `CLAUDE.md` "Mandatory skill invocation" table requires before each edit it covers, and those `src/renderer/CLAUDE.md` adds for renderer work. Follow the root `CLAUDE.md` "Coding" section.
+Invoke the skills the root `CLAUDE.md` "Mandatory skill invocation" table requires before each edit it covers, and those `.claude/rules/ui.md` adds for UI work. Follow the root `CLAUDE.md` "Coding" section.
 
 Work red-green-refactor under the `testing-principles` skill (`/plugin install quality-skills@draekien-skills`, or `npx skills add draekien/skills --skill "testing-principles"`): write a test for each success criterion a test can observe, watch it fail, make it pass, then refactor. Tests sit beside the code they cover as `<name>.test.ts`.
 
