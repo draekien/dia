@@ -18,6 +18,14 @@
     {
       "path": "./biome-plugins/noMiddleDot.grit",
       "includes": ["**/src/**", "**/plugins/**"]
+    },
+    {
+      "path": "./biome-plugins/noNativeScrollbar.grit",
+      "includes": ["**/src/renderer/**", "**/plugins/**"]
+    },
+    {
+      "path": "./biome-plugins/noLiteralDuration.grit",
+      "includes": ["**/src/**", "**/plugins/**", "!**/*.test.ts", "!**/*.test.tsx"]
     }
   ],
   "formatter": {

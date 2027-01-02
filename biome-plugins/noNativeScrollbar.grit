@@ -1,0 +1,17 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+or {
+  JsStringLiteralExpression() as $native where {
+    $native <: r"(?s).*(?:scrollbar-(?:thin|thumb|track|width|color)|scrollbar(?:Width|Color)\b).*"
+  },
+  JsxString() as $native where {
+    $native <: r"(?s).*(?:scrollbar-(?:thin|thumb|track|width|color)|scrollbar(?:Width|Color)\b).*"
+  },
+  JsTemplateChunkElement() as $native where {
+    $native <: r"(?s).*(?:scrollbar-(?:thin|thumb|track|width|color)|scrollbar(?:Width|Color)\b).*"
+  },
+  JsLiteralMemberName() as $native where { $native <: r"scrollbar(?:Width|Color)" }
+} where {
+  register_diagnostic(span=$native, message="Do not set `scrollbar-width` or `scrollbar-color`: Chromium then draws its native scrollbar on the element. `src/index.css` styles every scrollbar, and `scrollbar-none` hides one.", severity="error")
+}

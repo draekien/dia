@@ -31,13 +31,15 @@ const countByRuleAndFile = (findings: ReadonlyArray<Finding>): Counts => {
   return counts
 }
 
+const countOf = (counts: Counts, rule: string, file: string) => counts[rule]?.[file] ?? 0
+
 const lowered = (baseline: Counts, current: Counts): Counts =>
   Object.fromEntries(
     Object.entries(baseline).map(([rule, files]) => [
       rule,
       Object.fromEntries(
         Object.entries(files)
-          .map(([file, count]) => [file, Math.min(count, current[rule]?.[file] ?? 0)] as const)
+          .map(([file, count]) => [file, Math.min(count, countOf(current, rule, file))] as const)
           .filter(([, count]) => count > 0)
       )
     ])
@@ -48,11 +50,7 @@ describe('findViolations', () => {
     ['comment', 'const a = 1 // one\n'],
     ['comment', '/* one */\nconst a = 1\n'],
     ['export-doc', 'export const a = 1\n'],
-    ['parallel-type', 'const A = Schema.Struct({})\ninterface A { b: string }\n'],
-    ['literal-duration', "const a = Effect.sleep('5 seconds')\n"],
-    ['literal-duration', 'const a = Effect.sleep(5000)\n'],
-    ['scrollbar', "const a = 'overflow-auto scrollbar-thin'\n"],
-    ['scrollbar', "const a = { scrollbarWidth: 'thin' }\n"]
+    ['parallel-type', 'const A = Schema.Struct({})\ninterface A { b: string }\n']
   ]
   for (const [rule, source] of broken) {
     it(`reports ${rule} for ${JSON.stringify(source)}`, () => {
@@ -64,9 +62,7 @@ describe('findViolations', () => {
     '/** Doc. */\nexport const a = 1\n',
     '/** Doc. */\nexport const A = 1\nexport type A = typeof A\n',
     '// @ts-expect-error -- boundary\nconst a = 1\n',
-    'const A = Schema.Struct({})\ntype A = typeof A.Type\n',
-    'const a = Effect.sleep(Duration.seconds(5))\n',
-    "const a = 'scrollbar-none'\n"
+    'const A = Schema.Struct({})\ntype A = typeof A.Type\n'
   ]
   for (const source of allowed) {
     it(`accepts ${JSON.stringify(source)}`, () => {
@@ -96,11 +92,11 @@ describe('repo conventions', () => {
     }
 
     const added = findings
-      .filter(({ rule, file }) => (current[rule]?.[file] ?? 0) > (baseline[rule]?.[file] ?? 0))
+      .filter(({ rule, file }) => countOf(current, rule, file) > countOf(baseline, rule, file))
       .map(({ rule, file, line }) => `${file}:${line} ${rule}: ${RULES[rule]}`)
     const fixed = Object.entries(baseline).flatMap(([rule, byFile]) =>
       Object.entries(byFile)
-        .filter(([file, count]) => (current[rule]?.[file] ?? 0) < count)
+        .filter(([file, count]) => countOf(current, rule, file) < count)
         .map(([file]) => `${file} ${rule}`)
     )
 

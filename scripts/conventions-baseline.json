@@ -82,8 +82,5 @@
     "src/renderer/src/app.tsx": 1,
     "src/renderer/src/hooks/use-roving-focus.ts": 1,
     "src/renderer/src/hooks/use-sort.ts": 1
-  },
-  "scrollbar": {
-    "plugins/dia-chat/queued-messages.tsx": 1
   }
 }

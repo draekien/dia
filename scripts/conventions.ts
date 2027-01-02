@@ -7,10 +7,7 @@ export const RULES = {
   'export-doc':
     'Add a `/** */` above the export stating its purpose, inputs, outputs and preconditions, without describing how it works.',
   'parallel-type':
-    'Derive the type from its schema (`export type X = typeof XSchema.Type`, or `interface X extends Schema.Schema.Type<typeof XSchema> {}` when recursive).',
-  'literal-duration': 'Pass a `Duration` value, for example `Effect.sleep(Duration.seconds(5))`.',
-  scrollbar:
-    'Do not set `scrollbar-width` or `scrollbar-color`: Chromium then draws its native scrollbar. `src/index.css` styles every scrollbar; `scrollbar-none` hides one.'
+    'Derive the type from its schema (`export type X = typeof XSchema.Type`, or `interface X extends Schema.Schema.Type<typeof XSchema> {}` when recursive).'
 } as const
 
 /** The name of one convention in {@link RULES}. */
@@ -33,24 +30,12 @@ interface Node {
 
 const DIRECTIVE =
   /^(@effect-diagnostics|biome-ignore|@ts-|\/ <reference|@vitest-environment|[@#]__PURE__)/
-const SCROLLBAR = /scrollbar-(thin|thumb|track|width|color)|scrollbar(Width|Color)\b/
-const TIMED = new Set(['sleep', 'timeout', 'delay'])
-
-const walk = (node: unknown, visit: (node: Node) => void): void => {
-  if (Array.isArray(node)) {
-    for (const child of node) walk(child, visit)
-    return
-  }
-  if (typeof node !== 'object' || node === null || typeof (node as Node).type !== 'string') return
-  visit(node as Node)
-  for (const value of Object.values(node)) walk(value, visit)
-}
+const isJsDoc = (comment: { readonly type: string; readonly value: string }) =>
+  comment.type === 'Block' && comment.value.startsWith('*')
 
 const isExempt = (file: string) => /\.(test|fake)\.tsx?$/.test(file)
 
 const isVendored = (file: string) => file.includes('/components/ui/')
-
-const isRenderer = (file: string) => file.startsWith('plugins/') || file.startsWith('src/renderer/')
 
 /**
  * Every convention `source` breaks, where `file` is its repo-relative path with forward slashes. Test and fake files are checked only for
@@ -67,9 +52,8 @@ export const findViolations = (file: string, source: string): ReadonlyArray<Find
     findings.push({ rule, file, line: source.slice(0, offset).split('\n').length })
 
   for (const comment of comments) {
-    const isJsDoc = comment.type === 'Block' && comment.value.startsWith('*')
     const isJsxEmpty = comment.value.trim() === ''
-    if (!isJsDoc && !isJsxEmpty && !DIRECTIVE.test(comment.value.trim())) {
+    if (!isJsDoc(comment) && !isJsxEmpty && !DIRECTIVE.test(comment.value.trim())) {
       report('comment', comment.start)
     }
   }
@@ -78,8 +62,7 @@ export const findViolations = (file: string, source: string): ReadonlyArray<Find
   const isDocumented = (statement: Node) =>
     comments.some(
       (comment) =>
-        comment.type === 'Block' &&
-        comment.value.startsWith('*') &&
+        isJsDoc(comment) &&
         comment.end <= statement.start &&
         /^(\s|\/\/[^\n]*\n|\/\*(?!\*)[\s\S]*?\*\/)*$/.test(
           source.slice(comment.end, statement.start)
@@ -107,29 +90,6 @@ export const findViolations = (file: string, source: string): ReadonlyArray<Find
     const derived = /\.Type\b/.test(source.slice(declaration.start, declaration.end))
     if (schema.test(source) && !derived) report('parallel-type', declaration.start)
   }
-
-  walk(program, (node) => {
-    if (
-      node.type === 'CallExpression' &&
-      node.callee?.object?.name === 'Effect' &&
-      TIMED.has(node.callee.property?.name) &&
-      node.arguments.some((argument: Node) => argument.type === 'Literal')
-    ) {
-      report('literal-duration', node.start)
-    }
-    const text = node.type === 'TemplateElement' ? node.value.raw : node.value
-    const isString = node.type === 'Literal' || node.type === 'TemplateElement'
-    if (isRenderer(file) && isString && typeof text === 'string' && SCROLLBAR.test(text)) {
-      report('scrollbar', node.start)
-    }
-    if (
-      isRenderer(file) &&
-      node.type === 'Property' &&
-      /^scrollbar(Width|Color)$/.test(node.key?.name)
-    ) {
-      report('scrollbar', node.start)
-    }
-  })
 
   return findings
 }
