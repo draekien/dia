@@ -4,6 +4,9 @@ pre-commit:
     typecheck:
       glob: "*.{ts,tsx}"
       run: pnpm typecheck
+    conventions:
+      glob: "*.{ts,tsx}"
+      run: pnpm test scripts/conventions
     lint-fix:
       glob: "*.{ts,tsx,js,jsx,json}"
       run: pnpm lint:fix --no-errors-on-unmatched {staged_files}

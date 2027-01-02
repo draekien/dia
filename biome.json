@@ -76,6 +76,31 @@
   },
   "overrides": [
     {
+      "includes": ["src/shared/**", "!**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "electron",
+                      "node:*",
+                      "@effect/platform-node",
+                      "@effect/platform-node/**"
+                    ],
+                    "message": "src/shared is loaded by main, preload and renderer, so it must stay platform-neutral: no Node or Electron imports (ADR-0013)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["**/*.test.ts", "**/*.test.tsx"],
       "linter": {
         "rules": {

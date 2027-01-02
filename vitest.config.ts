@@ -1,7 +1,10 @@
 import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { isolateFromClaude } from './vite/hermetic-test-env.ts'
 import { diaPluginExportLoaders } from './vite/plugin-exports.ts'
+
+isolateFromClaude(process.env)
 
 export default defineConfig({
   plugins: [react(), diaPluginExportLoaders(resolve('plugins'))],
