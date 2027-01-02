@@ -129,6 +129,7 @@ This directory holds dia's Architecture Decision Records (ADRs), written in [MAD
 | [0119](0119-plugins-share-renderer-state-as-services.md) | Plugins share renderer state as atoms under a service key | accepted |
 | [0120](0120-dia-runs-builds-the-plugin-tools-and-offers-a-system-prompt-hook.md) | `dia-runs` builds the `plugin_*` tools and offers a system prompt hook | accepted |
 | [0121](0121-session-rail-card-actions.md) | Plugins add menu actions to session rail cards, and the rail draws their confirmation | accepted |
+| [0122](0122-issue-adapter-registry.md) | Issue adapters register with `dia-issue-adapters`, and a message carries an issue as an `IssueAttachment` snapshot | accepted |
 
 ## Adding a new ADR
 
